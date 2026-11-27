@@ -525,6 +525,14 @@ def run_preflight(
         if r.critical and not r.ok:
             any_critical_fail = True
 
+    try:  # paquet du plugin dans QGIS ; src/ sur le path en standalone
+        from ..app.services.bibliotheques import commande_pour
+    except ImportError:
+        from app.services.bibliotheques import commande_pour
+    commande = commande_pour(results)
+    if commande:
+        log(f"Bibliothèques Python manquantes — à installer dans le dossier du plugin, puis redémarrer QGIS : {commande}")
+
     if any_critical_fail:
         log("❌ Préflight check: au moins une vérification CRITIQUE a échoué. Arrêt.")
         return False

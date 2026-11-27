@@ -6,6 +6,7 @@ ils les prennent ici, ce qui garde le même vocabulaire partout.
 """
 from __future__ import annotations
 
+import html
 import re
 from typing import Dict
 
@@ -63,7 +64,7 @@ ENVIRONNEMENT: Dict[str, str] = {
 CONTROLES_DONNEES = frozenset({"CRS des rasters", "Résolution des rasters"})
 
 
-def bandeau_controles_en_echec(noms) -> str:
+def bandeau_controles_en_echec(noms, commande: str = "") -> str:
     """Bandeau rouge de l'étape 4 pour des contrôles bloquants en échec (``noms`` = noms techniques) : les
     contrôles de données disent que les données ne passent pas en l'état, les autres qu'un outil manque, avec
     le renvoi au Dépannage (audit Fable 2026-11-02, A3)."""
@@ -76,6 +77,10 @@ def bandeau_controles_en_echec(noms) -> str:
     if outils or not donnees:
         parts.append(f"<b>Un outil manque : {', '.join(outils) or 'un outil'}.</b>&nbsp;&nbsp;"
                      "<a href=\"manuel:depannage#les-verifications-prealables-ont-echoue\">Voir l'aide › Dépannage</a>")
+    if commande:
+        # Portage macOS/Linux : la commande toute prête (sélectionnable), plutôt qu'un nom de module à chercher.
+        parts.append("Bibliothèques Python manquantes : lancez dans un terminal, puis redémarrez QGIS<br>"
+                     f"<code>{html.escape(commande)}</code>")
     return "<br>".join(parts)
 
 

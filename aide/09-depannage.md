@@ -26,8 +26,10 @@ Certains antivirus signalent ou mettent en quarantaine `cv_runner_onnx.exe`, le 
 
 Le panneau **Environnement** de l'étape 4 nomme ce qui manque :
 
-- **PDAL** ou **GDAL** introuvables : installez QGIS par OSGeo4W, qui les fournit, ou ajoutez-les au chemin du système.
-- **Calcul des indices de visualisation (moteur intégré)** indisponible : une bibliothèque livrée avec QGIS (numpy, scipy ou matplotlib) manque ou ne se charge pas ; le détail la nomme. Réinstallez QGIS par OSGeo4W.
+- **PDAL** ou **GDAL** introuvables : le plugin les cherche dans le chemin du système puis dans les dossiers de QGIS. Sous Windows, installez QGIS par OSGeo4W, qui les fournit ; sous macOS et Linux, voir [macOS et Linux](installer.md#macos-et-linux).
+- **MNT et densité par la boîte à outils de QGIS (pdal)** en ✗ : ce QGIS a été construit sans PDAL, le traitement d'un nuage de points ne peut pas partir. Installez un QGIS qui l'inclut, ou partez de MNT existants.
+- **Bibliothèque** manquante (geopandas, pandas, shapely, scipy, opencv…) : le bandeau affiche une commande à lancer dans un terminal, qui l'installe dans un dossier réservé au plugin ; redémarrez ensuite QGIS. Elle figure aussi dans le journal du traitement.
+- **Calcul des indices de visualisation (moteur intégré)** indisponible : une bibliothèque livrée avec QGIS (numpy, scipy ou matplotlib) manque ou ne se charge pas ; le détail la nomme. Sous Windows, réinstallez QGIS par OSGeo4W ; sous macOS et Linux, lancez la commande du bandeau.
 - **Algorithmes RVT** absents : n'apparaît que si l'ancien calcul par l'extension a été forcé pour un diagnostic (variable d'environnement `ARCHEO_INDICES_MOTEUR=processing`) ; installez alors Relief Visualization Toolbox, puis relancez QGIS. Ce mode de secours garde les comportements de l'extension : pente « Pourcentage » étirée de 0 à 51 % en 8 bits, nombre de directions du M-HS limité à 64 même en 8 bits ; ses images sont réutilisées d'une relance à l'autre tant qu'on y reste, et recalculées une fois au retour du calcul intégré.
 - « cv_runner_onnx (external) » en ✗, puis « python:onnxruntime » signalé : le moteur de détection manque, voir l'alerte antivirus ci-dessus.
 - « CRS des rasters » refusé : le message dit pourquoi — système géographique (en degrés), système projeté qui n'est pas en mètres, ou plusieurs systèmes différents dans le même dossier. Reprojetez les rasters dans un seul système projeté en mètres (Lambert-93 en France, UTM, British National Grid…) ; ils n'ont pas besoin d'être en Lambert-93.

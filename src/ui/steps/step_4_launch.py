@@ -34,6 +34,7 @@ from qgis.PyQt.QtWidgets import (
 from ...app.services.aide import AIDE_DIRNAME, CLE_DEPANNAGE, resoudre_cible
 from ...app.services.carte_graphique import oublier, phrase_decision, registre_path
 from ...app.services.validation_ui import bandeau_pret, classer_erreurs
+from ...app.services.bibliotheques import commande_pour
 from ...app.services.vocabulaire import bandeau_controles_en_echec, libelle_environnement, pluriel, resume_detail
 from ..widgets.card import build_card
 from ..widgets.collapsible import CollapsibleSection
@@ -140,6 +141,7 @@ class LaunchPage(QWidget):
         # ne doit pas dire « prêt à lancer » (vert) au-dessus d'un contrôle rouge.
         self._preflight_status = "pending"
         self._pf_manquants: List[str] = []
+        self._pf_commande = ""   # pip des bibliothèques manquantes (app.services.bibliotheques)
         self._pf_avertissements: List[str] = []
         self._pf_emitter = _PreflightEmitter(self)
         self._pf_emitter.done.connect(self._on_preflight_done)
@@ -172,6 +174,8 @@ class LaunchPage(QWidget):
         self._banner.setTextFormat(Qt.TextFormat.RichText)
         self._banner.setWordWrap(True)
         self._banner.setOpenExternalLinks(False)
+        # La commande pip du bandeau se copie (portage macOS/Linux) ; les liens restent cliquables.
+        self._banner.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
         self._banner.linkActivated.connect(self._sur_lien)
         self._banner.setVisible(False)
         v.addWidget(self._banner)
@@ -460,7 +464,7 @@ class LaunchPage(QWidget):
             self._banner.setProperty("state", "pending")
         elif self._preflight_status == "err":
             # Contrôle de données (CRS, résolution) ≠ outil manquant (audit Fable 2026-11-02, A3).
-            self._banner.setText(bandeau_controles_en_echec(self._pf_manquants))
+            self._banner.setText(bandeau_controles_en_echec(self._pf_manquants, self._pf_commande))
             self._banner.setProperty("state", "tool_missing")
         else:
             poste = (self._pf_avertissements or ["un contrôle"]) if self._preflight_status == "warn" else []
@@ -626,6 +630,7 @@ class LaunchPage(QWidget):
         self._set_pill("●  ✗", "err")
         self._preflight_status = "err"
         self._pf_manquants = ["configuration illisible"]
+        self._pf_commande = ""
         self._reverifier_btn.setEnabled(True)
         self._update_banner()
         lbl = QLabel(f"Configuration illisible : {msg}")
@@ -638,6 +643,7 @@ class LaunchPage(QWidget):
         self._reverifier_btn.setEnabled(True)
         self._pf_manquants = []
         self._pf_avertissements = []
+        self._pf_commande = commande_pour(results)
         if not results:
             lbl = QLabel("Aucune vérification applicable pour cette configuration.")
             lbl.setObjectName("PreflightDetail")
