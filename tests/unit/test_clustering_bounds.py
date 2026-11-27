@@ -12,6 +12,8 @@ paramètres venus des YAML modèles et des configs UI/partagées.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 pytest.importorskip("shapely")
@@ -106,10 +108,12 @@ class TestParse05SlugDeRepli:
             tmp_path, [{"id": "Zone / éphémère:1", "classes": ["c"]}]
         )
         (gpkg, _layer) = targets["c"][0]
-        # Aucun séparateur/char interdit Windows dans le segment d'entité.
-        assert "/" not in gpkg.replace(str(tmp_path), "")
-        for ch in ':*?"<>|':
-            assert ch not in gpkg.replace(str(tmp_path), "")
+        # Aucun séparateur/char interdit Windows dans le segment d'entité (la partie sous tmp_path, séparateurs du
+        # système exclus : sous Linux le séparateur est « / »).
+        parties = Path(gpkg).relative_to(tmp_path).parts
+        for part in parties:
+            for ch in '/\:*?"<>|':
+                assert ch not in part, part
 
 
 class TestFiltresDeZone:
