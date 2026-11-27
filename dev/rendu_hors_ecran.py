@@ -720,6 +720,50 @@ def _etape4_indice_non_coche(app, w, sortie: Path, log) -> bool:
     return ok
 
 
+def _etape4_dossier_inaccessible(app, w, sortie: Path, log) -> bool:
+    """<sortie>/etape4-dossier-inaccessible.png : dossier de sortie sur un lecteur absent (recette en séance
+    2026-11-27, disque D: débranché) → colonne « volume inaccessible », jamais « trouvé » ; bandeau
+    « Introuvable ou inaccessible », jamais « Un outil manque »."""
+    import re
+    import string
+    import time
+
+    from qgis.PyQt.QtWidgets import QLabel
+
+    lettre = next(c for c in reversed(string.ascii_uppercase) if not Path(f"{c}:/").exists())
+    champ = w._source_page._output_edit
+    sauve = champ.text()
+    champ.setText(f"{lettre}:/archeologia_absent/sortie")
+    w._refresh_validation()
+    w._goto_step(1)
+    w._goto_step(4)
+    page = w._launch_page
+    limite = time.monotonic() + 120
+    while page._preflight_status == "pending" and time.monotonic() < limite:
+        app.processEvents()
+        time.sleep(0.05)
+    for _ in range(8):
+        app.processEvents()
+    sortie.mkdir(parents=True, exist_ok=True)
+    w.grab().save(str(sortie / "etape4-dossier-inaccessible.png"))
+    g = page._preflight_grid
+    colonne = ""
+    for r in range(g.rowCount()):
+        cases = [g.itemAtPosition(r, c) for c in range(3)]
+        textes = [c.widget().text() if c and isinstance(c.widget(), QLabel) else "" for c in cases]
+        if textes[1] == "Dossier de sortie":
+            colonne = textes[2]
+    bandeau = re.sub("<[^>]+>", " ", page._banner.text()).strip()
+    ok = ("inaccessible" in colonne and "trouvé" not in colonne and "Introuvable ou inaccessible" in bandeau
+          and "outil manque" not in bandeau and page._banner.width() <= w.width())
+    log("étape 4 dossier inaccessible :", ok, "| colonne :", colonne, "| bandeau :", bandeau,
+        "| largeur bandeau :", page._banner.width(), "/", w.width())
+    champ.setText(sauve)
+    w._refresh_validation()
+    app.processEvents()
+    return ok
+
+
 def captures(app, sortie: Path, log) -> int:
     """Étapes 1 à 4 et 6 de l'assistant, la fiche d'une classe, la vue d'exécution et l'onglet
     « Catalogue des flux » → aide/img/, chemins neutres, SVF + LD cochés, détection activée."""
@@ -777,13 +821,14 @@ def captures(app, sortie: Path, log) -> int:
     grossier_ok = _etape4_donnees_grossieres(app, w, sortie, log, fichiers) if fichiers is not None else False
     biblio_ok = _etape4_bibliotheques_manquantes(app, w, sortie, log)
     indice_ok = _etape4_indice_non_coche(app, w, sortie, log)
+    dossier_ok = _etape4_dossier_inaccessible(app, w, sortie, log)
     log("captures écrites dans", img, "— taille de l'assistant :", w.width(), "x", w.height())
     log("contrôles : structures", bool(n), "| fin", fin_ok, "| ligne", ligne_ok, "| fiches", fiche_ok,
         "| à corriger", corriger_ok, "| étape 4", etape4_ok, "| étape 6", etape6_ok, "| flux", flux_ok,
         "| données refusées", refus_ok, "| données grossières", grossier_ok, "| bibliothèques", biblio_ok,
-        "| indice non coché", indice_ok)
+        "| indice non coché", indice_ok, "| dossier inaccessible", dossier_ok)
     return 0 if (n and fin_ok and ligne_ok and fiche_ok and corriger_ok and etape4_ok and etape6_ok and flux_ok
-                 and refus_ok and grossier_ok and biblio_ok and indice_ok) else 1
+                 and refus_ok and grossier_ok and biblio_ok and indice_ok and dossier_ok) else 1
 
 
 def manuel(app, sortie: Path, log, chapitre: str, ancre: str, recherche: str = "", tous: bool = False) -> int:

@@ -34,7 +34,7 @@ Le panneau **Environnement** de l'étape 4 nomme ce qui manque :
 - « cv_runner_onnx (external) » en ✗, puis « python:onnxruntime » signalé : le moteur de détection manque, voir l'alerte antivirus ci-dessus.
 - « CRS des rasters » refusé : le message dit pourquoi — système géographique (en degrés), système projeté qui n'est pas en mètres, ou plusieurs systèmes différents dans le même dossier. Reprojetez les rasters dans un seul système projeté en mètres (Lambert-93 en France, UTM, British National Grid…) ; ils n'ont pas besoin d'être en Lambert-93.
 - « Résolution des rasters » refusée : le dossier mêle des rasters de résolutions différentes, par exemple « 25 dalle(s) à 1 m, 5 dalle(s) à 0,5 m ». Les rayons des indices et les fenêtres de détection ne se convertissent qu'à une résolution par traitement : rangez les rasters dans un dossier par résolution et lancez un traitement par dossier, avec un dossier de sortie distinct pour chacun.
-- **Dossier** introuvable ou vide : le chemin, ou l'extension des fichiers attendue par le point de départ.
+- **Dossier** introuvable, vide ou inaccessible : le chemin, l'extension des fichiers attendue par le point de départ, ou un disque externe ou un partage réseau qui n'est plus branché (« volume inaccessible ») ; rebranchez-le ou choisissez un autre dossier à l'étape 1.
 
 ## Impossible de lancer, corrigez
 

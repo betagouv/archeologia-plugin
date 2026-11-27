@@ -684,7 +684,7 @@ class LaunchPage(QWidget):
 
             # Un mot dans la colonne (« trouvé », « manquant »…) ; le détail brut —
             # chemin, erreur — seulement en infobulle.
-            detail = QLabel(resume_detail(r.details))
+            detail = QLabel(resume_detail(r.details, r.ok))
             detail.setObjectName("PreflightDetail")
             detail.setWordWrap(True)
             detail.setToolTip(r.details)
