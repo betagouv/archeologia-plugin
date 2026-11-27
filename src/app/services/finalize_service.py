@@ -985,10 +985,12 @@ def finalize_pipeline(
         narrator.pipeline_failed("erreur inattendue pendant le traitement", duree_s=elapsed,
                                  journal=_journal_relatif(output_dir))
     elif outcome == "success" and detection_impossible:
-        from .rapport_run import suite_detection_impossible
+        from .rapport_run import fin_detection_impossible
+        data_mode = str((((ui_config or {}).get("app") or {}).get("files") or {}).get("data_mode") or "")
         reporter.error(
             f"✗ Détection impossible : {cv_motif or 'moteur de détection indisponible'}. "
-            f"Les produits sont calculés ; {suite_detection_impossible(cv_stats or [])}"
+            + fin_detection_impossible(cv_stats or [], data_mode=data_mode, tiles_processed=tiles_processed,
+                                       tiles_total=total)
         )
     elif outcome == "success" and all_tiles_failed:
         narrator.pipeline_failed("aucune dalle n'a produit de sortie", duree_s=elapsed,

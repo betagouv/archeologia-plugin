@@ -72,3 +72,21 @@ def test_renvoi_au_depannage(tmp_path, monkeypatch):
     lignes, _ = _lancer(tmp_path, RUNS, monkeypatch)
     for texte in (t for _k, t in lignes if "n'a pas été produit" in t or "Aucune détection n'a tourné" in t):
         assert rubrique_depannage(texte) == "Un modèle n'a pas tourné", texte
+
+
+def test_fin_ne_pretend_pas_des_produits_absents():
+    """Recette 86.4 en séance (2026-11-27) : la panne de LD fait échouer la dalle entière ; la fin disait
+    « Les produits sont calculés » à côté de « 0 dalle traitée, sur 1 prévues »."""
+    from app.services.rapport_run import fin_detection_impossible
+
+    runs = [{"moteur": "none"}]
+    assert fin_detection_impossible(runs, data_mode="existing_mnt", tiles_processed=1, tiles_total=1).startswith(
+        "Les produits sont calculés ; aucune détection")
+    rien = fin_detection_impossible(runs, data_mode="existing_mnt", tiles_processed=0, tiles_total=1)
+    assert "Les produits sont calculés" not in rien and "aucune dalle" in rien.lower()
+    # Indices fournis : rien à calculer, les images comptées sont celles de la détection.
+    assert fin_detection_impossible(runs, data_mode="existing_rvt", tiles_processed=0, tiles_total=2).startswith("Les produits")
+    # Nombre de dalles inconnu : on ne conclut pas à leur absence.
+    assert fin_detection_impossible(runs, data_mode="", tiles_processed=0, tiles_total=None).startswith("Les produits")
+    assert "autres modèles ont détecté" in fin_detection_impossible(
+        [{"moteur": "none"}, {"moteur": "binaire"}], data_mode="ign_laz", tiles_processed=3, tiles_total=3)
