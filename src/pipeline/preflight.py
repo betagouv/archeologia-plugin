@@ -384,9 +384,9 @@ def collect_preflight_results(
         if runner is not None:
             results.append(CheckResult(name="cv_runner_onnx (external)", ok=True, details=str(runner), critical=False))
         else:
-            expected = (
-                "data/third_party/cv_runner_onnx/windows/cv_runner_onnx.exe" if os.name == "nt" else "data/third_party/cv_runner_onnx/linux/cv_runner_onnx"
-            )
+            from .cv.external_runner import chemin_binaire_cv
+
+            expected = chemin_binaire_cv()
             results.append(CheckResult(name="cv_runner_onnx (external)", ok=False, details=f"not found (expected: {expected})", critical=False))
 
         # Vérifier les dépendances Python pour le fallback (si pas de runner externe)

@@ -228,7 +228,9 @@ def build_onnx_runner(use_gpu: bool = False, use_directml: bool = False) -> bool
         dest_dir = PLUGIN_ROOT / "data" / "third_party" / "cv_runner_onnx" / "windows"
     else:
         binary = dist_dir / "cv_runner_onnx"
-        dest_dir = PLUGIN_ROOT / "data" / "third_party" / "cv_runner_onnx" / "linux"
+        # Même dossier que pipeline/cv/external_runner.chemin_binaire_cv (macos ou linux).
+        dossier_os = "macos" if platform.system() == "Darwin" else "linux"
+        dest_dir = PLUGIN_ROOT / "data" / "third_party" / "cv_runner_onnx" / dossier_os
     
     if not binary.exists():
         print(f"[ERROR] Binaire non trouvé: {binary}")
