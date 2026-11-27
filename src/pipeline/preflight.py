@@ -7,6 +7,7 @@ from pathlib import Path
 from dataclasses import dataclass
 from typing import Dict, List, Optional
 
+from .executables import trouver_executable
 from .types import LogFn
 
 
@@ -40,7 +41,7 @@ RVT_ALGO_BY_PRODUCT: Dict[str, str] = {
 
 
 def _check_exe(name: str) -> Optional[str]:
-    return shutil.which(name)
+    return trouver_executable(name)
 
 
 def _check_input_path(
@@ -257,7 +258,7 @@ def collect_preflight_results(
             CheckResult(
                 name="pdal (CLI)",
                 ok=bool(p),
-                details=p or "not found in PATH",
+                details=p or "introuvable (PATH et dossiers de QGIS)",
                 critical=True,
             )
         )
@@ -275,7 +276,7 @@ def collect_preflight_results(
             CheckResult(
                 name="gdalwarp",
                 ok=bool(p),
-                details=p or "not found in PATH",
+                details=p or "introuvable (PATH et dossiers de QGIS)",
                 critical=True,
             )
         )
@@ -286,7 +287,7 @@ def collect_preflight_results(
             CheckResult(
                 name="gdal_translate",
                 ok=bool(p),
-                details=p or "not found in PATH",
+                details=p or "introuvable (PATH et dossiers de QGIS)",
                 critical=(mode in ("existing_mnt", "existing_rvt")),
             )
         )
@@ -297,7 +298,7 @@ def collect_preflight_results(
             CheckResult(
                 name="gdaladdo",
                 ok=bool(p),
-                details=p or "not found in PATH",
+                details=p or "introuvable (PATH et dossiers de QGIS)",
                 critical=False,
             )
         )

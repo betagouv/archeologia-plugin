@@ -5,6 +5,7 @@ from typing import List, Tuple, Optional
 import json
 import tempfile
 import subprocess
+from ..executables import trouver_executable
 
 # Forcer UTF-8 pour GDAL/fiona (évite les SystemError avec noms de classes accentués sous PyInstaller)
 os.environ.setdefault("GDAL_FILENAME_IS_UTF8", "YES")
@@ -962,9 +963,7 @@ def create_shapefile_from_detections(
                             logger.warning(f"❌ Erreur rasterio pour {tif_file}: {e}")
                             # Fallback: utiliser gdalinfo CLI si rasterio échoue (cas PyInstaller)
                             try:
-                                import shutil
-
-                                gdalinfo = shutil.which('gdalinfo') or shutil.which(r'C:\\OSGeo4W\\bin\\gdalinfo.exe')
+                                gdalinfo = trouver_executable('gdalinfo')
                                 if gdalinfo:
                                     result = subprocess.run(
                                         [gdalinfo, '-json', str(tif_file)],
@@ -1716,12 +1715,7 @@ def create_shapefile_from_detections(
                     with tempfile.NamedTemporaryFile(mode='w', suffix='.geojson', delete=False, encoding='utf-8') as tmp_f:
                         json.dump(fc, tmp_f)
                         tmp_geojson_path = tmp_f.name
-                    osgeo4w_root = os.environ.get("OSGEO4W_ROOT", r"C:\OSGeo4W")
-                    candidates = [
-                        os.path.join(osgeo4w_root, 'bin', 'ogr2ogr.exe'),
-                        r"C:\OSGeo4W64\bin\ogr2ogr.exe",
-                    ]
-                    ogr2ogr = next((c for c in candidates if os.path.exists(c)), None)
+                    ogr2ogr = trouver_executable("ogr2ogr")
                     if not ogr2ogr:
                         raise save_e
                     crs_str = str(gdf.crs) if gdf.crs is not None else crs

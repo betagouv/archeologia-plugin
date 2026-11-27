@@ -6,11 +6,11 @@ import subprocess
 import threading
 import time
 from pathlib import Path
-from shutil import which
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 # Exception d'annulation canonique (réexportée pour compatibilité ascendante).
 from ..cancellation import PipelineCancelled  # noqa: F401
+from ..executables import trouver_executable
 
 
 # Cache thread-safe pour les fichiers déjà validés
@@ -131,9 +131,9 @@ def validate_las_or_laz_with_pdal(
     if use_cache and is_validated(path):
         return True, "ok (cached)"
 
-    pdal = which("pdal")
+    pdal = trouver_executable("pdal")
     if not pdal:
-        return False, "pdal executable not found in PATH"
+        return False, "pdal introuvable (PATH et dossiers de QGIS)"
 
     # Utiliser --metadata pour une validation rapide (--all est trop lent sur gros fichiers)
     cmd = [pdal, "info", "--metadata", str(path)]
@@ -174,9 +174,9 @@ def validate_laz_deep(path: Path, timeout_s: int = 600) -> Tuple[bool, str]:
     
     Retourne (True, "ok") si valide, (False, message) sinon.
     """
-    pdal = which("pdal")
+    pdal = trouver_executable("pdal")
     if not pdal:
-        return False, "pdal executable not found in PATH"
+        return False, "pdal introuvable (PATH et dossiers de QGIS)"
 
     cmd = [pdal, "info", "--all", str(path)]
     try:
@@ -209,7 +209,7 @@ def lire_version_pdal(sortie: str) -> str:
 def version_pdal() -> str:
     """Version du PDAL qui a fusionné et calculé le MNT : le LAZ fusionné n'est
     reproductible, octet pour octet, qu'à version de PDAL égale (lot 1)."""
-    pdal = which("pdal")
+    pdal = trouver_executable("pdal")
     if not pdal:
         return ""
     try:

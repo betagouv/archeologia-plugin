@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 from typing import Optional, Tuple
+from .executables import trouver_executable
 
 logger = logging.getLogger(__name__)
 
@@ -61,10 +62,9 @@ def extract_tif_geotransform(
     # 3. gdalinfo CLI
     try:
         import json
-        import shutil
         import subprocess
 
-        gdalinfo = shutil.which("gdalinfo")
+        gdalinfo = trouver_executable("gdalinfo")
         if gdalinfo:
             r = subprocess.run(
                 [gdalinfo, "-json", str(tif_path)],

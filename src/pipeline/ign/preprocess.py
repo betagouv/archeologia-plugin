@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -18,6 +17,7 @@ from .pdal_validation import (
     validate_laz_deep,
 )
 from ..types import LogFn, CancelFn
+from ..executables import trouver_executable
 
 
 @dataclass(frozen=True)
@@ -158,9 +158,9 @@ def calculate_crop_bounds(voisin_x: int, voisin_y: int, place_dalle: int, margin
 
 
 def _pdal_exe() -> str:
-    p = shutil.which("pdal")
+    p = trouver_executable("pdal")
     if not p:
-        raise FileNotFoundError("pdal executable not found in PATH")
+        raise FileNotFoundError("pdal introuvable (PATH et dossiers de QGIS)")
     return p
 
 

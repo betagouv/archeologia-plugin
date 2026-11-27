@@ -4,12 +4,12 @@ import json
 from dataclasses import dataclass
 import math
 from pathlib import Path
-from shutil import which
 import subprocess
 from typing import Optional, Tuple
 
 from .ign.pdal_validation import run_pdal_command_cancellable
 from .types import CancelFn
+from .executables import trouver_executable
 
 
 @dataclass(frozen=True)
@@ -59,7 +59,7 @@ def _infer_xy_from_bounds(xmin: float, ymax: float) -> Optional[CoordsResult]:
 
 
 def infer_xy_from_pdal(path: Path, *, cancel: Optional[CancelFn] = None) -> Optional[CoordsResult]:
-    pdal = which("pdal")
+    pdal = trouver_executable("pdal")
     if not pdal:
         return None
 
@@ -137,7 +137,7 @@ def get_raster_bounds(path: Path) -> Optional[Tuple[float, float, float, float]]
 
     # Fallback CLI: gdalinfo -json
     try:
-        gdalinfo = which("gdalinfo")
+        gdalinfo = trouver_executable("gdalinfo")
         if not gdalinfo:
             return None
 

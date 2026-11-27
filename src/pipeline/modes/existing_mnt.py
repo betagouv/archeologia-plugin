@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Tuple
 
 from ..coords import extract_xy_from_filename, get_raster_bounds, infer_xy_from_file
+from ..executables import trouver_executable
 
 try:  # fallback standalone (tests : src/ sur le path)
     from ...app.services.rvt_kernel_context import marge_requise_m, raster_context_warnings, tiled_context_warnings
@@ -208,7 +209,7 @@ def _copy_source_mnt_to_temp(
         shutil.copy2(str(source_path), str(temp_mnt_path))
     elif suffix == ".asc":
         if not gdal_translate:
-            raise FileNotFoundError("gdal_translate executable not found in PATH")
+            raise FileNotFoundError("gdal_translate introuvable (PATH et dossiers de QGIS)")
         log(
             f"Conversion ASC→TIF : {source_path.name} "
             f"(peut être long sur une grande emprise)…"
@@ -460,7 +461,7 @@ def run_existing_mnt(
     temp_dir = intermediaires_dir(output_dir)
     temp_dir.mkdir(parents=True, exist_ok=True)
 
-    gdal_translate = shutil.which("gdal_translate")
+    gdal_translate = trouver_executable("gdal_translate")
 
     processed = 0
     total = len(mnt_files)

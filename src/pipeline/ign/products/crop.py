@@ -10,6 +10,7 @@ from ...subprocess_utils import run_subprocess_cancellable
 from .results import needs_refresh
 from .rvt_naming import PRODUCT_ORDER, get_rvt_source_and_dest_filenames
 from ...types import CancelCheckFn, LogFn
+from ...executables import trouver_executable
 
 
 # _extract_xy_from_tile_name importé depuis coords
@@ -33,9 +34,9 @@ def crop_final_products(
 
     x, y = _extract_xy_from_tile_name(current_tile_name)
 
-    gdalwarp = gdalwarp_path or shutil.which("gdalwarp")  # type: ignore[name-defined]
+    gdalwarp = gdalwarp_path or trouver_executable("gdalwarp")
     if not gdalwarp:
-        raise FileNotFoundError("gdalwarp executable not found in PATH")
+        raise FileNotFoundError("gdalwarp introuvable (PATH et dossiers de QGIS)")
 
     target_xmin = int(x) * 1000
     target_xmax = (int(x) + 1) * 1000

@@ -268,7 +268,7 @@ def test_mosaique_reetiquette_dans_le_crs_du_run(tmp_path, monkeypatch):
     monkeypatch.setattr(res, "assign_crs_if_missing", lambda p, crs="EPSG:2154": vus.append(crs))
     _tif(tmp_path / "a.tif", None)
     # Construction simulée (gdalbuildvrt en échec) : seul compte le CRS de repli passé aux sources.
-    monkeypatch.setattr(res.shutil, "which", lambda _n: "gdalbuildvrt")
+    monkeypatch.setattr(res, "trouver_executable", lambda _n: "gdalbuildvrt")
     monkeypatch.setattr(res.subprocess, "run", lambda *a, **k: type("R", (), {"returncode": 1, "stderr": "", "stdout": ""})())
     res.build_vrt_index(tmp_path, crs="EPSG:25832")
     assert vus == ["EPSG:25832"]
