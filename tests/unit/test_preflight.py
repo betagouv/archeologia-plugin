@@ -459,3 +459,103 @@ def test_les_12_indices_sans_rvt_qgis(monkeypatch):
                                                         output_dir=None)}
     assert "Algorithmes RVT (Processing)" not in res
     assert res["Moteur d'indices intégré"].ok and all(p in res["Moteur d'indices intégré"].details for p in douze)
+
+
+# --- Portage macOS/Linux (2026-11-27) ------------------------------------------------------------------------
+# Retour de séance (Linux) : le traitement démarrait puis mourait sur « pdal:exportraster » — le fournisseur
+# Processing pdal manquait et rien ne le vérifiait. Et la détection importait pandas/shapely/geopandas sans que
+# leur absence bloque le lancement.
+
+def _faux_registre(monkeypatch, algos):
+    import sys
+    import types
+
+    class _Registre:
+        def algorithmById(self, algo_id):
+            return object() if algo_id in algos else None
+
+        def providerById(self, provider_id):
+            return object() if any(a.startswith(provider_id + ":") for a in algos) else None
+
+    class _App:
+        @staticmethod
+        def processingRegistry():
+            return _Registre()
+
+    core = types.ModuleType("qgis.core")
+    core.QgsApplication = _App
+    qgis = types.ModuleType("qgis")
+    qgis.core = core
+    monkeypatch.setitem(sys.modules, "qgis", qgis)
+    monkeypatch.setitem(sys.modules, "qgis.core", core)
+
+
+def _pdal(mode="ign_laz", products=None):
+    res = {r.name: r for r in collect_preflight_results(mode=mode, cv_config={"enabled": False},
+                                                        products=products or {"MNT": True, "DENSITE": True},
+                                                        files_config={}, output_dir=None)}
+    return res.get("Algorithmes PDAL (Processing)")
+
+
+def test_fournisseur_pdal_absent_bloque(monkeypatch):
+    _faux_registre(monkeypatch, algos=set())
+    r = _pdal()
+    assert r is not None and not r.ok and r.critical
+    assert "pdal" in r.details.lower()
+
+
+def test_fournisseur_pdal_present(monkeypatch):
+    _faux_registre(monkeypatch, algos={"pdal:exportrastertin", "pdal:exportraster", "pdal:density"})
+    r = _pdal()
+    assert r.ok and r.critical
+
+
+def test_densite_cochee_exige_pdal_density(monkeypatch):
+    _faux_registre(monkeypatch, algos={"pdal:exportrastertin"})
+    r = _pdal()
+    assert not r.ok and "pdal:density" in r.details
+    assert _pdal(products={"MNT": True}).ok   # sans densité, l'export du MNT suffit
+
+
+def test_pdal_hors_qgis_non_bloquant():
+    r = _pdal()
+    assert r.ok and not r.critical
+
+
+def test_pdal_non_verifie_hors_modes_laz(monkeypatch):
+    _faux_registre(monkeypatch, algos=set())
+    assert _pdal(mode="existing_mnt") is None
+
+
+def test_gdalbuildvrt_controle(monkeypatch):
+    monkeypatch.setattr("pipeline.preflight._check_exe", lambda n: None)
+    res = {r.name: r for r in collect_preflight_results(mode="existing_rvt", cv_config={"enabled": False},
+                                                        products={}, files_config={}, output_dir=None)}
+    assert "gdalbuildvrt" in res and not res["gdalbuildvrt"].ok
+
+
+def test_bibliotheques_de_la_detection_bloquantes(monkeypatch):
+    import pipeline.preflight as pf
+
+    vrai = pf._check_import
+
+    def _faux(mod):
+        if mod in ("pandas", "shapely", "geopandas"):
+            raise ModuleNotFoundError(f"No module named '{mod}'")
+        return vrai(mod)
+
+    monkeypatch.setattr(pf, "_check_import", _faux)
+    res = {r.name: r for r in collect_preflight_results(mode="existing_rvt", cv_config={"enabled": True},
+                                                        products={}, files_config={}, output_dir=None)}
+    for mod in ("pandas", "shapely", "geopandas"):
+        assert not res[f"python:{mod}"].ok and res[f"python:{mod}"].critical, mod
+    assert "python:scipy" in res
+
+
+def test_sans_binaire_opencv_exige(monkeypatch):
+    import pipeline.preflight as pf
+
+    monkeypatch.setattr(pf, "_find_external_cv_runner", lambda: None)
+    res = {r.name for r in collect_preflight_results(mode="existing_rvt", cv_config={"enabled": True},
+                                                     products={}, files_config={}, output_dir=None)}
+    assert {"python:onnxruntime", "python:PIL", "python:cv2"} <= res

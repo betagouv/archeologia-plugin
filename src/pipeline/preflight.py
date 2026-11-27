@@ -93,6 +93,38 @@ def _check_import(module_name: str) -> str:
     return " ".join([parts[0], "(" + ", ".join(parts[1:]) + ")"]) if len(parts) > 1 else parts[0]
 
 
+#: Algorithmes du fournisseur Processing « pdal » des modes LAZ : chaque tuple est satisfait par l'un de ses
+#: membres (le MNT se replie de exportrastertin sur exportraster, ign/products/mnt.py).
+ALGOS_PDAL_MNT = ("pdal:exportrastertin", "pdal:exportraster")
+ALGO_PDAL_DENSITE = ("pdal:density",)
+
+
+def _check_algos_pdal(products: Dict, results: List[CheckResult]) -> None:
+    """Fournisseur Processing « pdal » (MNT, densité) — retour de séance Linux 2026-11 : un QGIS construit sans
+    PDAL laissait partir le traitement, qui mourait à la première dalle sur « pdal:exportraster »."""
+    nom = "Algorithmes PDAL (Processing)"
+    requis = [ALGOS_PDAL_MNT] + ([ALGO_PDAL_DENSITE] if products.get("DENSITE", False) else [])
+    try:
+        from qgis.core import QgsApplication  # import différé (standalone → except)
+
+        registre = QgsApplication.processingRegistry()
+        manquants = [ids[0] for ids in requis if not any(registre.algorithmById(a) is not None for a in ids)]
+        sans_fournisseur = registre.providerById("pdal") is None
+    except Exception as e:  # noqa: BLE001 — hors QGIS : non vérifiable, non bloquant
+        results.append(CheckResult(name=nom, ok=True, details=f"non vérifiable hors QGIS ({e.__class__.__name__})",
+                                   critical=False))
+        return
+    if not manquants:
+        details = ", ".join(ids[0] for ids in requis) + " disponibles"
+    elif sans_fournisseur:
+        details = ("fournisseur « pdal » absent de la boîte à outils de QGIS : ce QGIS a été construit sans PDAL. "
+                   "Installez un QGIS qui l'inclut (Windows : OSGeo4W ou installeur officiel ; Linux : paquets de "
+                   "qgis.org ou conda-forge ; macOS : installeur officiel de qgis.org), puis relancez")
+    else:
+        details = "algorithme(s) introuvable(s) : " + ", ".join(manquants) + " — mettez QGIS à jour"
+    results.append(CheckResult(name=nom, ok=not manquants, details=details, critical=True))
+
+
 def _find_external_cv_runner() -> Optional[Path]:
     """Trouve le runner ONNX externe (délègue à cv.runner)."""
     from .cv.runner import _find_external_cv_runner as _find
@@ -270,6 +302,9 @@ def collect_preflight_results(
         except Exception as e:
             results.append(CheckResult(name="QGIS processing", ok=False, details=repr(e), critical=True))
 
+    if need_pdal_cli:
+        _check_algos_pdal(products, results)
+
     if need_gdalwarp:
         p = _check_exe("gdalwarp")
         results.append(
@@ -291,6 +326,11 @@ def collect_preflight_results(
                 critical=(mode in ("existing_mnt", "existing_rvt")),
             )
         )
+
+    # Mosaïques index_<PRODUIT>.vrt : sans gdalbuildvrt les dalles restent, mais une par une (non bloquant).
+    p = _check_exe("gdalbuildvrt")
+    results.append(CheckResult(name="gdalbuildvrt", ok=bool(p), details=p or "introuvable (PATH et dossiers de QGIS)",
+                               critical=False))
 
     if need_gdaladdo:
         p = _check_exe("gdaladdo")
@@ -391,7 +431,7 @@ def collect_preflight_results(
 
         # Vérifier les dépendances Python pour le fallback (si pas de runner externe)
         deps_critical = runner is None
-        for mod in ("onnxruntime", "PIL"):
+        for mod in ("onnxruntime", "PIL", "cv2"):   # cv2 : redimensionnement des fenêtres du secours
             if runner is not None:
                 results.append(
                     CheckResult(
@@ -409,11 +449,13 @@ def collect_preflight_results(
             except Exception as e:
                 results.append(CheckResult(name=f"python:{mod}", ok=False, details=repr(e), critical=deps_critical))
 
-        try:
-            details = _check_import("geopandas")
-            results.append(CheckResult(name="python:geopandas", ok=True, details=details, critical=False))
-        except Exception as e:
-            results.append(CheckResult(name="python:geopandas", ok=False, details=repr(e), critical=False))
+        # Écriture des détections (cv/conversion_shp, importés en tête de module) : bloquants ; scipy ne sert
+        # qu'aux regroupements (DBSCAN), d'où l'avertissement seulement (portage macOS/Linux, 2026-11-27).
+        for mod, bloquant in (("pandas", True), ("shapely", True), ("geopandas", True), ("scipy", False)):
+            try:
+                results.append(CheckResult(name=f"python:{mod}", ok=True, details=_check_import(mod), critical=bloquant))
+            except Exception as e:
+                results.append(CheckResult(name=f"python:{mod}", ok=False, details=repr(e), critical=bloquant))
 
     # Vérification des chemins selon le mode
     if output_dir is not None:
