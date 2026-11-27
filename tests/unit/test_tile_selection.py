@@ -117,3 +117,17 @@ def test_la_page_relit_la_liste_et_suit_la_couche():
     assert "urls_de_la_liste(" in src
     assert "selectionChanged.connect(" in src and "selectionChanged.disconnect(" in src
     assert "self._source_edit.setText(str(out_path))\n        self._refresh_source_validation()" in src
+
+
+def test_barre_des_dalles_fermee_par_sa_croix_revient():
+    """Retour de séance (Cécile) : « wrapped C/C++ object of type QPushButton has been deleted » répété à
+    chaque clic. La croix de la barre de message détruit le bouton « Valider » ; l'outil reste actif et le
+    compteur écrivait dans un objet détruit. Le compteur teste ``sip.isdeleted`` et remet la barre."""
+    import ast
+    from pathlib import Path as _P
+    src = (_P(__file__).resolve().parents[2] / "src/ui/steps/step_1_source.py").read_text(encoding="utf-8")
+    fn = next(n for n in ast.walk(ast.parse(src))
+              if isinstance(n, ast.FunctionDef) and n.name == "_on_tiles_selection_changed")
+    corps = ast.unparse(fn)
+    assert "sip.isdeleted(self._validate_btn)" in corps
+    assert "self._pousser_barre_dalles()" in corps
