@@ -1,8 +1,8 @@
 # Suite de tests du plugin sur un poste propre (lot 3 du chantier d'outillage, 2026-10-20).
 # Ce job voit ce que le hook pre-push du poste ne voit pas — l'environnement vierge (une dépendance
 # de test non déclarée, cf. commit 3b0e5bd « matplotlib déclaré »).
-# Ubuntu et macOS (portage, 2026-11-27) : à l'essai, ils ne bloquent pas tant que la suite n'y est pas
-# verte une première fois — retirer alors continue-on-error.
+# Ubuntu et macOS (portage, 2026-11-27) : Ubuntu vérifié vert en conteneur python:3.11 ; macOS à l'essai,
+# non bloquant tant que la suite n'y est pas verte une première fois — retirer alors continue-on-error.
 # Sans modèles, binaire ni grille (gitignorés) : les tests qui en dépendent sautent (-rs).
 name: tests
 
@@ -17,7 +17,7 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.os != 'windows-latest' }}
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
