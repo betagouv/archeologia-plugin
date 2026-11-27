@@ -268,6 +268,7 @@ CLE_DEPANNAGE = "depannage"
 _RUBRIQUES_DEPANNAGE: Tuple[Tuple[str, str], ...] = (
     # Avant « moteur de détection » : « le moteur de détection livré ne la prend pas en charge ».
     (r"carte graphique", "La carte graphique n'est pas utilisée"),
+    (r"n'a pas [ée]t[ée] produit|aucune d[ée]tection n'a tourn", "Un modèle n'a pas tourné"),
     (r"d[ée]tection impossible|moteur de d[ée]tection", "La détection est impossible"),
     (r"noyau atteint", "Le noyau atteint N pixels"),
     (r"v[ée]rifications pr[ée]alables ont [ée]chou", "Les vérifications préalables ont échoué"),

@@ -100,6 +100,12 @@ Le moteur de détection est un programme livré avec l'extension. S'il manque, l
 
 Relancez ensuite dans le même dossier : les produits déjà calculés sont conservés, seule la détection est refaite.
 
+## Un modèle n'a pas tourné
+
+Le journal dit « « Cratères d'obus (LD) » n'a pas tourné : l'indice LD n'a pas été produit », une fois par indice, avec les modèles concernés. Le calcul de cet indice a échoué sur toutes les dalles : l'erreur est écrite plus haut dans le journal (voir [Erreur PDAL ou mémoire](#erreur-pdal-ou-memoire) ou [Une dalle est abandonnée](#une-dalle-est-abandonnee)). La fin du traitement le dit en rouge et le rapport aussi ; les autres produits sont calculés.
+
+Quand aucun modèle n'a pu tourner, le journal écrit « Aucune détection n'a tourné », et non « aucune zone d'intérêt détectée » : l'absence de détection ne dit alors rien de la zone. Corrigez la cause, puis relancez dans le même dossier : ce qui est déjà calculé est conservé.
+
 ## Rien à analyser, ou aucune détection
 
 - Au moins une structure est cochée et couverte par un modèle : la carte **Ce qui sera analysé** le dit.

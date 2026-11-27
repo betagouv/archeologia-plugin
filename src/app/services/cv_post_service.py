@@ -203,11 +203,13 @@ def run_cv_post_loop(
     et de continuer vers la finalisation).
     """
     try:  # fallback standalone (tests : src/ sur le path)
+        from ...pipeline.cancellation import DetectionImpossible
         from ...pipeline.batch import process_items_isolated
         from ...pipeline.cv.class_utils import resolve_cv_runs
         from ...pipeline.modes.existing_rvt import run_existing_rvt
         from ...pipeline.output_paths import detections_gardees, resolve_rvt_tif_dir
     except ImportError:  # pragma: no cover
+        from pipeline.cancellation import DetectionImpossible
         from pipeline.batch import process_items_isolated
         from pipeline.cv.class_utils import resolve_cv_runs
         from pipeline.modes.existing_rvt import run_existing_rvt
@@ -237,6 +239,8 @@ def run_cv_post_loop(
     # run n'a de résumé (fallback, vieux binaire), pas d'annonce de total.
     detection_counts: list = []
     remplissages: list = []   # fenêtres surtout vides, par modèle → un avertissement visible après les runs
+    sans_indice: Dict[str, list] = {}   # indice non produit → modèles qui n'ont pas pu tourner
+    executes: list = []                 # analyses arrivées au bout (inférence faite, même sans détection)
 
     def _process_run(run_idx: int, run_cfg: Dict[str, Any]) -> None:
         run_model = run_cfg.get("selected_model", "?")
@@ -258,10 +262,14 @@ def run_cv_post_loop(
         )
 
         if not generated_rvt_tif_dir.exists() or not generated_rvt_tif_dir.is_dir():
-            reporter.error(
-                f"Computer Vision: dossier RVT/TIF non trouvé pour {run_rvt}: "
-                f"{generated_rvt_tif_dir}"
-            )
+            # Indice non produit (son calcul a échoué) : le chemin pour le journal complet ; l'utilisateur lit
+            # une phrase par indice après la boucle, et la fin n'est pas ✓ (moteur « none », 2026-11-27).
+            reporter.info(f"Computer Vision: dossier RVT/TIF non trouvé pour {run_rvt}: {generated_rvt_tif_dir}")
+            noms = sans_indice.setdefault(run_rvt, [])
+            if model_display not in noms:
+                noms.append(model_display)
+            noter_echec_detection(stats_out, run_cfg, model_display,
+                                  DetectionImpossible(f"l'indice {run_rvt} n'a pas été produit"))
             return
 
         # Callback bindé au modèle courant : remonte la sous-progression
@@ -303,6 +311,7 @@ def run_cv_post_loop(
             on_appareil=lambda d, _m=model_display: narrator.cv_appareil(_m, d),
             crs=crs,
         )
+        executes.append(run_idx)
         if res.total_detections is not None:
             detection_counts.append(res.total_detections)
         st = getattr(res, "cv_stats", None) or {}
@@ -349,6 +358,14 @@ def run_cv_post_loop(
         )
     for msg in avertissements_remplissage(remplissages):
         reporter.user_warning(msg)
+    for rvt, noms in sans_indice.items():
+        qui = (f"« {noms[0]} » n'a pas tourné" if len(noms) == 1
+               else ", ".join(f"« {n} »" for n in noms) + " n'ont pas tourné")
+        reporter.user_warning(f"⚠ {qui} : l'indice {rvt} n'a pas été produit (voir l'erreur de calcul plus haut).")
+    if not executes:
+        # Aucune analyse n'a tourné : « aucune zone d'intérêt détectée » laisserait croire à une zone vide.
+        narrator.cv_aucune_analyse()
+        return
     # Compte des couches (après dédoublonnage, seuil, aire minimale), pas les détections brutes du moteur.
     gardees = detections_gardees(ctx.output_dir, cv_runs)
     if gardees is not None:
