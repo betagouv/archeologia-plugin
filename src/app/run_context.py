@@ -444,6 +444,53 @@ def chemin_dans(a: Path, b: Path) -> bool:
     return pa == pb or pb in pa.parents
 
 
+def cle_produit_rvt(rvt: Any) -> str:
+    """Clé produit (``LD``, ``M_HS``) de l'indice lu par un modèle (``target_rvt``, tiré de
+    ``preferred_rvt.type``) : majuscules, tiret → soulignement (« M-HS »), et nom de section des réglages
+    (``ldo``, ``mdh``, ``slope`` : :data:`services.reglages_defaut.SECTION_PRODUIT`)."""
+    from .services.reglages_defaut import SECTION_PRODUIT
+
+    brut = str(rvt or "").strip()
+    return SECTION_PRODUIT.get(brut.lower()) or brut.upper().replace("-", "_")
+
+
+def indices_des_detections_errors(ctx: RunContext) -> List[str]:
+    """Une erreur par indice lu par une détection mais pas coché à l'étape 2 (constat 2026-11-27 : LD décoché,
+    quatre modèles sur LD ; le lancement passait, chaque modèle échouait après le calcul). Seulement quand le
+    traitement calcule les indices ; en ``existing_rvt`` ils sont fournis. Les analyses à zéro classe, déjà
+    signalées comme ignorées, ne comptent pas."""
+    if ctx.mode not in ("ign_laz", "local_laz", "existing_mnt") or not ctx.cv.enabled:
+        return []
+    from .services.indices_model import product
+    from .services.model_orchestrator import nom_affichage_modele
+
+    actifs = set(ctx.processing.products.active())
+    par_indice: Dict[str, List[str]] = {}
+    for run in ctx.cv.runs:
+        sel = run.get("selected_classes")
+        if isinstance(sel, list) and not sel:
+            continue
+        cle = cle_produit_rvt(run.get("target_rvt") or "LD")   # même défaut que l'exécution (cv_post_service)
+        if cle in actifs:
+            continue
+        nom = nom_affichage_modele(str(run.get("selected_model") or run.get("model") or "?"))
+        noms = par_indice.setdefault(cle, [])
+        if nom not in noms:
+            noms.append(nom)
+    erreurs = []
+    for cle, noms in par_indice.items():
+        try:
+            sigle = product(cle).tag
+        except KeyError:
+            sigle = cle
+        qui = f"du modèle « {noms[0]} » lisent" if len(noms) == 1 else f"de {len(noms)} modèles lisent"
+        erreurs.append(
+            f"Les détections {qui} l'indice {sigle}, qui n'est pas coché à l'étape 2 : cochez {sigle} à "
+            f"l'étape 2, ou décochez à l'étape 3 les structures qui en dépendent ({', '.join(noms)})"
+        )
+    return erreurs
+
+
 def validate_run_context(ctx: RunContext) -> Tuple[List[str], List[str]]:
     """Vérifie que ``ctx`` est exécutable pour son ``mode``.
 
@@ -520,6 +567,7 @@ def validate_run_context(ctx: RunContext) -> Tuple[List[str], List[str]]:
                 errors.append("Cochez au moins un indice de visualisation à l'étape 2")
         elif not ctx.processing.products.active():
             errors.append("Cochez au moins un produit à calculer à l'étape 2")
+        errors.extend(indices_des_detections_errors(ctx))
 
     # ── Warnings (non bloquants) ─────────────────────────────────────
     # tile_overlap=0 : pas de marge entre dalles. Calcul réussit mais

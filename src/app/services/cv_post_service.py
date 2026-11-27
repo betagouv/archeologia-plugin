@@ -22,30 +22,8 @@ from ..progress_stages import Stage
 from ..runners.progress_plan import cv_pct
 from ..structured_logger import log_section
 from ..user_narrator import create_user_narrator
+from .model_orchestrator import nom_affichage_modele as _model_display_name
 from .carte_graphique import enregistrer as enregistrer_appareil, preparer_run as preparer_appareil, registre_path
-
-
-def _model_display_name(selected_model: str) -> str:
-    """Nom court d'un modèle à partir de la valeur ``selected_model``.
-
-    Accepte aussi bien un nom de dossier (``mon_modele``) qu'un chemin
-    complet vers ``best.onnx`` (``…/models/mon_modele/weights/best.onnx``).
-    Le ``display_name`` du ``model_card.yaml`` quand il existe (« Cratères
-    d'obus (LD) »), sinon le nom du dossier : le journal de l'assistant nommait les
-    modèles par leur identifiant (recette 0.14.0).
-    """
-    from .model_orchestrator import load_model_card
-
-    p = Path(selected_model)
-    if p.suffix.lower() == ".onnx" and p.parent.name == "weights":
-        dossier = p.parent.parent
-    elif p.is_absolute():
-        dossier = p
-    else:
-        dossier = Path(__file__).resolve().parents[3] / "data" / "models" / selected_model
-    nom = dossier.name or selected_model
-    card = load_model_card(dossier) if dossier.is_dir() else None
-    return str((card or {}).get("display_name") or nom)
 
 
 def noter_echec_detection(

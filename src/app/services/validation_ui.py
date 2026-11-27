@@ -29,6 +29,8 @@ _REGLES: Tuple[Tuple[str, int, str], ...] = (
     (r"^(Image|Indice) [A-Z0-9-]+ / «", ETAPE_IMAGES, "images"),
     (r"^MSTP / «", ETAPE_IMAGES, "images"),
     (r"^Marge entre dalles", ETAPE_IMAGES, "images"),
+    # Une détection lit un indice non coché : se corrige d'abord en le cochant (le message propose aussi l'étape 3).
+    (r"^Les détections d(u|e) ", ETAPE_IMAGES, "images"),
     (r"^(Analyse|Modèle|Structure) ", ETAPE_STRUCTURES, "structures"),
 )
 

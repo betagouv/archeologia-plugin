@@ -246,6 +246,27 @@ def group_entities_by_morphology(
 # ----------------------------------------------------------------------
 # Découverte des modèles installés (lecture model_card.yaml)
 # ----------------------------------------------------------------------
+def nom_affichage_modele(selected_model: str) -> str:
+    """Nom court d'un modèle à partir de la valeur ``selected_model``.
+
+    Accepte aussi bien un nom de dossier (``mon_modele``) qu'un chemin
+    complet vers ``best.onnx`` (``…/models/mon_modele/weights/best.onnx``).
+    Le ``display_name`` du ``model_card.yaml`` quand il existe (« Cratères
+    d'obus (LD) »), sinon le nom du dossier : le journal de l'assistant nommait les
+    modèles par leur identifiant (recette 0.14.0).
+    """
+    p = Path(selected_model)
+    if p.suffix.lower() == ".onnx" and p.parent.name == "weights":
+        dossier = p.parent.parent
+    elif p.is_absolute():
+        dossier = p
+    else:
+        dossier = Path(__file__).resolve().parents[3] / "data" / "models" / selected_model
+    nom = dossier.name or selected_model
+    card = load_model_card(dossier) if dossier.is_dir() else None
+    return str((card or {}).get("display_name") or nom)
+
+
 def discover_installed_models(models_dir: Any) -> List[InstalledModel]:
     """Scanne ``models_dir`` et lit le ``model_card.yaml`` de chaque modèle.
 

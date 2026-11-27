@@ -38,7 +38,7 @@ Le panneau **Environnement** de l'étape 4 nomme ce qui manque :
 
 ## Impossible de lancer, corrigez
 
-Le bandeau de l'étape 4 liste les points bloquants et le rail pose une pastille sur l'étape concernée : une source manquante, un dossier de sortie absent, aucun produit coché.
+Le bandeau de l'étape 4 liste les points bloquants et le rail pose une pastille sur l'étape concernée : une source manquante, un dossier de sortie absent, aucun produit coché, ou un indice décoché à l'étape 2 alors que des structures cochées à l'étape 3 sont cherchées dessus (« Les détections … lisent l'indice LD, qui n'est pas coché »).
 
 ## Le téléchargement échoue
 

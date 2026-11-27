@@ -690,6 +690,36 @@ def _etape4_bibliotheques_manquantes(app, w, sortie: Path, log) -> bool:
     return ok
 
 
+def _etape4_indice_non_coche(app, w, sortie: Path, log) -> bool:
+    """<sortie>/etape4-indice-non-coche.png : LD décoché à l'étape 2, structures sur LD gardées (constat
+    2026-11-27) → bandeau rouge « Étape 2 : Les détections de N modèles lisent l'indice LD… », étape 2 « à
+    corriger » sur le rail, lancement grisé."""
+    import re
+
+    from archeo.src.app.services.validation_ui import classer_erreurs, etat_rail
+
+    page2 = w._indices_page
+    page2._products["LD"] = False
+    page2._refresh()
+    page2.changed.emit()
+    w._refresh_validation()
+    w._goto_step(4)
+    for _ in range(8):
+        app.processEvents()
+    sortie.mkdir(parents=True, exist_ok=True)
+    w.grab().save(str(sortie / "etape4-indice-non-coche.png"))
+    texte = re.sub("<[^>]+>", " ", w._launch_page._banner.text())
+    rail = etat_rail(2, 4, classer_erreurs(w._validation_errors))
+    ok = ("lisent l'indice LD" in texte and "Étape 2" in texte and rail == "a_corriger"
+          and not w._next_btn.isEnabled() and w._launch_page._banner.width() <= w.width())
+    log("étape 4 indice non coché :", ok, "| rail étape 2 :", rail, "| bouton actif :", w._next_btn.isEnabled(),
+        "| bandeau :", texte.strip(), "| largeur bandeau :", w._launch_page._banner.width(), "/", w.width())
+    page2.activate_product("LD")
+    w._refresh_validation()
+    app.processEvents()
+    return ok
+
+
 def captures(app, sortie: Path, log) -> int:
     """Étapes 1 à 4 et 6 de l'assistant, la fiche d'une classe, la vue d'exécution et l'onglet
     « Catalogue des flux » → aide/img/, chemins neutres, SVF + LD cochés, détection activée."""
@@ -746,12 +776,14 @@ def captures(app, sortie: Path, log) -> int:
     refus_ok = _etape4_donnees_refusees(app, w, sortie, log, fichiers) if fichiers is not None else False
     grossier_ok = _etape4_donnees_grossieres(app, w, sortie, log, fichiers) if fichiers is not None else False
     biblio_ok = _etape4_bibliotheques_manquantes(app, w, sortie, log)
+    indice_ok = _etape4_indice_non_coche(app, w, sortie, log)
     log("captures écrites dans", img, "— taille de l'assistant :", w.width(), "x", w.height())
     log("contrôles : structures", bool(n), "| fin", fin_ok, "| ligne", ligne_ok, "| fiches", fiche_ok,
         "| à corriger", corriger_ok, "| étape 4", etape4_ok, "| étape 6", etape6_ok, "| flux", flux_ok,
-        "| données refusées", refus_ok, "| données grossières", grossier_ok, "| bibliothèques", biblio_ok)
+        "| données refusées", refus_ok, "| données grossières", grossier_ok, "| bibliothèques", biblio_ok,
+        "| indice non coché", indice_ok)
     return 0 if (n and fin_ok and ligne_ok and fiche_ok and corriger_ok and etape4_ok and etape6_ok and flux_ok
-                 and refus_ok and grossier_ok and biblio_ok) else 1
+                 and refus_ok and grossier_ok and biblio_ok and indice_ok) else 1
 
 
 def manuel(app, sortie: Path, log, chapitre: str, ancre: str, recherche: str = "", tous: bool = False) -> int:

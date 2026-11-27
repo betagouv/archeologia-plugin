@@ -1445,3 +1445,10 @@ Automatique : `tests/unit/test_executables.py`, `test_binaire_cv_par_os.py`, `te
 - [ ] **85.2 Windows inchangé** : étape 4 au vert comme avant ; nouvelles lignes « Mosaïques des rasters (gdalbuildvrt) », « MNT et densité par la boîte à outils de QGIS (pdal) » (modes LAZ), « pandas / shapely / scipy » (détection cochée), toutes ✓.
 - [ ] **85.3 macOS / Linux, ce qui s'affiche** : relever l'étape 4 entière (capture) et le bandeau. PDAL/GDAL trouvés dans le bundle QGIS ? La commande pip proposée, lancée dans un terminal, puis QGIS redémarré : les bibliothèques passent-elles au ✓ ? Linux : la ligne pdal (Processing) dit-elle pourquoi un QGIS sans PDAL ne peut pas partir d'un nuage ?
 - [ ] **85.4 Détection hors Windows** (« MNT existants », un modèle) : le journal dit « runner externe absent » puis l'inférence interne aboutit ; couches chargées.
+
+## 86. Détection sur un indice non coché : lancement bloqué (2026-11-27) ⭐ P1
+
+Automatique : `tests/unit/test_indice_des_detections.py` ; rendu hors écran `dev/rendu_hors_ecran.py captures` (« indice non coché »). En séance, téléchargement IGN, quelques structures sur LD cochées à l'étape 3 :
+- [ ] **86.1 LD décoché** : à l'étape 2, décocher LD ; l'étape 4 affiche en rouge « Étape 2 : Les détections de N modèles lisent l'indice LD, qui n'est pas coché… » avec les noms des modèles, le rail marque l'étape 2 « à corriger », **Lancer le traitement** est grisé.
+- [ ] **86.2 Correction** : recocher LD (ou décocher les structures nommées à l'étape 3) → le bandeau redevient vert, le lancement est permis.
+- [ ] **86.3 Indices existants** : point de départ « Indices existants », mêmes structures → aucun blocage (les indices sont fournis).
