@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib
 import os
 import shutil
+import sys
 from pathlib import Path
 from dataclasses import dataclass
 from typing import Dict, List, Optional
@@ -427,7 +428,14 @@ def collect_preflight_results(
             from .cv.external_runner import chemin_binaire_cv
 
             expected = chemin_binaire_cv()
-            results.append(CheckResult(name="cv_runner_onnx (external)", ok=False, details=f"not found (expected: {expected})", critical=False))
+            if sys.platform == "win32":
+                results.append(CheckResult(name="cv_runner_onnx (external)", ok=False,
+                                           details=f"not found (expected: {expected})", critical=False))
+            else:
+                # Pas de binaire livré pour ce système (portage macOS/Linux) : l'inférence passe par le Python de
+                # QGIS, dont les bibliothèques sont contrôlées juste en dessous. Rien d'anormal à signaler.
+                results.append(CheckResult(name="cv_runner_onnx (external)", ok=True,
+                                           details="par le Python de QGIS", critical=False))
 
         # Vérifier les dépendances Python pour le fallback (si pas de runner externe)
         deps_critical = runner is None

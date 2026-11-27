@@ -74,8 +74,9 @@ Rien à faire de particulier : à l'étape 4 de l'assistant, le panneau **Enviro
 Le plugin a été conçu sous Windows ; sous macOS et Linux il est à l'essai. Trois différences :
 
 - **Les bibliothèques Python.** QGIS a son propre Python : ce qui est installé sur le système ne lui sert pas. Quand une bibliothèque manque (scipy, geopandas, opencv, onnxruntime…), le bandeau de l'étape 4 affiche la commande toute prête qui l'installe dans un dossier réservé au plugin, dans votre profil QGIS ; copiez-la dans un terminal, lancez-la, puis redémarrez QGIS. Ni le Python du système ni celui de QGIS ne sont modifiés.
-- **PDAL** n'est pas une bibliothèque Python : il vient avec QGIS. Sans lui, seuls les points de départ « MNT existants » et « Indices existants » fonctionnent. Sous Linux, installez QGIS par les paquets de qgis.org, avec le paquet `pdal`, ou par conda-forge ; l'installeur officiel de macOS l'inclut.
-- **La détection** tourne dans le Python de QGIS, sur le processeur : elle demande onnxruntime et opencv, que la commande de l'étape 4 installe. La carte graphique n'est utilisée que sous Windows.
+- **PDAL** n'est pas une bibliothèque Python : il vient avec QGIS. Sans lui, seuls les points de départ « MNT existants » et « Indices existants » fonctionnent. Sous Ubuntu, le traitement des nuages de points demande un QGIS compilé avec PDAL : ajoutez d'abord le dépôt ubuntugis-unstable (https://trac.osgeo.org/ubuntugis/wiki/UbuntuGISRepository), puis installez la version LTR de QGIS selon le guide officiel (https://qgis.org/resources/installation-guide/) ; Ubuntu 24.04 est la dernière version pour laquelle ce QGIS existe tout compilé. L'installeur officiel de macOS inclut PDAL.
+- **Sous Ubuntu**, une bibliothèque présente dans les paquets du système s'installe aussi par `apt`, par exemple `sudo apt install python3-geopandas` : le Python de QGIS est celui du système.
+- **La détection** tourne dans le Python de QGIS, sur le processeur : elle demande onnxruntime et opencv, que la commande de l'étape 4 installe. La carte graphique n'est utilisée que sous Windows. À l'étape 4, « Moteur de détection » indique alors « par le Python de QGIS » : c'est normal.
 
 ## Mettre à jour
 

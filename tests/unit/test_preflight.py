@@ -559,3 +559,17 @@ def test_sans_binaire_opencv_exige(monkeypatch):
     res = {r.name for r in collect_preflight_results(mode="existing_rvt", cv_config={"enabled": True},
                                                      products={}, files_config={}, output_dir=None)}
     assert {"python:onnxruntime", "python:PIL", "python:cv2"} <= res
+
+
+@pytest.mark.parametrize("plateforme, ok", [("linux", True), ("darwin", True), ("win32", False)])
+def test_moteur_de_detection_absent_normal_hors_windows(monkeypatch, plateforme, ok):
+    """Rapport Ubuntu (2026-11-27) : « Moteur de détection » orange alors que rien ne manque — il n'y a pas de
+    binaire hors Windows, l'inférence passe par le Python de QGIS. Sous Windows, son absence reste signalée
+    (antivirus)."""
+    import pipeline.preflight as pf
+
+    monkeypatch.setattr(pf, "_find_external_cv_runner", lambda: None)
+    monkeypatch.setattr(pf.sys, "platform", plateforme)
+    res = {r.name: r for r in collect_preflight_results(mode="existing_rvt", cv_config={"enabled": True},
+                                                        products={}, files_config={}, output_dir=None)}
+    assert res["cv_runner_onnx (external)"].ok is ok
