@@ -655,6 +655,41 @@ def _etape4(app, w, img: Path, log) -> bool:
     return statut == "ok" and w._next_btn.isEnabled()
 
 
+def _etape4_bibliotheques_manquantes(app, w, sortie: Path, log) -> bool:
+    """<sortie>/etape4-bibliotheques-manquantes.png : macOS/Linux sans geopandas ni scipy (portage, 2026-11-27) →
+    bandeau rouge qui porte la commande pip toute prête, sélectionnable, sans déborder de l'assistant. Les
+    résultats du préflight sont simulés : le poste a ces bibliothèques."""
+    import re
+    import time
+
+    from archeo.src.pipeline.preflight import CheckResult
+
+    resultats = [
+        CheckResult("Moteur d'indices intégré", False, "ModuleNotFoundError: No module named 'scipy' — LD non "
+                    "calculable(s)", True),
+        CheckResult("cv_runner_onnx (external)", True, "par le Python de QGIS", False),
+        CheckResult("python:geopandas", False, "ModuleNotFoundError(\"No module named 'geopandas'\")", True),
+        CheckResult("Dossier de sortie", True, "/home/utilisateur/sortie · 120 Go libres", True),
+    ]
+    w._goto_step(4)
+    page = w._launch_page
+    limite = time.monotonic() + 120   # la vérification de fond rendrait par-dessus les résultats simulés
+    while page._preflight_status == "pending" and time.monotonic() < limite:
+        app.processEvents()
+        time.sleep(0.05)
+    page._render_preflight(resultats)
+    for _ in range(8):
+        app.processEvents()
+    sortie.mkdir(parents=True, exist_ok=True)
+    w.grab().save(str(sortie / "etape4-bibliotheques-manquantes.png"))
+    texte = page._banner.text()
+    ok = ("<code>" in texte and "--target" in texte and "scipy geopandas" in texte
+          and page._banner.width() <= w.width())
+    log("étape 4 bibliothèques manquantes :", ok, "| bandeau :", re.sub("<[^>]+>", " ", texte).strip(),
+        "| largeur bandeau :", page._banner.width(), "/", w.width())
+    return ok
+
+
 def captures(app, sortie: Path, log) -> int:
     """Étapes 1 à 4 et 6 de l'assistant, la fiche d'une classe, la vue d'exécution et l'onglet
     « Catalogue des flux » → aide/img/, chemins neutres, SVF + LD cochés, détection activée."""
@@ -710,12 +745,13 @@ def captures(app, sortie: Path, log) -> int:
     corriger_ok = _etape4_a_corriger(app, w, img, log, fichiers) if fichiers is not None else False
     refus_ok = _etape4_donnees_refusees(app, w, sortie, log, fichiers) if fichiers is not None else False
     grossier_ok = _etape4_donnees_grossieres(app, w, sortie, log, fichiers) if fichiers is not None else False
+    biblio_ok = _etape4_bibliotheques_manquantes(app, w, sortie, log)
     log("captures écrites dans", img, "— taille de l'assistant :", w.width(), "x", w.height())
     log("contrôles : structures", bool(n), "| fin", fin_ok, "| ligne", ligne_ok, "| fiches", fiche_ok,
         "| à corriger", corriger_ok, "| étape 4", etape4_ok, "| étape 6", etape6_ok, "| flux", flux_ok,
-        "| données refusées", refus_ok, "| données grossières", grossier_ok)
+        "| données refusées", refus_ok, "| données grossières", grossier_ok, "| bibliothèques", biblio_ok)
     return 0 if (n and fin_ok and ligne_ok and fiche_ok and corriger_ok and etape4_ok and etape6_ok and flux_ok
-                 and refus_ok and grossier_ok) else 1
+                 and refus_ok and grossier_ok and biblio_ok) else 1
 
 
 def manuel(app, sortie: Path, log, chapitre: str, ancre: str, recherche: str = "", tous: bool = False) -> int:
