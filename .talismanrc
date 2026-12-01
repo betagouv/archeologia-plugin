@@ -696,7 +696,7 @@ fileignoreconfig:
 - filename: tests/unit/test_appareil.py
   checksum: c0edbd691a10ccbcb88ef3b9ba5f212f7c84057891f40e86f746421a7243eed7
 - filename: tests/unit/test_telechargement_blocage.py
-  checksum: 5d5072087c48a90c75202e4fc8d6aa917f79f4f48a0a267db657947e4775d6b5
+  checksum: 1509722d05865d932e5fbd347ec6e572a73a3d1b4e812c7839b0e26647217236
 - filename: aide/05-etape-3-detection.md
   checksum: e1d5392c86d170bba6c7359f0d4aebaa2fc6dccaa782bbbb0c13734334bc086e
 - filename: aide/06-etape-4-verifications.md

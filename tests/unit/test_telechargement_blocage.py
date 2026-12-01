@@ -159,32 +159,39 @@ class _ServeurFilet(threading.Thread):
         self.requetes: list = []
 
     def run(self):
+        # Une connexion par fil : la reprise est servie tout de suite, même si le fil du filet n'a pas encore vu
+        # le client couper. Sous macOS l'écriture vers une connexion fermée n'échoue pas aussitôt (le tampon
+        # l'absorbe) : un serveur à une connexion à la fois restait coincé dans le filet et la reprise
+        # expirait (CI macOS, 2026-12-01 ; instable, un passage sur deux).
         for _ in range(3):
             conn, _ = self.srv.accept()
-            requete = b""
-            while b"\r\n\r\n" not in requete:
-                requete += conn.recv(4096)
-            self.requetes.append(requete.decode("latin-1"))
-            debut = 0
-            for ligne in requete.split(b"\r\n"):
-                if ligne.lower().startswith(b"range: bytes="):
-                    debut = int(ligne.split(b"=")[1].split(b"-")[0])
-            if debut:
-                corps = self.contenu[debut:]
-                conn.sendall(f"HTTP/1.1 206 Partial Content\r\nContent-Length: {len(corps)}\r\n"
-                             f"Content-Range: bytes {debut}-{len(self.contenu) - 1}/{len(self.contenu)}\r\n"
-                             "Connection: close\r\n\r\n".encode() + corps)
-                conn.close()
-                return
-            conn.sendall(f"HTTP/1.1 200 OK\r\nContent-Length: {len(self.contenu)}\r\nConnection: close\r\n\r\n".encode()
-                         + self.contenu[:self.rapide])
-            try:
-                for i in range(self.rapide, len(self.contenu)):
-                    time.sleep(1.0)
-                    conn.sendall(self.contenu[i:i + 1])
-            except OSError:
-                pass
+            threading.Thread(target=self._servir, args=(conn,), daemon=True).start()
+
+    def _servir(self, conn):
+        requete = b""
+        while b"\r\n\r\n" not in requete:
+            requete += conn.recv(4096)
+        self.requetes.append(requete.decode("latin-1"))
+        debut = 0
+        for ligne in requete.split(b"\r\n"):
+            if ligne.lower().startswith(b"range: bytes="):
+                debut = int(ligne.split(b"=")[1].split(b"-")[0])
+        if debut:
+            corps = self.contenu[debut:]
+            conn.sendall(f"HTTP/1.1 206 Partial Content\r\nContent-Length: {len(corps)}\r\n"
+                         f"Content-Range: bytes {debut}-{len(self.contenu) - 1}/{len(self.contenu)}\r\n"
+                         "Connection: close\r\n\r\n".encode() + corps)
             conn.close()
+            return
+        conn.sendall(f"HTTP/1.1 200 OK\r\nContent-Length: {len(self.contenu)}\r\nConnection: close\r\n\r\n".encode()
+                     + self.contenu[:self.rapide])
+        try:
+            for i in range(self.rapide, len(self.contenu)):
+                time.sleep(1.0)
+                conn.sendall(self.contenu[i:i + 1])
+        except OSError:
+            pass
+        conn.close()
 
 
 @pytest.mark.skipif(not dl.HAS_REQUESTS, reason="requests absent")
