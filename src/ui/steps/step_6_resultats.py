@@ -216,6 +216,7 @@ class ResultatsPage(QWidget):
                 entity_labels=entity_labels, derived_slugs=derived_slugs,
                 min_conf_by_slug=min_conf, qa_paths=qa, coverage_threshold_percent=cov,
                 titre_analyse=titre_du_livrable(r.dossier),   # le même groupe qu'à la fin du traitement
+                dossier_analyse=r.dossier,
             )
         finally:
             QApplication.restoreOverrideCursor()

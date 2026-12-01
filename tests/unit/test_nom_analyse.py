@@ -327,3 +327,34 @@ def test_le_bouton_range_le_contexte_dans_son_analyse():
     page = (src / "fonds_page.py").read_text(encoding="utf-8")
     assert "ajouter_contexte_du_traitement(" in vue      # la logique vit dans fonds_page (2026-12-01)
     assert "trouver_groupe_analyse(" in page and "groupe_contexte(analyse)" in page
+
+
+def test_relance_dans_le_meme_dossier_reprend_le_groupe():
+    """Séance MCP du 2026-12-01 : après une relance dans le même dossier, « Ajouter au projet » créait un second
+    groupe (titre = nom + date) ; les polygones restaient dans l'ancien, les nouvelles couches (axes, centres)
+    et l'indice partaient dans le nouveau, posé au-dessus — le raster cachait les polygones. Le groupe est
+    reconnu par son dossier de sortie et prend la nouvelle date."""
+    root = _Noeud("")
+    g = na.groupe_analyse(root, "A — 01/12/2026 14:19", dossier="C:/sorties/demo")
+    assert na.groupe_analyse(root, "A — 01/12/2026 16:36", dossier="C:\sorties\demo") is g
+    assert g.name() == "A — 01/12/2026 16:36" and len(root.children()) == 1
+    assert na.trouver_groupe_analyse(root, "A — 02/12/2026 09:00", dossier="C:/sorties/demo") is g
+    # Renommé par l'utilisateur : repris, nom gardé.
+    g.setName("Mon analyse")
+    assert na.groupe_analyse(root, "A — 02/12/2026 09:00", dossier="C:/sorties/demo") is g
+    assert g.name() == "Mon analyse"
+    # Un autre dossier, même nom d'analyse : un autre groupe.
+    autre = na.groupe_analyse(root, "A — 02/12/2026 09:00", dossier="C:/sorties/autre")
+    assert autre is not g and len(root.children()) == 2
+
+
+def test_les_appelants_donnent_le_dossier():
+    from pathlib import Path
+
+    src = Path(__file__).resolve().parents[2] / "src" / "ui"
+    chargeur = (src / "layer_loader.py").read_text(encoding="utf-8")
+    assert "groupe_analyse(root, titre_analyse)" not in chargeur
+    for f in ("run_view.py", "steps/step_6_resultats.py"):
+        assert "dossier_analyse=" in (src / f).read_text(encoding="utf-8"), f
+    assert "trouver_groupe_analyse(QgsProject.instance().layerTreeRoot(), titre_du_livrable(out_dir), dossier=out_dir)" \
+        in (src / "fonds_page.py").read_text(encoding="utf-8")

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any, Callable, Optional, Sequence
@@ -33,6 +34,8 @@ ORDRE_GROUPES = (GROUPE_QUALITE, GROUPE_STRUCTURES, GROUPE_CONTEXTE, GROUPE_INDI
 #: Marque posée sur le groupe d'une analyse : son titre d'origine. Retrouve le groupe même
 #: renommé par l'utilisateur, et distingue un groupe du plugin d'un groupe de même nom.
 PROPRIETE = "archeologia/analyse"
+#: Son dossier de sortie (2026-12-01) : une relance dans le même dossier reprend le même groupe.
+PROPRIETE_DOSSIER = "archeologia/dossier"
 
 
 def nom_par_defaut(output_dir: Any) -> str:
@@ -75,21 +78,49 @@ def titre_du_livrable(output_dir: Any) -> str:
 
 
 # ── arbre des couches ───────────────────────────────────────────────
-def trouver_groupe_analyse(root, titre: str):
-    """Le groupe de l'analyse ``titre`` (retrouvé par sa marque, même renommé), ou ``None``."""
-    return next((n for n in root.children() if titre and n.customProperty(PROPRIETE) == titre), None)
+def _cle_dossier(dossier: Any) -> str:
+    return os.path.normcase(os.path.normpath(str(dossier))) if dossier else ""
 
 
-def groupe_analyse(root, titre: str):
-    """Le groupe de l'analyse ``titre`` (retrouvé par sa marque), sinon créé en haut de l'arbre.
-    Sans titre : la racine (arbre à plat d'avant 0.19.0)."""
+def trouver_groupe_analyse(root, titre: str, dossier: Any = ""):
+    """Le groupe de l'analyse ``titre`` (retrouvé par sa marque, même renommé), ou celui du même ``dossier``
+    de sortie (relance : le titre porte une autre date) ; ``None`` sinon."""
+    cle = _cle_dossier(dossier)
+    for n in root.children():
+        # Même titre, mais un AUTRE dossier connu : deux analyses distinctes au même nom, jamais fusionnées.
+        autre = cle and n.customProperty(PROPRIETE_DOSSIER) not in (None, "", cle)
+        if titre and n.customProperty(PROPRIETE) == titre and not autre:
+            return n
+    for n in root.children():
+        if cle and n.customProperty(PROPRIETE_DOSSIER) == cle:
+            return n
+    return None
+
+
+def groupe_analyse(root, titre: str, dossier: Any = ""):
+    """Le groupe de l'analyse ``titre`` (retrouvé par sa marque, ou par son ``dossier`` de sortie), sinon créé
+    en haut de l'arbre. Sans titre : la racine (arbre à plat d'avant 0.19.0).
+
+    Relance dans le même dossier (séance MCP du 2026-12-01) : le titre porte une autre date ; sans le dossier,
+    un second groupe se créait, les nouvelles couches et l'indice y partaient, au-dessus des polygones restés
+    dans le premier. Le groupe repris prend le nouveau titre, sauf s'il a été renommé par l'utilisateur."""
     if not titre:
         return root
-    trouve = trouver_groupe_analyse(root, titre)
+    cle = _cle_dossier(dossier)
+    trouve = trouver_groupe_analyse(root, titre, dossier)
     if trouve is not None:
+        ancien = trouve.customProperty(PROPRIETE)
+        if ancien != titre:
+            if trouve.name() == ancien:   # nom d'origine : il suit la nouvelle date
+                trouve.setName(titre)
+            trouve.setCustomProperty(PROPRIETE, titre)
+        if cle:
+            trouve.setCustomProperty(PROPRIETE_DOSSIER, cle)
         return trouve
     g = root.insertGroup(0, titre)
     g.setCustomProperty(PROPRIETE, titre)
+    if cle:
+        g.setCustomProperty(PROPRIETE_DOSSIER, cle)
     return g
 
 

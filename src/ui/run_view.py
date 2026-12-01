@@ -1256,6 +1256,7 @@ class RunView(QWidget):
                 min_conf_by_slug=min_conf_by_slug,
                 qa_paths=qa_paths, coverage_threshold_percent=cov_thr,
                 titre_analyse=titre_du_livrable(self._output_dir()) if self._output_dir() else "",
+                dossier_analyse=self._output_dir() or "",   # relance dans le même dossier : même groupe
             )
         finally:
             QApplication.restoreOverrideCursor()

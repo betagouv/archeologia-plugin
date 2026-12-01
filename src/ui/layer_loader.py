@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, List, Optional
 
 from ..app.progress_reporter import USER_INFO
 from ..app.services.nom_analyse import (
@@ -430,6 +430,7 @@ def load_result_layers(
     qa_paths: Optional[list] = None,
     coverage_threshold_percent: float = 30.0,
     titre_analyse: str = "",
+    dossier_analyse: Any = "",
 ) -> None:
     """Charge les VRT (raster) et vecteurs (détections) dans le projet QGIS,
     applique la symbologie, puis zoome sur l'étendue combinée (déféré).
@@ -474,7 +475,7 @@ def load_result_layers(
 
             # Densité et couverture : « Qualité de la donnée », décochées (2026-11-18) ; le reste : « Indices ».
             qualite = est_qualite(rvt_type)
-            parent = groupe_analyse(root, titre_analyse)
+            parent = groupe_analyse(root, titre_analyse, dossier_analyse)
             cible = groupe_qualite(parent) if qualite else groupe_indices(parent)
             existante = _reuse_existing(project, layer_name, vrt_path_str, loaded_layers, combined_extent)
             if existante:
@@ -530,7 +531,7 @@ def load_result_layers(
                 # sous-groupe (zone + constituants ensemble). Même arbre que le .qgs.
                 project.addMapLayer(layer, False)  # pas à la racine
                 sous = entity_labels.get(slug, slug) if slug in derived_slugs else ""
-                noeud = groupe_structures(groupe_analyse(root, titre_analyse), sous).addLayer(layer)
+                noeud = groupe_structures(groupe_analyse(root, titre_analyse, dossier_analyse), sous).addLayer(layer)
                 if derive and noeud is not None:
                     noeud.setItemVisibilityChecked(False)
                 loaded_layers.append(layer)
@@ -549,7 +550,7 @@ def load_result_layers(
             if not qa_path:
                 continue
             qa_str = str(qa_path)
-            cible = groupe_qualite(groupe_analyse(root, titre_analyse))
+            cible = groupe_qualite(groupe_analyse(root, titre_analyse, dossier_analyse))
             existante = _reuse_existing(project, qa_name, qa_str, loaded_layers, combined_extent)
             if existante:
                 _ranger(root, existante, cible, en_tete=True)
@@ -567,7 +568,7 @@ def load_result_layers(
             logger.info(f"Couche QA chargée: {qa_name}")
 
         if titre_analyse:
-            regler_indices(groupe_analyse(root, titre_analyse))
+            regler_indices(groupe_analyse(root, titre_analyse, dossier_analyse))
 
         if loaded_count > 0:
             from ..app.user_narrator import _human_count

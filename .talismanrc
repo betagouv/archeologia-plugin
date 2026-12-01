@@ -46,7 +46,7 @@ fileignoreconfig:
 - filename: dev/controle_flux.py
   checksum: d1d083ac1f9762de4d6344fcecc00895953894514eee16941a034b8b3acff694
 - filename: src/ui/fonds_page.py
-  checksum: 1121c9527da42862f352e4f49245f463972f68561a402215c8e54465c4e62bc3
+  checksum: f8afec5cf76353e58e0abd3011176a743587a3a9f0f83a2775e00444f2bb5a3e
 - filename: aide/10-consulter-les-flux.md
   checksum: bb9b87a313fdc84af73bbfd5b398a6de1ef24cdc2ee7bda78628a11bb24e58a1
 - filename: data/fonds_publics/apercus/zones_activite.jpg
@@ -350,7 +350,7 @@ fileignoreconfig:
 - filename: tests/unit/test_pas_de_dossier_shapefiles_vide.py
   checksum: d8faff3aea45c414b81d6cad8c40223da61265116d1220710d44de0efb7e0849
 - filename: tests/unit/test_nom_analyse.py
-  checksum: e48bc1cc18cf076c011230f3bcbbd662de9d9e5b3a3a0e4c2abebde362781054
+  checksum: 7e179c4763d6f66ce879cf2cce9c5ad27c9543096a31758642b4c3d90a070984
 - filename: tests/unit/test_preprocess_ecriture_atomique.py
   checksum: c0fd45e95da34c4b1ded1a42668e0263ae51fe38851cd9a1f53e18dd3add872c
 - filename: tests/unit/test_opns.py
@@ -456,7 +456,7 @@ fileignoreconfig:
 - filename: src/ui/icons.py
   checksum: df0d068fd896cf1361d0a6286e537fc015e473c5bc58924f9d79c3813df543b0
 - filename: src/ui/layer_loader.py
-  checksum: fab1ccddfc073e699306719074277eace971766550e18d9d9329800bd820025f
+  checksum: b280a8bf3401d13681159e8efd021b6b6857c2e3c50f3523cd6af4aa3544c8d7
 - filename: src/ui/map_tools/tile_picker_tool.py
   checksum: 54f1e09233be20b03558ae316ea804f793a795112149ef19584b552aaaeeed26
 - filename: src/ui/qgs_writer.py
@@ -476,7 +476,7 @@ fileignoreconfig:
 - filename: src/ui/wizard_dialog.py
   checksum: 0c9023757dd2cd6126535cfd2202a405d8b2f7d8640bbc8cfb1e7334b67b3f05
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: b96cad1d5fa55c4838996e7c141589c4633f68cc0d70d9d362a19069ae5ee48a
+  checksum: d0f59367899da931229f98391ba1cbf2cff253e55d301e623f22fc535c414064
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py

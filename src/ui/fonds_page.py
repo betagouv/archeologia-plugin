@@ -801,7 +801,7 @@ def ajouter_contexte_du_traitement(plugin_root: Path, iface, out_dir) -> str:
     from ..app.services.nom_analyse import titre_du_livrable, trouver_groupe_analyse
 
     local = contexte_local(out_dir)
-    analyse = trouver_groupe_analyse(QgsProject.instance().layerTreeRoot(), titre_du_livrable(out_dir))
+    analyse = trouver_groupe_analyse(QgsProject.instance().layerTreeRoot(), titre_du_livrable(out_dir), dossier=out_dir)
     # ponytail: une page du catalogue jamais montrée, pour réutiliser son ajout tel quel.
     page = FondsPage(plugin_root, iface=iface)
     try:
