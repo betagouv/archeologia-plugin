@@ -764,6 +764,55 @@ def _etape4_dossier_inaccessible(app, w, sortie: Path, log) -> bool:
     return ok
 
 
+def _fond_de_repere(app, w, sortie: Path, log) -> bool:
+    """<sortie>/fond-repere-france.png et fond-repere-zone.png : projet sans fond (retour de séance 2026-11, grille
+    « invisible » faute de repère) → le choix des dalles ajoute le Plan IGN, visible, dans « Fonds de carte »,
+    une seule fois ; rendu réel (tuiles du réseau) à l'échelle de la France puis d'une zone de travail.
+    Vide le projet : à garder en dernier."""
+    from qgis.core import (QgsCoordinateReferenceSystem, QgsMapRendererSequentialJob, QgsMapSettings, QgsProject,
+                           QgsRectangle)
+    from qgis.PyQt.QtCore import QSize
+
+    from archeo.src.app.services import fonds_publics as fp
+    from archeo.src.ui.map_tools.grid_layer import load_quadrillage_layer
+
+    projet = QgsProject.instance()
+    projet.clear()
+    grille = load_quadrillage_layer(RACINE)
+    w._source_page._ajouter_fond_si_aucun()
+    w._source_page._ajouter_fond_si_aucun()   # une seconde fois : jamais de doublon
+    fonds = [c for c in projet.mapLayers().values() if c.customProperty(fp.PROPRIETE) == "plan_ign"]
+    groupe = projet.layerTreeRoot().findGroup(fp.GROUPE_FONDS)
+    noeud = projet.layerTreeRoot().findLayer(fonds[0].id()) if fonds else None
+    racine = projet.layerTreeRoot()
+    noms = [n.name() for n in racine.children()]
+    # La grille AU-DESSUS du fond opaque (vu en séance : le groupe du fond s'insérait en tête et la recouvrait).
+    ordre_ok = noms.index("Quadrillage IGN") < noms.index(fp.GROUPE_FONDS) if fp.GROUPE_FONDS in noms else False
+    structure_ok = (grille is not None and len(fonds) == 1 and fonds[0].isValid() and groupe is not None
+                    and noeud is not None and noeud.isVisible() and ordre_ok)
+    rendus = {}
+    for nom, emprise in (("france", (99000, 6046000, 1243000, 7111000)), ("zone", (640000, 6850000, 660000, 6866000))):
+        ms = QgsMapSettings()
+        ms.setLayers([c for c in racine.layerOrder() if racine.findLayer(c.id()).isVisible()])   # l'ordre réel
+        ms.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:2154"))
+        ms.setOutputSize(QSize(900, 700))
+        ms.setExtent(QgsRectangle(*emprise))
+        job = QgsMapRendererSequentialJob(ms)
+        job.start()
+        job.waitForFinished()
+        image = job.renderedImage()
+        sortie.mkdir(parents=True, exist_ok=True)
+        image.save(str(sortie / f"fond-repere-{nom}.png"))
+        couleurs = {image.pixel(x, y) for x in range(0, 900, 15) for y in range(0, 700, 15)}
+        rendus[nom] = (len(couleurs), round(ms.scale()))
+    ok = structure_ok and all(n > 20 for n, _e in rendus.values())
+    log("fond de repère :", ok, "| Plan IGN ajouté une fois, visible, dans « Fonds de carte », sous la grille :",
+        structure_ok, "| arbre :", noms,
+        "| rendus (couleurs distinctes, échelle) :", rendus)
+    projet.clear()
+    return ok
+
+
 def captures(app, sortie: Path, log) -> int:
     """Étapes 1 à 4 et 6 de l'assistant, la fiche d'une classe, la vue d'exécution et l'onglet
     « Catalogue des flux » → aide/img/, chemins neutres, SVF + LD cochés, détection activée."""
@@ -822,13 +871,15 @@ def captures(app, sortie: Path, log) -> int:
     biblio_ok = _etape4_bibliotheques_manquantes(app, w, sortie, log)
     indice_ok = _etape4_indice_non_coche(app, w, sortie, log)
     dossier_ok = _etape4_dossier_inaccessible(app, w, sortie, log)
+    fond_ok = _fond_de_repere(app, w, sortie, log)
     log("captures écrites dans", img, "— taille de l'assistant :", w.width(), "x", w.height())
     log("contrôles : structures", bool(n), "| fin", fin_ok, "| ligne", ligne_ok, "| fiches", fiche_ok,
         "| à corriger", corriger_ok, "| étape 4", etape4_ok, "| étape 6", etape6_ok, "| flux", flux_ok,
         "| données refusées", refus_ok, "| données grossières", grossier_ok, "| bibliothèques", biblio_ok,
-        "| indice non coché", indice_ok, "| dossier inaccessible", dossier_ok)
+        "| indice non coché", indice_ok, "| dossier inaccessible", dossier_ok,
+        "| fond de repère", fond_ok)
     return 0 if (n and fin_ok and ligne_ok and fiche_ok and corriger_ok and etape4_ok and etape6_ok and flux_ok
-                 and refus_ok and grossier_ok and biblio_ok and indice_ok and dossier_ok) else 1
+                 and refus_ok and grossier_ok and biblio_ok and indice_ok and dossier_ok and fond_ok) else 1
 
 
 def manuel(app, sortie: Path, log, chapitre: str, ancre: str, recherche: str = "", tous: bool = False) -> int:

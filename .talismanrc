@@ -42,7 +42,7 @@ fileignoreconfig:
 - filename: dev/controle_flux.py
   checksum: d1d083ac1f9762de4d6344fcecc00895953894514eee16941a034b8b3acff694
 - filename: src/ui/fonds_page.py
-  checksum: 722e316bdbfd0fc740bd0daa2b6d25860b8d6053ae0f599c7ea2a3deb493c9bc
+  checksum: 0e22948a95c58c14d970fc9cf70bedb6cfdeb113706d5ff77da933b0305b37ec
 - filename: aide/10-consulter-les-flux.md
   checksum: bb9b87a313fdc84af73bbfd5b398a6de1ef24cdc2ee7bda78628a11bb24e58a1
 - filename: data/fonds_publics/apercus/zones_activite.jpg
@@ -458,7 +458,7 @@ fileignoreconfig:
 - filename: src/ui/qgs_writer.py
   checksum: e4c1df856a968d5975380f5fb140e9904d72ec5ccf6467bca4145f345ed6e8db
 - filename: src/ui/steps/step_1_source.py
-  checksum: 5fb9e6498fbd2812f7cb3eb7a3065718850e1e4b863b052c9013f295a163f0a5
+  checksum: 34749daa471eb7e32b23a6160862f008d7eaf2edc415623c2a9f0d3e54476fd2
 - filename: src/ui/steps/step_2_indices.py
   checksum: 04ec061aac81ca3cdc4c1c38b72db22223c8f770d1fc8da4197e0a08590561f4
 - filename: src/ui/steps/step_3_detection.py
@@ -472,7 +472,7 @@ fileignoreconfig:
 - filename: src/ui/wizard_dialog.py
   checksum: 0c9023757dd2cd6126535cfd2202a405d8b2f7d8640bbc8cfb1e7334b67b3f05
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: 1bf17b9091033cd32163cf9cc70388bc2583bcba759116367f0f496127f1c91b
+  checksum: 6dc6e5677a883fc24546afe4e721d69e684cc420e2f209ccc563b306223b91c0
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py
@@ -598,7 +598,7 @@ fileignoreconfig:
 - filename: aide/04-etape-2-produits.md
   checksum: 389a6e18cffaad8c6d2a80460aa9c1995f1ffe88c5e97d4acb5cca42e4e5ff9a
 - filename: aide/09-depannage.md
-  checksum: 5157066470fe5d01e08b0d031ecf0713d51b18fefc0bc8ae60dbbc9c94eb3cf3
+  checksum: 833b2c1770061976b3f2ff25061ee92445c6fc44f6da7bec875b911d2158bf33
 - filename: src/ui/widgets/carte_zones.py
   checksum: acb325e398a8bb1c2e2480257b1bc967a563693f9c8c2f0a02f6204b5209f874
 - filename: tests/unit/test_aide.py
@@ -634,7 +634,7 @@ fileignoreconfig:
 - filename: data/third_party/cv_runner_onnx/windows/build_info.json
   checksum: 2f93da4508dde12c7d979cdd028e6b64f0ee16ab5026f0f03e2d4cd2354ab7ca
 - filename: dev/rendu_hors_ecran.py
-  checksum: 5ed74a93621879b057558f322e6452e50dac3be3be4d50b2bd712796a822b108
+  checksum: 013fc855a9c90bb694c79e0d5f208a8c5c3ace447037d24ef4ece7a3cd3f37ee
 - filename: aide/img/etape2-produits.png
   checksum: 33dd6625c569d5ba7342b0c042468adf2fb5e91c133c9ce823ae7f40b87e5bfc
 - filename: aide/img/etape4-verifications.png
@@ -738,7 +738,7 @@ fileignoreconfig:
 - filename: src/app/services/vocabulaire.py
   checksum: ff764c242e7e7355ad14fe298f1ea049c55a14ef9e09d38335bf4e120014ddcc
 - filename: aide/03-etape-1-source.md
-  checksum: cbab539c441333606b962679ac03052e6f1b2f03b65f0e0025fb1ecaf7fa135e
+  checksum: 52c2ee9ccd271b39d9d5a563f2cd78c171d80495306ad0029d5edf141604bd10
 - filename: tests/unit/test_vocabulaire.py
   checksum: 7bfd1efb4ad7c593333b671c8f917a2948a9d37cb50c02b999e06df869d9f5d1
 - filename: src/app/user_narrator.py

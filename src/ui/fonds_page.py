@@ -508,13 +508,16 @@ class FondsPage(QWidget):
         from qgis.core import QgsProject
 
         from ..app.services.finalize_service import GROUPE_STRUCTURES
+        from .map_tools.grid_layer import GRID_GROUP_NAME
 
         racine = QgsProject.instance().layerTreeRoot()
         groupe = racine.findGroup(nom)
         if groupe is not None:
             return groupe
-        # Ordre de haut en bas : Structures, Données vectorielles, Repères, Fonds de carte, puis le relief.
-        ordre = [GROUPE_STRUCTURES, fp.GROUPE_CONTEXTE, fp.GROUPE_OBJETS, fp.GROUPE_REPERES, fp.GROUPE_FONDS]
+        # Ordre de haut en bas : quadrillage des dalles (un fond opaque ajouté pendant le choix des dalles le
+        # recouvrait, 2026-12-01), Structures, Données vectorielles, Repères, Fonds de carte, puis le relief.
+        ordre = [GRID_GROUP_NAME, GROUPE_STRUCTURES, fp.GROUPE_CONTEXTE, fp.GROUPE_OBJETS, fp.GROUPE_REPERES,
+                 fp.GROUPE_FONDS]
         noms = [n.name() for n in racine.children()]
         rang = ordre.index(nom)
         avant = [g for g in ordre[:rang] if g in noms]

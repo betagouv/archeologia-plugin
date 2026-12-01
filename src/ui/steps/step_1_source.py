@@ -482,6 +482,7 @@ class SourcePage(QWidget):
         # Rouvrir le choix retrouve la liste du champ déjà sélectionnée, à compléter (constat du 2026-11-10 :
         # « 0 dalle sur la carte alors que 25 sélectionnées ») ; « Tout effacer » repart de zéro.
         self._preselectionner_depuis_le_champ(layer)
+        self._ajouter_fond_si_aucun()
         zoom_to_france_metro_if_hidden(layer)  # cadre la métropole si la vue est perdue (U1)
 
         canvas = iface.mapCanvas()
@@ -517,6 +518,44 @@ class SourcePage(QWidget):
                 self._masquee_pour_la_carte = True
         except Exception:
             self._masquee_pour_la_carte = False
+
+    def _ajouter_fond_si_aucun(self) -> None:
+        """Ajoute et affiche le Plan IGN quand le projet n'a aucun fond (``grid_view.fond_a_ajouter``) : sans
+        repère, la grille cadrée sur la France paraissait absente (retour de séance, 2026-11). Le fond reste
+        dans le projet après le choix des dalles, dans le groupe « Fonds de carte » du catalogue."""
+        try:
+            from qgis.core import Qgis, QgsProject, QgsRasterLayer
+            from qgis.utils import iface
+
+            from ...app.services import fonds_publics as fp
+            from ...app.services.grid_view import fond_a_ajouter
+            from ..fonds_page import FondsPage
+        except ImportError:
+            return
+        couches = QgsProject.instance().mapLayers().values()
+        fond_id = fond_a_ajouter(types_couches=["raster" if isinstance(c, QgsRasterLayer) else "vector"
+                                                for c in couches])
+        if not fond_id:
+            return
+        try:
+            _service, fonds = fp.charger(self._plugin_root() / fp.CATALOGUE)
+            fond = next(f for f in fonds if f.id == fond_id)
+            page = FondsPage(self._plugin_root(), iface=iface)
+            ajoutes, _deja = page.ajouter_fonds([fond], visibles={fond_id})
+            indisponible = bool(page.indisponibles)
+            page.deleteLater()
+        except Exception:  # noqa: BLE001 — un fond de confort ne doit jamais empêcher de choisir les dalles
+            logger.exception("Fond de repère non ajouté")
+            return
+        if iface is None:   # hors QGIS de bureau (rendu hors écran) : pas de barre de message
+            return
+        bar = iface.messageBar()
+        if ajoutes:
+            bar.pushMessage("Fond de carte", f"« {fond.titre} » ajouté pour vous repérer (groupe « Fonds de carte »)",
+                            level=Qgis.MessageLevel.Info, duration=6)
+        elif indisponible:
+            bar.pushMessage("Fond de carte", f"« {fond.titre} » indisponible (connexion ?) : ajoutez un fond de "
+                            "carte pour vous repérer", level=Qgis.MessageLevel.Warning, duration=8)
 
     def _pousser_barre_dalles(self) -> None:
         """Barre de message QGIS (compteur, Valider, Tout effacer, Annuler) : reste visible même si le dialogue

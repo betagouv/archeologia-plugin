@@ -1454,3 +1454,10 @@ Automatique : `tests/unit/test_indice_des_detections.py` ; rendu hors écran `de
 - [ ] **86.3 Indices existants** : point de départ « Indices existants », mêmes structures → aucun blocage (les indices sont fournis).
 - [ ] **86.4 Indice non produit à l'exécution** (cas résiduel : le calcul de LD échoue sur toutes les dalles, par exemple en forçant une erreur) : le journal dit une seule fois « « … », « … » n'ont pas tourné : l'indice LD n'a pas été produit », sans chemin ; puis « Aucune détection n'a tourné » (jamais « aucune zone d'intérêt détectée ») et la fin est rouge « Détection impossible : l'indice LD n'a pas été produit… », pas ✅. Le chemin du dossier reste dans le journal complet.
 - [ ] **86.5 Dossier de sortie inaccessible** (vu en séance : disque D: débranché) : la ligne « Dossier de sortie » est en ✗ avec « volume inaccessible (D:\) » dans la colonne (plus « trouvé ») ; le bandeau dit « Introuvable ou inaccessible : Dossier de sortie », jamais « Un outil manque ».
+
+## 87. Fond de carte pour choisir les dalles (2026-12-01) ⭐ P1
+
+Automatique : `tests/unit/test_grid_view.py` ; rendu hors écran `dev/rendu_hors_ecran.py captures` (« fond de repère » : Plan IGN ajouté une fois, rendu réel France puis zone). En séance :
+- [ ] **87.1 Projet vide** : nouveau projet, étape 1, « Choisir sur la carte » → la France s'affiche sur le Plan IGN (groupe « Fonds de carte », coché), message « « Plan IGN » ajouté pour vous repérer » ; en zoomant, la grille apparaît par-dessus.
+- [ ] **87.2 Fond déjà là** : projet avec un fond (même décoché) → rien n'est ajouté ; relancer « Choisir sur la carte » n'ajoute pas un second Plan IGN.
+- [ ] **87.3 Hors ligne** : sans réseau, message « Plan IGN indisponible (connexion ?) », le choix des dalles reste possible.
