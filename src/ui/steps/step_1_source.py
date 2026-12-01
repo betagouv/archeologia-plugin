@@ -449,6 +449,7 @@ class SourcePage(QWidget):
             from qgis.utils import iface
 
             from ..map_tools.grid_layer import (
+                charger_apercu,
                 load_quadrillage_layer,
                 zoom_to_france_metro_if_hidden,
             )
@@ -478,10 +479,11 @@ class SourcePage(QWidget):
                 "index .qix) dans ce dossier.",
             )
             return
+        # Toujours 0 dalle au départ (décision du 2026-12-01) ; la liste du champ se reprend par le bouton
+        # « Reprendre la liste » de la barre (avant : présélection d'office, 2026-11-10).
         layer.removeSelection()
-        # Rouvrir le choix retrouve la liste du champ déjà sélectionnée, à compléter (constat du 2026-11-10 :
-        # « 0 dalle sur la carte alors que 25 sélectionnées ») ; « Tout effacer » repart de zéro.
-        self._preselectionner_depuis_le_champ(layer)
+        charger_apercu(layer)   # aplat de la couverture, visible tant que la grille est masquée
+        self._ajouter_fond_si_aucun()
         zoom_to_france_metro_if_hidden(layer)  # cadre la métropole si la vue est perdue (U1)
 
         canvas = iface.mapCanvas()
@@ -518,6 +520,44 @@ class SourcePage(QWidget):
         except Exception:
             self._masquee_pour_la_carte = False
 
+    def _ajouter_fond_si_aucun(self) -> None:
+        """Ajoute et affiche le Plan IGN quand le projet n'a aucun fond (``grid_view.fond_a_ajouter``) : sans
+        repère, la grille cadrée sur la France paraissait absente (retour de séance, 2026-11). Le fond reste
+        dans le projet après le choix des dalles, dans le groupe « Fonds de carte » du catalogue."""
+        try:
+            from qgis.core import Qgis, QgsProject, QgsRasterLayer
+            from qgis.utils import iface
+
+            from ...app.services import fonds_publics as fp
+            from ...app.services.grid_view import fond_a_ajouter
+            from ..fonds_page import FondsPage
+        except ImportError:
+            return
+        couches = QgsProject.instance().mapLayers().values()
+        fond_id = fond_a_ajouter(types_couches=["raster" if isinstance(c, QgsRasterLayer) else "vector"
+                                                for c in couches])
+        if not fond_id:
+            return
+        try:
+            _service, fonds = fp.charger(self._plugin_root() / fp.CATALOGUE)
+            fond = next(f for f in fonds if f.id == fond_id)
+            page = FondsPage(self._plugin_root(), iface=iface)
+            ajoutes, _deja = page.ajouter_fonds([fond], visibles={fond_id})
+            indisponible = bool(page.indisponibles)
+            page.deleteLater()
+        except Exception:  # noqa: BLE001 — un fond de confort ne doit jamais empêcher de choisir les dalles
+            logger.exception("Fond de repère non ajouté")
+            return
+        if iface is None:   # hors QGIS de bureau (rendu hors écran) : pas de barre de message
+            return
+        bar = iface.messageBar()
+        if ajoutes:
+            bar.pushMessage("Fond de carte", f"« {fond.titre} » ajouté pour vous repérer (groupe « Fonds de carte »)",
+                            level=Qgis.MessageLevel.Info, duration=6)
+        elif indisponible:
+            bar.pushMessage("Fond de carte", f"« {fond.titre} » indisponible (connexion ?) : ajoutez un fond de "
+                            "carte pour vous repérer", level=Qgis.MessageLevel.Warning, duration=8)
+
     def _pousser_barre_dalles(self) -> None:
         """Barre de message QGIS (compteur, Valider, Tout effacer, Annuler) : reste visible même si le dialogue
         est réduit. Remise par le compteur si l'utilisateur l'a fermée par sa croix (le bouton est alors détruit)."""
@@ -533,33 +573,46 @@ class SourcePage(QWidget):
         )
         self._validate_btn = QPushButton("Valider (0 dalle)", widget)
         self._validate_btn.clicked.connect(self._on_tiles_validate)
-        self._on_tiles_selection_changed(layer.selectedFeatureCount())   # dalles resélectionnées depuis le champ
+        self._on_tiles_selection_changed(layer.selectedFeatureCount())   # barre remise : le compte en cours
         clear_btn = QPushButton("Tout effacer", widget)
         clear_btn.clicked.connect(self._on_clear_selection)
         cancel_btn = QPushButton("Annuler", widget)
         cancel_btn.clicked.connect(self._on_tiles_cancel)
         widget.layout().addWidget(self._validate_btn)
+        n_liste = len(self._urls_du_champ())
+        if n_liste:   # seulement si le champ porte déjà une liste (choix précédent sur la carte, ou fichier fourni)
+            reprendre_btn = QPushButton(f"Reprendre la liste ({n_liste} dalle{'s' if n_liste > 1 else ''})", widget)
+            reprendre_btn.setToolTip(f"Ajoute à la sélection les dalles de {Path(self._source_edit.text().strip()).name}")
+            reprendre_btn.clicked.connect(lambda: self._preselectionner_depuis_le_champ(self._grid_layer))
+            widget.layout().addWidget(reprendre_btn)
         widget.layout().addWidget(clear_btn)
         widget.layout().addWidget(cancel_btn)
         bar.pushWidget(widget, Qgis.MessageLevel.Info)
         self._msg_item = widget
 
-    def _preselectionner_depuis_le_champ(self, layer) -> None:
-        """Sélectionne sur la grille les dalles de la liste ``.txt`` du champ (celle de la carte ou une liste
-        fournie) : on la complète au lieu de repartir de zéro. Silencieux si le champ n'en porte pas."""
+    def _urls_du_champ(self) -> list:
+        """Adresses des dalles de la liste ``.txt`` du champ (choix précédent sur la carte, ou liste fournie) ;
+        ``[]`` si le champ n'en porte pas."""
         from ...app.services.tile_selection import urls_de_la_liste
 
         chemin = Path(self._source_edit.text().strip())
         if chemin.suffix.lower() != ".txt" or not chemin.is_file():
-            return
+            return []
         try:
-            urls = urls_de_la_liste(chemin.read_text(encoding="utf-8"))
+            return urls_de_la_liste(chemin.read_text(encoding="utf-8"))
         except OSError:
-            return
-        if not urls:
+            return []
+
+    def _preselectionner_depuis_le_champ(self, layer) -> None:
+        """Bouton « Reprendre la liste » : AJOUTE à la sélection les dalles de la liste du champ (celles déjà
+        prises sur la carte restent). Silencieux si le champ n'en porte pas."""
+        from qgis.core import Qgis
+
+        urls = self._urls_du_champ()
+        if not urls or layer is None:
             return
         valeurs = ", ".join("'" + u.replace("'", "''") + "'" for u in urls)
-        layer.selectByExpression(f'"url_telech" IN ({valeurs})')
+        layer.selectByExpression(f'"url_telech" IN ({valeurs})', Qgis.SelectBehavior.AddToSelection)
         logger.info("Sélection dalles : %s dalle(s) de la liste du champ resélectionnée(s) (liste : %s)",
                     layer.selectedFeatureCount(), len(urls))
 

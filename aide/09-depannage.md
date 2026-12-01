@@ -48,7 +48,7 @@ Le bandeau de l'étape 4 liste les points bloquants et le rail pose une pastille
 
 ## Zoomez davantage pour afficher les dalles
 
-La grille des dalles ne se dessine qu'à une échelle assez fine, pour rester fluide. Zoomez sur votre secteur : la barre de messages indique l'échelle requise.
+La grille des dalles ne se dessine qu'à une échelle assez fine, pour rester fluide. Zoomez sur votre secteur : la barre de messages indique l'échelle requise, et un aplat orange léger montre en attendant où il y a des dalles. Sans fond de carte, rien ne permet de savoir où zoomer : le plugin ajoute le Plan IGN quand le projet n'en a aucun. S'il est annoncé « indisponible », la connexion à la Géoplateforme a échoué (voir [Le téléchargement échoue](#le-telechargement-echoue)) ; ajoutez alors un autre fond, par exemple un fichier raster de votre poste.
 
 ## Méthode de calcul mise à jour
 

@@ -1454,3 +1454,13 @@ Automatique : `tests/unit/test_indice_des_detections.py` ; rendu hors écran `de
 - [ ] **86.3 Indices existants** : point de départ « Indices existants », mêmes structures → aucun blocage (les indices sont fournis).
 - [ ] **86.4 Indice non produit à l'exécution** (cas résiduel : le calcul de LD échoue sur toutes les dalles, par exemple en forçant une erreur) : le journal dit une seule fois « « … », « … » n'ont pas tourné : l'indice LD n'a pas été produit », sans chemin ; puis « Aucune détection n'a tourné » (jamais « aucune zone d'intérêt détectée ») et la fin est rouge « Détection impossible : l'indice LD n'a pas été produit… », pas ✅. Le chemin du dossier reste dans le journal complet.
 - [ ] **86.5 Dossier de sortie inaccessible** (vu en séance : disque D: débranché) : la ligne « Dossier de sortie » est en ✗ avec « volume inaccessible (D:\) » dans la colonne (plus « trouvé ») ; le bandeau dit « Introuvable ou inaccessible : Dossier de sortie », jamais « Un outil manque ».
+
+## 87. Fond de carte pour choisir les dalles (2026-12-01) ⭐ P1
+
+Automatique : `tests/unit/test_grid_view.py` ; rendu hors écran `dev/rendu_hors_ecran.py captures` (« fond de repère » : Plan IGN ajouté une fois, rendu réel France puis zone). En séance :
+- [ ] **87.1 Projet vide** : nouveau projet, étape 1, « Choisir sur la carte » → la France s'affiche sur le Plan IGN (groupe « Fonds de carte », coché), message « « Plan IGN » ajouté pour vous repérer » ; en zoomant, la grille apparaît par-dessus.
+- [ ] **87.2 Fond déjà là** : projet avec un fond (même décoché) → rien n'est ajouté ; relancer « Choisir sur la carte » n'ajoute pas un second Plan IGN.
+- [ ] **87.3 Hors ligne** : sans réseau, message « Plan IGN indisponible (connexion ?) », le choix des dalles reste possible.
+- [ ] **87.4 Zéro dalle au départ** : après un premier choix validé (N dalles), rouvrir « Choisir sur la carte » → « Valider (0 dalle) », aucune dalle en surbrillance ; le bouton « Reprendre la liste (N dalles) » les ajoute (les dalles déjà cliquées restent) ; champ vide ou zone d'étude en vecteur → pas de bouton.
+- [ ] **87.5 Aperçu de la couverture** : « Choisir sur la carte », vue de la France → aplat orange léger sur la métropole, zones blanches là où l'IGN n'a pas de dalles ; en zoomant sous 1:1 500 000, l'aplat disparaît et la grille se dessine ; « Valider » ou « Annuler » retire l'aperçu avec la grille.
+- [ ] **87.6 Contexte moderne visible** : fin d'un traitement avec détections, « Ajouter le contexte moderne » → le groupe « Contexte moderne » est DANS le groupe de l'analyse, entre « Structures » et « Indices » ; à 1:15 000 les bâtiments et cours d'eau se dessinent sur l'indice, les détections par-dessus (vu en séance MCP le 2026-12-01, Fénétrange).

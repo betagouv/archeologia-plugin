@@ -131,3 +131,17 @@ def test_barre_des_dalles_fermee_par_sa_croix_revient():
     corps = ast.unparse(fn)
     assert "sip.isdeleted(self._validate_btn)" in corps
     assert "self._pousser_barre_dalles()" in corps
+
+
+def test_zero_dalle_par_defaut_et_bouton_pour_reprendre_la_liste():
+    """Décision du 2026-12-01 : rouvrir « Choisir sur la carte » part de 0 dalle ; la liste du champ se reprend
+    par un bouton « Reprendre la liste (N dalles) » de la barre, présent seulement si le champ en porte une
+    (avant : présélection d'office, introduite le 2026-11-10)."""
+    import ast
+    from pathlib import Path as _P
+    src = (_P(__file__).resolve().parents[2] / "src/ui/steps/step_1_source.py").read_text(encoding="utf-8")
+    fonctions = {n.name: ast.unparse(n) for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef)}
+    assert "_preselectionner_depuis_le_champ" not in fonctions["_pick_dalles_on_canvas"]
+    barre = fonctions["_pousser_barre_dalles"]
+    assert "Reprendre la liste" in barre and "self._urls_du_champ()" in barre
+    assert "AddToSelection" in fonctions["_preselectionner_depuis_le_champ"]   # ajoute aux dalles déjà prises

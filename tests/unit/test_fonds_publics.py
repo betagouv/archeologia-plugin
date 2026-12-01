@@ -351,7 +351,7 @@ def test_le_contexte_moderne_n_ajoute_que_ce_qui_existe_dans_la_zone_etudiee():
     """Demande du 2026-11-12 : pas de couche vide dans l'arbre. La zone est l'emprise des mosaïques du
     traitement ; une donnée sans objet n'est pas ajoutée et le journal la nomme ; dans le doute, elle l'est."""
     page = (RACINE / "src" / "ui" / "fonds_page.py").read_text(encoding="utf-8")
-    assert "def ajouter_contexte_moderne(self, zone=None, gpkg=None)" in page
+    assert "def ajouter_contexte_moderne(self, zone=None, gpkg=None, analyse=None)" in page
     assert "def _presente(couche, fond: fp.Fond, zone)" in page
     assert "if zone is not None and fond.objets and not self._presente(couche, fond, zone):" in page
     assert "self.absentes.append(fond.titre)" in page
@@ -360,7 +360,7 @@ def test_le_contexte_moderne_n_ajoute_que_ce_qui_existe_dans_la_zone_etudiee():
     assert ".setLimit(" not in presente.split('"""')[2]
     assert presente.rstrip().endswith("return True")                # une erreur n'écarte jamais une donnée
     vue = (RACINE / "src" / "ui" / "run_view.py").read_text(encoding="utf-8")
-    assert "page.ajouter_contexte_moderne(zone=self._zone_etudiee())" in vue
+    assert "page.ajouter_contexte_moderne(zone=self._zone_etudiee(), analyse=analyse)" in vue
     assert 'glob("indices/*/tif/index_*.vrt")' in vue and "Sans objet dans la zone étudiée" in vue
 
 
@@ -393,7 +393,7 @@ def test_le_contexte_moderne_se_lit_dans_le_dossier_du_traitement_quand_il_y_est
     ajout = page[page.index("def ajouter_fonds("):page.index("def _couche_objets(")]
     assert ajout.index("if fond.id in locales:") < ajout.index("self._presente(couche, fond, zone)")   # aucune question
     vue = (RACINE / "src" / "ui" / "run_view.py").read_text(encoding="utf-8")
-    assert "chemin_contexte(detections_dir(out_dir))" in vue and "page.ajouter_contexte_moderne(gpkg=local)" in vue
+    assert "chemin_contexte(detections_dir(out_dir))" in vue and "page.ajouter_contexte_moderne(gpkg=local, analyse=analyse)" in vue
 
 
 def test_un_bouton_decoche_tout_sans_toucher_au_projet():

@@ -21,13 +21,15 @@ from pathlib import Path
 from typing import Any, Callable, Optional, Sequence
 
 from .finalize_service import GROUPE_STRUCTURES
+from .fonds_publics import GROUPE_CONTEXTE
 
 SEPARATEUR = " · "
 GROUPE_INDICES = "Indices"
 #: Groupe des produits de contrôle (2026-11-18) : le libellé de la section de l'étape 2 qui les propose.
 GROUPE_QUALITE = "Qualité de la donnée"
-#: Ordre des groupes dans celui d'une analyse, quel que soit l'ordre où ils sont créés.
-ORDRE_GROUPES = (GROUPE_QUALITE, GROUPE_STRUCTURES, GROUPE_INDICES)
+#: Ordre des groupes dans celui d'une analyse, quel que soit l'ordre où ils sont créés. « Contexte moderne »
+#: (bouton de fin de traitement) sous les détections et au-dessus des indices opaques (recette 2026-12-01).
+ORDRE_GROUPES = (GROUPE_QUALITE, GROUPE_STRUCTURES, GROUPE_CONTEXTE, GROUPE_INDICES)
 #: Marque posée sur le groupe d'une analyse : son titre d'origine. Retrouve le groupe même
 #: renommé par l'utilisateur, et distingue un groupe du plugin d'un groupe de même nom.
 PROPRIETE = "archeologia/analyse"
@@ -73,14 +75,19 @@ def titre_du_livrable(output_dir: Any) -> str:
 
 
 # ── arbre des couches ───────────────────────────────────────────────
+def trouver_groupe_analyse(root, titre: str):
+    """Le groupe de l'analyse ``titre`` (retrouvé par sa marque, même renommé), ou ``None``."""
+    return next((n for n in root.children() if titre and n.customProperty(PROPRIETE) == titre), None)
+
+
 def groupe_analyse(root, titre: str):
     """Le groupe de l'analyse ``titre`` (retrouvé par sa marque), sinon créé en haut de l'arbre.
     Sans titre : la racine (arbre à plat d'avant 0.19.0)."""
     if not titre:
         return root
-    for n in root.children():
-        if n.customProperty(PROPRIETE) == titre:
-            return n
+    trouve = trouver_groupe_analyse(root, titre)
+    if trouve is not None:
+        return trouve
     g = root.insertGroup(0, titre)
     g.setCustomProperty(PROPRIETE, titre)
     return g
@@ -112,6 +119,11 @@ def groupe_structures(parent, sous_groupe: str = ""):
     """« Structures » (sous « Qualité de la donnée »), et le sous-groupe d'une dérivée ou d'une comparaison."""
     s = _groupe_ordonne(parent, GROUPE_STRUCTURES)
     return (s.findGroup(sous_groupe) or s.insertGroup(0, sous_groupe)) if sous_groupe else s
+
+
+def groupe_contexte(parent):
+    """« Contexte moderne » dans le groupe d'une analyse : sous « Structures », au-dessus des indices."""
+    return _groupe_ordonne(parent, GROUPE_CONTEXTE)
 
 
 def groupe_indices(parent):

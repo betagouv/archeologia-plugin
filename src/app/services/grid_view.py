@@ -52,3 +52,17 @@ def grid_is_hidden(scale_based: bool, canvas_scale: float, min_scale: float) -> 
     l'égalité elle reste visible.
     """
     return scale_based and canvas_scale > min_scale
+
+
+#: Fond ajouté quand le projet n'en a aucun : le Plan IGN du catalogue des fonds publics (WMTS sans clé).
+FOND_DE_REPERE = "plan_ign"
+
+
+def fond_a_ajouter(*, types_couches) -> str:
+    """Identifiant du fond à ajouter avant de choisir les dalles, ou ``""``.
+
+    Retour de séance (2026-11) : sans fond de carte, la grille paraissait absente — cadrée sur la France
+    entière elle est masquée (trop de dalles), et le canevas blanc ne donnait aucun repère pour savoir où
+    zoomer. ``types_couches`` : ``"raster"`` / ``"vector"``… de chaque couche du projet (grille comprise).
+    Un raster présent, même décoché, est un fond que l'utilisateur sait déjà utiliser : on n'ajoute rien."""
+    return "" if "raster" in types_couches else FOND_DE_REPERE
