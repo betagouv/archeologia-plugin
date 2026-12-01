@@ -74,3 +74,16 @@ def test_la_conversion_lisse_les_lineaires_apres_la_fusion():
     i_bins = src.index("# Recalculer conf_bin/conf_color après post-processing")
     assert i_fusion < i_lissage < i_bins
     assert "if not est_lineaire(str(class_name)):" in src
+
+
+def test_axe_d_une_forme_carree_passe_par_son_centre():
+    """Carré : le squelette est entièrement élagué, repli sur le rectangle minimal. À côtés égaux, le tri
+    prenait deux côtés ADJACENTS : l'axe partait du centre vers un coin (demi-diagonale)."""
+    from shapely.geometry import box
+
+    from pipeline.cv.formes import axe
+
+    carre = box(0, 0, 10, 10)
+    ligne = axe(carre)
+    assert ligne.centroid.distance(carre.centroid) < 1e-6
+    assert abs(ligne.length - 10) < 1e-6

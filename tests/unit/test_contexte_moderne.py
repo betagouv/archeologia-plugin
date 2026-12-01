@@ -374,6 +374,7 @@ def test_les_linéaires_longent_mais_ne_sont_jamais_ecartes():
             (cm.VOIE_FERREE, {"nature": "Voie ferrée principale"}, "longe une voie ferrée sur 80 % de sa longueur"),
             (cm.TALUS_IGN, {"nature": "Talus"}, "longe un talus recensé par l'IGN sur 80 % de sa longueur"),
             (cm.CANALISATION, {"nature": "Eau"}, "longe une canalisation sur 80 % de sa longueur"),
+            (cm.HAIE, {"sources": "DSB"}, "longe une haie sur 80 % de sa longueur"),
             (cm.COURS_EAU, {"nature": "Ecoulement naturel"}, "longe un cours d'eau sur 80 % de sa longueur")):
         c = cm.champs([cm.Objet(source, attributs, 0.0, 0.8)], "talus_et_fosses", "s")
         assert c["contexte_info"] == attendu and c["contexte_moderne"] is None, source

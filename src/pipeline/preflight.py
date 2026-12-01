@@ -104,7 +104,9 @@ def _check_algos_pdal(products: Dict, results: List[CheckResult]) -> None:
     """Fournisseur Processing « pdal » (MNT, densité) — retour de séance Linux 2026-11 : un QGIS construit sans
     PDAL laissait partir le traitement, qui mourait à la première dalle sur « pdal:exportraster »."""
     nom = "Algorithmes PDAL (Processing)"
-    requis = [ALGOS_PDAL_MNT] + ([ALGO_PDAL_DENSITE] if products.get("DENSITE", False) else [])
+    # COUVERTURE dérive de la passe densité : elle exige pdal:density comme DENSITE.
+    densite = products.get("DENSITE", False) or products.get("COUVERTURE", False)
+    requis = [ALGOS_PDAL_MNT] + ([ALGO_PDAL_DENSITE] if densite else [])
     try:
         from qgis.core import QgsApplication  # import différé (standalone → except)
 
@@ -235,6 +237,50 @@ def _check_raster_crs(dir_path, exts, results: List["CheckResult"], declared_crs
     except Exception as exc:  # lecture impossible / autre : ne pas bloquer le préflight, mais le dire (R1)
         import logging
         logging.getLogger(__name__).warning("Contrôle des rasters fournis impossible : %s", exc)
+
+
+def _check_laz_crs(dir_path, results: List["CheckResult"], declared_crs: Optional[str] = None,
+                   output_dir: Optional[Path] = None) -> None:
+    """Nuages LAZ/LAS fournis (2026-12-01) : même règle que les rasters (``_check_raster_crs``). Tout CRS projeté
+    en mètres est accepté et gardé en sortie (Lambert zone compris) ; refus bloquant d'un CRS géographique, non
+    métrique, d'un mélange, et d'un nuage hors d'un carré de 1 km aligné (``laz_crs.analyser``). Sans PDAL ou
+    sans nuage lisible : rien ici (les contrôles d'outil et de dossier le disent déjà)."""
+    if not dir_path or not Path(str(dir_path)).is_dir():
+        return
+    from . import laz_crs
+
+    try:
+        a = laz_crs.analyser_dossier(Path(str(dir_path)), declared_crs)
+    except Exception as exc:  # noqa: BLE001 — jamais bloquant pour une lecture impossible
+        import logging
+        logging.getLogger(__name__).warning("Contrôle des nuages fournis impossible : %s", exc)
+        return
+    if not a.lus:   # PDAL absent, dossier vide ou nuages illisibles : aucun CRS lu, rien à affirmer
+        return
+    refus_crs = [m for m in a.refus if "1 km" not in m]
+    n = a.lus
+    if refus_crs:
+        results.append(CheckResult(name="CRS des nuages", ok=False, details="; ".join(refus_crs), critical=True))
+    elif a.avertissements:
+        results.append(CheckResult(name="CRS des nuages", ok=False, details="; ".join(a.avertissements),
+                                   critical=False))
+    else:
+        results.append(CheckResult(name="CRS des nuages", ok=True, details=f"{laz_crs.crs_court(a.crs)} · {n} nuage(s)",
+                                   critical=True))
+    if a.hors_km:
+        results.append(CheckResult(name="Découpage des nuages", ok=False,
+                                   details=next(m for m in a.refus if "1 km" in m), critical=True))
+    if output_dir is not None and not refus_crs:
+        import json as _json
+        from .ingest_plan import alerte_relance_autre_crs
+        from .output_paths import traitement_json_path
+        try:
+            trace = _json.loads(traitement_json_path(Path(output_dir)).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            trace = None
+        alerte = alerte_relance_autre_crs(trace, a.crs)
+        if alerte:
+            results.append(CheckResult(name="CRS du dossier de sortie", ok=False, details=alerte, critical=False))
 
 
 def check_output_dir_creatable(output_dir: Path) -> tuple[bool, str]:
@@ -495,6 +541,7 @@ def collect_preflight_results(
             _check_input_path(files_cfg, "input_file", "Fichier liste URLs IGN", expect_dir=False, results=results)
     elif mode == "local_laz":
         _check_input_path(files_cfg, "local_laz_dir", "Dossier LAZ locaux", extensions=["laz", "las", "LAZ", "LAS"], results=results)
+        _check_laz_crs(files_cfg.get("local_laz_dir"), results, files_cfg.get("declared_crs"), output_dir=output_dir)
     elif mode == "existing_mnt":
         _check_input_path(files_cfg, "existing_mnt_dir", "Dossier MNT existants", extensions=["tif", "tiff", "asc"], results=results)
         _check_raster_crs(files_cfg.get("existing_mnt_dir"), ("tif", "tiff", "asc"), results, files_cfg.get("declared_crs"),

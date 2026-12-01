@@ -27,6 +27,7 @@ def create_density_map(
     log: LogFn = lambda _: None,
     feedback: Optional[Any] = None,
     context: Optional[Any] = None,
+    crs: str = "EPSG:2154",
 ) -> DensityResult:
     output_file = f"{current_tile_name}_densite.tif"
     output_path = temp_dir / output_file
@@ -75,7 +76,7 @@ def create_density_map(
     bornes = _mnt._bornes_du_nuage(input_laz_path)
     if bornes is not None:
         x0, x1, y0, y1 = _mnt.emprise_alignee(bornes, density_resolution)
-        parameters["FILTER_EXTENT"] = f"{x0},{x1},{y0},{y1} [EPSG:2154]"
+        parameters["FILTER_EXTENT"] = _mnt.emprise_parametre(x0, x1, y0, y1, crs)
     else:
         log("⚠️ Densité : bornes du nuage illisibles — grille de PDAL sans calage (décalage possible d'un demi-pixel)")
 

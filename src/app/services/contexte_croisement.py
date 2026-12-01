@@ -41,6 +41,9 @@ COUCHES = {
     cm.VOIE_FERREE: ("BDTOPO_V3:troncon_de_voie_ferree", ("nature",)),
     cm.TALUS_IGN: ("BDTOPO_V3:ligne_orographique", ("nature",)),
     cm.CANALISATION: ("BDTOPO_V3:canalisation", ("nature",)),
+    # haies (2026-12-01) : la BD Haie du DSB, intégrée à la BD TOPO (édition la plus à jour en ligne ; la couche
+    # HAIES.BOCAGES:haie du même service est la même donnée, d'une édition antérieure).
+    cm.HAIE: ("BDTOPO_V3:haie", ("sources",)),
     # exclusions à calibrer (2026-11-19) : informent tant que l'utilisateur n'a pas jugé leur galerie
     cm.RESERVOIR: ("BDTOPO_V3:reservoir", ("nature",)),
     cm.EPURATION: ("BDTOPO_V3:zone_d_activite_ou_d_interet", ("nature", "toponyme")),
@@ -57,7 +60,7 @@ COUCHES = {
 #: Données dont une panne ne compromet pas le croisement (2026-11-19) : elles ne font qu'informer, ou viennent
 #: d'un autre service ; leur absence est dite au journal et le reste est écrit. Les cinq premières données,
 #: elles, décident des exclusions : sans elles, rien n'est écrit (comme avant).
-FACULTATIVES = frozenset({cm.ROUTE, cm.VOIE_FERREE, cm.TALUS_IGN, cm.CANALISATION, *cm.SOURCES_PATRIMOINE,
+FACULTATIVES = frozenset({cm.ROUTE, cm.VOIE_FERREE, cm.TALUS_IGN, cm.CANALISATION, cm.HAIE, *cm.SOURCES_PATRIMOINE,
                           *cm.SOURCES_A_CALIBRER})
 #: Service WFS d'une donnée qui n'est pas sur la Géoplateforme.
 SERVICES: Dict[str, str] = {cm.ZPPA_BRETAGNE: "https://geobretagne.fr/geoserver/drac/ows",
@@ -83,7 +86,7 @@ FILTRES = {cm.ROND_POINT: "nature='Rond-point'"}
 ID_CATALOGUE = {cm.BATIMENT: "batiments", cm.EAU: "surfaces_en_eau", cm.COURS_EAU: "cours_eau",
                 cm.HABITATION: "zones_habitation", cm.ROND_POINT: "ctx_ronds_points",
                 cm.ROUTE: "routes_chemins", cm.VOIE_FERREE: "ctx_voies_ferrees", cm.TALUS_IGN: "ctx_talus_ign",
-                cm.CANALISATION: "ctx_canalisations", cm.MONUMENT: "monuments_historiques",
+                cm.CANALISATION: "ctx_canalisations", cm.HAIE: "ctx_haies", cm.MONUMENT: "monuments_historiques",
                 cm.PLU_ZONE: "archeo_plu_surfaces", cm.PLU_POINT: "archeo_plu_points", cm.ZPPA_BRETAGNE: "bretagne_zppa",
                 cm.ZPPA_AURA: "aura_zppa", cm.ZPPA_CVL: "cvl_zppa", cm.RESERVOIR: "ctx_reservoirs",
                 cm.EPURATION: "zones_activite", cm.TERRAIN_SPORT: "ctx_terrains_sport",

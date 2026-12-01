@@ -34,7 +34,7 @@ def banc(tmp_path, monkeypatch):
     monkeypatch.setattr(mnt, "_run_under_watchdog", faux_algo)
     monkeypatch.setattr(mnt, "validate_las_or_laz_with_pdal", lambda p: (True, ""))
     monkeypatch.setattr(mnt, "_bornes_du_nuage", lambda p: None)
-    monkeypatch.setattr(mnt, "assign_crs_if_missing", lambda p: None)
+    monkeypatch.setattr(mnt, "assign_crs_if_missing", lambda *a, **k: None)
 
     def calculer():
         return mnt.create_terrain_model(

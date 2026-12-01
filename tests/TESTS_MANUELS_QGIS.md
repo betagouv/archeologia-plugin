@@ -1473,3 +1473,22 @@ Automatique : `tests/unit/test_fiabilite.py` (pointillé), `test_contexte_etape6
 - [ ] **88.3 Linéaires lissés** : relancer Fénétrange (même dossier, détection réutilisée) → zoomer à 1:2 000 sur le parcellaire : plus de marches d'escalier, tracé arrondi au même endroit qu'avant ; charbonnières et enclos inchangés ; le journal dit « Lissage des linéaires : N polygones (pixel 0.5 m) ».
 - [ ] **88.4 Axes et centres** : après la relance de Fénétrange, sous chaque structure du groupe « Structures », une couche « … · axes » (parcellaire) ou « … · centres » (charbonnières, enclos, dépressions), décochée ; cochée, elle a la couleur de son polygone, les axes passent au milieu des rubans (branches comprises), les centres au centre des cercles et des enclos ; « douteux » en pointillé sur les axes ; le bilan et le rapport ne changent pas de compte.
 - [ ] **88.5 Relance dans le même dossier** (nouveau projet) : « Ajouter au projet » un traitement, le relancer dans le même dossier, puis « Ajouter au projet QGIS courant » en fin de traitement → un seul groupe d'analyse, qui prend la nouvelle date ; polygones, axes, centres, contexte et indice ensemble, l'indice sous les détections. Un groupe renommé à la main garde son nom.
+
+## 89. Haies au contexte moderne (2026-12-01) ⭐ P2
+
+Automatique : `tests/unit/test_contexte_croisement.py` (haie longée, facultative), `test_contexte_moderne.py`. Mesuré sur Fénétrange : 827 haies (BD TOPO, `BDTOPO_V3:haie`), 2 parcellaires sur 717 les longent. En séance :
+- [ ] **89.1** Relancer un traitement en bocage avec parcellaire → l'infobulle d'un parcellaire qui suit une haie dit « longe une haie sur N % de sa longueur » ; jamais dans « Écartées ».
+- [ ] **89.2** « Ajouter le contexte moderne » → famille « Végétation » avec « Haies (BD Haie) » cochée, lignes vertes.
+
+## 90. Un « i » par étape de « Vos données » (2026-12-01) ⭐ P2
+
+Automatique : `tests/unit/test_info_stades.py` ; capture `aide/img/etape1-source.png` (rendu hors écran sous les deux QGIS).
+- [ ] **90.1** Étape 1 : un « i » dans le coin de chacune des 5 étapes de la frise ; survol → texte (ce que l'étape attend, ce qui est calculé, ce qu'il faut) ; clic sur le « i » → même texte, **sans** changer le point de départ ; le « i » ne touche pas le bandeau « POINT DE DÉPART ».
+
+## 91. Nuages locaux en Lambert zone ou autre système projeté (2026-12-01) ⭐ P1
+
+Automatique : `tests/unit/test_laz_crs.py`, `test_mnt_densite_parametres.py`, `tests/integration/test_ign_runner_finalize.py` ; banc hors écran (vrai PDAL) `D:/brouillons/lambert_zone_2026-12-01/banc_lambert.py` sous les deux QGIS : Lambert II étendu, Lambert-93 aux noms IGN, sans CRS, UTM 32 → traitements ; géographique, pieds, mélange, hors 1 km → refus.
+- [ ] **91.1** Un dossier de LAZ réels en Lambert II étendu (EPSG:27572) : étape 4 « Système de coordonnées des nuages » = « EPSG:27572 · N nuage(s) » ; traitement → couches chargées au bon endroit sur un fond IGN (QGIS reprojette à la volée), noms `EPSG_27572_…`, rapport « EPSG:27572 ».
+- [ ] **91.2** Un dossier mêlant un nuage en Lambert-93 et un en zone II : refus bloquant qui nomme les deux systèmes.
+- [ ] **91.3** Un nuage de 2 km × 2 km : « Découpage des nuages en dalles de 1 km » refusé, message avec `filters.splitter`.
+- [ ] **91.4** Dalles IGN téléchargées (mode Téléchargement IGN) : rien ne change (noms `LHD_FXX_…_LAMB93`, EPSG:2154).

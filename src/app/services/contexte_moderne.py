@@ -38,7 +38,10 @@ SOURCES_PONCTUELLES = (COURS_EAU, HABITATION, ROND_POINT)
 #: Données croisées avec les seules structures **linéaires** (2026-11-19, décision de l'utilisateur) : elles
 #: n'excluent jamais, elles disent qu'un talus ou un chemin creux longe un objet moderne déjà recensé.
 ROUTE, VOIE_FERREE, TALUS_IGN, CANALISATION = "route", "voie_ferree", "talus_ign", "canalisation"
-SOURCES_LINEAIRES = (ROUTE, VOIE_FERREE, TALUS_IGN, CANALISATION)
+#: Les haies (2026-12-01, demande de l'utilisateur) : un parcellaire est parfois une ancienne haie, ou son talus.
+#: BD Haie du Dispositif de suivi des bocages (IGN-OFB), intégrée à la BD TOPO. Informe, n'écarte jamais.
+HAIE = "haie"
+SOURCES_LINEAIRES = (ROUTE, VOIE_FERREE, TALUS_IGN, CANALISATION, HAIE)
 #: Les lignes dont on mesure, sous une structure linéaire, la part de la détection qui les longe (le cours
 #: d'eau sert les deux familles : il informe les ponctuelles à 15 m, il « longe » les linéaires).
 LIGNES_LONGEES = SOURCES_LINEAIRES + (COURS_EAU,)
@@ -366,6 +369,8 @@ def _phrase_longe(objet: Objet) -> str:
         nom = "une voie ferrée"
     elif objet.source == CANALISATION:
         nom = "une canalisation"
+    elif objet.source == HAIE:
+        nom = "une haie"
     else:
         noms = _LONGES[objet.source]
         nom = noms.get(_txt(a, "nature"), noms[""])

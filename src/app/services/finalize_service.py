@@ -194,6 +194,7 @@ def _build_coverage_polygons(
     idx_dir: Path,
     threshold_percent: float,
     log: LogFn,
+    crs: str = "EPSG:2154",
 ) -> Optional[str]:
     """Vectorise les zones sous le seuil de ``indices/COUVERTURE/`` (si présent)
     vers ``indices/COUVERTURE/zones_mal_couvertes.gpkg``.
@@ -215,7 +216,7 @@ def _build_coverage_polygons(
             log("Couverture : aucune zone sous le seuil — pas de polygones générés")
             return None
         gpkg = write_low_coverage_gpkg(
-            polygons, idx_dir / "COUVERTURE" / "zones_mal_couvertes.gpkg"
+            polygons, idx_dir / "COUVERTURE" / "zones_mal_couvertes.gpkg", crs=crs
         )
         if gpkg is None:
             return None
@@ -754,7 +755,7 @@ def finalize_pipeline(
 
     # Polygones QA « zones mal couvertes » (si le produit COUVERTURE a tourné).
     qa_paths: List[str] = []
-    qa_gpkg = _build_coverage_polygons(idx_dir, coverage_threshold_percent, log)
+    qa_gpkg = _build_coverage_polygons(idx_dir, coverage_threshold_percent, log, crs=crs)
     if qa_gpkg:
         qa_paths.append(qa_gpkg)
 

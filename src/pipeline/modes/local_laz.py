@@ -21,8 +21,8 @@ def build_sorted_list_from_local_laz(
     sorted_list_file: Path,
     log: LogFn = lambda _: None,
 ) -> LocalLazResult:
-    laz_files_set = set(local_dir.glob("*.laz")) | set(local_dir.glob("*.las"))
-    laz_files = list(laz_files_set)
+    from ..laz_crs import lister_laz   # mêmes fichiers que le préflight, *.LAZ compris (Linux/macOS)
+    laz_files = lister_laz(local_dir)
     if not laz_files:
         raise FileNotFoundError(f"Aucun fichier LAZ/LAS trouvé dans {local_dir}")
 

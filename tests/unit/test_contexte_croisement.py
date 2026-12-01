@@ -223,3 +223,19 @@ def test_seul_un_carre_de_5_m_est_un_symbole():
     assert not cc.est_symbole(box(0, 0, 2.3, 2.3))           # une vraie petite cuve (réservoir du corpus)
     assert not cc.est_symbole(box(0, 0, 5, 8)) and not cc.est_symbole(box(0, 0, 9, 9))
     assert not cc.est_symbole(Point(0, 0).buffer(2.8))       # ≈ 25 m² mais rond : un vrai contour
+
+
+# ── 2026-12-01 : les haies (BD TOPO / BD Haie du DSB) informent les linéaires, jamais les écartent ──────────
+def test_un_parcellaire_qui_longe_une_haie_est_dit_le_faire():
+    """Demande utilisateur : un parcellaire est parfois une ancienne haie ; la haie actuelle l'informe."""
+    from shapely.geometry import LineString
+
+    haies = {cm.HAIE: [objet(LineString([(0, 0), (100, 0)]), sources="DSB")]}
+    (c,) = cc.croiser([box(0, -3, 100, 3)], haies, "parcellaire", "s")
+    assert c["contexte_info"] == "longe une haie sur 100 % de sa longueur" and c["contexte_moderne"] is None
+    assert cc.croiser([box(0, -3, 100, 3)], haies, "charbonnieres", "s")[0]["contexte_info"] is None
+
+
+def test_la_couche_des_haies_est_la_bd_topo_facultative():
+    assert cc.COUCHES[cm.HAIE][0] == "BDTOPO_V3:haie"       # BD Haie du DSB intégrée à la BD TOPO, la plus à jour
+    assert cm.HAIE in cc.FACULTATIVES and cc.ID_CATALOGUE[cm.HAIE] == "ctx_haies"

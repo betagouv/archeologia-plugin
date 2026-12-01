@@ -300,12 +300,13 @@ def test_le_contexte_moderne_ajoute_les_donnees_que_cite_le_croisement():
     assert "routes_chemins" in ids and "routes_chemins" not in cochees               # les routes noient la carte
     # La sélection validée le 2026-11-12, sans les lieux-dits (2026-11-19 : retirés du croisement le 18/11,
     # de simples étiquettes de carte) : les autres présentes et décochées.
-    assert cochees == {"ctx_ronds_points", "batiments", "ctx_reservoirs", "ctx_cimetieres", "surfaces_en_eau",
+    # Haies cochées (2026-12-01, demande utilisateur : un parcellaire est parfois une ancienne haie).
+    assert cochees == {"ctx_haies", "ctx_ronds_points", "batiments", "ctx_reservoirs", "ctx_cimetieres", "surfaces_en_eau",
                        "cours_eau", "zones_habitation", "monuments_historiques",
                        "ctx_cavites", "ctx_mouvements_terrain",
                        # le patrimoine que croise le contexte (2026-11-19)
                        "archeo_plu_surfaces", "archeo_plu_points", "bretagne_zppa", "aura_zppa", "cvl_zppa"}
-    assert len(ids) == 37                  # + talus de l'IGN et cinq données de patrimoine (2026-11-19)
+    assert len(ids) == 38                  # + talus de l'IGN et cinq données de patrimoine (2026-11-19), haies (2026-12-01)
     # Géorisques et les services régionaux (patrimoine) ont leur propre service ; le reste vient de la
     # Géoplateforme. Une couche « ms: » hors du catalogue est de Géorisques.
     for _g, fond, _v in couches:
@@ -318,7 +319,8 @@ def test_le_contexte_moderne_ajoute_les_donnees_que_cite_le_croisement():
 def test_le_contexte_moderne_est_range_par_famille_comme_dans_les_essais():
     couches = fp.couches_contexte(list(PAR_ID.values()))
     familles = list(dict.fromkeys(g for g, _f, _v in couches))
-    assert familles == ["Routes et transports", "Bâti et constructions", "Hydrographie", "Relief recensé par l'IGN",
+    assert familles == ["Routes et transports", "Bâti et constructions", "Hydrographie", "Végétation",
+                        "Relief recensé par l'IGN",
                         "Énergie et réseaux",
                         "Parcellaire et toponymie", "IGN complément", "Géorisques (BRGM)", "Patrimoine"]
     for _g, fond, _v in couches:
