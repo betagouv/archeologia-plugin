@@ -156,8 +156,11 @@ def axe(geom):
     lignes = [ligne for ligne in lignes if ligne.length > 0]
     if not lignes:
         rect = list(poly.minimum_rotated_rectangle.exterior.coords)
-        cotes = sorted(((rect[i], rect[i + 1]) for i in range(4)), key=lambda c: -LineString(c).length)
-        (a1, a2), (b1, b2) = cotes[0], cotes[1]
+        # Deux côtés OPPOSÉS (i et i + 2), jamais les deux premiers d'un tri par longueur : à côtés égaux
+        # (forme carrée) le tri rendait deux côtés adjacents, et l'axe allait du centre à un coin.
+        cotes = [(rect[i], rect[i + 1]) for i in range(4)]
+        i = 0 if LineString(cotes[0]).length >= LineString(cotes[1]).length else 1
+        (a1, a2), (b1, b2) = cotes[i], cotes[i + 2]
         return LineString([((a1[0] + b2[0]) / 2, (a1[1] + b2[1]) / 2), ((a2[0] + b1[0]) / 2, (a2[1] + b1[1]) / 2)])
     # Segments courts avant l'arrondi, comme pour les contours : sur un long segment, Chaikin coupait le virage
     # et l'axe sortait du polygone au coude (vu au rendu hors écran, 2026-12-01).
