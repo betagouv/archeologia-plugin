@@ -1473,3 +1473,9 @@ Automatique : `tests/unit/test_fiabilite.py` (pointillé), `test_contexte_etape6
 - [ ] **88.3 Linéaires lissés** : relancer Fénétrange (même dossier, détection réutilisée) → zoomer à 1:2 000 sur le parcellaire : plus de marches d'escalier, tracé arrondi au même endroit qu'avant ; charbonnières et enclos inchangés ; le journal dit « Lissage des linéaires : N polygones (pixel 0.5 m) ».
 - [ ] **88.4 Axes et centres** : après la relance de Fénétrange, sous chaque structure du groupe « Structures », une couche « … · axes » (parcellaire) ou « … · centres » (charbonnières, enclos, dépressions), décochée ; cochée, elle a la couleur de son polygone, les axes passent au milieu des rubans (branches comprises), les centres au centre des cercles et des enclos ; « douteux » en pointillé sur les axes ; le bilan et le rapport ne changent pas de compte.
 - [ ] **88.5 Relance dans le même dossier** (nouveau projet) : « Ajouter au projet » un traitement, le relancer dans le même dossier, puis « Ajouter au projet QGIS courant » en fin de traitement → un seul groupe d'analyse, qui prend la nouvelle date ; polygones, axes, centres, contexte et indice ensemble, l'indice sous les détections. Un groupe renommé à la main garde son nom.
+
+## 89. Haies au contexte moderne (2026-12-01) ⭐ P2
+
+Automatique : `tests/unit/test_contexte_croisement.py` (haie longée, facultative), `test_contexte_moderne.py`. Mesuré sur Fénétrange : 827 haies (BD TOPO, `BDTOPO_V3:haie`), 2 parcellaires sur 717 les longent. En séance :
+- [ ] **89.1** Relancer un traitement en bocage avec parcellaire → l'infobulle d'un parcellaire qui suit une haie dit « longe une haie sur N % de sa longueur » ; jamais dans « Écartées ».
+- [ ] **89.2** « Ajouter le contexte moderne » → famille « Végétation » avec « Haies (BD Haie) » cochée, lignes vertes.

@@ -146,7 +146,7 @@ def _structure(det_dir: Path, gpkg: Path, couche: str) -> str:
 TITRES_PAR_DEFAUT = {cm.BATIMENT: "Bâtiments", cm.EAU: "Surfaces en eau et mares", cm.COURS_EAU: "Cours d'eau",
                      cm.HABITATION: "Zones d'habitation", cm.ROND_POINT: "Ronds-points",
                      cm.ROUTE: "Routes et chemins", cm.VOIE_FERREE: "Voies ferrées",
-                     cm.TALUS_IGN: "Talus, levées et fronts de carrière", cm.CANALISATION: "Canalisations",
+                     cm.TALUS_IGN: "Talus, levées et fronts de carrière", cm.CANALISATION: "Canalisations", cm.HAIE: "Haies (BD Haie)",
                      cm.MONUMENT: "Monuments historiques", cm.PLU_ZONE: "Archéologie des PLU (zones)",
                      cm.PLU_POINT: "Archéologie des PLU (points)",
                      cm.ZPPA_BRETAGNE: "Zones de présomption (Bretagne)",

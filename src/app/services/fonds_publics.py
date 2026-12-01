@@ -64,6 +64,10 @@ CONTEXTE_MODERNE = (
          _T + "detail_hydrographique", "point", "nature", "", False),
     )),
     # Ce que le croisement des linéaires consulte (2026-11-19) : talus et levées que l'IGN a déjà relevés.
+    # Haies (2026-12-01) : un parcellaire est parfois une ancienne haie ; BD Haie du DSB (IGN-OFB) dans la BD TOPO.
+    ("Végétation", "#1b7837", (
+        ("ctx_haies", "Haies (BD Haie)", _T + "haie", "ligne", "sources", "", True),
+    )),
     ("Relief recensé par l'IGN", "#8c510a", (
         ("ctx_talus_ign", "Talus, levées et fronts de carrière", _T + "ligne_orographique", "ligne", "nature", "",
          False),
