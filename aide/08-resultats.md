@@ -46,7 +46,7 @@ Chaque traitement ajouté a son groupe, en haut du panneau des couches : deux an
 
 ## Revoir un résultat
 
-La sixième étape de l'assistant, **Résultats**, liste les traitements lancés depuis ce poste, du plus récent au plus ancien : la date, le point de départ, le dossier, les produits, les structures et le nombre de détections. Pour chacun, **Ajouter au projet QGIS courant** charge ses couches, stylées, dans le projet ouvert ; **Rapport** ouvre son rapport ; **Relancer avec un seuil changé** recharge ses réglages dans l'assistant et l'ouvre à l'étape 3, pour modifier un seuil et relancer dans le même dossier. Un dossier déplacé ou supprimé disparaît de la liste ; un traitement d'une version précédente, sans trace complète, se consulte mais ne se relance pas d'ici.
+La sixième étape de l'assistant, **Résultats**, liste les traitements lancés depuis ce poste, du plus récent au plus ancien : la date, le point de départ, le dossier, les produits, les structures et le nombre de détections. Pour chacun, **Ajouter au projet QGIS courant** charge ses couches, stylées, dans le projet ouvert ; **Ajouter le contexte moderne** y ajoute les données de l'IGN qui ont servi à griser ou informer les détections, rangées dans le groupe du traitement sous ses détections (pour un traitement ancien, sans ce fichier, elles sont lues en direct sur la zone traitée : ajoutez d'abord ses couches) ; **Rapport** ouvre son rapport ; **Relancer avec un seuil changé** recharge ses réglages dans l'assistant et l'ouvre à l'étape 3, pour modifier un seuil et relancer dans le même dossier. Un dossier déplacé ou supprimé disparaît de la liste ; un traitement d'une version précédente, sans trace complète, se consulte mais ne se relance pas d'ici.
 
 [![Étape 6 : les traitements lancés depuis ce poste, chacun avec ses quatre gestes](img/etape6-resultats.png)](img/etape6-resultats.png)
 
@@ -54,7 +54,7 @@ La sixième étape de l'assistant, **Résultats**, liste les traitements lancés
 
 Chaque couche de détections est catégorisée en quatre niveaux : **douteux**, **possible**, **probable**, **très probable**. Un niveau est défini par la part de vrais objets mesurée à l'évaluation du modèle dans la bande de scores correspondante : au moins 35 % pour possible, 60 % pour probable, 85 % pour très probable. Le mot veut donc dire la même chose pour tous les modèles ; seuls les scores de coupure changent.
 
-Le dessin : contour seul, sans remplissage, pour laisser lire la structure détectée dessous ; une couleur par classe, déclinée du plus foncé (très probable) au plus clair (douteux). L'infobulle de la couche et son résumé, dans les propriétés, donnent la part mesurée pour chaque niveau et le nombre de détections sur lequel elle a été mesurée.
+Le dessin : contour seul, sans remplissage, pour laisser lire la structure détectée dessous ; une couleur par classe, déclinée du plus foncé (très probable) au plus clair (douteux) ; **douteux** se dessine en pointillé, pour se reconnaître d'un coup d'œil. L'infobulle de la couche et son résumé, dans les propriétés, donnent la part mesurée pour chaque niveau et le nombre de détections sur lequel elle a été mesurée.
 
 À l'ouverture, seuls **très probable** et **probable** sont cochés dans la légende ; **possible** et **douteux** y sont, décochés. Pour le parcellaire, **possible** est coché d'emblée. Commencez par ce qui est sûr, puis cochez les deux autres niveaux d'un clic dans le panneau des couches pour élargir : toutes les détections sont dans le GeoPackage, dans le bilan de fin de traitement et dans le rapport. L'état des cases est enregistré dans le projet ; une couche chargée depuis le bouton « Ajouter au projet QGIS courant » s'ouvre de la même façon.
 
@@ -110,6 +110,19 @@ Toutes les structures reçoivent aussi le **patrimoine connu** à moins de 50 m 
 L'information se lit dans les attributs de la détection, en une phrase : « mare à 6 m (origine naturelle) ». Quand plusieurs données ont quelque chose à dire, chacune donne sa phrase, la plus proche d'abord, séparées par un point-virgule : « dans la zone d'habitation « Hameau du Ruisseau » ; bâtiment résidentiel à 3 m ». La phrase donne le nom courant de l'objet, puis le mot de l'IGN entre parenthèses quand il diffère : l'IGN appelle « retenue » tout plan d'eau artificiel retenu par une digue, étangs compris. Le journal de fin de traitement donne le nombre de détections grisées et informées. Sans connexion à internet, ou hors de France, le croisement n'est pas fait et le journal le dit ; le traitement n'échoue jamais pour cela.
 
 Pour voir l'objet qui a grisé ou informé une détection, lisez son attribut `contexte_source` : il nomme la donnée telle qu'elle s'appelle dans le Catalogue des flux, section « Données vectorielles » (Bâtiments, Zones d'habitation, Surfaces en eau et mares, Cours d'eau, Ronds-points, Routes et chemins, Voies ferrées, Canalisations) ou dans le groupe Contexte moderne (Talus, levées et fronts de carrière). Ajoutez-la au projet : ses contours se posent sur le relief. Plus direct : le bouton **Ajouter le contexte moderne** de la fin du traitement ajoute d'un coup ces données, telles qu'elles ont été lues pour le croisement. Elles sont enregistrées dans `livrable/contexte/contexte_moderne.gpkg` : le dossier transmis à un collègue montre les mêmes objets, sans connexion à internet.
+
+## Le contour des structures linéaires
+
+Le contour d'une détection vient de l'image analysée, pixel par pixel : il suit des marches d'escalier. Pour les structures linéaires (talus, fossés, chemins creux, parcellaire, tranchées), le plugin retire ces marches et arrondit le tracé, sans déplacer la forme (moins d'un mètre d'écart, surface inchangée à quelques pour cent près). Les autres structures gardent leur contour d'origine. Un traitement antérieur garde ses contours : relancez-le dans le même dossier pour les lisser (la détection déjà faite est réutilisée).
+
+## Axes des linéaires et centres des ponctuelles
+
+En plus des polygones, chaque structure a une couche de lignes ou de points, rangée sous elle dans le groupe « Structures » et **décochée** à l'ouverture : cochez-la pour l'afficher.
+
+- **« … · axes »**, pour les structures linéaires : une ligne qui passe par le milieu de chaque détection, ramifiée quand le tracé l'est (parcellaire en T).
+- **« … · centres »**, pour les autres structures (charbonnières, fours, enclos, cratères…) : un point au centre de chaque détection ; pour un enclos, au milieu de l'enclos.
+
+Elles ont la couleur, la légende de fiabilité et les attributs de leur polygone : cocher un niveau dans l'une ne le coche pas dans l'autre. Elles sont rangées à part, dans `livrable/detections/<structure>/_axes_centres/`, et ne comptent jamais deux fois dans le bilan ni dans le rapport. Elles se recalculent à chaque traitement.
 
 ## Les attributs d'une détection
 

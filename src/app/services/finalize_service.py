@@ -798,6 +798,18 @@ def finalize_pipeline(
     contexte = _contexte_moderne(det_dir, cv_cfg, cv_stats, outcome, crs, reporter, narrator, cancel_check)
     # 2c. Un même objet sous deux structures (2026-11-12) : les deux sont gardés, chacun nomme l'autre.
     _doublons_structures(det_dir, outcome, narrator)
+    # 2d. Axes des linéaires et centres des ponctuelles (2026-12-01) : après le lissage, le croisement et les
+    # doublons, pour en reprendre les attributs ; rangés à part (axes_centres.DOSSIER), jamais comptés.
+    if outcome == "success" and Path(det_dir).is_dir():
+        try:
+            from .axes_centres import ecrire as _ecrire_axes_centres
+
+            n_derives = _ecrire_axes_centres(det_dir, annule=cancel_check or (lambda: False))
+            if n_derives:
+                reporter.info(f"Axes et centres : {n_derives} couche(s) écrite(s), chargées décochées")
+                shapefile_paths = _collect_shapefiles(det_dir)
+        except Exception as _axes_e:  # noqa: BLE001 — jamais bloquant : les polygones sont là
+            reporter.info(f"Note: axes et centres non écrits ({_axes_e})")
 
     # 3. Les couleurs ne sont plus pré-calculées ici : chaque classe dérive sa
     # couleur de son nom via le registre partagé (pipeline.cv.class_color_registry),

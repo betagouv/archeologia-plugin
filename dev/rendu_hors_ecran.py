@@ -816,6 +816,91 @@ def _fond_de_repere(app, w, sortie: Path, log) -> bool:
     return ok
 
 
+def _axes_centres(app, sortie: Path, log) -> bool:
+    """<sortie>/axes-centres.png : parcellaire lissé avec ses axes, charbonnières avec leurs centres (2026-12-01),
+    écrits par ``axes_centres.ecrire`` puis chargés par le vrai chargeur : couches dérivées chargées décochées,
+    trait pour les axes, disque pour les centres, même couleur que leur polygone, « douteux » en pointillé
+    (polygone et axe). Données fabriquées, avec un fiabilite.json minimal. Vide le projet."""
+    import json
+    import logging
+    import tempfile
+
+    import geopandas as gpd
+    from qgis.core import (QgsCoordinateReferenceSystem, QgsLineSymbol, QgsMapRendererSequentialJob,
+                           QgsMapSettings, QgsMarkerSymbol, QgsProject)
+    from qgis.PyQt.QtCore import QSize, Qt
+    from shapely.geometry import LineString, Point
+
+    from archeo.src.app.services import axes_centres as ac
+    from archeo.src.app.services.finalize_service import _collect_shapefiles
+    from archeo.src.ui.layer_loader import load_result_layers
+
+    det = Path(tempfile.mkdtemp(prefix="archeo_axes_")) / "detections"
+    sidecar = {"categories": [{"categorie": "douteux", "seuil": 0.1, "garanti": 0.0, "mesure": 0.2, "n": 40},
+                              {"categorie": "probable", "seuil": 0.5, "garanti": 0.6, "mesure": 0.7, "n": 40}],
+               "modele": "essai", "provenance": "", "effectifs": {}}
+    for dossier, couche, classe, geoms in (
+            ("parcellaire", "Parcellaire", "parcellaire",
+             [LineString([(650000, 6860000), (650120, 6860040), (650200, 6860150)]).buffer(3),
+              LineString([(650000, 6860100), (650080, 6860100)]).buffer(3)]),
+            ("charbonnieres", "Charbonnières", "charbonniere",
+             [Point(650100, 6860120).buffer(6), Point(650150, 6860060).buffer(5)])):
+        (det / dossier).mkdir(parents=True)
+        gpd.GeoDataFrame({"fiabilite": ["Probable", "Douteux"], "confidence": [0.8, 0.2]}, geometry=geoms,
+                         crs="EPSG:2154").to_file(det / dossier / f"{dossier}.gpkg", layer=couche, driver="GPKG")
+        (det / dossier / "fiabilite.json").write_text(json.dumps({couche: dict(sidecar, classe=classe)}), encoding="utf-8")
+    ecrites = ac.ecrire(det)
+    projet = QgsProject.instance()
+    projet.clear()
+    load_result_layers([], _collect_shapefiles(det), None, logging.getLogger("axes"), 0.1, titre_analyse="Essai")
+    racine = projet.layerTreeRoot()
+    par_nom = {c.name(): c for c in projet.mapLayers().values()}
+    controles = {}
+    for derive, source, genre in (("Parcellaire · axes", "Parcellaire", QgsLineSymbol),
+                                  ("Charbonnières · centres", "Charbonnières", QgsMarkerSymbol)):
+        d, src = par_nom.get(derive), par_nom.get(source)
+        if d is None or src is None:
+            controles[derive] = "absente"
+            continue
+        # categories() rend des copies : les garder en vie tant qu'on lit leurs symboles (sinon accès mémoire
+        # libérée, plantage natif sous QGIS 4).
+        garde_d, garde_s = list(d.renderer().categories()), list(src.renderer().categories())
+        cats_d = {c.value(): c for c in garde_d}
+        cats_s = {c.value(): c for c in garde_s}
+        controles[derive] = {
+            "décochée": not racine.findLayer(d.id()).itemVisibilityChecked(),
+            "symbole": all(isinstance(c.symbol(), genre) for c in garde_d),
+            # la couleur de classe est dans le CONTOUR du polygone (remplissage transparent)
+            "même couleur": all(cats_d[k].symbol().color().name() == cats_s[k].symbol().symbolLayer(0).strokeColor().name()
+                                for k in cats_s if k in cats_d),
+        }
+        racine.findLayer(d.id()).setItemVisibilityChecked(True)   # pour le rendu
+    garde_p = list(par_nom["Parcellaire"].renderer().categories())
+    garde_a = list(par_nom["Parcellaire · axes"].renderer().categories())
+    douteux_poly = next(c for c in garde_p if c.value() == "Douteux").symbol()
+    douteux_axe = next(c for c in garde_a if c.value() == "Douteux").symbol()
+    controles["douteux en pointillé"] = (douteux_poly.symbolLayer(0).strokeStyle() == Qt.PenStyle.DashLine
+                                         and douteux_axe.symbolLayer(0).penStyle() == Qt.PenStyle.DashLine)
+    for n in racine.findLayers():   # tous les niveaux cochés pour le rendu
+        for c in getattr(n.layer().renderer(), "categories", lambda: [])():
+            n.layer().renderer().updateCategoryRenderState(n.layer().renderer().categoryIndexForValue(c.value()), True)
+    ms = QgsMapSettings()
+    ms.setLayers([n.layer() for n in racine.findLayers()])
+    ms.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:2154"))
+    ms.setOutputSize(QSize(900, 650))
+    ms.setExtent(par_nom["Parcellaire"].extent().buffered(30))
+    job = QgsMapRendererSequentialJob(ms)
+    job.start()
+    job.waitForFinished()
+    sortie.mkdir(parents=True, exist_ok=True)
+    job.renderedImage().save(str(sortie / "axes-centres.png"))
+    ok = ecrites == 2 and controles["douteux en pointillé"] and all(
+        isinstance(v, dict) and all(v.values()) for k, v in controles.items() if k != "douteux en pointillé")
+    log("axes et centres :", ok, "| couches écrites :", ecrites, "| contrôles :", controles)
+    projet.clear()
+    return ok
+
+
 def captures(app, sortie: Path, log) -> int:
     """Étapes 1 à 4 et 6 de l'assistant, la fiche d'une classe, la vue d'exécution et l'onglet
     « Catalogue des flux » → aide/img/, chemins neutres, SVF + LD cochés, détection activée."""
@@ -875,14 +960,15 @@ def captures(app, sortie: Path, log) -> int:
     indice_ok = _etape4_indice_non_coche(app, w, sortie, log)
     dossier_ok = _etape4_dossier_inaccessible(app, w, sortie, log)
     fond_ok = _fond_de_repere(app, w, sortie, log)
+    axes_ok = _axes_centres(app, sortie, log)
     log("captures écrites dans", img, "— taille de l'assistant :", w.width(), "x", w.height())
     log("contrôles : structures", bool(n), "| fin", fin_ok, "| ligne", ligne_ok, "| fiches", fiche_ok,
         "| à corriger", corriger_ok, "| étape 4", etape4_ok, "| étape 6", etape6_ok, "| flux", flux_ok,
         "| données refusées", refus_ok, "| données grossières", grossier_ok, "| bibliothèques", biblio_ok,
         "| indice non coché", indice_ok, "| dossier inaccessible", dossier_ok,
-        "| fond de repère", fond_ok)
+        "| fond de repère", fond_ok, "| axes et centres", axes_ok)
     return 0 if (n and fin_ok and ligne_ok and fiche_ok and corriger_ok and etape4_ok and etape6_ok and flux_ok
-                 and refus_ok and grossier_ok and biblio_ok and indice_ok and dossier_ok and fond_ok) else 1
+                 and refus_ok and grossier_ok and biblio_ok and indice_ok and dossier_ok and fond_ok and axes_ok) else 1
 
 
 def manuel(app, sortie: Path, log, chapitre: str, ancre: str, recherche: str = "", tous: bool = False) -> int:

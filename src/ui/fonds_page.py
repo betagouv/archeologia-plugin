@@ -753,3 +753,63 @@ class FondsPage(QWidget):
         if ids:
             self._message.setText(CONSIGNE)
         return len(ids)
+
+
+# ----------------------------------------------------------------------
+# « Ajouter le contexte moderne » d'un traitement : fin de traitement ET étape 6 (2026-12-01)
+# ----------------------------------------------------------------------
+def zone_etudiee(out_dir):
+    """``(rectangle, système)`` de ce que le traitement a couvert — l'emprise de ses mosaïques —, ou
+    ``None`` si elle n'est pas connue (toutes les données sont alors ajoutées)."""
+    try:
+        from qgis.core import QgsRasterLayer
+
+        from ..pipeline.output_paths import livrable_dir
+
+        zone = scr = None
+        for vrt in sorted(Path(livrable_dir(out_dir)).glob("indices/*/tif/index_*.vrt")):
+            couche = QgsRasterLayer(str(vrt), "zone", "gdal")
+            if not couche.isValid() or couche.extent().isEmpty():
+                continue
+            if zone is None:
+                zone, scr = couche.extent(), couche.crs()
+            elif couche.crs() == scr:
+                zone.combineExtentWith(couche.extent())
+        return (zone, scr) if zone is not None else None
+    except Exception:  # noqa: BLE001 — zone inconnue : on ajoute tout, comme avant
+        return None
+
+
+def contexte_local(out_dir) -> Optional[Path]:
+    """Le fichier des objets qui ont servi au croisement (``livrable/contexte/contexte_moderne.gpkg``),
+    ou ``None`` : traitement antérieur au 2026-11-13, sans détection, ou croisement non fait."""
+    from ..app.services.contexte_gpkg import chemin_contexte
+    from ..pipeline.output_paths import detections_dir
+
+    chemin = chemin_contexte(detections_dir(out_dir))
+    return chemin if chemin is not None and chemin.is_file() else None
+
+
+def ajouter_contexte_du_traitement(plugin_root: Path, iface, out_dir) -> str:
+    """Ajoute au projet le contexte moderne du traitement ``out_dir`` et rend la phrase à montrer.
+
+    Lues dans le fichier du traitement quand il existe (aucune attente, 2026-11-13) ; sinon en direct sur la
+    zone étudiée (traitements anciens). Rangées dans le groupe de l'analyse de ce traitement, sous les
+    détections et au-dessus des indices opaques (2026-12-01) ; à la racine sans groupe d'analyse."""
+    from qgis.core import QgsProject
+
+    from ..app.services.nom_analyse import titre_du_livrable, trouver_groupe_analyse
+
+    local = contexte_local(out_dir)
+    analyse = trouver_groupe_analyse(QgsProject.instance().layerTreeRoot(), titre_du_livrable(out_dir), dossier=out_dir)
+    # ponytail: une page du catalogue jamais montrée, pour réutiliser son ajout tel quel.
+    page = FondsPage(plugin_root, iface=iface)
+    try:
+        if local is not None:
+            ajoutes, deja = page.ajouter_contexte_moderne(gpkg=local, analyse=analyse)
+        else:
+            ajoutes, deja = page.ajouter_contexte_moderne(zone=zone_etudiee(out_dir), analyse=analyse)
+        return fp.message_ajout_contexte(ajoutes, deja, local=local is not None,
+                                         absentes=list(page.absentes), indisponibles=list(page.indisponibles))
+    finally:
+        page.deleteLater()

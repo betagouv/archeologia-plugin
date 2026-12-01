@@ -24,6 +24,7 @@ from ..app.services.nom_analyse import (
     groupe_structures,
 )
 from ..app.services.vocabulaire import titre_dossier_image
+from ..app.services.axes_centres import source_du_derive
 from ..pipeline.cv.class_color_registry import color_for_class
 from .layer_loader import (
     _ensure_layer_crs,
@@ -240,6 +241,8 @@ def write_validation_project(
                 continue
             shp_str = str(shp)
             gpkg, layer_name, class_name = _parse_gpkg_source(shp_str)
+            # Axes et centres (2026-12-01) : la couleur et l'entité de leur polygone ; décochés.
+            gpkg, class_name, derive = source_du_derive(gpkg, class_name)
             slug = Path(gpkg).parent.name
             base_color = color_for_class(class_name)
             # Seuil par entité (= seuil du run qui a binné conf_bin) ; repli sur le
@@ -255,7 +258,9 @@ def write_validation_project(
             _apply_validation_form(layer, all_classes or [], logger)
             proj.addMapLayer(layer, False)
             sous = entity_labels.get(slug, slug) if slug in derived_slugs else ""
-            groupe_structures(root, sous).addLayer(layer)
+            noeud = groupe_structures(root, sous).addLayer(layer)
+            if derive and noeud is not None:
+                noeud.setItemVisibilityChecked(False)
             ext = layer.extent()
             if ext is not None and not ext.isEmpty():
                 extent.combineExtentWith(ext)

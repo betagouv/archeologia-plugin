@@ -51,6 +51,7 @@ class _Ligne(QFrame):
     """Un traitement connu : ses faits, puis ses trois gestes."""
 
     ajouter = pyqtSignal(object)
+    ajouter_contexte = pyqtSignal(object)
     ouvrir_rapport = pyqtSignal(object)
     relancer = pyqtSignal(object)
 
@@ -88,6 +89,14 @@ class _Ligne(QFrame):
         ajouter.setObjectName("GhostButton")
         ajouter.setToolTip("Charge les mosaïques et les couches de détections de ce traitement, stylées, dans le projet ouvert")
         ajouter.clicked.connect(lambda: self.ajouter.emit(self._r))
+        # Contexte moderne d'un traitement, ancien compris (demande du 2026-12-01) : celui-ci n'existait
+        # qu'en fin de traitement.
+        contexte = QPushButton("Ajouter le contexte moderne")
+        contexte.setObjectName("GhostButton")
+        contexte.setToolTip("Ajoute au projet les données de l'IGN (bâtiments, eau, cours d'eau, zones d'habitation…) "
+                            "qui ont servi à griser ou informer les détections ; lues en direct pour un traitement "
+                            "ancien. Ajoutez d'abord les couches du traitement : le contexte se range dans son groupe.")
+        contexte.clicked.connect(lambda: self.ajouter_contexte.emit(self._r))
         rapport = QPushButton("Rapport")
         rapport.setObjectName("GhostButton")
         rapport.setEnabled(r.rapport.is_file())
@@ -97,7 +106,7 @@ class _Ligne(QFrame):
         relancer.setToolTip("Recharge les réglages de ce traitement dans l'assistant, à l'étape 3, pour les modifier et relancer")
         relancer.setEnabled(r.metadata is not None)
         relancer.clicked.connect(lambda: self.relancer.emit(self._r))
-        for b in (ajouter, rapport, relancer):
+        for b in (ajouter, contexte, rapport, relancer):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             boutons.addWidget(b)
         boutons.addStretch(1)
@@ -160,6 +169,7 @@ class ResultatsPage(QWidget):
         for r in self._resultats:
             ligne = _Ligne(r)
             ligne.ajouter.connect(self._ajouter)
+            ligne.ajouter_contexte.connect(self._ajouter_contexte)
             ligne.ouvrir_rapport.connect(self._ouvrir_rapport)
             ligne.relancer.connect(self._relancer)
             self._liste.addWidget(ligne)
@@ -206,9 +216,21 @@ class ResultatsPage(QWidget):
                 entity_labels=entity_labels, derived_slugs=derived_slugs,
                 min_conf_by_slug=min_conf, qa_paths=qa, coverage_threshold_percent=cov,
                 titre_analyse=titre_du_livrable(r.dossier),   # le même groupe qu'à la fin du traitement
+                dossier_analyse=r.dossier,
             )
         finally:
             QApplication.restoreOverrideCursor()
+
+    def _ajouter_contexte(self, r: Resultat) -> None:
+        """Contexte moderne du traitement ``r`` : la même logique que le bouton de fin de traitement."""
+        from ..fonds_page import ajouter_contexte_du_traitement
+
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            message = ajouter_contexte_du_traitement(Path(__file__).resolve().parents[3], self._iface, r.dossier)
+        finally:
+            QApplication.restoreOverrideCursor()
+        show_toast(self, message)
 
     @staticmethod
     def _ouvrir_rapport(r: Resultat) -> None:
