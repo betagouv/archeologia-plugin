@@ -1469,3 +1469,4 @@ Automatique : `tests/unit/test_grid_view.py` ; rendu hors écran `dev/rendu_hors
 
 Automatique : `tests/unit/test_fiabilite.py` (pointillé), `test_contexte_etape6.py`, `test_formes.py`, `test_axes_centres.py`. En séance, sur la démo de Fénétrange relancée :
 - [ ] **88.1 Douteux en pointillé** : cocher « douteux » dans la légende d'une couche → contours en pointillé, même couleur que les autres niveaux (plus claire) ; les autres niveaux en trait plein.
+- [ ] **88.2 Contexte depuis l'étape 6** : étape 6, un traitement ancien (avant 2026-11-13, sans `livrable/contexte`) → « Ajouter au projet QGIS courant », puis « Ajouter le contexte moderne » → message « … ajoutées au projet, rangées par famille… », groupe « Contexte moderne » dans le groupe du traitement, entre Structures et Indices ; sur un traitement récent, lues dans le dossier (immédiat) ; un second clic dit « déjà dans le projet ».

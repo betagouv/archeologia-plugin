@@ -325,5 +325,5 @@ def test_le_bouton_range_le_contexte_dans_son_analyse():
     src = Path(__file__).resolve().parents[2] / "src" / "ui"
     vue = (src / "run_view.py").read_text(encoding="utf-8")
     page = (src / "fonds_page.py").read_text(encoding="utf-8")
-    assert "trouver_groupe_analyse(" in vue and "analyse=" in vue
-    assert "groupe_contexte(analyse)" in page
+    assert "ajouter_contexte_du_traitement(" in vue      # la logique vit dans fonds_page (2026-12-01)
+    assert "trouver_groupe_analyse(" in page and "groupe_contexte(analyse)" in page

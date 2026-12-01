@@ -359,9 +359,10 @@ def test_le_contexte_moderne_n_ajoute_que_ce_qui_existe_dans_la_zone_etudiee():
     # Une limite envoyée au service faisait répondre « rien » à tort (53 cours d'eau, 0 trouvé).
     assert ".setLimit(" not in presente.split('"""')[2]
     assert presente.rstrip().endswith("return True")                # une erreur n'écarte jamais une donnée
-    vue = (RACINE / "src" / "ui" / "run_view.py").read_text(encoding="utf-8")
-    assert "page.ajouter_contexte_moderne(zone=self._zone_etudiee(), analyse=analyse)" in vue
-    assert 'glob("indices/*/tif/index_*.vrt")' in vue and "Sans objet dans la zone étudiée" in vue
+    # Logique partagée fin de traitement / étape 6 (2026-12-01) : fonds_page.ajouter_contexte_du_traitement.
+    assert "page.ajouter_contexte_moderne(zone=zone_etudiee(out_dir), analyse=analyse)" in page
+    assert 'glob("indices/*/tif/index_*.vrt")' in page
+    assert "Sans objet dans la zone étudiée" in (RACINE / "src/app/services/fonds_publics.py").read_text(encoding="utf-8")
 
 
 def test_le_contexte_moderne_s_ajoute_meme_sans_modele_de_detection():
@@ -376,7 +377,7 @@ def test_le_bouton_est_a_cote_de_l_ajout_au_projet():
     src = (RACINE / "src" / "ui" / "run_view.py").read_text(encoding="utf-8")
     i = src.index("actions_fin.addWidget(self._open_project_btn)")
     assert src[i:].splitlines()[1].strip() == "actions_fin.addWidget(self._contexte_btn)"
-    assert 'QPushButton("Ajouter le contexte moderne")' in src and "ajouter_contexte_moderne(zone=" in src
+    assert 'QPushButton("Ajouter le contexte moderne")' in src and "ajouter_contexte_du_traitement(" in src
 
 
 def test_le_contexte_moderne_se_lit_dans_le_dossier_du_traitement_quand_il_y_est():
@@ -392,8 +393,7 @@ def test_le_contexte_moderne_se_lit_dans_le_dossier_du_traitement_quand_il_y_est
     assert 'QgsVectorLayer(locale, fond.nom_couche, "ogr")' in page
     ajout = page[page.index("def ajouter_fonds("):page.index("def _couche_objets(")]
     assert ajout.index("if fond.id in locales:") < ajout.index("self._presente(couche, fond, zone)")   # aucune question
-    vue = (RACINE / "src" / "ui" / "run_view.py").read_text(encoding="utf-8")
-    assert "chemin_contexte(detections_dir(out_dir))" in vue and "page.ajouter_contexte_moderne(gpkg=local, analyse=analyse)" in vue
+    assert "chemin_contexte(detections_dir(out_dir))" in page and "page.ajouter_contexte_moderne(gpkg=local, analyse=analyse)" in page
 
 
 def test_un_bouton_decoche_tout_sans_toucher_au_projet():
