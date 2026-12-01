@@ -115,6 +115,15 @@ Pour voir l'objet qui a grisé ou informé une détection, lisez son attribut `c
 
 Le contour d'une détection vient de l'image analysée, pixel par pixel : il suit des marches d'escalier. Pour les structures linéaires (talus, fossés, chemins creux, parcellaire, tranchées), le plugin retire ces marches et arrondit le tracé, sans déplacer la forme (moins d'un mètre d'écart, surface inchangée à quelques pour cent près). Les autres structures gardent leur contour d'origine. Un traitement antérieur garde ses contours : relancez-le dans le même dossier pour les lisser (la détection déjà faite est réutilisée).
 
+## Axes des linéaires et centres des ponctuelles
+
+En plus des polygones, chaque structure a une couche de lignes ou de points, rangée sous elle dans le groupe « Structures » et **décochée** à l'ouverture : cochez-la pour l'afficher.
+
+- **« … · axes »**, pour les structures linéaires : une ligne qui passe par le milieu de chaque détection, ramifiée quand le tracé l'est (parcellaire en T).
+- **« … · centres »**, pour les autres structures (charbonnières, fours, enclos, cratères…) : un point au centre de chaque détection ; pour un enclos, au milieu de l'enclos.
+
+Elles ont la couleur, la légende de fiabilité et les attributs de leur polygone : cocher un niveau dans l'une ne le coche pas dans l'autre. Elles sont rangées à part, dans `livrable/detections/<structure>/_axes_centres/`, et ne comptent jamais deux fois dans le bilan ni dans le rapport. Elles se recalculent à chaque traitement.
+
 ## Les attributs d'une détection
 
 | Attribut | Contenu |

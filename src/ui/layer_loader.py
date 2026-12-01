@@ -65,7 +65,6 @@ def _apply_confidence_style(
     try:
         from qgis.core import (
             QgsCategorizedSymbolRenderer,
-            QgsFillSymbol,
             QgsRendererCategory,
         )
 
@@ -76,7 +75,7 @@ def _apply_confidence_style(
         categories = []
         for b in bins:
             r, g, bl = apply_confidence(base_color, b["repr"])
-            symbol = QgsFillSymbol.createSimple({
+            symbol = _symbole_contour(layer, {
                 "color": "0,0,0,0",
                 "outline_color": f"{r},{g},{bl},255",
                 "outline_width": "0.6",
@@ -91,18 +90,35 @@ def _apply_confidence_style(
         logger.warning(f"Impossible d'appliquer le style: {e}")
 
 
-def _fiabilite_symbol(base_color, spec):
+def _symbole_contour(layer, props):
+    """Le symbole d'un contour (``props`` au format de ``QgsFillSymbol.createSimple``) adapté à la géométrie
+    de la couche : polygone → contour seul ; ligne (axes des linéaires, 2026-12-01) → trait de la même
+    couleur et du même style, un peu plus épais ; point (centres des ponctuelles) → disque plein."""
+    from qgis.core import Qgis, QgsFillSymbol, QgsLineSymbol, QgsMarkerSymbol
+
+    genre = layer.geometryType() if layer is not None else None
+    couleur = props.get("outline_color", "0,0,0,255")
+    if genre == Qgis.GeometryType.Line:
+        return QgsLineSymbol.createSimple({"line_color": couleur,
+                                           "line_width": str(1.5 * float(props.get("outline_width", 0.6))),
+                                           "line_style": props.get("outline_style", "solid")})
+    if genre == Qgis.GeometryType.Point:
+        return QgsMarkerSymbol.createSimple({"name": "circle", "color": couleur, "outline_color": "255,255,255,220",
+                                             "outline_width": "0.2", "size": "2.4"})
+    return QgsFillSymbol.createSimple(props)
+
+
+def _fiabilite_symbol(base_color, spec, layer=None):
     """Symbole d'une catégorie de fiabilité = le rendu d'origine des tranches de
     confiance : contour seul (aucun remplissage, la structure détectée reste
     lisible), dans la couleur de la classe déclinée en luminosité par
     ``apply_confidence`` (plus sombre = plus sûr). Même couleur de base pour une
     classe quel que soit le run (registre), même déclinaison pour tous les modèles."""
-    from qgis.core import QgsFillSymbol
 
     from ..pipeline.cv.color_palette import apply_confidence
 
     r, g, b = apply_confidence(base_color, float(spec["repr"]))
-    return QgsFillSymbol.createSimple({
+    return _symbole_contour(layer, {
         "color": "0,0,0,0",
         "outline_color": f"{r},{g},{b},255",
         "outline_width": str(spec["outline_width"]),
@@ -128,7 +144,7 @@ def _apply_fiabilite_style(layer, base_color, cats, logger: logging.Logger, clas
         labels = labels_legende(cats)
         categories = []
         for c in sorted(cats, key=lambda x: x.seuil, reverse=True):
-            symbol = _fiabilite_symbol(base_color, STYLE_SPEC[c.categorie])
+            symbol = _fiabilite_symbol(base_color, STYLE_SPEC[c.categorie], layer)
             categorie = QgsRendererCategory(c.label, symbol, labels.get(c.categorie, c.label))
             categorie.setRenderState(visible_par_defaut(c.categorie, classe))
             categories.append(categorie)
@@ -175,11 +191,13 @@ def _fiabilite_for_source(ogr_source: str, layer):
     """``(entrée sidecar, catégories)`` si la couche porte le champ ``fiabilite`` ET
     que ``fiabilite.json`` (à côté du GeoPackage) la décrit ; sinon ``(None, ())``."""
     from ..app.services.fiabilite import CHAMP_LABEL, categories_sidecar, read_sidecar
+    from ..app.services.axes_centres import source_du_derive
 
     try:
         if layer.fields().indexFromName(CHAMP_LABEL) < 0:
             return None, ()
         gpkg, layer_name, _ = _parse_gpkg_source(str(ogr_source))
+        gpkg, layer_name, _derive = source_du_derive(gpkg, layer_name)   # axes/centres : la légende du polygone
         entree = read_sidecar(gpkg, layer_name)
         cats = categories_sidecar(entree)
         return (entree, cats) if cats else (None, ())
@@ -215,7 +233,7 @@ def _ajouter_contexte_moderne(layer, logger) -> None:
     réécrit : bilan, rapport et fiabilité observée en dépendent. Couche sans le champ (traitement
     antérieur, option coupée) : rien ne change, une expression sur un champ absent masquerait tout."""
     try:
-        from qgis.core import QgsCategorizedSymbolRenderer, QgsFillSymbol, QgsRendererCategory
+        from qgis.core import QgsCategorizedSymbolRenderer, QgsRendererCategory
 
         from ..app.services.contexte_moderne import (
             CATEGORIE_LEGENDE, CHAMPS_ECART, COULEUR_LEGENDE, est_lineaire, expression_legende,
@@ -236,8 +254,8 @@ def _ajouter_contexte_moderne(layer, logger) -> None:
         if any(c.value() == CATEGORIE_LEGENDE for c in renderer.categories()):
             return
         renderer.setClassAttribute(expression_legende(renderer.classAttribute(), champs))
-        symbole = QgsFillSymbol.createSimple({"color": "0,0,0,0", "outline_color": COULEUR_LEGENDE,
-                                              "outline_width": "0.5", "outline_style": "dash"})
+        symbole = _symbole_contour(layer, {"color": "0,0,0,0", "outline_color": COULEUR_LEGENDE,
+                                           "outline_width": "0.5", "outline_style": "dash"})
         categorie = QgsRendererCategory(CATEGORIE_LEGENDE, symbole, CATEGORIE_LEGENDE)
         categorie.setRenderState(False)   # décochée à l'ouverture, comme « possible » et « douteux »
         renderer.addCategory(categorie)
@@ -434,6 +452,7 @@ def load_result_layers(
         )
 
         from ..pipeline.cv.class_color_registry import color_for_class
+        from ..app.services.axes_centres import source_du_derive
 
         project = QgsProject.instance()
         root = project.layerTreeRoot()
@@ -487,8 +506,10 @@ def load_result_layers(
             shp_path_str = str(shp_path)
             _gpkg, layer_name, class_name = _parse_gpkg_source(shp_path_str)
             ogr_source = shp_path_str
+            # Axes et centres (2026-12-01) : la couleur, l'entité et la légende de leur polygone ; décochés.
+            source_gpkg, class_name, derive = source_du_derive(_gpkg, class_name)
             # slug d'entité = dossier du GeoPackage (detections/<slug>/<slug>.gpkg)
-            slug = Path(_gpkg).parent.name
+            slug = Path(source_gpkg).parent.name
 
             base_color = color_for_class(class_name)
 
@@ -509,7 +530,9 @@ def load_result_layers(
                 # sous-groupe (zone + constituants ensemble). Même arbre que le .qgs.
                 project.addMapLayer(layer, False)  # pas à la racine
                 sous = entity_labels.get(slug, slug) if slug in derived_slugs else ""
-                groupe_structures(groupe_analyse(root, titre_analyse), sous).addLayer(layer)
+                noeud = groupe_structures(groupe_analyse(root, titre_analyse), sous).addLayer(layer)
+                if derive and noeud is not None:
+                    noeud.setItemVisibilityChecked(False)
                 loaded_layers.append(layer)
                 combined_extent = _combine(combined_extent, layer.extent())
                 loaded_count += 1
