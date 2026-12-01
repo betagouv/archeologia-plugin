@@ -26,6 +26,7 @@ from qgis.PyQt.QtWidgets import (
 
 from ...app.services.nom_analyse import est_automatique, nom_par_defaut
 from ...app.services.source_modes import (
+    aide_stade,
     message_champ,
     mode_info,
     normalize_vector_input,
@@ -100,7 +101,8 @@ class SourcePage(QWidget):
                 frise_row.addWidget(conn)
                 self._connectors.append((conn, st.id))
             btn = StageButton(
-                st.icon, st.label, st.sub, clickable=(st.mode is not None), optional=st.optional
+                st.icon, st.label, st.sub, clickable=(st.mode is not None), optional=st.optional,
+                aide=aide_stade(st.id),
             )
             if st.mode is not None:
                 btn.clicked.connect(lambda m=st.mode: self._on_mode_clicked(m))

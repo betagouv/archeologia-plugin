@@ -13,11 +13,12 @@ la page (pour pouvoir chevaucher la bordure supérieure, ce que Qt ne permet pas
 """
 from __future__ import annotations
 
-from qgis.PyQt.QtCore import QEvent, QPointF, Qt, pyqtSignal
+from qgis.PyQt.QtCore import QEvent, QPoint, QPointF, Qt, pyqtSignal
 from qgis.PyQt.QtGui import QBrush, QColor, QFont, QPainter, QPen, QPolygonF
-from qgis.PyQt.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
+from qgis.PyQt.QtWidgets import QFrame, QLabel, QToolTip, QVBoxLayout, QWidget
 
 from ..icons import colored_pixmap
+from .info_button import InfoButton
 
 _ROLE_COLORS = {"entry": "#1d5a96", "executed": "#000000", "skipped": "#5a5a5a"}
 _ICON_SIZE = 28
@@ -65,7 +66,7 @@ class StageButton(QFrame):
     clicked = pyqtSignal()
 
     def __init__(self, icon_name: str, label: str, sub: str, *, clickable: bool = True,
-                 optional: bool = False, parent=None):
+                 optional: bool = False, aide: str = "", parent=None):
         super().__init__(parent)
         self.setObjectName("StageButton")
         self._icon_name = icon_name
@@ -106,6 +107,14 @@ class StageButton(QFrame):
         layout.addWidget(self._sub)
         layout.addStretch(1)
 
+        # « i » dans le coin (demande du 2026-12-01) : ce que fait l'étape, lisible sans la choisir. Au survol
+        # comme au clic ; le bouton consomme son clic, il ne sélectionne donc pas l'étape.
+        self._info = None
+        if aide:
+            self._info = InfoButton(aide, self)
+            self._info.clicked.connect(
+                lambda: QToolTip.showText(self._info.mapToGlobal(QPoint(0, self._info.height())), aide, self._info))
+
         self.set_role("executed")
 
     def set_role(self, role: str) -> None:
@@ -145,6 +154,12 @@ class StageButton(QFrame):
         super().changeEvent(event)
         if event.type() == QEvent.Type.EnabledChange:
             self._apply_glyph()
+
+    def resizeEvent(self, event):  # noqa: N802 (signature Qt)
+        super().resizeEvent(event)
+        if self._info is not None:   # coin haut droit, sous le bandeau « POINT DE DÉPART » qui chevauche le bord
+            self._info.move(self.width() - self._info.width() - 4, 16)
+            self._info.raise_()
 
     def mousePressEvent(self, event):  # noqa: N802 (signature Qt)
         if self._clickable:

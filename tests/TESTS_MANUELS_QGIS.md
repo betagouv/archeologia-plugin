@@ -1479,3 +1479,8 @@ Automatique : `tests/unit/test_fiabilite.py` (pointillé), `test_contexte_etape6
 Automatique : `tests/unit/test_contexte_croisement.py` (haie longée, facultative), `test_contexte_moderne.py`. Mesuré sur Fénétrange : 827 haies (BD TOPO, `BDTOPO_V3:haie`), 2 parcellaires sur 717 les longent. En séance :
 - [ ] **89.1** Relancer un traitement en bocage avec parcellaire → l'infobulle d'un parcellaire qui suit une haie dit « longe une haie sur N % de sa longueur » ; jamais dans « Écartées ».
 - [ ] **89.2** « Ajouter le contexte moderne » → famille « Végétation » avec « Haies (BD Haie) » cochée, lignes vertes.
+
+## 90. Un « i » par étape de « Vos données » (2026-12-01) ⭐ P2
+
+Automatique : `tests/unit/test_info_stades.py` ; capture `aide/img/etape1-source.png` (rendu hors écran sous les deux QGIS).
+- [ ] **90.1** Étape 1 : un « i » dans le coin de chacune des 5 étapes de la frise ; survol → texte (ce que l'étape attend, ce qui est calculé, ce qu'il faut) ; clic sur le « i » → même texte, **sans** changer le point de départ ; le « i » ne touche pas le bandeau « POINT DE DÉPART ».

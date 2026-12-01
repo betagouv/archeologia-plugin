@@ -120,6 +120,36 @@ def mode_info(mode: str) -> ModeInfo:
     return DATA_MODES.get(mode, DATA_MODES["ign_laz"])
 
 
+#: Le texte du « i » de chaque étape de la frise (demande du 2026-12-01) : ce que l'étape attend, ce que le
+#: plugin calcule à partir de là, ce dont il a besoin. Jamais de durée ni de volume estimés.
+_AIDE_STADES = {
+    "download": "Vous désignez une zone : dalles cliquées sur la carte, fichier de zone d'étude (polygone ou "
+                "points) ou liste de dalles. Le plugin télécharge les nuages de points LiDAR HD de l'IGN, puis "
+                "calcule le modèle de terrain, les indices de visualisation et, si vous le demandez, cherche les "
+                "structures. Il faut une connexion Internet ; les sorties sont en Lambert-93.",
+    "pointcloud": "Vous fournissez vos propres nuages de points (fichiers LAZ ou LAS, en dalles de 1 km). Le plugin "
+                  "fusionne chaque dalle avec ses voisines, calcule le modèle de terrain, la densité de points et "
+                  "les indices de visualisation, puis cherche les structures. Il faut PDAL, livré avec QGIS.",
+    "raster": "Vous fournissez un modèle numérique de terrain déjà calculé (fichiers TIF projetés en mètres : "
+              "Lambert-93, Lambert zone, UTM…). Le plugin calcule les indices de visualisation et cherche les "
+              "structures. Les sorties restent dans le système de vos MNT, sans reprojection.",
+    "indices": "Vous fournissez des indices de visualisation déjà calculés (SVF, LD… en TIF). Le plugin n'y fait "
+               "qu'une chose : chercher les structures, sur l'indice que lit chaque modèle (le plus souvent le LD).",
+    "detection": "Facultatif : des modèles de détection cherchent, sur les indices, les structures que vous cochez "
+                 "à l'étape 3 (charbonnières, enclos, parcellaire, cratères…). Chaque détection reçoit un niveau "
+                 "de fiabilité, de « douteux » à « très probable », et se vérifie sur le relief.",
+}
+
+
+def aide_stade(stage_id: int) -> str:
+    """Le texte (HTML simple) du « i » d'une étape de la frise (par son numéro) : son nom en gras, puis ce
+    qu'elle fait (textes rangés par icône de l'étape)."""
+    st = next((s for s in PIPELINE_STAGES if s.id == stage_id), None)
+    if st is None:
+        return ""
+    return f"<b>{st.label}</b><br>{_AIDE_STADES.get(st.icon, '')}"
+
+
 def pipeline_stages() -> List[StageInfo]:
     """Les 5 stades de la frise, dans l'ordre."""
     return list(PIPELINE_STAGES)

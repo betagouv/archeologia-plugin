@@ -933,7 +933,8 @@ def captures(app, sortie: Path, log) -> int:
         w._source_page.load_from(w._config)
         w._refresh_validation()
     w._goto_step(1)
-    app.processEvents()
+    for _ in range(5):   # un texte à la ligne prend sa hauteur à la passe suivante : sinon l'image le tronque
+        app.processEvents()
     w.grab().save(str(img / "etape1-source.png"))
     for cle in ("SVF", "LD"):
         w._indices_page.activate_product(cle)

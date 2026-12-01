@@ -6,6 +6,8 @@ La frise du haut représente la chaîne de traitement (le [schéma complet](prem
 
 ## Les quatre points de départ
 
+Chaque étape de la frise porte un **i** dans son coin : survolez-le ou cliquez-le pour lire ce qu'elle attend de vous, ce que le plugin calcule à partir de là et ce dont il a besoin, sans avoir à la choisir.
+
 | Point de départ | Vous fournissez | Internet |
 |---|---|---|
 | Dalles IGN à télécharger | une zone d'étude, une liste de dalles, ou des dalles choisies sur la carte | oui |
