@@ -302,3 +302,28 @@ def test_traitement_json_et_rapport_portent_le_nom(tmp_path, monkeypatch):
                                                                     "nom_analyse": "Flandre"}}})
     trace = json.loads((out / "livrable" / "traitement.json").read_text(encoding="utf-8"))
     assert trace["nom_analyse"] == "Flandre"
+
+
+def test_contexte_moderne_entre_structures_et_indices():
+    """Recette du 2026-12-01 : « Contexte moderne » se rangeait à la racine, sous le groupe de l'analyse, donc
+    dessiné sous l'indice opaque (invisible). Il va dans le groupe de SON analyse, sous les détections et
+    au-dessus des indices, quel que soit l'ordre de création."""
+    root = _Noeud("")
+    g = _charger(root, "A — 01/11/2026 14:05")
+    c = na.groupe_contexte(g)
+    noms = [n.name() for n in g.children() if _est_groupe(n)]
+    assert noms.index("Structures") < noms.index("Contexte moderne") < noms.index("Indices")
+    assert na.groupe_contexte(g) is c
+    # Sans groupe d'analyse (traitement d'avant 0.19.0) : pas de groupe d'analyse retrouvé.
+    assert na.trouver_groupe_analyse(root, "B — 01/11/2026 15:30") is None
+    assert na.trouver_groupe_analyse(root, "A — 01/11/2026 14:05") is g
+
+
+def test_le_bouton_range_le_contexte_dans_son_analyse():
+    from pathlib import Path
+
+    src = Path(__file__).resolve().parents[2] / "src" / "ui"
+    vue = (src / "run_view.py").read_text(encoding="utf-8")
+    page = (src / "fonds_page.py").read_text(encoding="utf-8")
+    assert "trouver_groupe_analyse(" in vue and "analyse=" in vue
+    assert "groupe_contexte(analyse)" in page

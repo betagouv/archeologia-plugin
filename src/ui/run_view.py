@@ -1229,15 +1229,24 @@ class RunView(QWidget):
         from .fonds_page import FondsPage
 
         local = self._contexte_local()
+        # Le groupe de l'analyse de CE traitement (2026-12-01) : le contexte s'y range sous les détections et
+        # au-dessus des indices opaques ; absent (arbre à plat, groupe retiré) → à la racine comme avant.
+        from qgis.core import QgsProject
+
+        from ..app.services.nom_analyse import titre_du_livrable, trouver_groupe_analyse
+
+        out_dir = self._output_dir()
+        analyse = (trouver_groupe_analyse(QgsProject.instance().layerTreeRoot(), titre_du_livrable(out_dir))
+                   if out_dir else None)
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             # ponytail: une page du catalogue jamais montrée, pour réutiliser son ajout tel quel ;
             # à extraire en fonction si un troisième appelant arrive.
             page = FondsPage(Path(__file__).resolve().parents[2], iface=self._iface)
             if local is not None:
-                ajoutes, deja = page.ajouter_contexte_moderne(gpkg=local)
+                ajoutes, deja = page.ajouter_contexte_moderne(gpkg=local, analyse=analyse)
             else:
-                ajoutes, deja = page.ajouter_contexte_moderne(zone=self._zone_etudiee())
+                ajoutes, deja = page.ajouter_contexte_moderne(zone=self._zone_etudiee(), analyse=analyse)
             absentes = list(page.absentes)
             indisponibles = list(page.indisponibles)
             page.deleteLater()
