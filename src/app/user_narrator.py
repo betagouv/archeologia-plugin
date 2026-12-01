@@ -379,6 +379,10 @@ class UserNarrator:
                 else f"fenêtre d'analyse {current}/{total}")
         self._user_info_transient(f"{base} ({quoi})", group="cv_image_progress")
 
+    def cv_aucune_analyse(self) -> None:
+        """Aucune analyse n'a pu tourner (indice absent, moteur en échec) : ne pas dire « aucune zone d'intérêt »."""
+        self._r.user_warning("🔍 Aucune détection n'a tourné : aucun modèle n'a pu analyser les images")
+
     def cv_complete(self, n_detections: int) -> None:
         if n_detections == 0:
             self._r.user_info("🔍 Détection terminée : aucune zone d'intérêt détectée")

@@ -11,6 +11,13 @@ class ArcheologiaPipelinePlugin:
         self.action = None
         self.help_action = None
         self.dialog = None
+        # Bibliothèques installées par l'utilisateur hors du Python de QGIS (macOS/Linux, voir l'aide › Dépannage).
+        try:
+            from .src.app.services.bibliotheques import ajouter_au_chemin, dossier_bibliotheques
+
+            ajouter_au_chemin(dossier_bibliotheques())
+        except Exception:  # noqa: BLE001 — ne jamais empêcher le chargement du plugin
+            pass
 
     def initGui(self):
         icon_path = os.path.join(plugin_dir, 'data', 'icon.png')

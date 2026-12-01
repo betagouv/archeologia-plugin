@@ -26,17 +26,19 @@ Certains antivirus signalent ou mettent en quarantaine `cv_runner_onnx.exe`, le 
 
 Le panneau **Environnement** de l'étape 4 nomme ce qui manque :
 
-- **PDAL** ou **GDAL** introuvables : installez QGIS par OSGeo4W, qui les fournit, ou ajoutez-les au chemin du système.
-- **Calcul des indices de visualisation (moteur intégré)** indisponible : une bibliothèque livrée avec QGIS (numpy, scipy ou matplotlib) manque ou ne se charge pas ; le détail la nomme. Réinstallez QGIS par OSGeo4W.
+- **PDAL** ou **GDAL** introuvables : le plugin les cherche dans le chemin du système puis dans les dossiers de QGIS. Sous Windows, installez QGIS par OSGeo4W, qui les fournit ; sous macOS et Linux, voir [macOS et Linux](installer.md#macos-et-linux).
+- **MNT et densité par la boîte à outils de QGIS (pdal)** en ✗ : ce QGIS a été construit sans PDAL, le traitement d'un nuage de points ne peut pas partir. Installez un QGIS qui l'inclut, ou partez de MNT existants.
+- **Bibliothèque** manquante (geopandas, pandas, shapely, scipy, opencv…) : le bandeau affiche une commande à lancer dans un terminal, qui l'installe dans un dossier réservé au plugin ; redémarrez ensuite QGIS. Elle figure aussi dans le journal du traitement.
+- **Calcul des indices de visualisation (moteur intégré)** indisponible : une bibliothèque livrée avec QGIS (numpy, scipy ou matplotlib) manque ou ne se charge pas ; le détail la nomme. Sous Windows, réinstallez QGIS par OSGeo4W ; sous macOS et Linux, lancez la commande du bandeau.
 - **Algorithmes RVT** absents : n'apparaît que si l'ancien calcul par l'extension a été forcé pour un diagnostic (variable d'environnement `ARCHEO_INDICES_MOTEUR=processing`) ; installez alors Relief Visualization Toolbox, puis relancez QGIS. Ce mode de secours garde les comportements de l'extension : pente « Pourcentage » étirée de 0 à 51 % en 8 bits, nombre de directions du M-HS limité à 64 même en 8 bits ; ses images sont réutilisées d'une relance à l'autre tant qu'on y reste, et recalculées une fois au retour du calcul intégré.
 - « cv_runner_onnx (external) » en ✗, puis « python:onnxruntime » signalé : le moteur de détection manque, voir l'alerte antivirus ci-dessus.
 - « CRS des rasters » refusé : le message dit pourquoi — système géographique (en degrés), système projeté qui n'est pas en mètres, ou plusieurs systèmes différents dans le même dossier. Reprojetez les rasters dans un seul système projeté en mètres (Lambert-93 en France, UTM, British National Grid…) ; ils n'ont pas besoin d'être en Lambert-93.
 - « Résolution des rasters » refusée : le dossier mêle des rasters de résolutions différentes, par exemple « 25 dalle(s) à 1 m, 5 dalle(s) à 0,5 m ». Les rayons des indices et les fenêtres de détection ne se convertissent qu'à une résolution par traitement : rangez les rasters dans un dossier par résolution et lancez un traitement par dossier, avec un dossier de sortie distinct pour chacun.
-- **Dossier** introuvable ou vide : le chemin, ou l'extension des fichiers attendue par le point de départ.
+- **Dossier** introuvable, vide ou inaccessible : le chemin, l'extension des fichiers attendue par le point de départ, ou un disque externe ou un partage réseau qui n'est plus branché (« volume inaccessible ») ; rebranchez-le ou choisissez un autre dossier à l'étape 1.
 
 ## Impossible de lancer, corrigez
 
-Le bandeau de l'étape 4 liste les points bloquants et le rail pose une pastille sur l'étape concernée : une source manquante, un dossier de sortie absent, aucun produit coché.
+Le bandeau de l'étape 4 liste les points bloquants et le rail pose une pastille sur l'étape concernée : une source manquante, un dossier de sortie absent, aucun produit coché, ou un indice décoché à l'étape 2 alors que des structures cochées à l'étape 3 sont cherchées dessus (« Les détections … lisent l'indice LD, qui n'est pas coché »).
 
 ## Le téléchargement échoue
 
@@ -97,6 +99,12 @@ Le moteur de détection est un programme livré avec l'extension. S'il manque, l
 - Le fichier est endommagé, ou une mise à jour a été interrompue : réinstallez l'extension depuis le dépôt.
 
 Relancez ensuite dans le même dossier : les produits déjà calculés sont conservés, seule la détection est refaite.
+
+## Un modèle n'a pas tourné
+
+Le journal dit « « Cratères d'obus (LD) » n'a pas tourné : l'indice LD n'a pas été produit », une fois par indice, avec les modèles concernés. Le calcul de cet indice a échoué sur toutes les dalles : l'erreur est écrite plus haut dans le journal (voir [Erreur PDAL ou mémoire](#erreur-pdal-ou-memoire) ou [Une dalle est abandonnée](#une-dalle-est-abandonnee)). La fin du traitement le dit en rouge et le rapport aussi ; les autres produits sont calculés.
+
+Quand aucun modèle n'a pu tourner, le journal écrit « Aucune détection n'a tourné », et non « aucune zone d'intérêt détectée » : l'absence de détection ne dit alors rien de la zone. Corrigez la cause, puis relancez dans le même dossier : ce qui est déjà calculé est conservé.
 
 ## Rien à analyser, ou aucune détection
 

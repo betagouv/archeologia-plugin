@@ -9,6 +9,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -58,6 +59,20 @@ class RunnerPayload(TypedDict, total=False):
     global_color_map: Dict[str, int]
 
 
+#: Dossier du binaire de détection par plateforme (``sys.platform``) ; tout le reste → ``linux``.
+DOSSIER_BINAIRE_CV = {"win32": "windows", "darwin": "macos"}
+
+
+def chemin_binaire_cv(plugin_root: Optional[Path] = None, plateforme: Optional[str] = None) -> Path:
+    """Chemin attendu du binaire de détection pour cette plateforme (présent ou non)."""
+    racine = plugin_root or Path(__file__).resolve().parents[3]
+    plateforme = plateforme or sys.platform
+    nom = "cv_runner_onnx.exe" if plateforme == "win32" else "cv_runner_onnx"
+    # ponytail: un seul dossier macos, donc une seule architecture (un binaire arm64 ne tourne pas sur un Mac
+    # Intel) ; séparer macos-arm64 / macos-x86_64 le jour où un binaire Mac existe et qu'un Mac Intel le demande.
+    return racine / "data" / "third_party" / "cv_runner_onnx" / DOSSIER_BINAIRE_CV.get(plateforme, "linux") / nom
+
+
 def find_external_cv_runner(log: Optional[LogFn] = None) -> Optional[Path]:
     """
     Trouve le runner ONNX externe.
@@ -68,15 +83,13 @@ def find_external_cv_runner(log: Optional[LogFn] = None) -> Optional[Path]:
     Returns:
         Chemin vers le runner ONNX ou None si non trouvé
     """
-    plugin_root = Path(__file__).resolve().parents[3]
-
-    if os.name == "nt":
-        candidate = plugin_root / "data" / "third_party" / "cv_runner_onnx" / "windows" / "cv_runner_onnx.exe"
-    else:
-        candidate = plugin_root / "data" / "third_party" / "cv_runner_onnx" / "linux" / "cv_runner_onnx"
+    candidate = chemin_binaire_cv()
 
     try:
         if candidate.exists() and candidate.is_file():
+            if os.name != "nt" and not os.access(candidate, os.X_OK):
+                # Un ZIP extrait par QGIS ne garde pas le droit d'exécution (portage macOS/Linux).
+                candidate.chmod(candidate.stat().st_mode | 0o111)
             if log:
                 # Traçabilité du binaire (audit 2026-08-31) : sans stamp, un exe
                 # périmé a tourné 2 mois et demi sans que rien ne le dise.

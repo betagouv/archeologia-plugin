@@ -213,12 +213,12 @@ class TestBornesDuNuage:
         laz.write_bytes(b"LASF")
         pp.merged_inputs_sidecar(laz).write_text(json.dumps({"fusion": "flux-2", "voisins": [], "filtre": PDAL,
                                                             "bornes": [1.0, 2.0, 3.0, 4.0]}), encoding="utf-8")
-        monkeypatch.setattr(mnt_mod.shutil, "which", lambda n: None)   # aucun pdal : l'en-tête ne peut pas être lue
+        monkeypatch.setattr(mnt_mod, "trouver_executable", lambda n: None)   # aucun pdal : l'en-tête ne peut pas être lue
         assert mnt_mod._bornes_du_nuage(laz) == (1.0, 2.0, 3.0, 4.0)
 
     def test_sans_bornes_dans_le_sidecar_l_entete(self, tmp_path, monkeypatch):
         laz = tmp_path / "LHD_merged.laz"
         laz.write_bytes(b"LASF")
         pp.merged_inputs_sidecar(laz).write_text(json.dumps({"fusion": "flux-1", "voisins": []}), encoding="utf-8")
-        monkeypatch.setattr(mnt_mod.shutil, "which", lambda n: None)
+        monkeypatch.setattr(mnt_mod, "trouver_executable", lambda n: None)
         assert mnt_mod._bornes_du_nuage(laz) is None

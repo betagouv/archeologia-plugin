@@ -577,6 +577,17 @@ def suite_detection_impossible(runs: Sequence[Mapping[str, Any]]) -> str:
     return "aucune détection n'a été cherchée."
 
 
+def fin_detection_impossible(runs: Sequence[Mapping[str, Any]], *, data_mode: str, tiles_processed: int,
+                             tiles_total: Optional[int]) -> str:
+    """Ce qui suit « Détection impossible : <motif>. », au journal comme au rapport. Les produits ne sont dits
+    calculés que s'ils le sont : un indice en panne fait échouer la dalle entière (recette 86.4, 2026-11-27) —
+    N dalles prévues, aucune produite (même règle « 0 sur N » que la finalisation). En ``existing_rvt`` les
+    indices sont fournis et les dalles comptées sont les images de la détection."""
+    if data_mode == "existing_rvt" or not tiles_total or tiles_processed > 0:
+        return f"Les produits sont calculés ; {suite_detection_impossible(runs)}"
+    return "Aucune dalle n'a non plus produit de sortie : voir les erreurs plus haut."
+
+
 def _seuil(v: Any) -> str:
     """Seuil en écriture française, deux décimales au moins, trois si besoin : 0,30 · 0,245 (``:.2f`` affichait
     0,24 pour le 0,245 réellement appliqué)."""
@@ -697,8 +708,10 @@ def construire_html(d: DonneesRapport) -> str:
     else:
         garde = ("Ce rapport ne localise pas la zone traitée ; les produits restent dans le dossier du "
                  "traitement, à côté de ce rapport.")
+    fin = fin_detection_impossible(d.cv_runs, data_mode=d.data_mode, tiles_processed=d.tiles_processed,
+                                   tiles_total=d.tiles_total)
     impossible = (f'<p><b class="ko">Détection impossible</b> : {_e(anonymiser(d.motif_detection))}. '
-                  f"Les produits sont calculés ; {_e(suite_detection_impossible(d.cv_runs))}</p>\n"
+                  f"{_e(fin)}</p>\n"
                   if d.motif_detection else "")
     etapes = f"<h2>Durées par étape</h2>\n{_etapes(d.etapes)}\n" if d.etapes else ""
     # Le nom de l'analyse (étape 1) titre le rapport ; « Rapport de traitement » passe dessous.

@@ -16,6 +16,7 @@ from ...subprocess_utils import run_subprocess_cancellable, subprocess_kwargs_no
 from ...tilespec import TileSpec, assign_crs_if_missing, is_degenerate_tile, meme_crs, tag_byte_nodata
 from .rvt_naming import PRODUCT_ORDER, get_rvt_source_and_dest_filenames, get_rvt_folder_name
 from ...types import CancelCheckFn, LogFn
+from ...executables import trouver_executable
 
 
 def _select_vrt_inputs(files, *, read_spec):
@@ -76,7 +77,7 @@ def build_vrt_index(
     mosaïque jusqu'à (0,0) → couches QGIS quasi vides, données réelles invisibles.
     """
     try:
-        gdalbuildvrt = shutil.which("gdalbuildvrt")
+        gdalbuildvrt = trouver_executable("gdalbuildvrt")
         if not gdalbuildvrt:
             log("gdalbuildvrt introuvable: création VRT ignorée")
             return False
@@ -161,7 +162,7 @@ def build_raster_pyramids(
     cancel_check: CancelCheckFn | None = None,
 ) -> bool:
     try:
-        gdaladdo = shutil.which("gdaladdo")
+        gdaladdo = trouver_executable("gdaladdo")
         if not gdaladdo:
             log("gdaladdo introuvable: génération pyramides ignorée")
             return False
@@ -211,7 +212,7 @@ def _convert_tif_to_png(
         raise
     except Exception:
         try:
-            gdal_translate = shutil.which("gdal_translate")
+            gdal_translate = trouver_executable("gdal_translate")
             if not gdal_translate:
                 return False
             output_png.parent.mkdir(parents=True, exist_ok=True)

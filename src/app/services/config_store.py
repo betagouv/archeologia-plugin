@@ -108,12 +108,12 @@ class ConfigStore:
         dst = self.path_for(new)
         if not src.is_file():
             raise FileNotFoundError(f"Configuration introuvable : {old}")
-        if dst != src and dst.is_file():
+        # samefile et non l'égalité des chemins : sous macOS (disque insensible à la casse) « zone a » et
+        # « Zone A » sont deux chemins différents pour Python mais le MÊME fichier (CI macOS, 2026-12-01).
+        meme_fichier = dst.is_file() and dst.samefile(src)
+        if dst.is_file() and not meme_fichier:
             raise FileExistsError(f"« {normalize_name(new)} » existe déjà.")
-        # samefile : sous Windows « zone a » et « Zone A » sont le MÊME fichier —
-        # un simple test d'égalité de chemins laisserait passer le rename (voulu,
-        # c'est un changement de casse) mais `dst.is_file()` crierait à tort.
-        if dst != src and src.resolve() == dst.resolve():
+        if meme_fichier:
             os.replace(src, dst)  # même fichier, casse différente
             return dst
         src.rename(dst)

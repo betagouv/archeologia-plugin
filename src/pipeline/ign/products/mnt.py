@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import math
-import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -13,6 +12,7 @@ from .qgis_processing import run_qgis_algorithm
 from .results import needs_refresh
 from ...tilespec import assign_crs_if_missing
 from ...types import LogFn
+from ...executables import trouver_executable
 
 
 # Chien de garde de l'étape MNT (incident 2026-09-19). Un LAZ corrompu fait
@@ -67,7 +67,7 @@ def _bornes_du_nuage(laz: Path) -> Optional[Tuple[float, float, float, float]]:
             return float(b[0]), float(b[1]), float(b[2]), float(b[3])
     except (OSError, ValueError, AttributeError):
         pass
-    pdal = shutil.which("pdal")
+    pdal = trouver_executable("pdal")
     if not pdal:
         return None
     try:

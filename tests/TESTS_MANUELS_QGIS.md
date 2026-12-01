@@ -1437,3 +1437,20 @@ Automatique : `tests/unit/test_ecartees.py`, `test_enclos_sans_trou.py`, `test_m
 - [ ] **84.3 Contexte moderne toujours là** : une détection sur un bâtiment ou un bassin reste dans « Écartées », avec sa raison « Contexte moderne : … ».
 - [ ] **84.4 Enclos plein** : l'enclos d'entraînement vers (606 332 ; 6 843 530) n'a plus de trou (contour seul, sans anneau intérieur).
 - [ ] **84.5 Ancien traitement** : un dossier sans `ecart_taille` s'ouvre comme avant, sa catégorie grise s'appelle « Écartées ».
+
+## 85. Portage macOS / Linux et barre des dalles (2026-11-27) ⭐ P1
+
+Automatique : `tests/unit/test_executables.py`, `test_binaire_cv_par_os.py`, `test_bibliotheques.py`, `test_preflight.py` (fournisseur pdal, bibliothèques), `test_tile_selection.py`. En séance sous Windows, puis à la prochaine installation macOS / Linux :
+- [ ] **85.1 Barre des dalles fermée** : étape 1, « Choisir sur la carte », fermer la barre « Sélection des dalles IGN » par sa croix, cliquer une dalle → la barre revient avec le bon compte, aucune erreur Python.
+- [ ] **85.2 Windows inchangé** : étape 4 au vert comme avant ; nouvelles lignes « Mosaïques des rasters (gdalbuildvrt) », « MNT et densité par la boîte à outils de QGIS (pdal) » (modes LAZ), « pandas / shapely / scipy » (détection cochée), toutes ✓.
+- [ ] **85.3 macOS / Linux, ce qui s'affiche** : relever l'étape 4 entière (capture) et le bandeau. PDAL/GDAL trouvés dans le bundle QGIS ? La commande pip proposée, lancée dans un terminal, puis QGIS redémarré : les bibliothèques passent-elles au ✓ ? Linux : la ligne pdal (Processing) dit-elle pourquoi un QGIS sans PDAL ne peut pas partir d'un nuage ?
+- [ ] **85.4 Détection hors Windows** (« MNT existants », un modèle) : le journal dit « runner externe absent » puis l'inférence interne aboutit ; couches chargées.
+
+## 86. Détection sur un indice non coché : lancement bloqué (2026-11-27) ⭐ P1
+
+Automatique : `tests/unit/test_indice_des_detections.py` ; rendu hors écran `dev/rendu_hors_ecran.py captures` (« indice non coché »). En séance, téléchargement IGN, quelques structures sur LD cochées à l'étape 3 :
+- [ ] **86.1 LD décoché** : à l'étape 2, décocher LD ; l'étape 4 affiche en rouge « Étape 2 : Les détections de N modèles lisent l'indice LD, qui n'est pas coché… » avec les noms des modèles, le rail marque l'étape 2 « à corriger », **Lancer le traitement** est grisé.
+- [ ] **86.2 Correction** : recocher LD (ou décocher les structures nommées à l'étape 3) → le bandeau redevient vert, le lancement est permis.
+- [ ] **86.3 Indices existants** : point de départ « Indices existants », mêmes structures → aucun blocage (les indices sont fournis).
+- [ ] **86.4 Indice non produit à l'exécution** (cas résiduel : le calcul de LD échoue sur toutes les dalles, par exemple en forçant une erreur) : le journal dit une seule fois « « … », « … » n'ont pas tourné : l'indice LD n'a pas été produit », sans chemin ; puis « Aucune détection n'a tourné » (jamais « aucune zone d'intérêt détectée ») et la fin est rouge « Détection impossible : l'indice LD n'a pas été produit… », pas ✅. Le chemin du dossier reste dans le journal complet.
+- [ ] **86.5 Dossier de sortie inaccessible** (vu en séance : disque D: débranché) : la ligne « Dossier de sortie » est en ✗ avec « volume inaccessible (D:\) » dans la colonne (plus « trouvé ») ; le bandeau dit « Introuvable ou inaccessible : Dossier de sortie », jamais « Un outil manque ».

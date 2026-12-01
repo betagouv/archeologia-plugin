@@ -446,7 +446,6 @@ class SourcePage(QWidget):
     def _pick_dalles_on_canvas(self) -> None:
         """Active l'outil de sélection des dalles sur la carte QGIS."""
         try:
-            from qgis.core import Qgis
             from qgis.utils import iface
 
             from ..map_tools.grid_layer import (
@@ -496,26 +495,7 @@ class SourcePage(QWidget):
         tool.too_zoomed_out.connect(self._on_too_zoomed_out)
         self._tile_tool = tool
         canvas.setMapTool(tool)
-
-        # Barre de message QGIS : reste visible même si le dialogue est réduit.
-        bar = iface.messageBar()
-        widget = bar.createMessage(
-            "Sélection des dalles IGN",
-            "Cliquez une dalle (bascule), encadrez pour ajouter, Ctrl+encadré pour retirer. "
-            "Échap pour annuler.",
-        )
-        self._validate_btn = QPushButton("Valider (0 dalle)", widget)
-        self._validate_btn.clicked.connect(self._on_tiles_validate)
-        self._on_tiles_selection_changed(layer.selectedFeatureCount())   # dalles resélectionnées depuis le champ
-        clear_btn = QPushButton("Tout effacer", widget)
-        clear_btn.clicked.connect(self._on_clear_selection)
-        cancel_btn = QPushButton("Annuler", widget)
-        cancel_btn.clicked.connect(self._on_tiles_cancel)
-        widget.layout().addWidget(self._validate_btn)
-        widget.layout().addWidget(clear_btn)
-        widget.layout().addWidget(cancel_btn)
-        bar.pushWidget(widget, Qgis.MessageLevel.Info)
-        self._msg_item = widget
+        self._pousser_barre_dalles()
 
         # Bandeau persistant + suivi de l'échelle : tant que la grille est masquée
         # (vue trop dézoomée), un avertissement reste affiché et se met à jour ;
@@ -537,6 +517,32 @@ class SourcePage(QWidget):
                 self._masquee_pour_la_carte = True
         except Exception:
             self._masquee_pour_la_carte = False
+
+    def _pousser_barre_dalles(self) -> None:
+        """Barre de message QGIS (compteur, Valider, Tout effacer, Annuler) : reste visible même si le dialogue
+        est réduit. Remise par le compteur si l'utilisateur l'a fermée par sa croix (le bouton est alors détruit)."""
+        from qgis.core import Qgis
+        from qgis.utils import iface
+
+        layer = self._grid_layer
+        bar = iface.messageBar()
+        widget = bar.createMessage(
+            "Sélection des dalles IGN",
+            "Cliquez une dalle (bascule), encadrez pour ajouter, Ctrl+encadré pour retirer. "
+            "Échap pour annuler.",
+        )
+        self._validate_btn = QPushButton("Valider (0 dalle)", widget)
+        self._validate_btn.clicked.connect(self._on_tiles_validate)
+        self._on_tiles_selection_changed(layer.selectedFeatureCount())   # dalles resélectionnées depuis le champ
+        clear_btn = QPushButton("Tout effacer", widget)
+        clear_btn.clicked.connect(self._on_clear_selection)
+        cancel_btn = QPushButton("Annuler", widget)
+        cancel_btn.clicked.connect(self._on_tiles_cancel)
+        widget.layout().addWidget(self._validate_btn)
+        widget.layout().addWidget(clear_btn)
+        widget.layout().addWidget(cancel_btn)
+        bar.pushWidget(widget, Qgis.MessageLevel.Info)
+        self._msg_item = widget
 
     def _preselectionner_depuis_le_champ(self, layer) -> None:
         """Sélectionne sur la grille les dalles de la liste ``.txt`` du champ (celle de la carte ou une liste
@@ -562,6 +568,11 @@ class SourcePage(QWidget):
             self._on_tiles_selection_changed(self._grid_layer.selectedFeatureCount())
 
     def _on_tiles_selection_changed(self, n: int) -> None:
+        from qgis.PyQt import sip
+
+        if self._validate_btn is not None and sip.isdeleted(self._validate_btn):
+            self._pousser_barre_dalles()  # barre fermée par sa croix : elle revient avec le bon compte
+            return
         if self._validate_btn is not None:
             from ...app.services.tile_selection import estimate_download_size
 
