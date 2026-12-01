@@ -1464,3 +1464,8 @@ Automatique : `tests/unit/test_grid_view.py` ; rendu hors écran `dev/rendu_hors
 - [ ] **87.4 Zéro dalle au départ** : après un premier choix validé (N dalles), rouvrir « Choisir sur la carte » → « Valider (0 dalle) », aucune dalle en surbrillance ; le bouton « Reprendre la liste (N dalles) » les ajoute (les dalles déjà cliquées restent) ; champ vide ou zone d'étude en vecteur → pas de bouton.
 - [ ] **87.5 Aperçu de la couverture** : « Choisir sur la carte », vue de la France → aplat orange léger sur la métropole, zones blanches là où l'IGN n'a pas de dalles ; en zoomant sous 1:1 500 000, l'aplat disparaît et la grille se dessine ; « Valider » ou « Annuler » retire l'aperçu avec la grille.
 - [ ] **87.6 Contexte moderne visible** : fin d'un traitement avec détections, « Ajouter le contexte moderne » → le groupe « Contexte moderne » est DANS le groupe de l'analyse, entre « Structures » et « Indices » ; à 1:15 000 les bâtiments et cours d'eau se dessinent sur l'indice, les détections par-dessus (vu en séance MCP le 2026-12-01, Fénétrange).
+
+## 88. Rendu des détections : douteux, contexte depuis l'étape 6, lissage, axes et centres (2026-12-01) ⭐ P1
+
+Automatique : `tests/unit/test_fiabilite.py` (pointillé), `test_contexte_etape6.py`, `test_formes.py`, `test_axes_centres.py`. En séance, sur la démo de Fénétrange relancée :
+- [ ] **88.1 Douteux en pointillé** : cocher « douteux » dans la légende d'une couche → contours en pointillé, même couleur que les autres niveaux (plus claire) ; les autres niveaux en trait plein.

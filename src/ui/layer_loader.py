@@ -106,7 +106,7 @@ def _fiabilite_symbol(base_color, spec):
         "color": "0,0,0,0",
         "outline_color": f"{r},{g},{b},255",
         "outline_width": str(spec["outline_width"]),
-        "outline_style": "solid",
+        "outline_style": str(spec.get("outline_style", "solid")),   # « douteux » en pointillé
     })
 
 
