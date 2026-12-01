@@ -253,8 +253,10 @@ def _check_laz_crs(dir_path, results: List["CheckResult"], declared_crs: Optiona
         import logging
         logging.getLogger(__name__).warning("Contrôle des nuages fournis impossible : %s", exc)
         return
+    if not a.lus:   # PDAL absent, dossier vide ou nuages illisibles : aucun CRS lu, rien à affirmer
+        return
     refus_crs = [m for m in a.refus if "1 km" not in m]
-    n = len(laz_crs.lister_laz(Path(str(dir_path))))
+    n = a.lus
     if refus_crs:
         results.append(CheckResult(name="CRS des nuages", ok=False, details="; ".join(refus_crs), critical=True))
     elif a.avertissements:

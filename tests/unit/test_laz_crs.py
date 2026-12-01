@@ -154,3 +154,15 @@ def test_crs_compose_a_code_propre_donne_sa_composante_horizontale():
     assert lc.depuis_metadata("b.laz", compose(7421, 27572)).crs == "EPSG:27572"
     a = lc.analyser([lc.depuis_metadata("a.laz", compose(5698, 2154)), lc.depuis_metadata("c.laz", _meta(2154))])
     assert a.crs == "EPSG:2154" and not a.refus
+
+
+def test_preflight_ne_dit_rien_du_crs_sans_nuage_lu(monkeypatch, tmp_path):
+    """PDAL absent ou nuages illisibles : aucun CRS n'a été lu, le contrôle ne doit pas afficher « EPSG:2154 ·
+    n nuage(s) » ✓ (les contrôles d'outil et de dossier disent déjà ce qui manque)."""
+    import pipeline.preflight as pf
+
+    (tmp_path / "a.laz").write_bytes(b"x")
+    monkeypatch.setattr(lc, "lire_laz", lambda p, cancel=None: None)
+    res = []
+    pf._check_laz_crs(str(tmp_path), res)
+    assert res == []

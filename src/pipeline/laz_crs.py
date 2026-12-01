@@ -42,6 +42,7 @@ class Analyse:
     refus: List[str] = field(default_factory=list)            # bloquants
     avertissements: List[str] = field(default_factory=list)   # ⚠ non bloquants
     hors_km: List[str] = field(default_factory=list)          # dalles hors d'un carré de 1 km
+    lus: int = 0                                              # nuages dont PDAL a rendu les métadonnées
 
 
 _EPSG_FINAL = re.compile(r'AUTHORITY\["EPSG","(\d+)"\]\]\s*$')
@@ -132,7 +133,7 @@ def crs_court(crs: str) -> str:
 def analyser(infos: Iterable[InfoLaz], declared_crs: Optional[str] = None) -> Analyse:
     """Le CRS retenu pour le lot et ce qui bloque ou avertit (pur). ``infos`` : un ``InfoLaz`` par fichier lu."""
     infos = [i for i in infos if i is not None]
-    a = Analyse()
+    a = Analyse(lus=len(infos))
     lus = [i for i in infos if i.crs]
     geo = [i.nom for i in lus if i.geographique]
     non_metriques = [i for i in lus if not i.geographique and not i.metrique]
