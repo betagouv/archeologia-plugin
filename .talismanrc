@@ -350,7 +350,7 @@ fileignoreconfig:
 - filename: tests/unit/test_pas_de_dossier_shapefiles_vide.py
   checksum: d8faff3aea45c414b81d6cad8c40223da61265116d1220710d44de0efb7e0849
 - filename: tests/unit/test_nom_analyse.py
-  checksum: 7e179c4763d6f66ce879cf2cce9c5ad27c9543096a31758642b4c3d90a070984
+  checksum: e9d5b9c5504a95f67b0b0d1463b7d3a853085959562fca6e0bbe9857ecd8b4be
 - filename: tests/unit/test_preprocess_ecriture_atomique.py
   checksum: c0fd45e95da34c4b1ded1a42668e0263ae51fe38851cd9a1f53e18dd3add872c
 - filename: tests/unit/test_opns.py

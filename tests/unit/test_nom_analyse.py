@@ -336,7 +336,11 @@ def test_relance_dans_le_meme_dossier_reprend_le_groupe():
     reconnu par son dossier de sortie et prend la nouvelle date."""
     root = _Noeud("")
     g = na.groupe_analyse(root, "A — 01/12/2026 14:19", dossier="C:/sorties/demo")
-    assert na.groupe_analyse(root, "A — 01/12/2026 16:36", dossier="C:\sorties\demo") is g
+    # Même dossier écrit autrement : « / » final partout ; « \ » seulement sous Windows (sous Linux et macOS,
+    # c'est un autre chemin — vu par la CI du 2026-12-01).
+    import os
+    autre_ecriture = r"C:\sorties\demo" if os.name == "nt" else "C:/sorties/demo/"
+    assert na.groupe_analyse(root, "A — 01/12/2026 16:36", dossier=autre_ecriture) is g
     assert g.name() == "A — 01/12/2026 16:36" and len(root.children()) == 1
     assert na.trouver_groupe_analyse(root, "A — 02/12/2026 09:00", dossier="C:/sorties/demo") is g
     # Renommé par l'utilisateur : repris, nom gardé.
