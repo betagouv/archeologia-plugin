@@ -360,7 +360,7 @@ fileignoreconfig:
 - filename: .githooks/pre-push
   checksum: c3ba1eb42246b032f6a556dd8813efdeab7151044c6e9942a252822ca56905da
 - filename: CLAUDE.md
-  checksum: 3dee27f976e41edff0e53130f7ee732279d9389abf8d7e556418e735dc6b472c
+  checksum: e512684eb3f068778c57209f79e3cd819799c653f5f457fa196be9690e569ca2
 - filename: README.md
   checksum: c08d4dac0ae5b1deff83e387a7b4703fff68679be7a059bb9551a5a18cff61a7
 - filename: dev/docs/documentation_utilisateur_v1.docx
@@ -578,11 +578,11 @@ fileignoreconfig:
 - filename: tests/unit/test_recentrage.py
   checksum: e4778f57626616f0bbcfe35230cbd936d5b2da89d37dc0585b459c6fbe54159d
 - filename: .gitignore
-  checksum: 62d1478e6d71a1c1680c1ff4e985d85beae76d23b7c95b8c3a2c21cde7db18ac
+  checksum: 037e9d3bf3112889d8ab814faa4baba2025afcb6aa3082a85b03b80505d7f846
 - filename: aide/01-installer.md
   checksum: 3fb722fa7b9051fbdaffdd01c12e8f1afa2abb724836bb3a521086837842d699
 - filename: .claude/commands/livraison.md
-  checksum: 535157e1d41300a87bf85911afaf6edbf2e6ee0955a136f4231abb3adbaf94b8
+  checksum: 8f711fc10ed444550f87c74263679db44be4d7c073c412f715c71ee12695a9ff
 - filename: aide/08-resultats.md
   checksum: d35fb64a6b3c6f4e36d52088627abdfc31ffd190326da5b7978b5431d3ab31f5
 - filename: aide/04-etape-2-produits.md
