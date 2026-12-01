@@ -31,11 +31,18 @@ def _erreurs_indice(ctx):
 
 
 def test_ld_decoche_bloque_une_ligne_par_indice(tmp_path):
-    erreurs = _erreurs_indice(_ctx(tmp_path))
+    # Modèles fabriqués : la CI n'a pas les modèles installés (data/models est gitignoré).
+    runs = []
+    for i, nom in enumerate(["Cratères d'obus (LD)", "Enclos (LD)", "Structures linéaires", "Ponctuelles"]):
+        dossier = tmp_path / "modeles" / f"modele_{i}"
+        dossier.mkdir(parents=True)
+        (dossier / "model_card.yaml").write_text(f'display_name: "{nom}"' + chr(10), encoding="utf-8")
+        runs.append({"model": str(dossier), "target_rvt": "LD", "selected_classes": ["c"]})
+    erreurs = _erreurs_indice(_ctx(tmp_path, runs=runs))
     assert len(erreurs) == 1
     e = erreurs[0]
     assert "4 modèles" in e and "LD" in e and "étape 2" in e and "étape 3" in e
-    assert "crateres_seg_ld_v1" not in e   # nom d'affichage, pas l'identifiant du dossier
+    assert "Cratères d'obus (LD)" in e and "modele_0" not in e   # nom d'affichage, pas l'identifiant du dossier
 
 
 def test_ld_coche_rien(tmp_path):
