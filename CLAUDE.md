@@ -26,11 +26,11 @@ Le serveur MCP `qgis` (extension « QGIS MCP » de nkarasiak, installée dans le
 | Sujet | Dépôt |
 |---|---|
 | Plugin QGIS : UI, pipeline local, CV, onglet ② (lecture du catalogue) | **ici** (public) |
-| Calcul distant + **publication Géoplateforme** : livraisons, pyramides, grille et format des tuiles, offres, clé, écriture du catalogue de l'onglet ② | `C:/projets/Archeologia/archeologia-ovh` (**privé**) : son `CLAUDE.md`, son runbook `.claude/commands/publish-gpf.md`, son `.venv`, ses `tests/` |
+| Calcul distant + **publication Géoplateforme** : livraisons, pyramides, grille et format des tuiles, offres, clé, écriture du catalogue de l'onglet ② | `C:/projets/Archeologia/archeologia-infra` (**privé**) : son `CLAUDE.md`, son runbook `.claude/commands/publish-gpf.md`, son `.venv`, ses `tests/` |
 | Entraînement, évaluation, corpus des modèles | `C:/projets/Archeologia/training-models` (cf. « Installation d'un modèle » plus bas) |
 | Carte des dépôts, skills communs aux dépôts | marketplace locale `C:/projets/Archeologia/claude-plugins` (plugin Claude Code `archeologia`, enregistré par `.claude/settings.local.json`, gitignoré) : `/archeologia:depots` à invoquer dès qu'une demande touche un autre dépôt |
 
-Un défaut **vu dans le flux** (qualité des tuiles, grille, 401/403) se diagnostique et se corrige dans `archeologia-ovh`, jamais ici : le plugin ne fait qu'ouvrir les descripteurs `GDAL_WMS` que cet outil écrit dans `data/local_catalogue/` (gitignoré, porte la clé d'accès). Session ouverte ici pour un tel sujet : le dire, lire le `CLAUDE.md` et les `.claude/commands/` de l'autre dépôt **avant** d'agir, y faire les modifications et y lancer ses tests — sans jamais recopier ici son code, ses secrets ni ses documents (dépôt public).
+Un défaut **vu dans le flux** (qualité des tuiles, grille, 401/403) se diagnostique et se corrige dans `archeologia-infra` (GitHub `betagouv/archeologia-infra`), jamais ici : le plugin ne fait qu'ouvrir les descripteurs `GDAL_WMS` que cet outil écrit dans `data/local_catalogue/` (gitignoré, porte la clé d'accès). Session ouverte ici pour un tel sujet : le dire, lire le `CLAUDE.md` et les `.claude/commands/` de l'autre dépôt **avant** d'agir, y faire les modifications et y lancer ses tests — sans jamais recopier ici son code, ses secrets ni ses documents (dépôt public).
 
 ## Workflows et outillage — par où commencer
 
