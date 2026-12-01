@@ -104,7 +104,9 @@ def _check_algos_pdal(products: Dict, results: List[CheckResult]) -> None:
     """Fournisseur Processing « pdal » (MNT, densité) — retour de séance Linux 2026-11 : un QGIS construit sans
     PDAL laissait partir le traitement, qui mourait à la première dalle sur « pdal:exportraster »."""
     nom = "Algorithmes PDAL (Processing)"
-    requis = [ALGOS_PDAL_MNT] + ([ALGO_PDAL_DENSITE] if products.get("DENSITE", False) else [])
+    # COUVERTURE dérive de la passe densité : elle exige pdal:density comme DENSITE.
+    densite = products.get("DENSITE", False) or products.get("COUVERTURE", False)
+    requis = [ALGOS_PDAL_MNT] + ([ALGO_PDAL_DENSITE] if densite else [])
     try:
         from qgis.core import QgsApplication  # import différé (standalone → except)
 

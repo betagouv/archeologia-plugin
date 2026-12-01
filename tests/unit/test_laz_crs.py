@@ -191,3 +191,35 @@ def test_fusion_renomme_un_nom_ign_sans_coordonnees(tmp_path, monkeypatch):
     pp.prepare_merged_tiles(sorted_list_file=liste, dalles_dir=dalles, output_dir=tmp_path / "out",
                             tile_overlap_percent=20, max_workers=1)
     assert vus == ["LHD_FXX_0650_6860"]
+
+
+def test_couverture_exige_aussi_pdal_density(monkeypatch):
+    """COUVERTURE dérive de la passe densité : sans pdal:density, le traitement mourrait à la première dalle."""
+    import sys
+    import types
+
+    import pipeline.preflight as pf
+
+    class _Registre:
+        def algorithmById(self, a):
+            return None if "density" in a else object()
+
+        def providerById(self, p):
+            return object()
+
+    faux = types.SimpleNamespace(QgsApplication=types.SimpleNamespace(processingRegistry=lambda: _Registre()))
+    monkeypatch.setitem(sys.modules, "qgis.core", faux)
+    res = []
+    pf._check_algos_pdal({"COUVERTURE": True}, res)
+    assert not res[0].ok and "density" in res[0].details
+
+
+def test_indexation_lit_les_extensions_en_majuscules(tmp_path, monkeypatch):
+    """Le préflight compte *.LAZ (lister_laz) : l'indexation doit lire les mêmes fichiers (Linux/macOS)."""
+    import pipeline.modes.local_laz as ll
+    from pipeline.coords import CoordsResult
+
+    (tmp_path / "A.LAZ").write_bytes(b"x")
+    monkeypatch.setattr(ll, "infer_xy_from_file", lambda p: CoordsResult(x_km=650, y_km=1860))
+    r = ll.build_sorted_list_from_local_laz(local_dir=tmp_path, sorted_list_file=tmp_path / "tri.txt")
+    assert r.total == 1 and "A.LAZ" in (tmp_path / "tri.txt").read_text(encoding="utf-8")
