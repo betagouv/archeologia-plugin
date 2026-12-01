@@ -910,7 +910,8 @@ def prepare_merged_tiles(
         tile_name = base_tile_name
         # Nom IGN gardé tel quel (téléchargement identique à l'octet près) ; un autre nom qui ne porte pas
         # les coordonnées de la dalle en x/y (parts[2]/[3], lus en aval) est remplacé.
-        if not base_tile_name.startswith("LHD_FXX_") and base_tile_name.split("_")[2:4] != [x, y]:
+        jetons = base_tile_name.split("_")
+        if not (base_tile_name.startswith("LHD_FXX_") and len(jetons) >= 4) and jetons[2:4] != [x, y]:
             from .products.rvt_naming import prefixe_dalle   # différé : products/__init__ tire QGIS
             tile_name = prefixe_dalle(x, y, crs)
 

@@ -166,3 +166,28 @@ def test_preflight_ne_dit_rien_du_crs_sans_nuage_lu(monkeypatch, tmp_path):
     res = []
     pf._check_laz_crs(str(tmp_path), res)
     assert res == []
+
+
+def test_fusion_renomme_un_nom_ign_sans_coordonnees(tmp_path, monkeypatch):
+    """« LHD_FXX_essai.laz » : le préfixe IGN sans x/y au nom. Gardé tel quel, les lecteurs de parts[2]/[3]
+    (rognage) levaient « Nom de dalle inattendu » ; avant le 2026-12-01 il était renommé."""
+    import pipeline.ign.preprocess as pp
+
+    dalles = tmp_path / "dalles"
+    dalles.mkdir()
+    (dalles / "LHD_FXX_essai.laz").write_bytes(b"x")
+    liste = tmp_path / "tri.txt"
+    liste.write_text(f"LHD_FXX_essai.laz,{dalles / 'LHD_FXX_essai.laz'}\n", encoding="utf-8")
+    monkeypatch.setattr(pp, "_extract_coordinates", lambda f, **kw: ("0650", "6860"))
+    vus = []
+
+    def _faux(task, file_index, log, cancel):
+        vus.append(task.tile_name)
+        merged = task.merged_dir / f"{task.tile_name}_merged.laz"
+        merged.write_bytes(b"LAZ")
+        return pp._PreprocessResult(index=task.index, tile_name=task.tile_name, merged_path=merged, success=True)
+
+    monkeypatch.setattr(pp, "_process_single_tile_preprocess", _faux)
+    pp.prepare_merged_tiles(sorted_list_file=liste, dalles_dir=dalles, output_dir=tmp_path / "out",
+                            tile_overlap_percent=20, max_workers=1)
+    assert vus == ["LHD_FXX_0650_6860"]
