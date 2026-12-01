@@ -842,6 +842,7 @@ def create_shapefile_from_detections(
 
         # Liste des classes disponibles (pour ValueMap QGIS)
         # Si class_names n'est pas fourni via le dossier du modèle, on bascule sur des libellés numériques.
+        pas_pixel_m = 0.5   # taille du pixel des images (la dernière lue) : tolérance du lissage des linéaires
         # Parcourir tous les fichiers .txt dans le répertoire
         for label_file in labels_path.glob("*.txt"):
             # classes.txt (vocabulaire du modèle) vit dans le même dossier que
@@ -993,6 +994,7 @@ def create_shapefile_from_detections(
                     f"Tuile ignorée. Vérifiez que le TIF source est correctement géoréférencé."
                 )
                 continue
+            pas_pixel_m = abs(float(pixel_width)) or pas_pixel_m
             
             # Chercher d'abord le fichier JSON correspondant pour les données de confiance et les trous
             json_file = label_file.with_suffix('.json')
@@ -1462,6 +1464,34 @@ def create_shapefile_from_detections(
                 f"{total_raw} détections conservées intactes"
             )
         
+        # Lissage des linéaires (demande du 2026-12-01, « petites dents tout le long ») : l'escalier des pixels
+        # du masque retiré, la forme gardée ; après la fusion et la suppression des superpositions, avant les
+        # mesures livrées (longueur_m) et l'écriture. Les autres classes gardent leur contour.
+        try:
+            try:
+                from ...app.services.contexte_moderne import est_lineaire
+            except ImportError:  # pragma: no cover — tests : src/ sur le path
+                from app.services.contexte_moderne import est_lineaire  # type: ignore[no-redef]
+            from .formes import lisser
+            from .postprocessing import _longueur_equivalente
+
+            n_lisses = 0
+            for class_name, detections in data_by_class_name.items():
+                if not est_lineaire(str(class_name)):
+                    continue
+                for det in detections:
+                    geom = det.get("geometry")
+                    if geom is None:
+                        continue
+                    det["geometry"] = lisser(geom, pas_pixel_m)
+                    if "longueur_m" in det:
+                        det["longueur_m"] = round(_longueur_equivalente(det["geometry"]), 1)
+                    n_lisses += 1
+            if n_lisses:
+                logger.info(f"Lissage des linéaires : {n_lisses} polygones (pixel {pas_pixel_m:g} m)")
+        except Exception as e:  # noqa: BLE001 — un contour non lissé vaut mieux qu'une couche perdue
+            logger.warning(f"Lissage des linéaires ignoré (erreur) : {e}")
+
         # Recalculer conf_bin/conf_color après post-processing (la confiance a pu changer par fusion).
         # Le rang de couleur est déjà figé dans __color_idx (registre, par classe).
         for class_name, detections in data_by_class_name.items():
