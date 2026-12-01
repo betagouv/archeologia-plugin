@@ -47,6 +47,8 @@ ENVIRONNEMENT: Dict[str, str] = {
     "python:scipy": "Bibliothèque de calcul (scipy)",
     "python:cv2": "Bibliothèque de traitement d'images (opencv)",
     "CRS des rasters": "Système de coordonnées des rasters",
+    "CRS des nuages": "Système de coordonnées des nuages",
+    "Découpage des nuages": "Découpage des nuages en dalles de 1 km",
     "CRS du dossier de sortie": "Système de coordonnées du dossier de sortie",
     "Résolution des rasters": "Résolution des rasters",
     "Dalles dégénérées": "Dalles trop petites",
@@ -61,7 +63,7 @@ ENVIRONNEMENT: Dict[str, str] = {
 
 
 #: Contrôles des DONNÉES fournies (et non de l'environnement) : leur échec ne se règle pas en installant un outil.
-CONTROLES_DONNEES = frozenset({"CRS des rasters", "Résolution des rasters"})
+CONTROLES_DONNEES = frozenset({"CRS des rasters", "Résolution des rasters", "CRS des nuages", "Découpage des nuages"})
 
 #: Contrôles d'un CHEMIN de l'étape 1 (dossier ou fichier) : en échec, il est introuvable ou inaccessible (disque
 #: débranché, partage réseau démonté) — ce n'est pas un outil qui manque (recette en séance, 2026-11-27).

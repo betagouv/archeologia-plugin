@@ -198,3 +198,27 @@ class TestIgnRunnerVerditHonnete:
             "le total ignore les dalles en échec : 0/0 désarme la garde « 0 sur N »"
         )
 
+
+
+def test_local_laz_transmet_le_crs_des_nuages_a_la_fusion_et_a_la_finalisation(
+    config_with_output_dir, tmp_path, monkeypatch, finalized, stub_strategy
+):
+    """Lambert zone (2026-12-01) : le CRS lu dans les nuages va à la fusion (noms) et à la finalisation
+    (trace, rapport, projet) ; ign_laz reste en EPSG:2154."""
+    cfg = config_with_output_dir
+    cfg["app"]["files"]["data_mode"] = "local_laz"
+    cfg["app"]["files"]["local_laz_dir"] = str(tmp_path)
+    cfg["processing"]["products"] = {k: False for k in cfg["processing"]["products"]}
+    cfg["computer_vision"] = {"enabled": False}
+    ctx = build_run_context(cfg)
+    monkeypatch.setattr("pipeline.laz_crs.crs_des_laz", lambda d, declared=None: "EPSG:27572")
+    vus = {}
+
+    def fusion(**kw):
+        vus["fusion"] = kw.get("crs")
+        return SimpleNamespace(merged_dir=tmp_path, temp_dir=tmp_path, merged_files=[], failed=[])
+
+    monkeypatch.setattr("pipeline.ign.preprocess.prepare_merged_tiles", fusion)
+    IgnOrLocalRunner().run(ctx=ctx, reporter=RecordingReporter(), cancel=CancelToken(threading.Event()))
+    assert vus["fusion"] == "EPSG:27572"
+    assert finalized[0]["crs"] == "EPSG:27572"

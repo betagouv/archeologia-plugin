@@ -1,0 +1,138 @@
+"""Nuages LAZ/LAS fournis (mode local_laz) en Lambert zone ou tout CRS projeté en mètres (2026-12-01).
+
+Même règle que pour les MNT et indices existants (docs/contrats.md § Système de coordonnées) : le CRS est lu,
+contrôlé avant le lancement (géographique, non métrique, mélange → refus ; absent → « EPSG:2154 supposé » ⚠
+ou le CRS déclaré), et les sorties restent dans ce CRS. Les métadonnées ci-dessous reprennent la forme
+exacte de ``pdal info --metadata`` (PDAL d'OSGeo4W, nuages écrits en EPSG:27572, 2154, 4326, 2263, sans CRS).
+"""
+import pytest
+
+from pipeline import laz_crs as lc
+
+
+def _meta(code=None, units="metre", geo=False, minx=650000.2, miny=1859000.1, maxx=650999.8, maxy=1859998.8,
+          wkt="PROJCS[\"x\"]", composante=False):
+    ident = {"authority": "EPSG", "code": code} if code else None
+    j = {"type": "ProjectedCRS", "id": ident} if ident else {"type": "ProjectedCRS"}
+    if composante:
+        j = {"type": "CompoundCRS", "components": [j, {"type": "VerticalCRS"}]}
+    return {"metadata": {"minx": minx, "miny": miny, "maxx": maxx, "maxy": maxy,
+                         "srs": {"horizontal": wkt if (code or units != "unknown") else "", "isgeographic": geo,
+                                 "units": {"horizontal": units, "vertical": ""}, "json": j if code else {}}}}
+
+
+def test_lecture_des_metadonnees_pdal():
+    info = lc.depuis_metadata("a.laz", _meta(27572))
+    assert info.crs == "EPSG:27572" and info.metrique and not info.geographique
+    assert info.bornes == (650000.2, 1859000.1, 650999.8, 1859998.8)
+    sans = lc.depuis_metadata("b.laz", _meta(None, units="unknown"))
+    assert sans.crs is None
+    compose = lc.depuis_metadata("c.laz", _meta(27572, composante=True))   # NTF + NGF-IGN69
+    assert compose.crs == "EPSG:27572"
+
+
+def test_lambert_zone_accepte_et_garde():
+    a = lc.analyser([lc.depuis_metadata(f"{i}.laz", _meta(27572)) for i in range(3)])
+    assert a.crs == "EPSG:27572" and not a.refus and not a.avertissements
+
+
+@pytest.mark.parametrize("meta, motif", [
+    (_meta(4326, units="unknown", geo=True), "géographique"),
+    (_meta(2263, units="US survey foot"), "n'est pas en mètres"),
+])
+def test_refus_geographique_et_non_metrique(meta, motif):
+    a = lc.analyser([lc.depuis_metadata("x.laz", meta)])
+    assert a.refus and motif in a.refus[0]
+
+
+def test_melange_refuse():
+    a = lc.analyser([lc.depuis_metadata("a.laz", _meta(27572)), lc.depuis_metadata("b.laz", _meta(2154))])
+    assert a.refus and "plusieurs systèmes" in a.refus[0] and "EPSG:27572" in a.refus[0] and "EPSG:2154" in a.refus[0]
+
+
+def test_sans_crs_suppose_ou_declare():
+    sans = [lc.depuis_metadata("a.laz", _meta(None, units="unknown"))]
+    a = lc.analyser(sans)
+    assert a.crs == "EPSG:2154" and not a.refus and "supposé" in a.avertissements[0]
+    d = lc.analyser(sans, declared_crs="EPSG:27572")
+    assert d.crs == "EPSG:27572" and not d.avertissements
+    # Un LAZ sans CRS à côté d'un LAZ qui en a un : le CRS lu vaut pour lui (même jeu), avec un ⚠.
+    m = lc.analyser(sans + [lc.depuis_metadata("b.laz", _meta(27572))])
+    assert m.crs == "EPSG:27572" and not m.refus and m.avertissements
+
+
+def test_dalles_hors_du_carre_de_1_km_refusees():
+    ok = lc.depuis_metadata("a.laz", _meta(27572))
+    demi = lc.depuis_metadata("b.laz", _meta(27572, minx=651000, maxx=651500, miny=1859000, maxy=1859500))
+    a_cheval = lc.depuis_metadata("c.laz", _meta(27572, minx=652500, maxx=653500, miny=1859000, maxy=1860000))
+    trop = lc.depuis_metadata("d.laz", _meta(27572, minx=654000, maxx=656000, miny=1859000, maxy=1860000))
+    a = lc.analyser([ok, demi, a_cheval, trop])
+    assert a.hors_km == ["c.laz", "d.laz"]                 # une demi-dalle dans son carré passe
+    assert a.refus and "1 km" in a.refus[-1]
+    assert lc.dans_un_km((650000.0, 1859000.0, 651000.0, 1860000.0))   # exactement le carré
+    assert lc.dans_un_km((649997.0, 1858996.0, 651004.0, 1860003.0))   # bords à 5 m près
+
+
+def test_carre_au_km_depuis_les_bornes():
+    # le km de la dalle = xmin et ymax (convention des noms IGN : coin haut-gauche)
+    assert lc.carre_km((650000.2, 1859000.1, 650999.8, 1859998.8)) == (650, 1860)
+    assert lc.carre_km((649998.0, 1858998.0, 651001.0, 1860002.0)) == (650, 1860)
+
+
+def test_preflight_local_laz_controle_crs_et_decoupage(monkeypatch, tmp_path):
+    import pipeline.preflight as pf
+
+    (tmp_path / "a.laz").write_bytes(b"x")
+    monkeypatch.setattr(lc, "analyser_dossier",
+                        lambda d, declared_crs=None, cancel=None: lc.analyser(
+                            [lc.depuis_metadata("a.laz", _meta(27572)),
+                             lc.depuis_metadata("b.laz", _meta(27572, minx=652500, maxx=653500))], declared_crs))
+    res = {r.name: r for r in pf.collect_preflight_results(
+        mode="local_laz", cv_config={"enabled": False}, products={"MNT": True},
+        files_config={"local_laz_dir": str(tmp_path)}, output_dir=None)}
+    crs = res["CRS des nuages"]
+    assert crs.ok and crs.critical and "EPSG:27572" in crs.details
+    dec = res["Découpage des nuages"]
+    assert not dec.ok and dec.critical and "1 km" in dec.details
+
+
+def test_fusion_nomme_et_relie_les_dalles_par_leurs_coordonnees(tmp_path, monkeypatch):
+    """Nuages fournis sans coordonnées dans le nom : nom tiré du carré (préfixe du CRS), voisines par coordonnées."""
+    import pipeline.ign.preprocess as pp
+
+    dalles = tmp_path / "dalles"
+    dalles.mkdir()
+    coords = {"chantier_nord.laz": ("0650", "1860"), "chantier_sud.laz": ("0650", "1859")}
+    for n in coords:
+        (dalles / n).write_bytes(b"x")
+    liste = tmp_path / "tri.txt"
+    liste.write_text("".join(f"{n},{dalles / n}\n" for n in coords), encoding="utf-8")
+    monkeypatch.setattr(pp, "_extract_coordinates", lambda f, **kw: coords[f])
+    vus = {}
+
+    def _faux(task, file_index, log, cancel):
+        vus[task.tile_name] = dict(file_index)
+        merged = task.merged_dir / f"{task.tile_name}_merged.laz"
+        merged.write_bytes(b"LAZ")
+        return pp._PreprocessResult(index=task.index, tile_name=task.tile_name, merged_path=merged, success=True)
+
+    monkeypatch.setattr(pp, "_process_single_tile_preprocess", _faux)
+    pp.prepare_merged_tiles(sorted_list_file=liste, dalles_dir=dalles, output_dir=tmp_path / "out",
+                            tile_overlap_percent=20, crs="EPSG:27572", max_workers=1)
+    assert set(vus) == {"EPSG_27572_0650_1860", "EPSG_27572_0650_1859"}
+    index = vus["EPSG_27572_0650_1860"]
+    assert index["0650_1859"][0] == "chantier_sud.laz"   # la voisine du sud, retrouvée par ses coordonnées
+
+
+def test_coordonnees_d_un_nuage_clairseme_prennent_le_km_du_haut(monkeypatch):
+    import json
+    import types
+
+    import pipeline.coords as co
+
+    monkeypatch.setattr(co, "trouver_executable", lambda n: "pdal")
+    sortie = json.dumps({"metadata": {"minx": 650012.0, "maxy": 1859980.0}})
+    monkeypatch.setattr(co, "run_pdal_command_cancellable",
+                        lambda *a, **k: types.SimpleNamespace(returncode=0, stdout=sortie))
+    r = co.infer_xy_from_pdal(__import__("pathlib").Path("x.laz"))
+    assert (r.x_km, r.y_km) == (650, 1860)    # avant : 1859, le km de la voisine du sud

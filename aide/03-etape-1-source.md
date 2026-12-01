@@ -43,7 +43,11 @@ Chaque dalle couvre un kilomètre carré. Les dalles voisines sont fusionnées a
 
 ## Nuages locaux
 
-Vous avez déjà les fichiers `.laz` ou `.las`. Le plugin lit le dossier, reconnaît les dalles IGN à leur nom, fusionne les voisines et applique le même traitement que le point de départ Téléchargement IGN. Les fichiers doivent être en Lambert-93 ; ce n'est pas vérifié : un nuage dans une autre projection donne un MNT faux, sans message.
+Vous avez déjà les fichiers `.laz` ou `.las`. Le plugin lit le dossier, situe chaque dalle par ses coordonnées (pas par son nom : `chantier_nord.laz` convient), fusionne les voisines et applique le même traitement que le point de départ Téléchargement IGN.
+
+Les nuages peuvent être dans **n'importe quel système projeté en mètres** : Lambert-93, mais aussi les anciennes zones Lambert (I à IV, II étendu : EPSG:27571 à 27574, 27572), UTM… Même règle que pour les rasters fournis, ci-dessous : pas de reprojection, toutes les sorties dans le système des nuages, et la vérification refuse un système géographique, un système qui n'est pas en mètres et un mélange de systèmes. Un nuage sans système de coordonnées est traité en Lambert-93, avec un avertissement. Les fichiers d'un autre système que Lambert-93 sont nommés `EPSG_<code>_<x>_<y>_…` (par exemple `EPSG_27572_0650_1860_MNT…`), x et y en kilomètres dans ce système.
+
+Chaque nuage doit tenir dans **un carré de 1 km aligné sur le kilomètre**, comme les dalles de l'IGN : la fusion avec les voisines et le découpage final raisonnent par carré. Un nuage plus grand ou à cheval sur deux kilomètres est refusé à la vérification ; redécoupez-le en dalles de 1 km (par exemple avec le filtre `filters.splitter` de PDAL, longueur 1000, origine sur le kilomètre).
 
 ## MNT existant
 

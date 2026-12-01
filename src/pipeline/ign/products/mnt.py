@@ -58,6 +58,14 @@ def emprise_alignee(bornes: Tuple[float, float, float, float], resolution: float
             math.floor(ymin / r + eps) * r, math.ceil(ymax / r - eps) * r)
 
 
+def emprise_parametre(x0: float, x1: float, y0: float, y1: float, crs: str = "EPSG:2154") -> str:
+    """``FILTER_EXTENT`` des algorithmes PDAL de QGIS : l'emprise DANS LE CRS DU NUAGE. Étiqueter un nuage en
+    Lambert zone « [EPSG:2154] » ferait reprojeter l'emprise par QGIS, loin du nuage (MNT vide). Un CRS sans
+    code EPSG : pas d'étiquette (QGIS prend alors celui de la couche)."""
+    tag = f" [{crs}]" if str(crs).upper().startswith("EPSG:") else ""
+    return f"{x0},{x1},{y0},{y1}{tag}"
+
+
 def _bornes_du_nuage(laz: Path) -> Optional[Tuple[float, float, float, float]]:
     """Bornes des points : celles relevées à la fusion AVANT filtrage (sidecar ``.inputs.json``, flux-2), sinon
     l'en-tête du LAZ (``pdal info --metadata``, sans lire les points), sinon None."""
@@ -131,6 +139,7 @@ def create_terrain_model(
     feedback: Optional[Any] = None,
     context: Optional[Any] = None,
     algo_timeout_s: float = MNT_ALGO_TIMEOUT_S,
+    crs: str = "EPSG:2154",
 ) -> TerrainModelResult:
     output_file = f"{current_tile_name}_MNT.tif"
     output_path = temp_dir / output_file
@@ -178,7 +187,7 @@ def create_terrain_model(
     bornes = _bornes_du_nuage(input_laz_path)
     if bornes is not None:
         x0, x1, y0, y1 = emprise_alignee(bornes, mnt_resolution)
-        parameters["FILTER_EXTENT"] = f"{x0},{x1},{y0},{y1} [EPSG:2154]"
+        parameters["FILTER_EXTENT"] = emprise_parametre(x0, x1, y0, y1, crs)
         log(f"MNT : grille calée sur {x0:.2f}, {y1:.2f} (multiples de {mnt_resolution} m)")
     else:
         log("⚠️ MNT : bornes du nuage illisibles — grille de PDAL sans calage (décalage possible d'un demi-pixel)")
@@ -215,10 +224,10 @@ def create_terrain_model(
         raise RuntimeError(f"Échec création MNT: fichier non créé: {output_path}")
 
     # pdal:exportraster* émet parfois le MNT en CRS local « unnamed » (dalles
-    # LiDAR HD à CRS compound) ; on réaffirme EPSG:2154 (assignation, pas de
+    # LiDAR HD à CRS compound, nuage sans CRS) ; on réaffirme le CRS du run (assignation, pas de
     # reprojection). Le CRS se propage ensuite fidèlement aux RVT/crop/VRT ;
     # sans ça il casse la transformation au zoom QGIS de finalisation.
-    assigned = assign_crs_if_missing(output_path)
+    assigned = assign_crs_if_missing(output_path, crs)
     if assigned:
         log(f"CRS absent/local sur le MNT → affecté {assigned} (assignation, sans reprojection)")
 

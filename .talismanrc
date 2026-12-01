@@ -1,4 +1,8 @@
 fileignoreconfig:
+- filename: tests/unit/test_laz_crs.py
+  checksum: e6c6ef4e2a6bdcb069f6e1484898f9a4365f0614734d790940caaf1611d2f0c0
+- filename: src/pipeline/laz_crs.py
+  checksum: e0869739ca0afe0c9c06bf6daf41c6b6903415314f4588b7616ae8b98bbac5a0
 - filename: src/pipeline/cv/formes.py
   checksum: 17b7cd946d2751cbc7aa46b3ca5214e8afda8d187c396a8c73fac8edade39784
 - filename: src/app/services/axes_centres.py
@@ -22,25 +26,25 @@ fileignoreconfig:
 - filename: data/fonds_publics/essais.json
   checksum: 31f14fcfb5a6a4f72196f899b702bd40016c6a62e2392d9180d5fab2a169e831
 - filename: tests/unit/test_contexte_moderne.py
-  checksum: 280de3f34bc4cc1d4ccae6c5d1c864db15257c9a2acb1c9050ae6eaaf4b76e0d
+  checksum: bf572363c68ce0bdda856568fd216c75e0468253295ef3d028899ae569c17056
 - filename: tests/unit/test_contexte_gpkg.py
-  checksum: 69aa051925bb5559106bfa692ea258f73d24df6c67bc91179f0b4a25fcb00feb
+  checksum: 0e7414b44acb1775498aaac18034269d3b0194732f05cce6dbdc57fd5cdbdd39
 - filename: tests/unit/test_contexte_finalize.py
   checksum: a6c232efada06c5902b72061cbf758208c9b6e952c2af00faad773333a8aa1e4
 - filename: aide/img/fonds-de-carte.png
   checksum: 2ea24c79683b62ebbc8f86398bddd67ad02c0f69468c70951809590dd2cfadcf
 - filename: src/app/services/fonds_publics.py
-  checksum: 0d9035184681bd734b8c4e6849251ad5f1c6349b642eb0be42ab8307f03802c7
+  checksum: ac8013d92dce7f8a9ba504c4e3d9451b46e9be09452a003cd932b1f06c015663
 - filename: dev/fonds_publics.py
   checksum: 4e5e5075ace7aa02f6f7c7661c081ef9a9635488fb001959f35a4de2e1a010d2
 - filename: src/app/services/contexte_moderne.py
-  checksum: f358d680871961550a8136f82d0fa6c2b8516a959fea89bb22efe615007e2de3
+  checksum: 42f4c6ad0b80f2dc4d98cc14ae9ee0c02cd2cca12048eda5d2d778f32e85ea05
 - filename: tests/unit/test_fonds_publics.py
-  checksum: 94c47e56a809194f7c1419a66167050708c3eda50e26642351752d847cbc6452
+  checksum: 6c9ddb4a4af5fbb4a96fd19bb46a56fb01bf0dcf30b81ea32badd9af46c7f8b6
 - filename: src/app/services/contexte_gpkg.py
-  checksum: f33958773af8820e6033fab11b773f2a9d0a2084d7f631cd8038fa8eb6f3b148
+  checksum: 3b8435a77ff5379261f4e6c2c928ca75a4b00df549fa837c136569f43dac18d3
 - filename: src/app/services/contexte_croisement.py
-  checksum: 0ae57ea405d33e4d2955399438b1ce92e6c44df28d97af4b85f109bd39a098b1
+  checksum: 0e49866a61a5e67e97dc624125315743e89250e5f14d5a04a86d6504da1559b8
 - filename: dev/fonds_couverture.py
   checksum: a8ef1170117fa0e8dbaeffe26164cbae56411c4fd400b142abd92261a5dd6c92
 - filename: dev/controle_flux.py
@@ -360,7 +364,7 @@ fileignoreconfig:
 - filename: tests/unit/test_mnt_chien_de_garde.py
   checksum: 3a88266951015a42c91f1253d9cb20087afaa1d83caa9f916ca56ff20e436258
 - filename: src/pipeline/ign/products/mnt.py
-  checksum: e179f468d1123d1923e13e788f7f59977c72f0a384cc1f1b7d882981ed26f641
+  checksum: 0b7e0c40e7efaa8b57e9b57e249efcf501e81bc0498b5459613a062287ffb8e7
 - filename: tests/unit/test_neighbor_halo.py
   checksum: 0a887ff031c3c6b87b65e06881633d2e18f176873938040b485b5d1252bb3fa5
 - filename: tests/unit/test_merge_inputs_freshness.py
@@ -374,7 +378,7 @@ fileignoreconfig:
 - filename: .githooks/pre-push
   checksum: c3ba1eb42246b032f6a556dd8813efdeab7151044c6e9942a252822ca56905da
 - filename: CLAUDE.md
-  checksum: 8ffe4a786ea7bbe854f8228745583ef43edee670dc85ea2b5948b8664e2a82a9
+  checksum: 02fa0880a973ea3e5a335ba5073cb3b8e39627410c898c5e50cff29d9d2adde7
 - filename: README.md
   checksum: c08d4dac0ae5b1deff83e387a7b4703fff68679be7a059bb9551a5a18cff61a7
 - filename: dev/docs/documentation_utilisateur_v1.docx
@@ -396,7 +400,7 @@ fileignoreconfig:
 - filename: src/app/services/fiabilite.py
   checksum: d76f70112abba2c8f2a520bc5325797a559ac0577398b5c61ae6409cc10544e6
 - filename: src/app/services/finalize_service.py
-  checksum: 20833949ffe83b1d91018fca5189ece8cd36f8465c7f696261a3c9b24bcce39f
+  checksum: a4a59d56e43f2d7358f808ac4cd515929e5622689f37baad08cdbd01eafe07f9
 - filename: src/app/services/indices_model.py
   checksum: 97dac499e334628db02cdf1a39e4342610245d6b8f8049ea22c3c3a4365096c7
 - filename: src/app/services/model_orchestrator.py
@@ -406,7 +410,7 @@ fileignoreconfig:
 - filename: src/app/services/rvt_kernel_context.py
   checksum: 0cbc1f9bf17235415488a31533a956829a8d47ea470a071a61069e1181238393
 - filename: src/app/services/source_modes.py
-  checksum: 1dc7abbbee310c3ca7472d3daef79545f85d66a490114cf29e96171a241b7471
+  checksum: 1016d4bb3747ea964a9a9dea6b7237d6e1e7ba5a32df0453e9170050007390e4
 - filename: src/config/config_manager.py
   checksum: 6906cb7a33dac1c4bce3641f8be783cd6ad183dbf2897028c109da8c06ccc73e
 - filename: src/pipeline/coverage_polygons.py
@@ -438,7 +442,7 @@ fileignoreconfig:
 - filename: src/pipeline/ign/pdal_validation.py
   checksum: 88c8421a2941b9859d24e6d3b0f15c3ce8cb63dfd46db65070f468f9754229d4
 - filename: src/pipeline/ign/preprocess.py
-  checksum: 0626ad311c9dad585ba0074b484ce6d0455f0dbcdc52578d34061fc9fadb6836
+  checksum: 179fe3fbd448418021979a40788ae3f8033962a9424abc422b445acd1e7aca29
 - filename: src/pipeline/ign/products/indices.py
   checksum: 265a7e7e258d58a14c629e63fe3fb08314a9562edfdfc553b5b0a85246f32c1c
 - filename: src/pipeline/ign/products/results.py
@@ -448,7 +452,7 @@ fileignoreconfig:
 - filename: src/pipeline/output_paths.py
   checksum: 67ea1dbb7a3c8b77d5b84190760e631d934273115771256c8822714b512eea33
 - filename: src/pipeline/preflight.py
-  checksum: 1871ec248dbee70e29d49c0228931513c17adbe55bdf53180b77e2cc519cc599
+  checksum: 2c84778a719f016b9579a1cda94b985dac675f7224b4be5d2b295138ed8f0cb4
 - filename: src/pipeline/types.py
   checksum: cc071751349938091505bf7c7cbe20240ae757e05677e4184c939ccc2edca6d9
 - filename: src/ui/dialogs/_model_info_data.py
@@ -462,7 +466,7 @@ fileignoreconfig:
 - filename: src/ui/qgs_writer.py
   checksum: ba6d630015e90c62c20fe366c20a030e380a8d76070a49abdf456915b01e0e6e
 - filename: src/ui/steps/step_1_source.py
-  checksum: 3d0817338dab7501ca030a557d8e77efafe6b3d221236a0065845c3ade543492
+  checksum: f2ffd0994e7425244278514d930d100ef09311c7708287f95eb0a4354d4ea558
 - filename: src/ui/steps/step_2_indices.py
   checksum: 04ec061aac81ca3cdc4c1c38b72db22223c8f770d1fc8da4197e0a08590561f4
 - filename: src/ui/steps/step_3_detection.py
@@ -476,13 +480,13 @@ fileignoreconfig:
 - filename: src/ui/wizard_dialog.py
   checksum: 0c9023757dd2cd6126535cfd2202a405d8b2f7d8640bbc8cfb1e7334b67b3f05
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: d0f59367899da931229f98391ba1cbf2cff253e55d301e623f22fc535c414064
+  checksum: 0ae270bb4940d65d6a135274a3921e9c537bbd43eecee5e1f760226cbac832b1
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py
   checksum: e2afe699b2ec6df1f97f99b790b1c5fc3e31f64237422927db109ed0cfab96d6
 - filename: tests/integration/test_ign_runner_finalize.py
-  checksum: 2d2ced1ee5339e8614044bf22374e1c4d601bc193e0b00ce3892773debd50156
+  checksum: d5a8afd823b0434438bf1b83a55d946b5e04120f14e00ea462efe3fbad6c1440
 - filename: tests/integration/test_pipeline_controller_failure.py
   checksum: 2d9246cda39d45e772b789ea5c60207c465d3f13155767ddfc17ecb2293a3f76
 - filename: tests/unit/test_config_example_sync.py
@@ -598,11 +602,11 @@ fileignoreconfig:
 - filename: .claude/commands/livraison.md
   checksum: 8f711fc10ed444550f87c74263679db44be4d7c073c412f715c71ee12695a9ff
 - filename: aide/08-resultats.md
-  checksum: a58547d3c9674c3d54c9d73fbace28885c17ebbb5be49b5c3eb39325de5c0759
+  checksum: 66b1327bde19311c9129db505a90340edc68207e327ef22e75454d5b37741175
 - filename: aide/04-etape-2-produits.md
   checksum: 389a6e18cffaad8c6d2a80460aa9c1995f1ffe88c5e97d4acb5cca42e4e5ff9a
 - filename: aide/09-depannage.md
-  checksum: 807030b369225431699b5e6bfa956b9d52355e647a579bd8a6c31ad5311def08
+  checksum: ae06bddd9389a5e79a47378a60e2c263d09a3eada1838e3f355b5f06bf516252
 - filename: src/ui/widgets/carte_zones.py
   checksum: acb325e398a8bb1c2e2480257b1bc967a563693f9c8c2f0a02f6204b5209f874
 - filename: tests/unit/test_aide.py
@@ -620,7 +624,7 @@ fileignoreconfig:
 - filename: dev/build_quadrillage_from_wfs.py
   checksum: 5286a1495ce8a7a8bf350eb5bcff2c2827dca6e2c50454ef6b3210995610e3f6
 - filename: docs/contrats.md
-  checksum: 63e78889d5215e4b469088641478c8ebb44cecbf01b4b1d314ab5649c419e388
+  checksum: c1f481f456f07a9622f076c9735b28f35a63ba6d454da5851d75546f98f9c57f
 - filename: src/app/services/arborescence.py
   checksum: c5e606980a36c45a1741ce2471bb8eae676f7dab2f222ab8cb75a360a074f91c
 - filename: src/app/services/carte_zones.py
@@ -638,7 +642,7 @@ fileignoreconfig:
 - filename: data/third_party/cv_runner_onnx/windows/build_info.json
   checksum: 8c305b962e87c5ef590533c6743ccb01e3c865ea5257aa59a146f4597e57d89b
 - filename: dev/rendu_hors_ecran.py
-  checksum: bb0b28ef3569d8d7f36759711e4b5b556ec8a9417a2a5257dc3caef0a8fee98a
+  checksum: 0ec3b3db0711b1087476c26354539967bf195810256308ccfa4a6e2519476066
 - filename: aide/img/etape2-produits.png
   checksum: 33dd6625c569d5ba7342b0c042468adf2fb5e91c133c9ce823ae7f40b87e5bfc
 - filename: aide/img/etape4-verifications.png
@@ -662,7 +666,7 @@ fileignoreconfig:
 - filename: tests/unit/test_indices_version_calcul.py
   checksum: d21612134fe1c55cef67bd13fc1ffcba68285b59c7069c705ed1a7628f821a01
 - filename: tests/unit/test_mnt_densite_parametres.py
-  checksum: e946cbdc9923dbd8a56faaadcbb782020f1979cfaf9d25fbecaf0a3aaee80ef8
+  checksum: eaeba3ec44cf9faf5694d8bd494fa1e2a416df9a759a4d2447ceed9ce1c23790
 - filename: tests/unit/test_telechargement_partial.py
   checksum: 0737c6032a70bf740ffa691c0ce8b2a2012e21c5dc27fd62117de4b1b2473248
 - filename: src/pipeline/ign/products/moteur_indices.py
@@ -704,7 +708,7 @@ fileignoreconfig:
 - filename: aide/05-etape-3-detection.md
   checksum: e1d5392c86d170bba6c7359f0d4aebaa2fc6dccaa782bbbb0c13734334bc086e
 - filename: aide/06-etape-4-verifications.md
-  checksum: 2a892609c298bc0f31b63fc2bfe0400837838a1d83e95f58d143325f48bb0906
+  checksum: 0987449c22c5d728fcb0b7ad1b0c1d3bafb073da8df6f67a81c483db7f4da0e2
 - filename: dev/hooks/stop_tests.py
   checksum: f22e43c204e6f391fb1353ab5103c3a14039639c92e7da73b0a9063e45b547aa
 - filename: docs/model_contract.md
@@ -714,7 +718,7 @@ fileignoreconfig:
 - filename: tests/unit/test_postprocess_geo.py
   checksum: d6f38e1c40691f4616417eebbbe0f152c9fdfe590ed39cab31b27107b06d43b7
 - filename: tests/unit/test_mnt_repli.py
-  checksum: 6d0e2a0f80efa766286d23bfd8e11849b14d116c2a6c5303881e49ce0b1f138e
+  checksum: d6697704a0a7b699ceb93e4903bcee2f33e9896011ab03786cbb9106226e3fa1
 - filename: aide/img/pipeline.png
   checksum: 84279d787d3b7f66d153cb1d69283502a4b44a2f5487154f54d80fe596cb5d19
 - filename: tests/unit/test_model_config.py
@@ -740,21 +744,21 @@ fileignoreconfig:
 - filename: tests/unit/test_sorties_prevues.py
   checksum: b25f3282553a6d5fe6ecfee0eec124a5a73dc44fff637e14c7883d972ab976df
 - filename: src/app/services/vocabulaire.py
-  checksum: ff764c242e7e7355ad14fe298f1ea049c55a14ef9e09d38335bf4e120014ddcc
+  checksum: f2eab8c0b8bc74b8a2b198694bbbfa3ea0929b7c9db918dc68ae35403463addb
 - filename: aide/03-etape-1-source.md
-  checksum: afc5d0d4e1e0202d0e9db2db12c467dda7d2d6689ef510c6859ae35c0581d69e
+  checksum: d486814376b938626f4fc18c3b9868a9e9b443a6d46d37240f38e09bd0c90da8
 - filename: tests/unit/test_vocabulaire.py
   checksum: 7bfd1efb4ad7c593333b671c8f917a2948a9d37cb50c02b999e06df869d9f5d1
 - filename: src/app/user_narrator.py
   checksum: df6cfea2021ac112646b31de2bffde55270462be1dbf1d62b377b1072884ceea
 - filename: src/ui/widgets/stage_button.py
-  checksum: 905e2324563a29a6145ac92d0f2b0cba09c2c703dbbeeac881e646ad4265d32c
+  checksum: 516f5420e4ae380f560dd9e97cbab18922912d83c27a9928aebcada0a431f0ee
 - filename: src/ui/widgets/stepper_rail.py
   checksum: 607d1a835ae8424415cf7bc1ed2775a56ff32960f878621bec8c6689b704de3c
 - filename: tests/unit/test_lexique_ui.py
   checksum: 3b73c95fb67d91b39ddbce3e9b2c1430911a976a081fe124539d0232d6d7baf0
 - filename: aide/10-glossaire.md
-  checksum: d08f8d9f0f7e5ec7265004b5131c4538f8e1982ad243784a29d3225e6de7dd87
+  checksum: 8fc3e874856bfd7872144088614e9c34c8a60194b62b3275b105b25e3f20f246
 - filename: dev/recette_auto.py
   checksum: 6b820982b9ad52d2077efd807a7ae8d20c3c71a5386cb5dd03accab6c87aed31
 - filename: aide/img/etape6-resultats.png
@@ -764,11 +768,11 @@ fileignoreconfig:
 - filename: tests/unit/test_export_rfdetr_loader.py
   checksum: dcabb1c509aaf66be572daadf2f6cd65ea2ae2c60a112a8743e655d09649d971
 - filename: tests/unit/test_crs_projete.py
-  checksum: 1d25b7723cba14c1a1d26430857cf5bdb6b14aca27e2638f7c868b528c657cc6
+  checksum: f309a0a36c1f507f497d37b6ca4ce52e7f9c8c877743e607e3715f3e71c7814a
 - filename: src/pipeline/tilespec.py
   checksum: 9a999f8a1a1b084f9dc21f7d66a2630b8b94867fa0c6cbc89fbf0cded3b6b596
 - filename: dev/docs/crs_projete.md
-  checksum: e49ee1a636a8029dfdb90c6dad13984278d9ba6aaff5978b787276c27c3d468d
+  checksum: 11e54155fb7a1a9b7b5e6d75a85222764da91acde5af9db19cd3a17ce1196a6c
 - filename: dev/runner_onnx/cv_runner_onnx_cli.py
   checksum: 9cefbb15220a613bdd1d71e50cab63a3341c1395d95f7f04b68061c118ad7de5
 - filename: tests/unit/test_echelle_metres.py

@@ -1484,3 +1484,11 @@ Automatique : `tests/unit/test_contexte_croisement.py` (haie longée, facultativ
 
 Automatique : `tests/unit/test_info_stades.py` ; capture `aide/img/etape1-source.png` (rendu hors écran sous les deux QGIS).
 - [ ] **90.1** Étape 1 : un « i » dans le coin de chacune des 5 étapes de la frise ; survol → texte (ce que l'étape attend, ce qui est calculé, ce qu'il faut) ; clic sur le « i » → même texte, **sans** changer le point de départ ; le « i » ne touche pas le bandeau « POINT DE DÉPART ».
+
+## 91. Nuages locaux en Lambert zone ou autre système projeté (2026-12-01) ⭐ P1
+
+Automatique : `tests/unit/test_laz_crs.py`, `test_mnt_densite_parametres.py`, `tests/integration/test_ign_runner_finalize.py` ; banc hors écran (vrai PDAL) `D:/brouillons/lambert_zone_2026-12-01/banc_lambert.py` sous les deux QGIS : Lambert II étendu, Lambert-93 aux noms IGN, sans CRS, UTM 32 → traitements ; géographique, pieds, mélange, hors 1 km → refus.
+- [ ] **91.1** Un dossier de LAZ réels en Lambert II étendu (EPSG:27572) : étape 4 « Système de coordonnées des nuages » = « EPSG:27572 · N nuage(s) » ; traitement → couches chargées au bon endroit sur un fond IGN (QGIS reprojette à la volée), noms `EPSG_27572_…`, rapport « EPSG:27572 ».
+- [ ] **91.2** Un dossier mêlant un nuage en Lambert-93 et un en zone II : refus bloquant qui nomme les deux systèmes.
+- [ ] **91.3** Un nuage de 2 km × 2 km : « Découpage des nuages en dalles de 1 km » refusé, message avec `filters.splitter`.
+- [ ] **91.4** Dalles IGN téléchargées (mode Téléchargement IGN) : rien ne change (noms `LHD_FXX_…_LAMB93`, EPSG:2154).
