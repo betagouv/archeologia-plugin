@@ -136,3 +136,21 @@ def test_coordonnees_d_un_nuage_clairseme_prennent_le_km_du_haut(monkeypatch):
                         lambda *a, **k: types.SimpleNamespace(returncode=0, stdout=sortie))
     r = co.infer_xy_from_pdal(__import__("pathlib").Path("x.laz"))
     assert (r.x_km, r.y_km) == (650, 1860)    # avant : 1859, le km de la voisine du sud
+
+
+def test_crs_compose_a_code_propre_donne_sa_composante_horizontale():
+    """Forme exacte de PDAL pour un nuage écrit en EPSG:5698 (Lambert-93 + NGF-IGN69) : le code est porté par le
+    CRS composé, ses composantes n'en ont pas, et ``srs.horizontal`` finit par le code de la projection. Avant :
+    « EPSG:5698 », donc dalles nommées EPSG_5698_…, sorties étiquetées en CRS composé, et refus « plusieurs
+    systèmes » à côté d'un nuage en EPSG:2154."""
+    def compose(code, horizontal):
+        m = _meta(2154)
+        m["metadata"]["srs"]["json"] = {"type": "CompoundCRS", "id": {"authority": "EPSG", "code": code},
+                                        "components": [{"type": "ProjectedCRS"}, {"type": "VerticalCRS"}]}
+        m["metadata"]["srs"]["horizontal"] = f'PROJCS["x",AXIS["Northing",NORTH],AUTHORITY["EPSG","{horizontal}"]]'
+        return m
+
+    assert lc.depuis_metadata("a.laz", compose(5698, 2154)).crs == "EPSG:2154"
+    assert lc.depuis_metadata("b.laz", compose(7421, 27572)).crs == "EPSG:27572"
+    a = lc.analyser([lc.depuis_metadata("a.laz", compose(5698, 2154)), lc.depuis_metadata("c.laz", _meta(2154))])
+    assert a.crs == "EPSG:2154" and not a.refus

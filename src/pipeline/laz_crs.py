@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, List, Mapping, Optional, Tuple
@@ -43,15 +44,23 @@ class Analyse:
     hors_km: List[str] = field(default_factory=list)          # dalles hors d'un carré de 1 km
 
 
-def _code_epsg(j: Any) -> Optional[str]:
+_EPSG_FINAL = re.compile(r'AUTHORITY\["EPSG","(\d+)"\]\]\s*$')
+
+
+def _code_epsg(j: Any, horizontal: str = "") -> Optional[str]:
+    """Code EPSG de la projection. Un CRS composé (Lambert-93 + NGF-IGN69 = EPSG:5698) porte son propre code,
+    que PDAL ne donne pas à ses composantes : c'est la composante HORIZONTALE qui vaut, lue dans le PROJJSON
+    sinon à la fin du WKT ``srs.horizontal`` — jamais le code du composé (dalles nommées EPSG_5698_…, mélange
+    refusé à côté d'un nuage en EPSG:2154)."""
     if not isinstance(j, Mapping):
         return None
+    composantes = j.get("components")
+    if isinstance(composantes, list) and composantes:
+        fin = _EPSG_FINAL.search(horizontal)
+        return _code_epsg(composantes[0]) or (f"EPSG:{fin.group(1)}" if fin else None)
     ident = j.get("id")
     if isinstance(ident, Mapping) and str(ident.get("authority", "")).upper() == "EPSG" and ident.get("code"):
         return f"EPSG:{ident['code']}"
-    composantes = j.get("components")
-    if isinstance(composantes, list) and composantes:   # CRS composé : sa composante horizontale
-        return _code_epsg(composantes[0])
     return None
 
 
@@ -66,7 +75,7 @@ def depuis_metadata(nom: str, sortie_pdal: Mapping) -> InfoLaz:
         except ValueError:
             j = None
     horizontal = str(srs.get("horizontal") or srs.get("wkt") or meta.get("spatialreference") or "").strip()
-    crs = _code_epsg(j) or (horizontal or None)
+    crs = _code_epsg(j, horizontal) or (horizontal or None)
     unite = str((srs.get("units") or {}).get("horizontal", "") if isinstance(srs.get("units"), Mapping) else "")
     bornes = None
     try:
