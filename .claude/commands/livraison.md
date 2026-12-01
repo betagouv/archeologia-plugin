@@ -86,7 +86,7 @@ le dépôt est déposé par l'utilisateur (FTP), le runbook s'arrête au ZIP et 
 13. **Retour dans les branches en cours** : fusionner `dev` (ou `main`) dans chaque branche de
     fonctionnalité vivante (ex. `feat/visu-flux-gpf`) pour qu'elle reparte de la version livrée ;
     remettre le dossier principal sur la branche de travail de l'utilisateur.
-13bis. **Dépôt archeologia-ovh** : si la version touche `src/pipeline/` ou `src/app/` (chemins de
+13bis. **Dépôt archeologia-infra** (ex-archeologia-ovh) : si la version touche `src/pipeline/` ou `src/app/` (chemins de
     sortie, finalisation, stratégie d'entrée…), le dire à l'utilisateur — ce dépôt privé vendorise une
     copie de `src/` et la resynchronise lui-même (puis ré-applique son patch v2). Rien à faire ici,
     jamais de copie depuis ce dépôt : le signaler, c'est tout (cf. CLAUDE.md § Trois dépôts).
