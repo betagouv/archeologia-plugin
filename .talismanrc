@@ -580,7 +580,7 @@ fileignoreconfig:
 - filename: tests/unit/test_reset_defauts_ui.py
   checksum: a1daf1dd599cccd6cfa793d98eaf6d73109737a055a623ebe16cba42a8140bfb
 - filename: src/app/services/config_store.py
-  checksum: 8a931eb2cb531a11cbe16cfbfc219594e9754bf7984096bf22debeae7be9f19e
+  checksum: 48e537eea9bdfd150e8634b9ede7fdd645edebba853aef0715634e9cde6db9f7
 - filename: src/pipeline/cv/recentrage.py
   checksum: f812c0a2141f20cdb787ba820bbb912fb946c8764c00fc526a0f120d151e5a4b
 - filename: src/pipeline/ign/products/crim.py
