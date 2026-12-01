@@ -449,6 +449,7 @@ class SourcePage(QWidget):
             from qgis.utils import iface
 
             from ..map_tools.grid_layer import (
+                charger_apercu,
                 load_quadrillage_layer,
                 zoom_to_france_metro_if_hidden,
             )
@@ -481,6 +482,7 @@ class SourcePage(QWidget):
         # Toujours 0 dalle au départ (décision du 2026-12-01) ; la liste du champ se reprend par le bouton
         # « Reprendre la liste » de la barre (avant : présélection d'office, 2026-11-10).
         layer.removeSelection()
+        charger_apercu(layer)   # aplat de la couverture, visible tant que la grille est masquée
         self._ajouter_fond_si_aucun()
         zoom_to_france_metro_if_hidden(layer)  # cadre la métropole si la vue est perdue (U1)
 

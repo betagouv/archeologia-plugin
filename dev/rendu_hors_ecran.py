@@ -774,11 +774,14 @@ def _fond_de_repere(app, w, sortie: Path, log) -> bool:
     from qgis.PyQt.QtCore import QSize
 
     from archeo.src.app.services import fonds_publics as fp
-    from archeo.src.ui.map_tools.grid_layer import load_quadrillage_layer
+    from archeo.src.ui.map_tools.grid_layer import APERCU_LAYER_NAME, charger_apercu, load_quadrillage_layer
 
     projet = QgsProject.instance()
     projet.clear()
     grille = load_quadrillage_layer(RACINE)
+    charger_apercu(grille)   # aplat de la couverture, visible seulement quand la grille est masquée
+    apercus = projet.mapLayersByName(APERCU_LAYER_NAME)
+    apercu_ok = len(apercus) == 1 and apercus[0].featureCount() > 100
     w._source_page._ajouter_fond_si_aucun()
     w._source_page._ajouter_fond_si_aucun()   # une seconde fois : jamais de doublon
     fonds = [c for c in projet.mapLayers().values() if c.customProperty(fp.PROPRIETE) == "plan_ign"]
@@ -805,9 +808,9 @@ def _fond_de_repere(app, w, sortie: Path, log) -> bool:
         image.save(str(sortie / f"fond-repere-{nom}.png"))
         couleurs = {image.pixel(x, y) for x in range(0, 900, 15) for y in range(0, 700, 15)}
         rendus[nom] = (len(couleurs), round(ms.scale()))
-    ok = structure_ok and all(n > 20 for n, _e in rendus.values())
+    ok = structure_ok and apercu_ok and all(n > 20 for n, _e in rendus.values())
     log("fond de repère :", ok, "| Plan IGN ajouté une fois, visible, dans « Fonds de carte », sous la grille :",
-        structure_ok, "| arbre :", noms,
+        structure_ok, "| aperçu :", apercu_ok, apercus[0].featureCount() if apercus else 0, "bandes | arbre :", noms,
         "| rendus (couleurs distinctes, échelle) :", rendus)
     projet.clear()
     return ok

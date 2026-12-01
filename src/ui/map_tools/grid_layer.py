@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 GRID_LAYER_NAME = "Quadrillage IGN LiDAR HD"
 GRID_GROUP_NAME = "Quadrillage IGN"
+APERCU_LAYER_NAME = "Couverture LiDAR HD (aperçu)"
 
 # Échelle (dénominateur) la plus « dézoomée » à laquelle la grille reste visible.
 # Au-delà (vue France entière), on la masque : rendre 490 k entités serait lent.
@@ -140,14 +141,53 @@ def load_quadrillage_layer(plugin_root: Path):
     return layer
 
 
+def charger_apercu(grille) -> None:
+    """Aperçu de la couverture (:mod:`app.services.apercu_dalles`) sous la grille, dans son groupe : un aplat
+    de carrés de 10 km là où il y a des dalles, visible SEULEMENT quand la grille est masquée (vue au-delà de
+    1:1 500 000) — sans lui, la vue de la France ne montrait rien (demande du 2026-12-01). Réutilisé s'il est
+    déjà dans le projet ; best-effort (un aperçu manquant n'empêche jamais de choisir les dalles)."""
+    try:
+        from qgis.core import (QgsFeature, QgsFillSymbol, QgsGeometry, QgsProject, QgsRectangle,
+                               QgsSingleSymbolRenderer, QgsVectorLayer)
+
+        from ...app.services.apercu_dalles import bandes, cellules, noms_du_dbf
+
+        project = QgsProject.instance()
+        if project.mapLayersByName(APERCU_LAYER_NAME):
+            return
+        dbf = Path(grille.source().split("|")[0]).with_suffix(".dbf")
+        couche = QgsVectorLayer("Polygon?crs=EPSG:2154", APERCU_LAYER_NAME, "memory")
+        entites = []
+        for xmin, ymin, xmax, ymax in bandes(cellules(noms_du_dbf(dbf))):
+            f = QgsFeature()
+            f.setGeometry(QgsGeometry.fromRect(QgsRectangle(xmin, ymin, xmax, ymax)))
+            entites.append(f)
+        couche.dataProvider().addFeatures(entites)
+        couche.updateExtents()
+        # Même teinte que les contours de la grille, en aplat léger et sans contour (les bandes se touchent).
+        couche.setRenderer(QgsSingleSymbolRenderer(QgsFillSymbol.createSimple(
+            {"color": "230,80,40,90", "outline_style": "no"})))
+        couche.setScaleBasedVisibility(True)
+        couche.setMaximumScale(_MIN_VISIBLE_SCALE)   # disparaît dès que la grille se dessine
+        couche.setMinimumScale(0.0)
+        root = project.layerTreeRoot()
+        group = root.findGroup(GRID_GROUP_NAME) or root.insertGroup(0, GRID_GROUP_NAME)
+        project.addMapLayer(couche, False)
+        group.addLayer(couche)   # après la grille : dessous
+        _schedule_canvas_repaint(couche)
+        logger.info("Aperçu des dalles : %s bandes", len(entites))
+    except Exception:  # noqa: BLE001
+        logger.exception("Aperçu des dalles non chargé")
+
+
 def remove_quadrillage_layer() -> None:
-    """Retire la couche quadrillage et son groupe (si vide). Idempotent."""
+    """Retire la couche quadrillage, son aperçu et leur groupe (si vide). Idempotent."""
     try:
         from qgis.core import QgsProject
     except ImportError:
         return
     project = QgsProject.instance()
-    for lyr in project.mapLayersByName(GRID_LAYER_NAME):
+    for lyr in project.mapLayersByName(GRID_LAYER_NAME) + project.mapLayersByName(APERCU_LAYER_NAME):
         project.removeMapLayer(lyr.id())
     root = project.layerTreeRoot()
     group = root.findGroup(GRID_GROUP_NAME)
