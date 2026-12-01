@@ -458,7 +458,7 @@ fileignoreconfig:
 - filename: src/ui/qgs_writer.py
   checksum: e4c1df856a968d5975380f5fb140e9904d72ec5ccf6467bca4145f345ed6e8db
 - filename: src/ui/steps/step_1_source.py
-  checksum: 34749daa471eb7e32b23a6160862f008d7eaf2edc415623c2a9f0d3e54476fd2
+  checksum: 03c2a16fb9257dde2030781009187ac2d66110e5805639f681b1baf3d05ab625
 - filename: src/ui/steps/step_2_indices.py
   checksum: 04ec061aac81ca3cdc4c1c38b72db22223c8f770d1fc8da4197e0a08590561f4
 - filename: src/ui/steps/step_3_detection.py
@@ -472,7 +472,7 @@ fileignoreconfig:
 - filename: src/ui/wizard_dialog.py
   checksum: 0c9023757dd2cd6126535cfd2202a405d8b2f7d8640bbc8cfb1e7334b67b3f05
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: 6dc6e5677a883fc24546afe4e721d69e684cc420e2f209ccc563b306223b91c0
+  checksum: 37a81975341a70f040c0c60c297ca4df97debf4cb5e44ee2387973bf8cf891b0
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py
@@ -738,7 +738,7 @@ fileignoreconfig:
 - filename: src/app/services/vocabulaire.py
   checksum: ff764c242e7e7355ad14fe298f1ea049c55a14ef9e09d38335bf4e120014ddcc
 - filename: aide/03-etape-1-source.md
-  checksum: 52c2ee9ccd271b39d9d5a563f2cd78c171d80495306ad0029d5edf141604bd10
+  checksum: e193ec3b2df2aa7377488690688c501ed5e8bbe168b77929f5a57fd261d4a3f4
 - filename: tests/unit/test_vocabulaire.py
   checksum: 7bfd1efb4ad7c593333b671c8f917a2948a9d37cb50c02b999e06df869d9f5d1
 - filename: src/app/user_narrator.py

@@ -1461,3 +1461,4 @@ Automatique : `tests/unit/test_grid_view.py` ; rendu hors écran `dev/rendu_hors
 - [ ] **87.1 Projet vide** : nouveau projet, étape 1, « Choisir sur la carte » → la France s'affiche sur le Plan IGN (groupe « Fonds de carte », coché), message « « Plan IGN » ajouté pour vous repérer » ; en zoomant, la grille apparaît par-dessus.
 - [ ] **87.2 Fond déjà là** : projet avec un fond (même décoché) → rien n'est ajouté ; relancer « Choisir sur la carte » n'ajoute pas un second Plan IGN.
 - [ ] **87.3 Hors ligne** : sans réseau, message « Plan IGN indisponible (connexion ?) », le choix des dalles reste possible.
+- [ ] **87.4 Zéro dalle au départ** : après un premier choix validé (N dalles), rouvrir « Choisir sur la carte » → « Valider (0 dalle) », aucune dalle en surbrillance ; le bouton « Reprendre la liste (N dalles) » les ajoute (les dalles déjà cliquées restent) ; champ vide ou zone d'étude en vecteur → pas de bouton.
