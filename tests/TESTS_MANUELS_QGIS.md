@@ -1492,3 +1492,9 @@ Automatique : `tests/unit/test_laz_crs.py`, `test_mnt_densite_parametres.py`, `t
 - [ ] **91.2** Un dossier mêlant un nuage en Lambert-93 et un en zone II : refus bloquant qui nomme les deux systèmes.
 - [ ] **91.3** Un nuage de 2 km × 2 km : « Découpage des nuages en dalles de 1 km » refusé, message avec `filters.splitter`.
 - [ ] **91.4** Dalles IGN téléchargées (mode Téléchargement IGN) : rien ne change (noms `LHD_FXX_…_LAMB93`, EPSG:2154).
+
+## 92. Dossier de sortie trop profond pour Windows (2026-12-02) ⭐ P1
+
+Automatique : `tests/unit/test_chemins_longs.py` (longueurs mesurées sur le traitement du constat), `test_find_world_file.py`. En séance, sous Windows, Téléchargement IGN, structures « Grandes dépressions » cochées :
+- [ ] **92.1** Dossier de sortie de 131 caractères ou plus : étape 4 bloquée, « Le dossier de sortie est trop profond pour Windows … plus court d'au moins N caractères » ; pastille sur l'étape concernée.
+- [ ] **92.2** Dossier de sortie court (`D:\essai\sortie`) : pas de message, les cinq modèles aboutissent.

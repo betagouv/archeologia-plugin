@@ -491,6 +491,41 @@ def indices_des_detections_errors(ctx: RunContext) -> List[str]:
     return erreurs
 
 
+_WINDOWS = os.name == "nt"
+
+
+def chemin_trop_long_errors(ctx: RunContext) -> List[str]:
+    """Sous Windows, refuse un dossier de sortie où les fichiers du traitement dépasseraient 259 caractères
+    (constat 2026-12-02 : deux modèles sur cinq perdus après le calcul). Estimé avec les noms de dalle du
+    plugin ; en ``existing_rvt`` les noms sont ceux des fichiers fournis, rien n'est estimé."""
+    if not _WINDOWS or ctx.output_dir is None or ctx.mode not in ("ign_laz", "local_laz", "existing_mnt"):
+        return []
+    from .services import sorties_prevues as sp
+
+    try:
+        rvt_px = rvt_params_du_run(ctx)
+        dossiers = [sp._nom_dossier_indice(p, rvt_px) for p in ctx.processing.products.active()]
+        modeles = []
+        if ctx.cv.enabled:
+            for run in ctx.cv.runs:
+                sel = run.get("selected_classes")
+                if isinstance(sel, list) and not sel:
+                    continue
+                modeles.append((
+                    str(run.get("selected_model") or run.get("model") or ""),
+                    sp._nom_dossier_indice(cle_produit_rvt(run.get("target_rvt") or "LD"), rvt_px),
+                ))
+    except Exception:   # nom de dossier incalculable (réglage hors bornes, déjà signalé ailleurs) : pas d'estimation
+        return []
+    longueur = sp.plus_long_chemin(
+        dossiers, modeles,
+        images_annotees=bool(ctx.cv.raw.get("generate_annotated_images")),
+        nuages=ctx.mode in ("ign_laz", "local_laz"),
+    )
+    erreur = sp.erreur_chemin_trop_long(ctx.output_dir, longueur)
+    return [erreur] if erreur else []
+
+
 def validate_run_context(ctx: RunContext) -> Tuple[List[str], List[str]]:
     """Vérifie que ``ctx`` est exécutable pour son ``mode``.
 
@@ -656,6 +691,7 @@ def validate_run_context(ctx: RunContext) -> Tuple[List[str], List[str]]:
                 f"Le dossier source est dans le dossier de sortie ({source}) : il ne sera jamais "
                 "déplacé ni supprimé par le plugin, mais données et résultats se mélangent"
             )
+    errors.extend(chemin_trop_long_errors(ctx))
     return errors, warnings
 
 

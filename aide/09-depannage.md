@@ -41,6 +41,8 @@ Le panneau **Environnement** de l'étape 4 nomme ce qui manque :
 
 Le bandeau de l'étape 4 liste les points bloquants et le rail pose une pastille sur l'étape concernée : une source manquante, un dossier de sortie absent, aucun produit coché, ou un indice décoché à l'étape 2 alors que des structures cochées à l'étape 3 sont cherchées dessus (« Les détections … lisent l'indice LD, qui n'est pas coché »).
 
+« Le dossier de sortie est trop profond pour Windows » : Windows refuse les chemins de plus de 259 caractères, et les fichiers du traitement ajoutent leurs propres dossiers et des noms longs à celui que vous avez choisi. Le message donne le nombre de caractères à gagner : choisissez un dossier de sortie plus court, près de la racine d'un disque, ou raccourcissez les noms des dossiers qui y mènent.
+
 ## Le téléchargement échoue
 
 - **Délai dépassé vers data.geopf.fr** : votre réseau impose un proxy que QGIS ne connaît pas. Voir [le proxy](installer.md#reseau-d-entreprise-le-proxy). Si le proxy exige une authentification Windows automatique, demandez une exception réseau.
