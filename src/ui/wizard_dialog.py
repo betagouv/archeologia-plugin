@@ -90,7 +90,7 @@ class WizardDialog(QDialog):
         {"label": "Résultats", "sub": "revoir un traitement"},
     ]
     TITLES = {
-        1: ("Vos données", "Par où commence le traitement"),
+        1: ("Vos données", "Cliquez sur ce que vous possédez : le traitement part de là, les étapes précédentes sont ignorées"),
         2: ("Visualisation du relief", "Le relief nu, la qualité de la donnée, les indices qui révèlent les structures"),
         3: ("Structures à chercher", "La détection automatique est facultative"),
         4: ("Prêt à lancer", "Environnement et récapitulatif"),

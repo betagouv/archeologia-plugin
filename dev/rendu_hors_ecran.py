@@ -932,6 +932,7 @@ def captures(app, sortie: Path, log) -> int:
         fichiers["output_dir"] = "C:/Temp/archeologia_demo/sortie"
         w._source_page.load_from(w._config)
         w._refresh_validation()
+        w._refresh_rail_subs()                 # sinon le rail garde le mode du poste (« MNT existant » sous « Dalles IGN »)
     w._goto_step(1)
     for _ in range(5):   # un texte à la ligne prend sa hauteur à la passe suivante : sinon l'image le tronque
         app.processEvents()

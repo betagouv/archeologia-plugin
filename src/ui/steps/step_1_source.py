@@ -72,19 +72,11 @@ class SourcePage(QWidget):
     # ------------------------------------------------------------------
     def _build(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(16, 16, 16, 16)
-        root.setSpacing(12)
-
-        heading = QLabel("Choisissez le point de départ de votre traitement")
-        heading.setObjectName("WizardPageHeading")
-        root.addWidget(heading)
-        sub = QLabel(
-            "Cliquez sur ce que vous possédez : le traitement part de là, "
-            "les étapes précédentes sont ignorées."
-        )
-        sub.setObjectName("WizardPageSub")
-        sub.setWordWrap(True)
-        root.addWidget(sub)
+        # Sans barre de défilement à la taille d'ouverture (demande de l'utilisateur, 2026-12-03) : ni titre ni
+        # phrase d'aide en tête de page (« Cliquez sur ce que vous possédez… » est le sous-titre de l'en-tête de
+        # l'assistant), marges resserrées.
+        root.setContentsMargins(16, 12, 16, 12)
+        root.setSpacing(10)
 
         # ── Carte frise + bandeau ──
         # Numérotée « 1 » : la carte « Entrée & sortie » porte le « 2 », la
@@ -174,6 +166,16 @@ class SourcePage(QWidget):
         # l'utilisateur ne l'a pas écrit lui-même (textEdited = saisie seule, pas setText).
         nom_label = QLabel("Nom de l'analyse")
         nom_label.setObjectName("FieldLabel")
+        # Sa phrase d'aide sur la ligne du libellé, et non sous le champ : une ligne de moins à l'étape 1.
+        self._nom_msg = QLabel(
+            "· nomme le groupe de vos couches dans QGIS, suivi de la date du traitement, et titre le rapport"
+        )
+        self._nom_msg.setObjectName("FieldMessage")
+        self._poser_message(self._nom_msg, self._nom_msg.text(), "")
+        nom_row = QHBoxLayout()
+        nom_row.setSpacing(6)
+        nom_row.addWidget(nom_label)
+        nom_row.addWidget(self._nom_msg, 1)
         self._nom_edit = QLineEdit()
         self._nom_edit.setPlaceholderText("Proposé d'après le dossier de sortie")
         self._nom_edit.setToolTip(
@@ -181,15 +183,8 @@ class SourcePage(QWidget):
         )
         self._nom_edit.textEdited.connect(self._on_nom_edited)
         self._nom_auto = True
-        iv.addWidget(nom_label)
+        iv.addLayout(nom_row)
         iv.addWidget(self._nom_edit)
-        self._nom_msg = QLabel(
-            "Nomme le groupe de vos couches dans QGIS, suivi de la date du traitement, et titre le rapport."
-        )
-        self._nom_msg.setObjectName("FieldMessage")
-        self._nom_msg.setWordWrap(True)
-        self._poser_message(self._nom_msg, self._nom_msg.text(), "")
-        iv.addWidget(self._nom_msg)
 
         root.addWidget(io_card)
         root.addStretch(1)
@@ -270,6 +265,12 @@ class SourcePage(QWidget):
             phrase = phrase_quadrillage(quadrillage_info(resolve_quadrillage_path(self._plugin_root())))
             if phrase:
                 description = f"{description} {phrase} Les dalles publiées depuis n'y sont pas encore."
+        # Deux lignes réservées : la description d'un mode en tient une ou deux, et le bloc « Point de départ »
+        # ne doit pas changer de hauteur quand on change de point de départ (2026-12-03). Mesurées sur le libellé
+        # lui-même (police du thème, marges) avec un texte de deux lignes.
+        self._banner_desc.ensurePolished()
+        self._banner_desc.setText("A\nA")
+        self._banner_desc.setMinimumHeight(self._banner_desc.sizeHint().height())
         self._banner_desc.setText(description)
         self._source_label.setText(info.source_label)
         self._source_edit.setPlaceholderText(info.placeholder)
@@ -905,10 +906,10 @@ class SourcePage(QWidget):
 
     @staticmethod
     def _poser_message(label: QLabel, texte: str, state: str) -> None:
-        """Affiche (ou retire) le message sous un champ, teinté comme l'état :
-        erreur, avertissement, confirmation (« 3 dalles choisies ») ou simple geste."""
-        label.setText(texte)
-        label.setVisible(bool(texte))
+        """Affiche le message sous un champ, teinté comme l'état : erreur, avertissement, confirmation
+        (« 3 dalles choisies ») ou simple geste. Sans message, la ligne reste réservée (espace insécable) :
+        le bloc « Vos fichiers » garde sa hauteur quel que soit le point de départ (2026-12-03)."""
+        label.setText(texte or " ")
         if not texte:
             kind = ""
         elif state in ("error", "warn") or texte.startswith("Ce dossier est dans"):

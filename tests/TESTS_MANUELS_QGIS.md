@@ -1511,3 +1511,9 @@ Automatique : `test_tout_le_contexte_moderne_est_au_catalogue` (règle : ce que 
 Automatique : `test_le_bouton_lancer_dit_ce_qui_bloque`, `test_l_echec_des_verifications_dit_pourquoi`, `test_run_preflight_rend_les_controles_refuses`.
 - [x] **95.1** Étape 4 avec un contrôle bloquant (nuage de 2 km × 2 km) : « Lancer le traitement » grisé, « Lancement impossible : 1 vérification en échec (étape 4) » à sa gauche, le contrôle nommé en infobulle ; actif pendant que la vérification tourne. — ✅ 2026-12-03 par MCP (QGIS 3.44).
 - [x] **95.2** Un lancement qui échoue à ses vérifications préalables nomme au journal chaque contrôle refusé et sa raison, avec le renvoi vers l'aide « Dépannage ». — ✅ 2026-12-03 par MCP (QGIS 3.44).
+
+## 96. Étape 1 sans défilement, blocs de hauteur fixe (2026-12-03)
+
+Automatique : `test_etape_1_sans_defilement_et_blocs_de_hauteur_fixe` ; mesuré hors écran sous QGIS 3.44 et 4.0.3 à 1120 × 700 (quatre points de départ : aucun défilement, blocs de hauteur constante) et en séance sous QGIS 3.44.
+- [ ] **96.1** À l'ouverture de l'assistant, étape 1 : pas de barre de défilement ; « Cliquez sur ce que vous possédez… » est le sous-titre de l'en-tête.
+- [ ] **96.2** Cliquer tour à tour les quatre points de départ : les blocs « 1 Point de départ » et « 2 Vos fichiers » ne changent pas de hauteur (un message sous un champ prend la ligne réservée).
