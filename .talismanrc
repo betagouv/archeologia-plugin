@@ -106,7 +106,7 @@ fileignoreconfig:
 - filename: src/pipeline/laz_crs.py
   checksum: 01d2280426c57a311f34ff51427822850b9ca2f23f08a1b4e7479478837681f7
 - filename: src/pipeline/cv/formes.py
-  checksum: ff7c3ed8ad28130f8e835bf4ca73c276ddf659094e9553d1b689b257b2feac54
+  checksum: ac4a39f9c2e90e0f106f5c7c6e523f25d98a7ff756a19c7e91ccd0a19bef7679
 - filename: src/app/services/axes_centres.py
   checksum: c3761197eac575ca33b0c093e215ca53d6dff4620219de7a5edb20aa3f74dff3
 - filename: tests/unit/test_binaire_cv_par_os.py
@@ -530,7 +530,7 @@ fileignoreconfig:
 - filename: src/pipeline/cv/computer_vision_rfdetr.py
   checksum: 3c3de1d9bab52f155e9cc9f5f54a60f43c2ea784d485f8959603bbdc5e07d768
 - filename: src/pipeline/cv/conversion_shp.py
-  checksum: 3881547a19f489cc69a4fad7e961a2565aaf36e18704afedb487792e709f1e4b
+  checksum: b906472d16b9051c45a133d7dc9f7015c7f3f0da3c9179978bc706bba5196550
 - filename: src/pipeline/cv/model_config.py
   checksum: d80802772f5312f8da933d43cb9b896c70ff1f2d08d40d681c027c1b6fe22a21
 - filename: src/pipeline/cv/model_profile.py
@@ -582,7 +582,7 @@ fileignoreconfig:
 - filename: src/ui/wizard_dialog.py
   checksum: 70cba3eec38f682a1c849096e6009054970d49f8264d0ef57192df463c8cdbaf
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: 80c51fd38ccef04129234fb644c73cced0b03e59eecf0d41dabc940c1792b279
+  checksum: 591532ccf84859f39687ac96b4f655cdcee19d206ca0ee219e6fea60937244e6
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py
@@ -704,7 +704,7 @@ fileignoreconfig:
 - filename: .claude/commands/livraison.md
   checksum: 8f711fc10ed444550f87c74263679db44be4d7c073c412f715c71ee12695a9ff
 - filename: aide/08-resultats.md
-  checksum: 077c3a661ab3aa914cd116e432854b1b3b7a41c59ee7677e4d10eb921d710139
+  checksum: da5926b9148167611e4da8d80d402c234ac5eb99c89847e9f2b85ba91353098f
 - filename: aide/04-etape-2-produits.md
   checksum: 389a6e18cffaad8c6d2a80460aa9c1995f1ffe88c5e97d4acb5cca42e4e5ff9a
 - filename: aide/09-depannage.md
@@ -742,7 +742,7 @@ fileignoreconfig:
 - filename: aide/img/etape3-fiche-classe.png
   checksum: 9871007c2c0df9fc9876dc45e10a5205b504ffb2a3583898ae862f96c4c288d5
 - filename: data/third_party/cv_runner_onnx/windows/build_info.json
-  checksum: 9872949a2a838fa5b4fe48213e31b19c7ee64f4680b39ad8ddd4bca0209e5b93
+  checksum: 7cb53da99b6e1be54064178b46f7b99d322449e0b58d1adbd6b96bab67ce28d1
 - filename: dev/rendu_hors_ecran.py
   checksum: f79446f05bcc9606e96b8a71a1172a65c0aa37c55b8dc1417204cca72e8ab386
 - filename: aide/img/etape2-produits.png

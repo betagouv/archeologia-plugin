@@ -1522,3 +1522,8 @@ Automatique : `test_etape_1_sans_defilement_et_blocs_de_hauteur_fixe` ; mesuré 
 
 Automatique : `test_l_alias_vers_une_classe_plus_ancienne_tient_a_la_relecture` ; relu en séance avec le registre du poste (Cratères `#b94646` rouge, Dépressions circulaires grandes `#f96a06` orange, autres structures inchangées).
 - [x] **94.1** QGIS redémarré, onglet 6, un traitement avec cratères et grandes dépressions ajouté au projet : « Cratères » en rouge, « Dépressions circulaires grandes » en orange ; les autres structures gardent leur couleur habituelle. — ✅ 2026-12-03 par MCP (QGIS 3.44), plugin rechargé (registre relu comme au démarrage), traitement DDTM du 02/12 ajouté depuis l'onglet 6 : Cratères rouge (`#813131` en « très probable »), Dépressions circulaires grandes orange (`#ae4a04`), autres inchangées.
+
+## 97. Enclos et dépressions circulaires grandes lissés (2026-12-03)
+
+Automatique : `test_a_lisser_linéaires_enclos_et_grandes_depressions`, `test_la_conversion_lisse_les_lineaires_apres_la_fusion` ; mesuré sur les détections de Fénétrange (43 enclos, 869 dépressions) : écart d'aire médian 0,3 et 0,7 %, contour déplacé de 0,76 m au plus pour 95 % des formes (parcellaire déjà lissé : 0,6 %, 0,76 m).
+- [ ] **97.1** Relancer un traitement avec enclos et grandes dépressions dans le même dossier → à 1:2 000, plus de marches d'escalier sur leurs contours ; cratères et charbonnières inchangés ; le journal dit « Lissage des contours : N polygones ».
