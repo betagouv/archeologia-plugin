@@ -43,7 +43,7 @@ Laissez les réglages par défaut. Détail dans [Étape 2 · Visualisation du re
 
 ## Étape 3 · Structures à chercher
 
-Activez la détection, puis cochez une structure, par exemple **Parcellaire** ou **Cratères**. Vous ne choisissez pas de modèle : le plugin retient le modèle entraîné pour cette structure et vérifie que l'indice dont il a besoin est bien coché à l'étape 2 (sinon, un bouton **+ Cocher** l'ajoute). Le bouton **ⓘ** de chaque structure ouvre sa fiche dans une fenêtre à part, sans bloquer la page : à quoi ressemble la structure sur le relief et où le modèle l'a apprise.
+Activez la détection, puis cochez une structure, par exemple **Parcellaire ancien** ou **Cratères**. Vous ne choisissez pas de modèle : le plugin retient le modèle entraîné pour cette structure et vérifie que l'indice dont il a besoin est bien coché à l'étape 2 (sinon, un bouton **+ Cocher** l'ajoute). Le bouton **ⓘ** de chaque structure ouvre sa fiche dans une fenêtre à part, sans bloquer la page : à quoi ressemble la structure sur le relief et où le modèle l'a apprise.
 
 Détail dans [Étape 3 · Structures à chercher](etape-3-detection.md).
 

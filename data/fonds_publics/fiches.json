@@ -2,7 +2,7 @@
  "_lisezmoi": [
   "Fiches des fonds de carte publics de l'onglet « Catalogue des flux » : une entrée par identifiant de data/fonds_publics/fonds.json.",
   "Ce fichier ne porte que ce qui s'écrit à la main : resume, lire, usage, limites, origine, references. L'identité du fond (titre, époque, source, couche) reste dans fonds.json, et sa couverture dans couverture.json (mesurée par dev/fonds_couverture.py).",
-  "Chaque fait vient d'une source ouverte le 2026-11-11 (15 premiers fonds et vecteurs) ou le 2026-11-13 (40 fonds validés ce jour-là) et citée dans references. Les citations étrangères sont traduites. Pas d'estimation de durée.",
+  "Chaque fait vient d'une source ouverte le 2026-11-11 (15 premiers fonds et vecteurs) ou le 2026-11-13 (40 fonds validés ce jour-là) ou le 2026-12-03 (25 couches du contexte moderne) et citée dans references. Les citations étrangères sont traduites. Pas d'estimation de durée.",
   "Lu par src/app/services/fonds_publics.py (charger_fiches) ; contrôlé par tests/unit/test_fonds_publics.py."
  ],
  "cassini": {
@@ -2395,6 +2395,628 @@
    {
     "citation": "IGN, Géoplateforme, service WFS, description des couches (GetCapabilities), consulté le 13 novembre 2026",
     "url": "https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities"
+   }
+  ]
+ },
+ "ctx_ronds_points": {
+  "resume": "Les ronds-points de la BD TOPO de l'IGN : seuls les tronçons de route de nature « Rond-point » sont dessinés, en traits par-dessus le relief. Un clic donne la nature et le numéro de la route quand il existe.",
+  "lire": "Chaque trait rouge-orangé est un morceau de l'anneau d'un rond-point ou d'un carrefour giratoire. Au clic : « Rond-point · D955 », « Rond-point · D96 », ou « Rond-point » seul quand le tronçon n'appartient à aucune route numérotée. Autour de Sarrebourg, nous avons lu 33 tronçons de rond-point, dont 8 sans numéro.",
+  "usage": [
+   "Écarter un leurre classique : un rond-point dessine sur le relief un anneau presque parfait, qu'un modèle peut prendre pour un enclos circulaire ou une structure ponctuelle.",
+   "Vérifier une détection circulaire en bord de route avant de la garder : si l'anneau rouge-orangé la recouvre, c'est la chaussée du giratoire.",
+   "Lire le numéro de route pour situer la détection dans un compte rendu."
+  ],
+  "limites": [
+   "Un rond-point matérialisé seulement par de la peinture ou un pavage n'est dessiné en boucle que s'il fait plus de 10 m de diamètre ; en dessous, l'IGN modélise un simple croisement.",
+   "Les places de retournement circulaires en cul-de-sac sont exclues, sauf si elles débouchent sur des voies revêtues d'accès restreint.",
+   "Le trait suit l'axe de la chaussée, pas ses bords : l'anneau visible sur le relief est plus large que le trait.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les traits."
+  ],
+  "origine": [
+   "Classe des tronçons de route du thème transport de la BD TOPO de l'IGN ; pour l'IGN, la nature « Rond-point » couvre aussi bien les ronds-points que les carrefours giratoires.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seuls tronçons de rond-point de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, BD TOPO version 3.5, descriptif de contenu, révisé en juillet 2026",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_BDTOPO_3-5.pdf"
+   }
+  ]
+ },
+ "ctx_ronds_points_centres": {
+  "resume": "Les ronds-points de la BD CARTO de l'IGN, chacun réduit à un point placé en son centre. Ce point est calculé par l'IGN à partir des tronçons de rond-point de la BD TOPO.",
+  "lire": "Chaque point rouge marque le centre d'un rond-point ou d'un carrefour giratoire. Au clic, le texte vaut simplement « Rond-point » : la BD CARTO ne donne à ces points ni nom, ni numéro de route, ni taille.",
+  "usage": [
+   "Repérer d'un coup d'œil, à l'échelle d'une commune, les giratoires qui peuvent produire un faux enclos circulaire.",
+   "Compléter les anneaux de la couche « Ronds-points » : un point rouge au centre d'une détection circulaire en bord de route désigne un leurre probable."
+  ],
+  "limites": [
+   "La BD CARTO ne décrit que les éléments les plus importants à moyenne échelle ; ses routes sont les voies principales, et seuls les ronds-points de moins de 50 m de diamètre non traversés à un autre niveau y sont réduits à un point.",
+   "Le point est un centre calculé, sans emprise : la taille de l'anneau se lit sur la couche « Ronds-points » de la BD TOPO.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les points."
+  ],
+  "origine": [
+   "Classe Rond-point du thème transport de la BD CARTO, base cartographique de l'IGN au 1 : 100 000, dérivée automatiquement depuis 2022 de la base interne à grande échelle de l'IGN.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seuls ronds-points de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, BD CARTO version 5.0, descriptif de contenu, avril 2024",
+    "url": "https://web.archive.org/web/2025/https://geoservices.ign.fr/sites/default/files/2024-04/DC_BDCARTO_5-0.pdf"
+   },
+   {
+    "citation": "IGN, BD TOPO version 3.5, descriptif de contenu, révisé en juillet 2026",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_BDTOPO_3-5.pdf"
+   }
+  ]
+ },
+ "ctx_voies_ferrees": {
+  "resume": "Les voies ferrées de la BD TOPO de l'IGN, dessinées en traits par-dessus le relief : lignes principales, voies de service, LGV, tramways, funiculaires. Un clic donne la nature et l'état de la voie.",
+  "lire": "Chaque trait gris foncé est un tronçon de voie ferrée. Au clic : « Voie ferrée principale · en service » à Sarrebourg ; ailleurs « Voie de service », « LGV », « Tramway », « Funiculaire ou crémaillère ». L'état vaut « en service », « en construction », « en projet » ou « non exploité » ; une voie non exploitée a ses installations encore en place mais n'est plus utilisée pour le transport.",
+  "usage": [
+   "Écarter un leurre linéaire : un remblai ou une tranchée de chemin de fer dessine sur le relief un talus long et régulier.",
+   "Reconnaître une ligne fermée : une voie « non exploitée » garde son remblai et ses ouvrages, que l'on peut prendre pour un aménagement ancien."
+  ],
+  "limites": [
+   "Les voies ferrées déposées, dont les rails ont été enlevés, sont exclues de cette couche ; la BD TOPO en garde une partie comme constructions linéaires de nature détaillée « Voie ferrée déposée ».",
+   "Les voies de service et les voies non exploitées ne figurent qu'à partir de 300 m de long ; les faisceaux de triage sont réduits à une aire de triage.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les traits."
+  ],
+  "origine": [
+   "Classe Tronçon de voie ferrée du thème transport de la BD TOPO de l'IGN.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seuls tronçons de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, BD TOPO version 3.5, descriptif de contenu, révisé en juillet 2026",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_BDTOPO_3-5.pdf"
+   }
+  ]
+ },
+ "ctx_equipements_transport": {
+  "resume": "Les équipements de transport de la BD TOPO de l'IGN, dessinés en contours : parkings, aires de repos et de service, péages, gares, carrefours, ports. Un clic donne leur nature et leur nom.",
+  "lire": "Chaque contour orange est un équipement. Au clic, à Sarrebourg : « Parking · Parking des Capucins », « Gare routière · Gare Routière de Sarrebourg », « Gare voyageurs et fret · Gare de Sarrebourg », « Carrefour », « Service dédié aux véhicules ». Sur les 32 équipements lus autour du centre-ville, 17 sont des parkings.",
+  "usage": [
+   "Écarter un leurre : une plateforme rectangulaire et plane, ou un talus qui la borde, posé exactement sur un parking ou une aire de service est un terrassement récent.",
+   "Reconnaître un carrefour aménagé ou une aire de péage avant d'interpréter un relief aplani en bord de route."
+  ],
+  "limites": [
+   "Les parkings ne figurent que s'ils sont publics, nommés et de plus de 25 places, ou associés à une gare ou un aéroport au-delà de 100 places, ou s'ils couvrent au moins un demi-hectare.",
+   "Les aires de repos ne sont retenues que sur les routes de type autoroutier, ou sur les routes à chaussées séparées si elles sont nommées et aménagées.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les contours."
+  ],
+  "origine": [
+   "Classe Équipement de transport du thème transport de la BD TOPO de l'IGN.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seuls équipements de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, BD TOPO version 3.5, descriptif de contenu, révisé en juillet 2026",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_BDTOPO_3-5.pdf"
+   }
+  ]
+ },
+ "ctx_pistes_aerodrome": {
+  "resume": "Les pistes d'aérodrome de la BD TOPO de l'IGN, dessinées en contours : pistes d'envol, aires de circulation et de stationnement des avions. Un clic donne le revêtement.",
+  "lire": "Chaque contour violet-gris est une piste ou une aire de roulement. Au clic, la nature dit « Piste en dur » ou « Piste en herbe ». À l'aérodrome de Sarrebourg-Buhl, nous avons lu deux surfaces en dur et une en herbe.",
+  "usage": [
+   "Écarter un leurre : une piste en herbe nivelée ou ses bords dessinent sur le relief de longues lignes droites et des surfaces trop planes.",
+   "Reconnaître un terrain désaffecté : l'IGN garde les pistes qui ne servent plus, avec l'état « Non exploité »."
+  ],
+  "limites": [
+   "Les pistes réservées aux ULM, les pistes d'aéromodélisme et les héliports de moins de 1 000 m² ne sont pas saisis.",
+   "Le contour englobe l'ensemble des pistes et des aires de roulement, au sol, sans distinguer ce qui a été terrassé.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les contours."
+  ],
+  "origine": [
+   "Classe Piste d'aérodrome du thème transport de la BD TOPO de l'IGN.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seules pistes de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, BD TOPO version 3.5, descriptif de contenu, révisé en juillet 2026",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_BDTOPO_3-5.pdf"
+   }
+  ]
+ },
+ "ctx_transport_cable": {
+  "resume": "Les transports par câble de la BD TOPO de l'IGN, dessinés en traits : téléskis, télésièges, télécabines, téléphériques, câbles transporteurs. Un clic donne leur nature et leur nom.",
+  "lire": "Chaque trait violet foncé suit une ligne de câble. Au clic, à Chamonix-Mont-Blanc : « Télécabine, téléphérique · Téléphérique de l'Aiguille du Midi », « Télécabine, téléphérique · Télécabine de Planpraz », « Télésiège · Télésiège des Planards », « Téléski · Téléski du Savoy ».",
+  "usage": [
+   "Écarter un leurre en montagne : le couloir d'un téléski ou les socles alignés des pylônes forment sur le relief une saignée droite et des plots réguliers.",
+   "Reconnaître une installation industrielle ou agricole oubliée : l'IGN garde aussi les câbles transporteurs et les téléphériques désaffectés."
+  ],
+  "limites": [
+   "Seules les lignes de plus de 100 m de long sont saisies, et les installations sommaires sans pylône servant au matériel, comme les câbles à foin, sont exclues.",
+   "Le trait relie les gares en ligne droite : il ne montre ni l'emprise des pylônes ni celle des pistes voisines.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les traits."
+  ],
+  "origine": [
+   "Classe Transport par câble du thème transport de la BD TOPO de l'IGN.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seules lignes de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, BD TOPO version 3.5, descriptif de contenu, révisé en juillet 2026",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_BDTOPO_3-5.pdf"
+   }
+  ]
+ },
+ "ctx_reservoirs": {
+  "resume": "Les réservoirs de la BD TOPO de l'IGN, dessinés en contours : châteaux d'eau, réservoirs d'eau au sol, réservoirs industriels. Un clic donne leur nature.",
+  "lire": "Chaque contour bleu est un réservoir. Au clic : « Château d'eau », « Réservoir d'eau ou château d'eau au sol », « Réservoir industriel » ou « Inconnue ». Les deux réservoirs lus autour de Fénétrange sont des « Réservoir d'eau ou château d'eau au sol ». Pour l'IGN, un réservoir au sol est souvent semi-enterré.",
+  "usage": [
+   "Écarter un leurre : un réservoir semi-enterré dessine sur le relief un tertre ou une cuvette circulaire, très proche d'un tumulus ou d'un enclos.",
+   "Reconnaître un réservoir industriel, digesteur ou cuve de méthanisation, derrière une forme ronde en zone agricole."
+  ],
+  "limites": [
+   "Les réservoirs souterrains et les citernes sont exclus ; les réservoirs autres que les châteaux d'eau ne figurent qu'au-delà de 10 m de large.",
+   "Les châteaux d'eau sont gardés même hors d'usage, sauf s'ils ont été transformés en habitation ou pour un autre usage.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les contours."
+  ],
+  "origine": [
+   "Classe Réservoir du thème bâti de la BD TOPO de l'IGN.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seuls réservoirs de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, BD TOPO version 3.5, descriptif de contenu, révisé en juillet 2026",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_BDTOPO_3-5.pdf"
+   }
+  ]
+ },
+ "ctx_cimetieres": {
+  "resume": "Les cimetières de la BD TOPO de l'IGN, dessinés en contours : cimetières civils, militaires français et militaires étrangers. Un clic donne leur nature et leur nom.",
+  "lire": "Chaque contour gris suit l'enceinte d'un cimetière. Au clic : « Cimetière civil » à Fénétrange ; ailleurs « Cimetière militaire » ou « Cimetière militaire étranger », suivi du nom quand il en a un. Le contour suit le haut du mur, le bord du toit, ou le sol s'il ne s'agit que d'une clôture.",
+  "usage": [
+   "Écarter un leurre : l'enceinte d'un cimetière dessine un enclos rectangulaire net, et les rangées de tombes un relief finement strié.",
+   "Repérer un cimetière militaire en zone de combats, contexte d'autres structures de la même époque."
+  ],
+  "limites": [
+   "Tous les cimetières sont inclus, mais les crématoriums, funérariums et ossuaires hors cimetière sont exclus ; une tombe isolée figure ailleurs, comme zone d'activité de nature « Tombeau ».",
+   "La partie militaire d'un cimetière civil n'est délimitée à part que si elle compte au moins 12 tombes militaires.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les contours."
+  ],
+  "origine": [
+   "Classe Cimetière du thème bâti de la BD TOPO de l'IGN.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seuls cimetières de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, BD TOPO version 3.5, descriptif de contenu, révisé en juillet 2026",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_BDTOPO_3-5.pdf"
+   }
+  ]
+ },
+ "ctx_constructions_surfaciques": {
+  "resume": "Les constructions surfaciques de la BD TOPO de l'IGN, dessinées en contours : grands ponts, écluses, barrages maçonnés, dalles, cales et escaliers monumentaux. Un clic donne leur nature et leur nom.",
+  "lire": "Chaque contour brun clair est un ouvrage. Au clic, à Metz : « Pont · Pont de l'Argonne », « Pont · Pont de Hurleloup », « Ecluse », « Escalier ». Les natures possibles sont « Barrage », « Cale », « Dalle », « Ecluse », « Escalier » et « Pont ».",
+  "usage": [
+   "Écarter un leurre : la rampe d'un pont large, une chambre d'écluse ou le pied d'un barrage forment sur le relief des formes rectangulaires et des talus nets.",
+   "Comprendre un vide du relief : sous une dalle de protection ou une dalle urbaine, le sol relevé par le laser n'est pas celui de la voie qui passe dessous."
+  ],
+  "limites": [
+   "Ne figurent ici que les grands ouvrages : barrages maçonnés de plus de 25 m de large, écluses sur un cours d'eau de plus de 7,5 m de large, dalles de plus de 100 m, escaliers d'au moins 10 m de large ; les plus petits sont dans les constructions linéaires.",
+   "Les ruines ne sont pas dans cette couche : la BD TOPO les range parmi les constructions linéaires.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les contours."
+  ],
+  "origine": [
+   "Classe Construction surfacique du thème bâti de la BD TOPO de l'IGN : ouvrages de grande surface liés au franchissement d'un obstacle ou à l'aménagement d'une rivière ou d'un canal.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seuls ouvrages de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, BD TOPO version 3.5, descriptif de contenu, révisé en juillet 2026",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_BDTOPO_3-5.pdf"
+   }
+  ]
+ },
+ "ctx_constructions_lineaires": {
+  "resume": "Les constructions linéaires de la BD TOPO de l'IGN, dessinées en traits : murs, murs de soutènement, digues, quais, ponts, barrages, ruines, tunnels. Un clic donne leur nature et leur nom.",
+  "lire": "Chaque trait brun suit l'axe d'une construction. Au clic, autour de Fénétrange : « Pont » et « Ruines ». Ailleurs : « Mur », « Mur de soutènement », « Barrage », « Quai », « Clôture », « Tunnel », « Autre ligne descriptive ». La nature « Autre ligne descriptive » regroupe des tranchées de la Première Guerre mondiale, des voies ferrées déposées et des pêcheries.",
+  "usage": [
+   "Écarter ou expliquer un talus : un mur de soutènement, une digue ou un barrage en terre forment sur le relief une ligne nette qui n'est pas un rempart ancien.",
+   "Repérer ce qui relève déjà du patrimoine connu : « Ruines », rempart, mur de pierres sèches, culture en terrasse, tranchée de 1914-1918, voie ferrée déposée.",
+   "Situer un pont ou un tunnel qui coupe une anomalie linéaire."
+  ],
+  "limites": [
+   "Les murs ne sont retenus qu'à partir de 3 m de haut, sauf les murs de pierres sèches et les paravalanches ; les murs de soutènement le long d'une route à partir de 200 m de long et 2 m de haut, les autres à partir de 3 m de haut et 100 m de long.",
+   "L'IGN prévient que la saisie des murs de cultures en terrasse n'est pas complète : certains secteurs sont en déficit, d'autres en excédent.",
+   "Les ruines ne figurent qu'au-delà de 10 m de long, ou plus petites si elles sont isolées à plus de 100 m d'un bâtiment.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les traits."
+  ],
+  "origine": [
+   "Classe Construction linéaire du thème bâti de la BD TOPO de l'IGN.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seules constructions de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, BD TOPO version 3.5, descriptif de contenu, révisé en juillet 2026",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_BDTOPO_3-5.pdf"
+   }
+  ]
+ },
+ "ctx_constructions_ponctuelles": {
+  "resume": "Les constructions ponctuelles de la BD TOPO de l'IGN : croix, calvaires, clochers, antennes, éoliennes, cheminées, transformateurs, chevalements. Un clic donne leur nature et leur nom.",
+  "lire": "Chaque point ocre marque une construction plus haute que large. Au clic, autour de Fénétrange : « Clocher », « Croix », « Transformateur ». Ailleurs : « Calvaire », « Antenne », « Eolienne », « Cheminée », « Autre construction élevée ». La nature « Croix » regroupe aussi oratoires, statues religieuses et vierges.",
+  "usage": [
+   "Écarter un leurre : le socle d'une éolienne, d'une antenne ou d'un ancien transformateur laisse sur le relief une petite plateforme ou un plot isolé.",
+   "Lire le contexte d'un tertre ou d'un carrefour : une croix ou un calvaire marque souvent un lieu ancien, que l'archéologue sait peser.",
+   "Reconnaître une trace minière : la nature détaillée « Chevalement » désigne la structure qui servait à descendre les mineurs."
+  ],
+  "limites": [
+   "Seules les constructions de moins de 20 m² au sol sont ici ; les silos, réservoirs et autres constructions plus larges sont des bâtiments ou des réservoirs, dans d'autres couches.",
+   "En dessous de 50 m de haut, une construction n'est retenue que si elle est bien identifiable dans le paysage, sauf les croix et calvaires, toujours inclus ; seules les éoliennes récentes produisant de l'électricité sont gardées.",
+   "Le point marque le centre de l'objet, pas son emprise.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les points."
+  ],
+  "origine": [
+   "Classe Construction ponctuelle du thème bâti de la BD TOPO de l'IGN.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seules constructions de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, BD TOPO version 3.5, descriptif de contenu, révisé en juillet 2026",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_BDTOPO_3-5.pdf"
+   }
+  ]
+ },
+ "ctx_terrains_sport": {
+  "resume": "Les terrains de sport de plein air de la BD TOPO de l'IGN, dessinés en contours : stades, terrains d'entraînement, courts de tennis, pistes, bassins de natation, carrières équestres. Un clic donne leur nature.",
+  "lire": "Chaque contour vert est un terrain. Au clic, à Sarrebourg : « Petit terrain multi-sports », « Grand terrain de sport », « Piste de sport », « Terrain de tennis ». Ailleurs aussi « Bassin de natation » et « Carrière équestre ». Le nom du stade n'est pas porté par le terrain lui-même.",
+  "usage": [
+   "Écarter un leurre : un terrain nivelé dessine sur le relief un rectangle parfaitement plan bordé de talus, et une piste d'hippodrome ou de stade un anneau.",
+   "Reconnaître une carrière équestre ou un rond de longe derrière un petit enclos rond ou rectangulaire en zone rurale."
+  ],
+  "limites": [
+   "Les petits terrains multi-sports ne sont pas saisis de façon exhaustive, et les bassins de natation de moins de 25 m seulement selon leur intérêt.",
+   "Les pistes de bi-cross, de karting, de motocross ou de quad ne sont pas des terrains de sport pour l'IGN : elles sont saisies comme routes ou chemins.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les contours."
+  ],
+  "origine": [
+   "Classe Terrain de sport du thème bâti de la BD TOPO de l'IGN ; le nom d'un stade est porté par une zone d'activité voisine, et vient le plus souvent du fichier des équipements du ministère des Sports.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seuls terrains de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, BD TOPO version 3.5, descriptif de contenu, révisé en juillet 2026",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_BDTOPO_3-5.pdf"
+   }
+  ]
+ },
+ "ctx_plans_eau": {
+  "resume": "Les plans d'eau nommés de la BD TOPO de l'IGN, dessinés en contours : étangs, lacs, retenues, gravières, bassins. Un clic donne leur nature et leur nom.",
+  "lire": "Chaque contour bleu clair est un plan d'eau. Au clic, près de Fénétrange : « Retenue-barrage · Grand Étang de Mittersheim dit le Lac Vert », « Retenue · Étang d'Angviller ». Pour l'IGN, une « Retenue » comprend les retenues collinaires et les étangs ; d'autres natures sont « Lac », « Mare », « Plan d'eau de gravière », « Réservoir-bassin ».",
+  "usage": [
+   "Lire la digue et la queue d'un étang : une chaussée d'étang est un vrai talus, parfois ancien, qu'il ne faut pas prendre pour un rempart.",
+   "Écarter un leurre : les bords d'une gravière ou d'un bassin artificiel dessinent des fosses et des berges récentes.",
+   "Nommer un étang dans un compte rendu de prospection."
+  ],
+  "limites": [
+   "Seuls les plans d'eau qui portent un nom ou un code hydrographique sont dans cette couche : les mares et étangs sans nom sont dans la couche des surfaces en eau.",
+   "La nature peut être vide pour les petits plans d'eau nommés hors du seuil de la BD CARTHAGE, et un nom venu de cette base reprend parfois celui d'un lieu-dit proche.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les contours."
+  ],
+  "origine": [
+   "Classe Plan d'eau du thème hydrographique de la BD TOPO de l'IGN, dont les définitions viennent du référentiel national des données sur l'eau.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seuls plans d'eau de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, BD TOPO version 3.5, descriptif de contenu, révisé en juillet 2026",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_BDTOPO_3-5.pdf"
+   }
+  ]
+ },
+ "ctx_details_hydro": {
+  "resume": "Les détails hydrographiques de la BD TOPO de l'IGN : sources, sources captées, fontaines, lavoirs, puits, abreuvoirs, pertes et résurgences. Un clic donne leur nature et leur nom.",
+  "lire": "Chaque point bleu nuit marque un détail. Au clic, la nature détaillée s'affiche quand elle existe, sinon la nature : autour de Fénétrange, « Puits » ; ailleurs « Source », « Source captée », « Fontaine », « Lavoir », « Abreuvoir », « Perte », « Résurgence ». Pour l'IGN, un lavoir est un bassin, couvert ou non, alimenté en eau, qui servait à laver le linge.",
+  "usage": [
+   "Comprendre une petite structure maçonnée : un lavoir, une fontaine ou un abreuvoir laisse sur le relief un bassin ou un replat qu'il ne faut pas prendre pour une fosse ancienne.",
+   "Situer un four, une charbonnière ou un habitat par rapport à une source ou un puits.",
+   "Repérer une perte : en terrain calcaire, une dépression peut être le gouffre où disparaît un cours d'eau."
+  ],
+  "limites": [
+   "Les puits ne figurent que s'ils sont remarquables : les petits abreuvoirs, les puits en zone urbanisée ou dans les cours de ferme sont exclus.",
+   "On ne trouve pas une source en amont de chaque cours d'eau : seules les sources isolées sont retenues.",
+   "Le point situe l'objet sans emprise.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les points."
+  ],
+  "origine": [
+   "Classe Détail hydrographique du thème hydrographique de la BD TOPO de l'IGN.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seuls détails de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, BD TOPO version 3.5, descriptif de contenu, révisé en juillet 2026",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_BDTOPO_3-5.pdf"
+   }
+  ]
+ },
+ "ctx_haies": {
+  "resume": "Les haies de la BD TOPO de l'IGN, dessinées par leur axe. Elles viennent du Dispositif de suivi des bocages, mené par l'IGN et l'OFB, qui a assemblé les haies de la BD TOPO et celles déclarées autour des parcelles agricoles.",
+  "lire": "Chaque trait vert suit l'axe d'une haie. Au clic : « Haie · relevée sur orthophotographie ». Dans le bocage au sud-ouest de Bayeux, les 181 haies lues portent toutes la source « DSB » et la méthode « Orthophotographie » ; leur hauteur et leur largeur sont vides.",
+  "usage": [
+   "Écarter un leurre linéaire : une haie sur talus dessine sur le relief un bourrelet continu, qu'un modèle peut prendre pour un fossé ou une levée ancienne.",
+   "Lire le bocage : un talus encore planté est souvent un ancien parcellaire, et la haie le signale sans cacher le relief.",
+   "Repérer l'inverse : un talus sans trait vert peut porter une haie arrachée ou n'en avoir jamais eu."
+  ],
+  "limites": [
+   "La couche est produite automatiquement, sans vérification manuelle : l'IGN signale des haies courtes de moins de 20 m, des tracés en zigzag et une continuité non assurée d'un département à l'autre.",
+   "Ses sources datent de prises de vues différentes selon les départements : une haie arrachée ou plantée depuis peut manquer ou subsister.",
+   "Cette couche est sans rapport avec la nature « Haie » des zones de végétation de la BD TOPO, produite selon d'autres procédés et à d'autres dates.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les traits."
+  ],
+  "origine": [
+   "Classe Haie du thème occupation du sol de la BD TOPO, qui contient les données produites pour le Dispositif de suivi des bocages sur la France métropolitaine ; l'IGN y définit la haie comme une clôture naturelle d'arbres, d'arbustes, d'épines ou de branchages qui délimite ou protège un champ.",
+   "La première couche nationale, la BD Haie, a été produite en 2020 à partir du thème végétation de la BD TOPO et des surfaces non agricoles du registre parcellaire graphique ; l'IGN l'a ensuite mise à jour avec des données plus récentes.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seules haies de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, BD TOPO version 3.5, descriptif de contenu, révisé en juillet 2026",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_BDTOPO_3-5.pdf"
+   },
+   {
+    "citation": "IGN, Dispositif national de suivi des bocages, mise à jour du référentiel des haies établi lors de la phase 1, rapport 2024",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/Descriptif_de_contenu_et_limite_DSB_v2.pdf"
+   }
+  ]
+ },
+ "ctx_talus_ign": {
+  "resume": "Les lignes orographiques de la BD TOPO de l'IGN, dessinées en traits : talus, levées de terre et fronts de carrière, ruptures de pente artificielles le plus souvent non maçonnées. Un clic donne leur nature.",
+  "lire": "Chaque trait brun-orange est une ligne de rupture de pente. Au clic : « Talus », « Levée » ou « Carrière ». Autour de Sarrebourg, nous avons lu 195 talus et 12 levées, tous sans nom. Pour un talus ou un front de carrière, le trait suit le haut de la pente ; pour une levée, son axe et son sommet.",
+  "usage": [
+   "Écarter un leurre linéaire : un talus routier, un remblai ou une digue déjà connus de l'IGN ne sont pas une structure à découvrir.",
+   "Reconnaître une carrière : un front de taille explique une rupture de pente nette et les fosses qui l'accompagnent.",
+   "Repérer ce qui manque : un talus long et marqué sur le relief, absent de cette couche, mérite un regard."
+  ],
+  "limites": [
+   "Les talus le long des routes et les talus naturels ne sont retenus qu'au-delà de 200 m de long et 3 m de haut ; les levées et digues au-delà de 200 m de long et 2 à 3 m de haut : les petits talus anciens n'y sont pas.",
+   "Les murs de soutènement ne sont plus dans cette classe : ils sont dans les constructions linéaires.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les traits."
+  ],
+  "origine": [
+   "Classe Ligne orographique du thème bâti de la BD TOPO de l'IGN.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seules lignes de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, BD TOPO version 3.5, descriptif de contenu, révisé en juillet 2026",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_BDTOPO_3-5.pdf"
+   }
+  ]
+ },
+ "ctx_lignes_electriques": {
+  "resume": "Les lignes électriques aériennes à haute et très haute tension de la BD TOPO de l'IGN, dessinées en traits de pylône en pylône. Un clic donne la tension et le gestionnaire.",
+  "lire": "Chaque trait violet suit une ligne. Au clic : « 63 kV · Réseau de Transport d'Electricité » ou « 400 kV » autour de Sarrebourg ; les autres tensions possibles sont « <63 kV », « 90 kV », « 150 kV », « 225 kV », « Hors tension » et « Inconnue ».",
+  "usage": [
+   "Écarter un leurre ponctuel : sous une ligne, les socles des pylônes forment des plots ou des petites fosses alignés à intervalles réguliers.",
+   "Reconnaître une saignée : en forêt, le couloir dégagé sous une ligne dessine une bande droite sur le relief et sur la végétation."
+  ],
+  "limites": [
+   "Seules les lignes à partir de 63 kV sont complètes ; les lignes à moyenne tension n'y figurent que dans des cas particuliers, et les lignes souterraines sont exclues.",
+   "Le trait est une ligne brisée qui joint le sommet des pylônes : il ne suit pas la trace au sol des câbles entre deux pylônes.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les traits."
+  ],
+  "origine": [
+   "Classe Ligne électrique du thème services et activités de la BD TOPO de l'IGN ; la tension est celle de construction fournie par RTE ou la tension maximale d'exploitation.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seules lignes de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, BD TOPO version 3.5, descriptif de contenu, révisé en juillet 2026",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_BDTOPO_3-5.pdf"
+   }
+  ]
+ },
+ "ctx_pylones": {
+  "resume": "Les pylônes des lignes électriques de la BD TOPO de l'IGN : un point par support en charpente métallique ou en béton. Un clic donne la hauteur quand elle est connue.",
+  "lire": "Chaque point mauve clair marque un pylône. Au clic : « Pylône · 22.4 m », « Pylône · 29.2 m ». Autour de Sarrebourg, sur 64 pylônes lus, 14 affichent « 0 m » : la hauteur n'est pas obligatoire dans la base.",
+  "usage": [
+   "Écarter un leurre ponctuel : le massif de fondation d'un pylône laisse sur le relief un plot carré ou une petite fosse, qu'un modèle peut prendre pour une structure isolée.",
+   "Expliquer un alignement : des anomalies régulièrement espacées le long d'une même droite suivent souvent une ligne électrique."
+  ],
+  "limites": [
+   "Seuls les pylônes et portiques des lignes d'au moins 63 kV sont inclus : les poteaux des lignes à moyenne et basse tension n'y sont pas.",
+   "Le point marque le pylône, pas l'emprise de ses fondations.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les points."
+  ],
+  "origine": [
+   "Classe Pylône du thème bâti de la BD TOPO de l'IGN.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seuls pylônes de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, BD TOPO version 3.5, descriptif de contenu, révisé en juillet 2026",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_BDTOPO_3-5.pdf"
+   }
+  ]
+ },
+ "ctx_postes_transformation": {
+  "resume": "Les postes de transformation électrique de la BD TOPO de l'IGN, dessinés en contours : l'enceinte où le courant d'une ligne à haute tension est transformé. Un clic donne leur nom quand il existe.",
+  "lire": "Chaque contour mauve est l'enceinte d'un poste. Au clic : « Poste de transformation », suivi du nom du poste s'il en a un ; les deux postes lus autour de Sarrebourg n'en ont pas.",
+  "usage": [
+   "Écarter un leurre : l'enceinte d'un poste forme sur le relief une plateforme rectangulaire nivelée, bordée de clôtures et de fondations.",
+   "Comprendre la convergence de plusieurs lignes électriques et des plots de pylônes autour d'un même point."
+  ],
+  "limites": [
+   "Seuls les postes des lignes à partir de 63 kV sont retenus, ainsi que ceux le long des voies ferrées électrifiées ; les postes du réseau à moyenne et basse tension sont exclus.",
+   "Le champ « sources » distingue les postes gérés par RTE des autres, mais il peut être vide.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les contours."
+  ],
+  "origine": [
+   "Classe Poste de transformation du thème services et activités de la BD TOPO de l'IGN.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seuls postes de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, BD TOPO version 3.5, descriptif de contenu, révisé en juillet 2026",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_BDTOPO_3-5.pdf"
+   }
+  ]
+ },
+ "ctx_canalisations": {
+  "resume": "Les canalisations de la BD TOPO de l'IGN, dessinées en traits : conduites d'hydrocarbures, de gaz, de produits chimiques ou alimentaires, et tapis roulants industriels. Un clic donne la matière transportée.",
+  "lire": "Chaque trait violet très foncé suit une canalisation. Au clic : « Canalisation · autres matières premières » ou « Canalisation · hydrocarbures ». Pour l'IGN, « Hydrocarbures » regroupe les oléoducs, gazoducs, oxyducs et hydrogénoducs ; « Autres matières premières » les tapis roulants de minerai et les conduites de produits alimentaires ou chimiques. Les 7 tronçons lus à Metz sont tous de cette seconde nature, au sol ou en hauteur.",
+  "usage": [
+   "Écarter un leurre linéaire : la tranchée remblayée d'une canalisation ou le tracé d'un tapis roulant dessine sur le relief une ligne droite qui traverse les parcelles.",
+   "Expliquer un alignement de petites structures au sol le long d'un tracé industriel."
+  ],
+  "limites": [
+   "Les gazoducs et oléoducs entièrement souterrains ne sont pas saisis : une tranchée de conduite enterrée peut donc manquer.",
+   "Seules les canalisations de plus de 100 m sont retenues ; dans un site industriel, seules les grandes conduites qui en sortent.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les traits."
+  ],
+  "origine": [
+   "Classe Canalisation du thème services et activités de la BD TOPO de l'IGN.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seules canalisations de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, BD TOPO version 3.5, descriptif de contenu, révisé en juillet 2026",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_BDTOPO_3-5.pdf"
+   }
+  ]
+ },
+ "ctx_rpg": {
+  "resume": "Les parcelles agricoles déclarées en 2024 au titre de la Politique agricole commune, dessinées en contours. Un clic donne le code de la culture principale déclarée.",
+  "lire": "Chaque contour beige est une parcelle déclarée. Au clic, autour de Fénétrange : « PPH » sur 61 des 81 parcelles lues, puis « BTH », « MIS », « BTA ». Dans la nomenclature de l'IGN, PPH est une prairie de 6 ans ou plus en couvert herbacé, PTR une prairie temporaire de moins de 5 ans, BTH du blé tendre d'hiver, ORH de l'orge d'hiver, CZH du colza d'hiver, MIS du maïs, BTA une bande tampon et BOR une bordure de champ. Le champ « cat_cult_p » range chaque parcelle en « TA » (terres arables), « CP » (cultures permanentes), « PP » (prairies permanentes) ou « SB » (surfaces boisées).",
+  "usage": [
+   "Juger de la conservation d'une structure : une prairie permanente n'est pas labourée d'année en année et garde mieux les reliefs faibles qu'une terre arable.",
+   "Expliquer une trace : une limite de culture, une bande tampon ou une bordure de champ peut dessiner sur le relief une ligne qu'un modèle prend pour un fossé.",
+   "Préparer la vérification de terrain : la culture déclarée dit à quoi s'attendre sur la parcelle."
+  ],
+  "limites": [
+   "Seules les surfaces déclarées par des exploitants demandeurs d'aides sont couvertes : des terres agricoles manquent, et ces manques changent d'une année sur l'autre.",
+   "C'est la culture principale déclarée pour 2024 ; une parcelle peut changer de culture chaque année.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les contours."
+  ],
+  "origine": [
+   "RPG PAC, parcelles agricoles catégorisées, l'une des huit bases du registre parcellaire graphique produites par l'IGN depuis l'édition 2024, avec l'Agence de services et de paiement et le ministère de l'Agriculture ; les codes de culture sont expliqués par la table référentielle des cultures de l'IGN.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à l'IGN les seules parcelles de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "IGN, RPG version 3.0, descriptif de contenu et de livraison, novembre 2025",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/DC_DL_RPG_3-0.pdf"
+   },
+   {
+    "citation": "IGN, table référentielle des cultures et des groupes de cultures du RPG, 2024",
+    "url": "https://data.geopf.fr/annexes/ressources/documentation/REF_CULTURES_GROUPES_CULTURES_2024.csv"
+   }
+  ]
+ },
+ "ctx_cavites": {
+  "resume": "Les cavités souterraines abandonnées recensées par le BRGM, hors mines : carrières souterraines, caves, ouvrages civils et militaires, cavités naturelles. Un clic donne le type de cavité et son nom.",
+  "lire": "Chaque point brun foncé marque une cavité. Au clic, à Caen : « carrière · QO 6 - Grande carrière souterraine - Rue des Eglantiers et Rue Deslongchamps », « cave · QO 2 - Accès d'une ancienne glacière », « indéterminé · QO 3 - Puits ». Ailleurs aussi « ouvrage civil · Cavité de Prénède ».",
+  "usage": [
+   "Expliquer une dépression : au-dessus d'une carrière ou d'une cave abandonnée, le terrain peut s'affaisser ou s'effondrer, et former une cuvette qu'un modèle prend pour une fosse.",
+   "Reconnaître un puits d'accès ou une entrée de carrière derrière une petite structure ronde isolée.",
+   "Repérer un patrimoine souterrain : une carrière, une glacière ou un ouvrage militaire peut avoir lui-même un intérêt archéologique."
+  ],
+  "limites": [
+   "Le point situe tantôt un orifice, tantôt le centre de la cavité, et l'orifice est parfois seulement supposé : à Caen, 36 des 78 cavités lues portent « orifice supposé ». L'emprise souterraine n'est pas dessinée.",
+   "L'inventaire n'est pas exhaustif ; pour Paris et les départements 78, 91, 92, 93, 94 et 95, les cavités ne sont pas sur Géorisques et relèvent d'autres services.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les points."
+  ],
+  "origine": [
+   "BD Cavités, base nationale des cavités souterraines abandonnées de France métropolitaine, opérée par le BRGM avec l'Université Gustave Eiffel, l'Ineris, le Cerema et la Fédération française de spéléologie, et diffusée par Géorisques ; selon le service statistique du ministère, plus de la moitié des cavités d'origine connue sont creusées par l'homme.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à Géorisques les seules cavités de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "Géorisques, service WFS, description de la couche « Cavités souterraines abandonnées d'origine non minière »",
+    "url": "https://www.georisques.gouv.fr/services?service=WFS&version=2.0.0&request=GetCapabilities"
+   },
+   {
+    "citation": "data.gouv.fr, Inventaire des cavités souterraines (BRGM)",
+    "url": "https://www.data.gouv.fr/datasets/inventaire-des-cavites-souterraines"
+   },
+   {
+    "citation": "SDES, Chiffres clés des risques naturels, édition 2023, « Cavités souterraines »",
+    "url": "https://www.statistiques.developpement-durable.gouv.fr/edition-numerique/chiffres-cles-risques-naturels/20-cavites-souterraines"
+   }
+  ]
+ },
+ "ctx_mouvements_terrain": {
+  "resume": "Les mouvements de terrain recensés par le BRGM : glissements, éboulements, effondrements, coulées de boue et érosions de berges. Un clic donne le lieu-dit du phénomène.",
+  "lire": "Chaque point rouge marque un mouvement de terrain avéré. Au clic : « Mouvement de terrain · Quartier est », « Mouvement de terrain · Quartier ouest » à Caen, ou « Mouvement de terrain » seul quand le lieu-dit n'est pas renseigné.",
+  "usage": [
+   "Expliquer une forme du relief : un effondrement ouvre une cuvette, un glissement laisse une niche d'arrachement et un bourrelet, qu'un modèle peut prendre pour une fosse ou un talus.",
+   "Croiser avec la couche des cavités : selon le service statistique du ministère, les effondrements de cavités sont le type de mouvement le plus fréquent recensé (39 %)."
+  ],
+  "limites": [
+   "Le recensement n'est pas exhaustif ; le service statistique du ministère le dit incomplet pour les départements de Normandie.",
+   "Le point situe le phénomène sans son emprise, et le type de mouvement n'est pas affiché au clic.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les points."
+  ],
+  "origine": [
+   "BDMVT, base du BRGM qui recense les phénomènes avérés de glissement, d'éboulement, d'effondrement, de coulée de boue et d'érosion de berges en métropole et dans les DOM, dans le cadre de la prévention des risques naturels mise en place depuis 1981 ; elle est diffusée par Géorisques.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à Géorisques les seuls mouvements de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "Géorisques, service WFS, description de la couche « Mouvements de Terrain »",
+    "url": "https://www.georisques.gouv.fr/services?service=WFS&version=2.0.0&request=GetCapabilities"
+   },
+   {
+    "citation": "SDES, Chiffres clés des risques naturels, édition 2023, « Mouvements de terrain hors retrait-gonflement des argiles »",
+    "url": "https://www.statistiques.developpement-durable.gouv.fr/edition-numerique/chiffres-cles-risques-naturels/19-mouvements-de-terrain-hors-retrait"
+   }
+  ]
+ },
+ "ctx_sites_industriels": {
+  "resume": "La carte des anciens sites industriels et activités de service (CASIAS) du BRGM : un point par établissement dont l'activité a pu polluer les sols, usine, atelier, garage ou station-service. Un clic donne le nom de l'établissement et son état d'activité.",
+  "lire": "Chaque point rouge foncé marque un établissement. Au clic, à Metz : « GARAGE MOZART BOHNSACK · en arrêt », « KEIL E. - CONSTRUCTIONS METALLIQUES · indéterminé », « ECOLE D INFIRMIERES ET ASSISTANTES SOCIALES · en arrêt ». Sur 73 établissements lus à Metz, 45 sont « en arrêt » et 28 d'état « indéterminé ».",
+  "usage": [
+   "Écarter un leurre : remblais, fosses, fondations et dépôts d'un ancien site industriel dessinent sur le relief des formes nettes qui ne sont pas des vestiges anciens.",
+   "Reconnaître une activité disparue dont le relief garde la trace : briqueterie, atelier, dépôt, ancienne gare de marchandises."
+  ],
+  "limites": [
+   "Un site inscrit n'est pas forcément pollué : l'inventaire retrace l'histoire des activités, sans préjuger de la pollution effective des sols.",
+   "La position est souvent approximative : à Metz, 55 des 73 établissements lus sont localisés par « Géocodage non vérifié » de leur adresse.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les points."
+  ],
+  "origine": [
+   "CASIAS, produite par le BRGM et diffusée par Géorisques, reprend notamment les sites de BASIAS, l'inventaire historique des sites industriels et activités de service.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à Géorisques les seuls établissements de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "data.gouv.fr, Carte des anciens sites industriels et activités de services (CASIAS), BRGM",
+    "url": "https://www.data.gouv.fr/datasets/carte-des-anciens-sites-industriels-et-activites-de-services-casias"
+   },
+   {
+    "citation": "Géorisques, plaquette « Les secteurs d'information sur les sols (SIS) », 2018",
+    "url": "https://www.georisques.gouv.fr/sites/default/files/Plaquette%20SIS%202018%20V4.pdf"
+   }
+  ]
+ },
+ "ctx_sols_pollues": {
+  "resume": "Les secteurs d'information sur les sols (SIS) arrêtés par l'État : des terrains où la pollution du sol est avérée, dessinés en contours. Un clic donne le nom de l'établissement à l'origine du secteur.",
+  "lire": "Chaque contour bordeaux délimite un secteur. Au clic : « ANCIENNE USINE A GAZ MONTIGNY », le seul secteur lu autour de Metz, à Montigny-lès-Metz.",
+  "usage": [
+   "Écarter un leurre : un terrain pollué a souvent porté une usine, des cuves ou des dépôts, dont le relief garde les remblais et les fondations.",
+   "Prévenir avant une vérification de terrain ou un sondage : le sol d'un secteur est connu pour être pollué."
+  ],
+  "limites": [
+   "Pour figurer en SIS, un terrain doit avoir fait l'objet d'investigations qui démontrent la pollution : les sites seulement suspects, comme ceux de l'inventaire des anciens sites industriels, n'y sont pas.",
+   "Les installations classées en exploitation, les installations nucléaires de base et les terrains pollués par des explosifs et engins de guerre sont exclus du dispositif.",
+   "Rien ne s'affiche en vue large : zoomez à l'échelle d'une commune ou plus près pour voir les contours."
+  ],
+  "origine": [
+   "Secteurs prévus par la loi ALUR du 24 mars 2014 et élaborés par l'État ; une fois publiés par le préfet, ils sont annexés au plan local d'urbanisme et consultables sur Géorisques.",
+   "Le plugin ne télécharge rien d'avance : QGIS demande à Géorisques les seuls secteurs de la zone affichée."
+  ],
+  "references": [
+   {
+    "citation": "Géorisques, plaquette « Les secteurs d'information sur les sols (SIS) », 2018",
+    "url": "https://www.georisques.gouv.fr/sites/default/files/Plaquette%20SIS%202018%20V4.pdf"
+   },
+   {
+    "citation": "Géorisques, service WFS, description de la couche « Secteurs d'information sur les sols (SIS) »",
+    "url": "https://www.georisques.gouv.fr/services?service=WFS&version=2.0.0&request=GetCapabilities"
    }
   ]
  }

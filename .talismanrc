@@ -1,4 +1,104 @@
 fileignoreconfig:
+- filename: data/fonds_publics/vignettes/ctx_mouvements_terrain.jpg
+  checksum: 3fe96476410f9ec811cf695f69477e212a4dd6c4f963dd012f04530f8d78cf2e
+- filename: data/fonds_publics/apercus/ctx_equipements_transport.jpg
+  checksum: e4901480cf3cc07065c507545126338ff7d3dcc64c32c6f4e634872222607558
+- filename: data/fonds_publics/apercus/ctx_pistes_aerodrome.jpg
+  checksum: c4ac676209474b6bc55a8f6eb8d7ab7f2137e35cc99566f7ca0ef1efd1fb42ec
+- filename: data/fonds_publics/apercus/ctx_mouvements_terrain.jpg
+  checksum: 40f67d4e8cae4a75ad772a27f1161cb511563534031c30c660d9c9bd368b2076
+- filename: data/fonds_publics/vignettes/ctx_haies.jpg
+  checksum: 38fdd72030294f9580925b2169337fc30a0690fa50e12fef636879cced6d30fa
+- filename: data/fonds_publics/apercus/ctx_cimetieres.jpg
+  checksum: 5621371dfc43638be81292f78c1d2f26741ee53424ec0b20695fd98adb9a7a4c
+- filename: data/fonds_publics/apercus/ctx_rpg.jpg
+  checksum: 62949cc4fc053a3299eec04a528da8dddad0ad5a606aa2998c4dbe8bba26692f
+- filename: data/fonds_publics/apercus/ctx_postes_transformation.jpg
+  checksum: 2b8e80732e33a34938378bacb879c4d677d3173c55c638e5dce2620ee9afb799
+- filename: data/fonds_publics/vignettes/ctx_plans_eau.jpg
+  checksum: 55faf772494cb4e6a6b5bc830484242236698870cd88d716d00de72d9e2f5583
+- filename: data/fonds_publics/vignettes/ctx_reservoirs.jpg
+  checksum: b6ee6083d3d1cabbf24d91d71a2dba8ac1f77a26cb52136c6a880268cb74b3fe
+- filename: data/fonds_publics/apercus/ctx_terrains_sport.jpg
+  checksum: 79f3d610933ed9813fe768fe76936a865a6dd36cdd08f7e252529160b3d1f439
+- filename: data/fonds_publics/apercus/ctx_details_hydro.jpg
+  checksum: 78e70df0e27ac665619cfa43bdb6957ea9bc0d46f2305844a1a80a76375399ca
+- filename: data/fonds_publics/apercus/ctx_reservoirs.jpg
+  checksum: 198df51e33127983c96f3ef2a57af37173502b757ef901b8431f3f5d5c1c423e
+- filename: data/fonds_publics/vignettes/ctx_sols_pollues.jpg
+  checksum: 79864fce11a63d4bbf029ec53e3637103ce3733ef8adcb618639190e65288479
+- filename: data/fonds_publics/apercus/ctx_voies_ferrees.jpg
+  checksum: 9265b80d9cb67c97623c6f64248634898e33bc6468c1a05fc8b5046832bb5ee0
+- filename: data/fonds_publics/vignettes/ctx_postes_transformation.jpg
+  checksum: bfd2a4abcd40216e65cf259709f98086c1d180a25973f9a077d718a40fb8a376
+- filename: data/fonds_publics/apercus/ctx_constructions_lineaires.jpg
+  checksum: 0ed4c0ba9668c2cef2881c8f4d5676aa421dc730167b06e8dd9b87ecf28c521b
+- filename: data/fonds_publics/vignettes/ctx_details_hydro.jpg
+  checksum: fbaa6c403af8c3331359678aa4d3bd44876253be5dc06361fc776b50cfecb55c
+- filename: data/fonds_publics/vignettes/ctx_pylones.jpg
+  checksum: 34745f34e0107b907a0c31b735d3c7851c64d32469595e2d5eb787305d97fe61
+- filename: data/fonds_publics/apercus/ctx_talus_ign.jpg
+  checksum: 425145c87ef5a1d44ac35f0b29116019e1075754472bd58dc92f52bf0924e9e6
+- filename: data/fonds_publics/apercus/ctx_pylones.jpg
+  checksum: 9b4ecc5959d6550835e1cad69193091f8b5d0352bcf3c0a79d0fc7b3b8f67e92
+- filename: data/fonds_publics/apercus/ctx_sites_industriels.jpg
+  checksum: 34dba0c96273e527760dceee0bd07ea98ac69e514292ba732627e6b3df7a4673
+- filename: data/fonds_publics/apercus/ctx_cavites.jpg
+  checksum: 44ac098e7ff984349b9e4c08907cbb5a491c69e8b87c430f8132999c99516b69
+- filename: data/fonds_publics/apercus/ctx_constructions_ponctuelles.jpg
+  checksum: 62252e8c64cd7280cbe699c009397573cac28ce37bc9b85604854906d2dbb2db
+- filename: data/fonds_publics/apercus/ctx_haies.jpg
+  checksum: 7683692a1946a0774f630dc0f8226dd1c25a4dd2580b807640a414572f9b72a5
+- filename: data/fonds_publics/vignettes/ctx_ronds_points_centres.jpg
+  checksum: 434f72e7a2ef518187b58c6efbbcb099101d247211caf6dd8ff401f43678c6b5
+- filename: data/fonds_publics/vignettes/ctx_lignes_electriques.jpg
+  checksum: e93770ad3109b980afbc85c027e0395d002080f14276ca0d2c9a6137307d3738
+- filename: data/fonds_publics/vignettes/ctx_equipements_transport.jpg
+  checksum: a6069a7e253723e93405efdc89cbcca3724b60bd86a3543d940f03f529951cc2
+- filename: data/fonds_publics/apercus/ctx_canalisations.jpg
+  checksum: 46dd694fdc26e6d36799f8c02be68ef82e88b8410a8f2a0d223be5a653f71f0a
+- filename: data/fonds_publics/vignettes/ctx_ronds_points.jpg
+  checksum: c2c609e58d7bc1aac0dd4654ea5e661cb660429aa1580984472cb68679305ed6
+- filename: data/fonds_publics/apercus/ctx_sols_pollues.jpg
+  checksum: c61723890a244b171a2d4c614a543ee7a764ca3c52e86b60d668544ca32c60e5
+- filename: data/fonds_publics/vignettes/ctx_constructions_surfaciques.jpg
+  checksum: dc1325b5f0b895f06ac61fafbfe3b69b79d7ec6ff0227bd0f72ab0d5dd40e26a
+- filename: data/fonds_publics/apercus/ctx_ronds_points_centres.jpg
+  checksum: 5f15772b0eb749fadf7538ab2505748958c9573217c61b1593bf1b8be66d0412
+- filename: data/fonds_publics/vignettes/ctx_voies_ferrees.jpg
+  checksum: c44cd219d75a5ac7b5ed771b66ce976f7fb9a1bd6600f8f8dcda5e44c6cdc04e
+- filename: data/fonds_publics/vignettes/ctx_transport_cable.jpg
+  checksum: 9b89124020fe0d97401b30b8dee28fa28d63490e1eccf70e3fd6713ada919ba2
+- filename: data/fonds_publics/vignettes/ctx_rpg.jpg
+  checksum: e730534df525a16970ee9f6bc4b5f40d8fab1c878b121748a16c5b35f5bcfa8e
+- filename: data/fonds_publics/vignettes/ctx_sites_industriels.jpg
+  checksum: acfe9c44cd1c046250279b89f96bffc2afcc7757ad8fb1eccbc2ca7d27e65bad
+- filename: data/fonds_publics/vignettes/ctx_cimetieres.jpg
+  checksum: 83108b5f3d088fe8c2a38134d1b439e3f255e6e2f992bd7e4be64781e00f9438
+- filename: data/fonds_publics/vignettes/ctx_pistes_aerodrome.jpg
+  checksum: fbfe0a4e119686068f4e0f2a3bb684cb909196f46f93bd6f9fffb2ebe5097ae4
+- filename: data/fonds_publics/apercus/ctx_ronds_points.jpg
+  checksum: 9b883af66c46e2f32487af49dc112499f13d7cace399fbf11266fe456406a61e
+- filename: data/fonds_publics/vignettes/ctx_talus_ign.jpg
+  checksum: 2b5db2718a6285bee2d1ce44532dba82dbc2851eba5e21b72a6364d3858875c6
+- filename: data/fonds_publics/vignettes/ctx_canalisations.jpg
+  checksum: 084a7163846d9bd4b792cf026fef3ca922705a0d1d255c34f01ffe84cb432f83
+- filename: data/fonds_publics/apercus/ctx_transport_cable.jpg
+  checksum: a940f5b608ede87ec5f65c0e1b76010825010ce26ca441ae07c9d2d1b7143c82
+- filename: data/fonds_publics/vignettes/ctx_constructions_ponctuelles.jpg
+  checksum: 2d44be513633e2d9041c89664564aefc1e74cccc406eae1bdbc905da6ab92eb8
+- filename: data/fonds_publics/apercus/ctx_constructions_surfaciques.jpg
+  checksum: 20eb4e014dca94e6b7769ddf8aa4200957b269a9ea81ae27e9c06ee58ca1cde7
+- filename: data/fonds_publics/apercus/ctx_lignes_electriques.jpg
+  checksum: 71f0962198e2de316d5f0340da7e90c1e64665c16523a1e6e130f5b2d45a781b
+- filename: data/fonds_publics/apercus/ctx_plans_eau.jpg
+  checksum: 3b2cb02507ab80af887d1793a4599c444eb3e0ff30f1e94b11d15c658cad7b0f
+- filename: data/fonds_publics/vignettes/ctx_constructions_lineaires.jpg
+  checksum: d08a45d528fb16c2d39a9a5f4c71e073a3e274d2a4563fa62ec342ac6cc2b20f
+- filename: data/fonds_publics/vignettes/ctx_terrains_sport.jpg
+  checksum: a25f7e21df3957298435127739791e942f0955dbc3f837f129caa3dff20e68a0
+- filename: data/fonds_publics/vignettes/ctx_cavites.jpg
+  checksum: 67555540af305c9af190f1844f65ff8ecb37de6937d595deb7070c3d90d6ffa0
 - filename: tests/unit/test_chemins_longs.py
   checksum: 85fa3e74475ce53af45bd857f921f7011182ea8cc777e1767dae331a09e0ed9b
 - filename: tests/unit/test_laz_crs.py
@@ -24,9 +124,9 @@ fileignoreconfig:
 - filename: data/fonds_publics/legendes/carte_1950.png
   checksum: 91fc34f57c335917ae67de6703f9b4aaaac7916426a724626fd9ee2a6df0ff8e
 - filename: tests/unit/test_fonds_essais.py
-  checksum: 2fe5a36c97e4fb39c28f66386cec34ab0a9b4e066a57391f32313a04fc464719
+  checksum: 5128fb55c4f31637761193f09b8c24d1393861bf04377c3cdbb3f811bda5a166
 - filename: data/fonds_publics/essais.json
-  checksum: 31f14fcfb5a6a4f72196f899b702bd40016c6a62e2392d9180d5fab2a169e831
+  checksum: ebd432132143b75c5bb2cf6bb98731e336d574e2a9ce977e9753c5d78974f98b
 - filename: tests/unit/test_contexte_moderne.py
   checksum: bf572363c68ce0bdda856568fd216c75e0468253295ef3d028899ae569c17056
 - filename: tests/unit/test_contexte_gpkg.py
@@ -36,13 +136,13 @@ fileignoreconfig:
 - filename: aide/img/fonds-de-carte.png
   checksum: 2ea24c79683b62ebbc8f86398bddd67ad02c0f69468c70951809590dd2cfadcf
 - filename: src/app/services/fonds_publics.py
-  checksum: ac8013d92dce7f8a9ba504c4e3d9451b46e9be09452a003cd932b1f06c015663
+  checksum: 903d05214144c51843bf126d0fcc48e02445968171afd7d0968b4fe185e979dc
 - filename: dev/fonds_publics.py
   checksum: 4e5e5075ace7aa02f6f7c7661c081ef9a9635488fb001959f35a4de2e1a010d2
 - filename: src/app/services/contexte_moderne.py
   checksum: 42f4c6ad0b80f2dc4d98cc14ae9ee0c02cd2cca12048eda5d2d778f32e85ea05
 - filename: tests/unit/test_fonds_publics.py
-  checksum: 6c9ddb4a4af5fbb4a96fd19bb46a56fb01bf0dcf30b81ea32badd9af46c7f8b6
+  checksum: 8af709326a9b96f29641e9e6c2c50547213b2eb3c0eb056abdcb3807932c2270
 - filename: src/app/services/contexte_gpkg.py
   checksum: 3b8435a77ff5379261f4e6c2c928ca75a4b00df549fa837c136569f43dac18d3
 - filename: src/app/services/contexte_croisement.py
@@ -54,7 +154,7 @@ fileignoreconfig:
 - filename: src/ui/fonds_page.py
   checksum: f8afec5cf76353e58e0abd3011176a743587a3a9f0f83a2775e00444f2bb5a3e
 - filename: aide/10-consulter-les-flux.md
-  checksum: bb9b87a313fdc84af73bbfd5b398a6de1ef24cdc2ee7bda78628a11bb24e58a1
+  checksum: 005b33cae848c4a6ed582e2e7f3420b05f3e5a265ade5e99cef98e1193607784
 - filename: data/fonds_publics/apercus/zones_activite.jpg
   checksum: 7011768e0c746bd92979ff2a1e9bacac65f9e0328927c25a157d56ef0d80a542
 - filename: data/fonds_publics/apercus/archeo_plu_surfaces.jpg
@@ -202,7 +302,7 @@ fileignoreconfig:
 - filename: data/fonds_publics/apercus/aura_zppa.jpg
   checksum: f27337479efd7692161c6bb9f300d6f5fdb5b308649fd0bea8fda9bc891ca2f9
 - filename: data/fonds_publics/fiches.json
-  checksum: 32e77b9b258b716adbb6d962e2f7d92072e44dc8a7c932c9c0a69f79851036d5
+  checksum: 7eae0050134402c6740376cea1a67d614e0cef8aa3b613505cf847c8851e9d0a
 - filename: data/fonds_publics/apercus/courbes.jpg
   checksum: be9b4efaf289154f58f8284577b1d51f75dc697f90641edca03b4a0f924bbe9b
 - filename: data/fonds_publics/vignettes/archeo_plu_surfaces.jpg
@@ -452,7 +552,7 @@ fileignoreconfig:
 - filename: src/pipeline/modes/local_laz.py
   checksum: fa3693b0f538ca63b4d805470b87a00d028a78cd658639d03dd57e8651bb1bd5
 - filename: src/pipeline/output_paths.py
-  checksum: 67ea1dbb7a3c8b77d5b84190760e631d934273115771256c8822714b512eea33
+  checksum: b254c0f03c70011082c157b0a92b6b330450645fee97a9f918ae74e93ffebac5
 - filename: src/pipeline/preflight.py
   checksum: 3544e81d7a730b2eda47ca84b676cc10742234683e4c1e02441e4f5dfa47d0aa
 - filename: src/pipeline/types.py
@@ -482,7 +582,7 @@ fileignoreconfig:
 - filename: src/ui/wizard_dialog.py
   checksum: 0c9023757dd2cd6126535cfd2202a405d8b2f7d8640bbc8cfb1e7334b67b3f05
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: 4f2e167c3c099d28a285358a1378bd82cb37fd2fb37d60bc1324651775da2370
+  checksum: 5ba40d4b7c9d7186e5f9ee269127eaf6855b35b5c3d457e8a0aa7cfa2b290451
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py
@@ -604,7 +704,7 @@ fileignoreconfig:
 - filename: .claude/commands/livraison.md
   checksum: 8f711fc10ed444550f87c74263679db44be4d7c073c412f715c71ee12695a9ff
 - filename: aide/08-resultats.md
-  checksum: 66b1327bde19311c9129db505a90340edc68207e327ef22e75454d5b37741175
+  checksum: 077c3a661ab3aa914cd116e432854b1b3b7a41c59ee7677e4d10eb921d710139
 - filename: aide/04-etape-2-produits.md
   checksum: 389a6e18cffaad8c6d2a80460aa9c1995f1ffe88c5e97d4acb5cca42e4e5ff9a
 - filename: aide/09-depannage.md
@@ -620,7 +720,7 @@ fileignoreconfig:
 - filename: aide/img/etape2-fiche-produit.png
   checksum: 2f23dd3b1784aca4cb50884cc0cf8eeab6d0dd107c762543f381a19e6e06d096
 - filename: aide/02-premier-traitement.md
-  checksum: 5fd0baf3201533680f8eece02d7ce9bd0f52b0b93a3a6a5be3177fc29893aa85
+  checksum: 56b3ff0b445785aaabbc18dca532193085b72f0c6cfc1946a5689cf69d7d5e47
 - filename: src/ui/dialogs/aide_dialog.py
   checksum: cf3961f1ed97e4798dfd37a910ba03359f0d8423588776b9b09dca94e92037ac
 - filename: dev/build_quadrillage_from_wfs.py
@@ -708,7 +808,7 @@ fileignoreconfig:
 - filename: tests/unit/test_telechargement_blocage.py
   checksum: 1509722d05865d932e5fbd347ec6e572a73a3d1b4e812c7839b0e26647217236
 - filename: aide/05-etape-3-detection.md
-  checksum: e1d5392c86d170bba6c7359f0d4aebaa2fc6dccaa782bbbb0c13734334bc086e
+  checksum: 97676bae89a36514f6612c5a4a96026c308c1e036fa8248ded130e78ae5b2865
 - filename: aide/06-etape-4-verifications.md
   checksum: 0987449c22c5d728fcb0b7ad1b0c1d3bafb073da8df6f67a81c483db7f4da0e2
 - filename: dev/hooks/stop_tests.py

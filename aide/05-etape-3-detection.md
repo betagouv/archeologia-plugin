@@ -11,7 +11,7 @@ Une ligne par structure, rangée sous sa morphologie.
 | Morphologie | Structures |
 |---|---|
 | Circulaires et ponctuelles | Cratères · Charbonnières · Fours · Dépressions circulaires grandes · Enclos · Enclos circulaires |
-| Linéaires | Tranchées et boyaux · Chemins creux · Parcellaire · Talus et fossés |
+| Linéaires | Tranchées et boyaux · Chemins creux · Parcellaire ancien · Talus et fossés |
 | Zones | Regroupement de cratères |
 
 La liste dépend des modèles installés : une structure n'apparaît que si un modèle la couvre ; sans modèle, la ligne est grisée et le dit.
@@ -62,7 +62,7 @@ Sous chaque ligne cochée, le lien **▸ Réglages** déplie, pour cette structu
 
 Chaque réglage est indépendant : régler la confiance ne fige pas l'aire minimale, qui continue de suivre le modèle si vous en changez. Les réglages d'une structure que vous décochez sont conservés : la recocher les retrouve ; le traitement ne tient compte que des structures cochées.
 
-[![La ligne de Parcellaire dépliée : confiance à deux décimales, aire minimale, le profil des scores avec le seuil en orange](img/etape3-ligne-reglages.png)](img/etape3-ligne-reglages.png)
+[![La ligne de Parcellaire ancien dépliée : confiance à deux décimales, aire minimale, le profil des scores avec le seuil en orange](img/etape3-ligne-reglages.png)](img/etape3-ligne-reglages.png)
 
 > Le seuil est appliqué après le regroupement : des détections sous le seuil peuvent encore contribuer à une zone, puis disparaître de la couche des détections individuelles.
 

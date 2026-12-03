@@ -15,13 +15,21 @@ VECTEURS = ["batiments", "zones_habitation", "surfaces_en_eau", "cours_eau", "ro
             # 2026-11-13 : le thème « Archéologie connue et patrimoine », validé en entier
             "archeo_plu_surfaces", "archeo_plu_points", "bretagne_sites", "bretagne_zppa", "bretagne_operations",
             "bretagne_voies", "bretagne_monuments", "aura_zppa", "cvl_zppa", "hdf_monuments", "sites_classes",
-            "sites_patrimoniaux"]
+            "sites_patrimoniaux",
+            # 2026-12-03 : tout le contexte moderne au catalogue, dans l'ordre de ses familles
+            "ctx_ronds_points", "ctx_ronds_points_centres", "ctx_voies_ferrees", "ctx_equipements_transport",
+            "ctx_pistes_aerodrome", "ctx_transport_cable", "ctx_reservoirs", "ctx_cimetieres",
+            "ctx_constructions_surfaciques", "ctx_constructions_lineaires", "ctx_constructions_ponctuelles",
+            "ctx_terrains_sport", "ctx_plans_eau", "ctx_details_hydro", "ctx_haies", "ctx_talus_ign",
+            "ctx_lignes_electriques", "ctx_pylones", "ctx_postes_transformation", "ctx_canalisations", "ctx_rpg",
+            "ctx_cavites", "ctx_mouvements_terrain", "ctx_sites_industriels", "ctx_sols_pollues"]
 
 
-def test_le_catalogue_livre_porte_49_images_et_22_vecteurs():
-    """15 images d'origine, plus les 40 « à l'essai » validées le 2026-11-13."""
+def test_le_catalogue_livre_porte_49_images_et_47_vecteurs():
+    """15 images d'origine, plus les 40 « à l'essai » validées le 2026-11-13 ; 25 vecteurs du contexte moderne
+    le 2026-12-03."""
     assert SERVICE == "https://data.geopf.fr/wmts"
-    assert len(FONDS) == 71 and len(PAR_ID) == 71   # 6 fonds de Strasbourg retirés le 2026-11-18
+    assert len(FONDS) == 96 and len(PAR_ID) == 96   # 6 fonds de Strasbourg retirés le 2026-11-18
     assert sum(1 for f in FONDS if not f.objets) == 49
     assert [f.id for f in FONDS if f.objets] == VECTEURS
 
@@ -316,6 +324,14 @@ def test_le_contexte_moderne_ajoute_les_donnees_que_cite_le_croisement():
             assert fond.service_objets == fp.SERVICE_GEORISQUES
 
 
+def test_tout_le_contexte_moderne_est_au_catalogue():
+    """Règle de l'utilisateur (2026-12-03) : ce que « Ajouter le contexte moderne » pose dans le projet se trouve
+    aussi dans le Catalogue des flux, sous le même identifiant (c'est aussi le titre que nomme ``contexte_source``) —
+    l'inverse n'est pas exigé."""
+    absentes = [ident for _fam, _coul, couches in fp.CONTEXTE_MODERNE for ident, *_ in couches if ident not in PAR_ID]
+    assert absentes == []
+
+
 def test_le_contexte_moderne_est_range_par_famille_comme_dans_les_essais():
     couches = fp.couches_contexte(list(PAR_ID.values()))
     familles = list(dict.fromkeys(g for g, _f, _v in couches))
@@ -405,3 +421,14 @@ def test_un_bouton_decoche_tout_sans_toucher_au_projet():
     corps = src[src.index("def tout_decocher("):src.index("def _sync_bouton(")]
     assert "for ligne in self._lignes.values():" in corps and "removeMapLayer" not in corps
     assert "self._decocher.setVisible(n > 0)" in src
+
+
+def test_les_sites_industriels_et_sols_pollues_sont_demandes_en_4326():
+    """2026-12-03 : Géorisques sert CASIAS et les SIS en EPSG:4326 ; demandées en EPSG:2154, QGIS ouvrait ces couches
+    sans système de coordonnées et n'en dessinait rien — au catalogue comme dans le contexte moderne."""
+    for catalogue in ([], list(PAR_ID.values())):
+        par_id = {f.id: f for _g, f, _v in fp.couches_contexte(catalogue)}
+        for ident in ("ctx_sites_industriels", "ctx_sols_pollues"):
+            assert par_id[ident].srs == "EPSG:4326", (ident, bool(catalogue))
+            assert "srsname='EPSG:4326'" in fp.uri_objets(par_id[ident])
+        assert par_id["ctx_cavites"].srs == "EPSG:2154"

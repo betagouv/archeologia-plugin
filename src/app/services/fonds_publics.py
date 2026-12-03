@@ -46,11 +46,11 @@ CONTEXTE_MODERNE = (
         ("batiments", "Bâtiments", _T + "batiment", "surface", "nature", "", True),
         ("ctx_reservoirs", "Réservoirs, châteaux d'eau, bassins", _T + "reservoir", "surface", "nature", "", True),
         ("ctx_cimetieres", "Cimetières", _T + "cimetiere", "surface", "nature", "", True),
-        ("ctx_constructions_surfaciques", "Constructions surfaciques (barrages, dalles, ruines…)",
+        ("ctx_constructions_surfaciques", "Constructions surfaciques (barrages, ponts, écluses…)",
          _T + "construction_surfacique", "surface", "nature", "", False),
         ("ctx_constructions_lineaires", "Constructions linéaires (murs, digues, quais…)",
          _T + "construction_lineaire", "ligne", "nature", "", False),
-        ("ctx_constructions_ponctuelles", "Constructions ponctuelles (calvaires, antennes, silos…)",
+        ("ctx_constructions_ponctuelles", "Constructions ponctuelles (calvaires, antennes, éoliennes…)",
          _T + "construction_ponctuelle", "point", "nature", "", False),
         ("ctx_terrains_sport", "Terrains de sport", _T + "terrain_de_sport", "surface", "nature", "", False),
         ("zones_activite", "Zones d'activité ou d'intérêt (carrières, usines, campings…)",
@@ -299,7 +299,8 @@ def couches_contexte(catalogue: Sequence[Fond] = ()) -> List[Tuple[str, Fond, bo
                             style="", zmin=0, zmax=19, typename=typename, couleur=couleur, attribut=attribut,
                             geometrie=geometrie, filtre=filtre,
                             service_objets=SERVICE_GEORISQUES if typename.startswith("ms:") else "",
-                            srs="EPSG:4326" if typename.startswith("wfs_sup:") else "EPSG:2154")
+                            # Géorisques sert CASIAS et les SIS en 4326 : en 2154, QGIS les ouvre sans système.
+                            srs="EPSG:4326" if typename.startswith(("wfs_sup:", "ms:SSP_")) else "EPSG:2154")
             out.append((famille, fond, cochee))
     return out
 
