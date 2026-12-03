@@ -125,6 +125,7 @@ class LaunchPage(QWidget):
     carte_graphique_changed = pyqtSignal(bool)
     contexte_moderne_changed = pyqtSignal(bool)
     reverifier_demande = pyqtSignal()        # « Revérifier » : l'assistant relance les vérifications
+    etat_verification = pyqtSignal()         # la vérification a changé d'état : le bouton « Lancer » se met à jour
     modifier_demande = pyqtSignal(int)       # « modifier » d'une section du récap : l'étape à ouvrir
 
     def __init__(self, parent=None):
@@ -474,6 +475,13 @@ class LaunchPage(QWidget):
         self._banner.setVisible(True)
         self._banner.style().unpolish(self._banner)
         self._banner.style().polish(self._banner)
+        self.etat_verification.emit()
+
+    def verifications_en_echec(self) -> List[str]:
+        """Les contrôles bloquants refusés, en français (vide tant que la vérification tourne ou passe)."""
+        if self._preflight_status != "err":
+            return []
+        return [libelle_environnement(n) for n in self._pf_manquants] or ["vérification de l'environnement"]
 
     def _sur_lien(self, lien: str) -> None:
         """Lien du bandeau → le manuel, sur la rubrique de Dépannage."""

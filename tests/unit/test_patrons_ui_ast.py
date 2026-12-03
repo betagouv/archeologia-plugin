@@ -201,7 +201,8 @@ def test_bouton_gris_dit_pourquoi():
     src = WIZARD.read_text(encoding="utf-8")
     assert "_next_hint" in src and 'setObjectName("ActionHint")' in src
     texte = ast.unparse(_fonction(WIZARD, "_update_launch_button"))
-    assert "Lancement impossible" in texte and "classer_erreurs(" in texte
+    # 2026-12-03 : la phrase vit dans blocage_lancement (testée), qui compte aussi les vérifications de l'étape 4.
+    assert "blocage_lancement(" in texte and "verifications_en_echec()" in texte
 
 
 # ---------------------------------------------------------------- revue de branche (2026-10-25)

@@ -172,7 +172,12 @@ class UserNarrator:
     def preflight_ok(self) -> None:
         self._r.user_info("✓ Vérifications préalables OK")
 
-    def preflight_failed(self) -> None:
+    def preflight_failed(self, raisons=()) -> None:
+        """``raisons`` : une phrase par contrôle refusé (2026-12-03 : le journal ne disait pas lequel)."""
+        if raisons:
+            self._r.user_warning("✗ Les vérifications préalables ont échoué :\n"
+                                 + "\n".join(f"   • {r}" for r in raisons))
+            return
         self._r.user_warning(
             "✗ Les vérifications préalables ont échoué. "
             "Vérifiez les outils installés et les fichiers d'entrée."

@@ -562,7 +562,9 @@ def run_preflight(
     log: LogFn,
     files_config: Optional[Dict] = None,
     output_dir: Optional[Path] = None,
+    echecs: Optional[list] = None,
 ) -> bool:
+    """``echecs`` reçoit ``(contrôle, détail)`` de chaque contrôle bloquant refusé, pour le journal de lancement."""
     results = collect_preflight_results(
         mode=mode,
         cv_config=cv_config,
@@ -579,6 +581,8 @@ def run_preflight(
         log(f"[{status}] {r.name} ({crit}) -> {r.details}")
         if r.critical and not r.ok:
             any_critical_fail = True
+            if echecs is not None:
+                echecs.append((r.name, r.details))
 
     try:  # paquet du plugin dans QGIS ; src/ sur le path en standalone
         from ..app.services.bibliotheques import commande_pour

@@ -48,7 +48,7 @@ from ..app.services.aide import AIDE_DIRNAME, CHAPITRE_PAR_ETAPE
 from ..app.services.visu_catalogue import VISUALISATION_TAB_ENABLED
 from ..app.services.carte_graphique import decision_memorisee, lire as lire_registre_carte, registre_path
 from ..app.services.sorties_prevues import sorties_prevues
-from ..app.services.validation_ui import classer_erreurs, etat_rail
+from ..app.services.validation_ui import blocage_lancement, classer_erreurs, etat_rail
 from ..app.services.vocabulaire import nombre, pluriel
 from .dialogs.aide_dialog import nouveautes_non_lues, ouvrir_aide
 from .dialogs.config_dialogs import ConfigsDialog, demander_nom
@@ -226,6 +226,7 @@ class WizardDialog(QDialog):
         self._launch_page.contexte_moderne_changed.connect(self._on_contexte_moderne_changed)
         self._launch_page.modifier_demande.connect(self._goto_step)
         self._launch_page.reverifier_demande.connect(self._update_launch_recap)
+        self._launch_page.etat_verification.connect(self._update_launch_button)
         self._refresh_rail_subs()
 
         self._goto_step(1)
@@ -774,21 +775,13 @@ class WizardDialog(QDialog):
             self._next_btn.setEnabled(False)
             self._next_btn.setToolTip("Traitement en cours")
             return
-        ok = not self._validation_errors
-        self._next_btn.setEnabled(ok)
-        self._next_btn.setToolTip(
-            "" if ok
-            else "Corrigez avant de lancer :\n• " + "\n• ".join(self._validation_errors)
-        )
-        if not ok:
-            # Un bouton gris dit pourquoi, à côté de lui : combien de points, à quelles étapes.
-            par_etape = classer_erreurs(self._validation_errors)
-            etapes = sorted(n for n in par_etape if n)
-            ou = (f" (étape{'s' if len(etapes) > 1 else ''} {', '.join(str(n) for n in etapes)})"
-                  if etapes else "")
-            self._next_hint.setText(
-                f"Lancement impossible : {pluriel(len(self._validation_errors), 'point')} à corriger{ou}"
-            )
+        # Un bouton gris dit pourquoi, à côté de lui : points de configuration par étape, et contrôles bloquants
+        # de l'étape 4 (2026-12-03 : ils laissaient le bouton actif, le lancement s'arrêtait ensuite).
+        blocage = blocage_lancement(self._validation_errors, self._launch_page.verifications_en_echec())
+        self._next_btn.setEnabled(blocage is None)
+        self._next_btn.setToolTip("" if blocage is None else blocage[1])
+        if blocage is not None:
+            self._next_hint.setText(blocage[0])
             self._next_hint.setVisible(True)
 
     def _refresh_rail_subs(self) -> None:
