@@ -1498,3 +1498,10 @@ Automatique : `tests/unit/test_laz_crs.py`, `test_mnt_densite_parametres.py`, `t
 Automatique : `tests/unit/test_chemins_longs.py` (longueurs mesurées sur le traitement du constat), `test_find_world_file.py`. En séance, sous Windows, Téléchargement IGN, structures « Grandes dépressions » cochées :
 - [x] **92.1** Dossier de sortie de 131 caractères ou plus : étape 4 bloquée, « Le dossier de sortie est trop profond pour Windows … plus court d'au moins N caractères » ; pastille sur l'étape concernée. — ✅ 2026-12-03 par MCP (QGIS 3.44), après correctif du rangement sur l'étape 1.
 - [x] **92.2** Dossier de sortie court (`D:\essai\sortie`) : pas de message, les cinq modèles aboutissent. — ✅ 2026-12-03 par MCP (QGIS 3.44), 1 dalle, `D:/brouillons/r92/sortie` : cinq modèles aboutis, 6 min 27 s.
+
+## 93. Contexte moderne au Catalogue des flux, « Parcellaire ancien » (2026-12-03)
+
+Automatique : `test_tout_le_contexte_moderne_est_au_catalogue` (règle : ce que pose « Ajouter le contexte moderne » est au catalogue, sous le même identifiant ; l'inverse n'est pas exigé), fiches, aperçus et couvertures par `test_fonds_publics.py`.
+- [ ] **93.1** Catalogue des flux : les haies (« Aménagements modernes »), voies ferrées, réservoirs, cimetières, constructions, plans d'eau (« Bâti, routes et eau »), talus de l'IGN, cavités, mouvements de terrain (« Relief, sous-sol et mines »), lignes électriques, RPG, sites industriels (« Aménagements modernes ») ont leur vignette, leur fiche et s'ajoutent au projet ; « Talus, levées et fronts de carrière » n'est plus marqué « à l'essai ».
+- [ ] **93.2** Fin d'un traitement, « Ajouter le contexte moderne » : les couches gardent la couleur de leur famille et le texte au clic du catalogue (haies : « Haie · relevée sur orthophotographie »).
+- [ ] **93.3** Étape 3 : la structure s'appelle « Parcellaire ancien » ; après un traitement, la couche porte ce nom, garde sa couleur d'avant, et son dossier est `livrable/detections/parcellaire_ancien/`.

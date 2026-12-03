@@ -124,6 +124,85 @@ OBJETS = [
     dict(id='sites_classes', typename='sites_metropole_gpkg_26-01-2026_wfs:STE_Metropole', titre='Sites inscrits et classés', couleur='#1b7837', expression='"typesite" || \' · \' || "nomgen"', filtre='"typesite" IN (\'Site inscrit\', \'Site classé\')', cql="typesite IN ('Site inscrit', 'Site classé')", colonne='geom', geometrie='surface', srs='EPSG:2154', lieu=(2.51815, 46.68731), nom_lieu='La Groutte, Cher', cote=800, source='Ministère de la Transition écologique', theme='Archéologie connue et patrimoine', quoi='Le patrimoine paysager protégé'),
     dict(id='sites_patrimoniaux', typename='wfs_sup:generateur_sup_s', titre='Sites patrimoniaux remarquables', couleur='#762a83', expression='coalesce(nullif("nomsuplitt", \'\'), "nomgen")', filtre='"suptype" = \'ac4\'', cql="suptype='ac4'", colonne='the_geom', geometrie='surface', srs='EPSG:4326', lieu=(0.16649, 45.26354), nom_lieu='Aubeterre-sur-Dronne, Charente', cote=3200, source="Ministère de la Culture, Géoportail de l'urbanisme", theme='Archéologie connue et patrimoine', quoi='Les ensembles urbains, ruraux et paysagers protégés'),
 ]
+# ── 2026-12-03 : tout ce que « Ajouter le contexte moderne » pose dans le projet est aussi au catalogue (règle de
+# l'utilisateur ; test_tout_le_contexte_moderne_est_au_catalogue). Couche, titre et géométrie viennent de
+# fp.CONTEXTE_MODERNE ; ici : lieu de l'aperçu (là où la sonde du 2026-12-03 a trouvé des objets), côté, thème,
+# phrase, couleur, texte du clic. Les ronds-points sont une vue filtrée des routes (dessin et comptage).
+SARREBOURG, METZ, CAEN = (7.054, 48.735), (6.175, 49.108), (-0.37, 49.18)
+ETANGS = (6.9177, 48.8267)
+_B, _A, _R = "Bâti, routes et eau", "Aménagements modernes", "Relief, sous-sol et mines"
+_NOM = " || coalesce(' · ' || \"toponyme\", '')"
+CONTEXTE = {
+    "ctx_ronds_points": (SARREBOURG, "Sarrebourg, Moselle", 3000, _B, "Les giratoires, leur anneau de chaussée",
+                         "#ef6548", "\"nature\" || coalesce(' · ' || \"cpx_numero\", '')"),
+    "ctx_ronds_points_centres": (SARREBOURG, "Sarrebourg, Moselle", 3000, _B, "Le centre de chaque giratoire",
+                                 "#d7301f", "'Rond-point'"),
+    "ctx_voies_ferrees": (SARREBOURG, "Sarrebourg, Moselle", 2000, _B, "Voies en service ou abandonnées",
+                          "#e7298a", "\"nature\" || ' · ' || lower(\"etat_de_l_objet\")"),
+    "ctx_equipements_transport": (SARREBOURG, "Sarrebourg, Moselle", 1500, _B, "Parkings, aires, gares, péages",
+                                  "#e08214", "\"nature\"" + _NOM),
+    "ctx_pistes_aerodrome": ((7.076, 48.718), "aérodrome de Sarrebourg-Buhl, Moselle", 1500, _B,
+                             "Pistes en dur ou en herbe", "#8073ac", "\"nature\""),
+    "ctx_transport_cable": ((6.87, 45.92), "Chamonix-Mont-Blanc, Haute-Savoie", 4000, _B,
+                            "Téléskis, télésièges, téléphériques", "#542788", "\"nature\"" + _NOM),
+    "ctx_reservoirs": ((7.0581, 48.7288), "Sarrebourg, Moselle", 600, _B, "Châteaux d'eau, cuves, bassins",
+                       "#2166ac", "\"nature\""),
+    "ctx_cimetieres": ((7.0169, 48.84875), "Fénétrange, Moselle", 600, _B, "Le cimetière, civil ou militaire",
+                       "#ffff33", "'Cimetière ' || lower(\"nature\")" + _NOM),
+    "ctx_constructions_surfaciques": (METZ, "Metz, Moselle", 2000, _B, "Barrages, ponts, écluses, cales",
+                                      "#a6611a", "\"nature\"" + _NOM),
+    "ctx_constructions_lineaires": (METZ, "Metz, Moselle", 1500, _B, "Murs, digues, quais, ponts",
+                                    "#ff7f00", "\"nature\"" + _NOM),
+    "ctx_constructions_ponctuelles": (FENETRANGE, "Fénétrange, Moselle", 2000, _B,
+                                      "Calvaires, clochers, antennes, éoliennes", "#bf812d", "\"nature\"" + _NOM),
+    "ctx_terrains_sport": (SARREBOURG, "Sarrebourg, Moselle", 1500, _B, "Stades, courts, pistes",
+                           "#1a9850", "\"nature\""),
+    "ctx_plans_eau": (ETANGS, "étangs près de Fénétrange, Moselle", 3000, _B, "Étangs, lacs, bassins, gravières",
+                      "#4393c3", "\"nature\"" + _NOM),
+    "ctx_details_hydro": (FENETRANGE, "Fénétrange, Moselle", 3000, _B, "Sources, fontaines, lavoirs, puits",
+                          "#053061", "coalesce(\"nature_detaillee\", \"nature\")" + _NOM),
+    "ctx_haies": ((-0.75, 49.25), "bocage au sud-ouest de Bayeux, Calvados", 1500, _A,
+                  "Les haies actuelles, sur un talus ou non", "#1b7837",
+                  "'Haie' || coalesce(' · relevée sur ' || lower(\"methode_d_acquisition_planimetrique\"), '')"),
+    "ctx_talus_ign": (SARREBOURG, "Sarrebourg, Moselle", 3000, _R, "Talus, levées et fronts de carrière déjà connus",
+                      "#b35806", "\"nature\"" + _NOM),
+    "ctx_lignes_electriques": (SARREBOURG, "Sarrebourg, Moselle", 4000, _A, "Lignes à haute tension et leur tension",
+                               "#7b3294", "\"voltage\" || coalesce(' · ' || \"gestionnaire\", '')"),
+    "ctx_pylones": (SARREBOURG, "Sarrebourg, Moselle", 3000, _A, "Le pied de chaque pylône", "#c2a5cf",
+                    "'Pylône' || coalesce(' · ' || \"hauteur\" || ' m', '')"),
+    "ctx_postes_transformation": ((7.08912, 48.76708), "Sarrebourg, Moselle", 1000, _A, "Les postes électriques",
+                                  "#9970ab", "'Poste de transformation'" + _NOM),
+    "ctx_canalisations": ((6.18188, 49.15789), "nord de Metz, Moselle", 1500, _A, "Oléoducs, gazoducs, conduites de matières premières", "#f781bf",
+                          "'Canalisation · ' || lower(\"nature\")"),
+    "ctx_rpg": (FENETRANGE, "Fénétrange, Moselle", 1500, _A, "La culture déclarée en 2024", "#dfc27d",
+                "\"code_cultu\""),
+    "ctx_cavites": (CAEN, "Caen, Calvados", 3000, _R, "Carrières, caves, ouvrages et cavités naturelles",
+                    "#543005", "\"type_cavite\" || coalesce(' · ' || \"nom_cavite\", '')"),
+    "ctx_mouvements_terrain": (CAEN, "Caen, Calvados", 3000, _R, "Effondrements, glissements, éboulements",
+                               "#d73027", "'Mouvement de terrain' || coalesce(' · ' || \"lieu_dit\", '')"),
+    "ctx_sites_industriels": (METZ, "Metz, Moselle", 1500, _A, "Usines et ateliers, en activité ou anciens",
+                              "#b2182b", "\"nom_etablissement\" || coalesce(' · ' || lower(\"etat_activite\"), '')"),
+    "ctx_sols_pollues": ((6.115, 49.259), "Rombas et Amnéville, Moselle", 2500, _A, "Terrains où l'État sait le sol pollué", "#67001f",
+                         "\"nom_etablissement\""),
+}
+for _famille, _c, _couches in fp.CONTEXTE_MODERNE:
+    for _id, _titre, _typename, _geom, _attr, _filtre, _coche in _couches:
+        if _id not in CONTEXTE:
+            continue
+        _lieu, _nom_lieu, _cote, _theme, _quoi, _couleur, _expr = CONTEXTE[_id]
+        _o = dict(id=_id, typename=_typename, titre=_titre, couleur=_couleur, expression=_expr, geometrie=_geom,
+                  lieu=_lieu, nom_lieu=_nom_lieu, cote=_cote, theme=_theme, quoi=_quoi, filtre=_filtre)
+        if _typename.startswith("ms:"):              # Géorisques (BRGM) : son service, qui compte par emprise
+            _o.update(service_objets=fp.SERVICE_GEORISQUES, source="BRGM, Géorisques", compte=True)
+            if _typename.startswith("ms:SSP_"):        # servies en EPSG:4326 : demandées en 2154, QGIS les ouvre
+                _o["srs"] = "EPSG:4326"                # sans système et n'en dessine rien (constaté le 2026-12-03)
+        elif _filtre:
+            _o.update(cql="nature='Rond-point'", colonne="geometrie")
+        elif _typename.startswith("IGNF_RPG"):
+            _o.update(source="IGN, ASP")
+        OBJETS.append(_o)
+assert {o["id"] for o in OBJETS} >= set(CONTEXTE), set(CONTEXTE) - {o["id"] for o in OBJETS}
+
 #: Thème de la page et phrase « ce qu'on y lit » des vecteurs d'origine.
 THEME_QUOI = {
     'batiments': ('Bâti, routes et eau', 'Un bâtiment sur la détection ou tout contre'),
@@ -244,12 +323,13 @@ def _couverture(o: dict, cases_l93: list) -> list:
     """La grille des fonds (zoom 10) : ``1`` si le service compte au moins un objet dans la case."""
     def compte(bbox) -> bool:
         x0, y0, x1, y1 = bbox
+        service = o.get("service_objets") or fp.SERVICE_OBJETS
         if o.get("cql"):
             filtre = f"{o['cql']} AND BBOX({o['colonne']},{x0:.0f},{y0:.0f},{x1:.0f},{y1:.0f},'EPSG:2154')"
-            u = (f"{fp.SERVICE_OBJETS}?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&RESULTTYPE=hits&TYPENAMES="
+            u = (f"{service}?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&RESULTTYPE=hits&TYPENAMES="
                  f"{o['typename']}&CQL_FILTER={urllib.parse.quote(filtre)}")
         else:
-            u = (f"{fp.SERVICE_OBJETS}?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&RESULTTYPE=hits&TYPENAMES="
+            u = (f"{service}?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&RESULTTYPE=hits&TYPENAMES="
                  f"{o['typename']}&BBOX={x0:.0f},{y0:.0f},{x1:.0f},{y1:.0f},EPSG:2154")
         for essai in range(5):
             try:
@@ -341,7 +421,7 @@ def main() -> int:
             lieu, entree["lieu_apercu"] = _premier_monument(app, fond)
         n = _rendre(fond, service, photo, lieu, o["cote"], 512, SORTIE / entree["apercu"])
         _rendre(fond, service, photo, lieu, o["cote"] // 2, 128, SORTIE / entree["vignette"])
-        if o.get("service_objets"):
+        if o.get("service_objets") and not o.get("compte"):
             touchees = _couverture_par_lecture(fond, couv["zoom"])
             oui = {c: c in touchees for c in cases}
         else:
