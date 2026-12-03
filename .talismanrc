@@ -580,9 +580,9 @@ fileignoreconfig:
 - filename: src/ui/widgets/entity_card.py
   checksum: e4cfcd4527dd4fa24c315215fb5391cfdd96a3f29893ab5edb4050c4b767bac3
 - filename: src/ui/wizard_dialog.py
-  checksum: 5d23c88edddc59dd1a6fd124588451b72d3238871084134c51a41cec63955c05
+  checksum: 70cba3eec38f682a1c849096e6009054970d49f8264d0ef57192df463c8cdbaf
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: 39bf7c57cb2df10b2af927cd6c03cb4753fa08fdbfcb97e56edfe5a08508d260
+  checksum: b6a6f789728d0974942639b5985671fae528ded1de001fe2881f9daa6a747b35
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py

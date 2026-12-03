@@ -293,3 +293,16 @@ def test_le_bouton_de_fiche_est_un_i_dans_un_rond():
     qss = (UI / "theme" / "v2.qss").read_text(encoding="utf-8")
     regle = qss[qss.index("#InfoButton {"):qss.index("#InfoButton:hover")]
     assert "border-radius: 12px" in regle and "font-weight: bold" in regle
+
+
+def test_etape_1_sans_defilement_et_blocs_de_hauteur_fixe():
+    """Demande de l'utilisateur (2026-12-03) : pas de barre de défilement à l'étape 1 à la taille d'ouverture, et
+    les blocs « Point de départ » et « Vos fichiers » ne changent pas de hauteur d'un point de départ à l'autre.
+    Mesuré hors écran sous QGIS 3.44 et 4.0.3 (1120 × 700, quatre modes) ; ici, les règles qui le tiennent."""
+    step1 = UI / "steps" / "step_1_source.py"
+    src = step1.read_text(encoding="utf-8")
+    assert "WizardPageHeading" not in src and "WizardPageSub" not in src        # ni titre ni phrase en tête
+    poser = ast.unparse(_fonction(step1, "_poser_message"))
+    assert "setVisible" not in poser and r"texte or '\xa0'" in poser              # la ligne du message reste réservée
+    mode = ast.unparse(_fonction(step1, "_apply_mode_ui"))
+    assert "_banner_desc.setMinimumHeight(" in mode                              # deux lignes de description
