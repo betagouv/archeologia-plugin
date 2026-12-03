@@ -63,10 +63,12 @@ def test_la_raison_de_taille_est_dans_l_infobulle():
     assert cm.CHAMP_ECART_TAILLE in html
 
 
-def test_defaut_50_m2_pour_les_enclos_dans_le_catalogue():
+def test_aires_par_defaut_lues_par_le_catalogue():
+    """Les aires minimales décidées le 2026-12-03 (test_aires_minimales) arrivent bien par le chargeur du catalogue
+    (50 m² pour les seuls enclos avant)."""
     cat = {e.id: e for e in mo.load_entities_catalog(RACINE / "data" / "entities_catalog.json")}
-    assert cat["enclos"].min_area_m2 == 50 and cat["enclos_circulaire"].min_area_m2 == 50
-    assert cat["parcellaire"].min_area_m2 is None
+    assert cat["enclos"].min_area_m2 == 30 and cat["enclos_circulaire"].min_area_m2 == 40
+    assert cat["parcellaire"].min_area_m2 == 20 and cat["cratere"].min_area_m2 is None
 
 
 

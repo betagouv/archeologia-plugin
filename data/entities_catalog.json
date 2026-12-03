@@ -20,42 +20,48 @@
       "label": "Chemins creux",
       "description": "Voies en creux / chemins anciens encaissés.",
       "display_order": 40,
-      "morphology": "lineaire"
+      "morphology": "lineaire",
+      "min_area_m2": 20
     },
     {
       "id": "parcellaire",
       "label": "Parcellaire ancien",
       "description": "Limites de parcelles agricoles fossiles.",
       "display_order": 50,
-      "morphology": "lineaire"
+      "morphology": "lineaire",
+      "min_area_m2": 20
     },
     {
       "id": "talus_fosse",
       "label": "Talus et fossés",
       "description": "Talus et fossés linéaires.",
       "display_order": 60,
-      "morphology": "lineaire"
+      "morphology": "lineaire",
+      "min_area_m2": 20
     },
     {
       "id": "charbonniere",
       "label": "Charbonnières",
       "description": "Plateformes de charbonnage (production de charbon de bois).",
       "display_order": 70,
-      "morphology": "circulaire"
+      "morphology": "circulaire",
+      "min_area_m2": 20
     },
     {
       "id": "four",
       "label": "Fours",
       "description": "Structures de combustion (fours à chaux, etc.).",
       "display_order": 80,
-      "morphology": "circulaire"
+      "morphology": "circulaire",
+      "min_area_m2": 20
     },
     {
       "id": "depression_circulaire_grande",
       "label": "Dépressions circulaires grandes",
       "description": "Mardelles, dolines et cuvettes circulaires de 14 m de diamètre et plus.",
       "display_order": 90,
-      "morphology": "circulaire"
+      "morphology": "circulaire",
+      "min_area_m2": 5
     },
     {
       "id": "regroupement_crateres",
@@ -70,7 +76,7 @@
       "description": "Enclos à talus ou fossé, circulaires, curvilignes ou quadrangulaires.",
       "display_order": 96,
       "morphology": "circulaire",
-      "min_area_m2": 50
+      "min_area_m2": 30
     },
     {
       "id": "enclos_circulaire",
@@ -78,7 +84,7 @@
       "description": "Enclos de forme circulaire (ringforts).",
       "display_order": 97,
       "morphology": "circulaire",
-      "min_area_m2": 50
+      "min_area_m2": 40
     }
   ]
 }
