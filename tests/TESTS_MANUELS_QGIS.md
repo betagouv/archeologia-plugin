@@ -1488,13 +1488,13 @@ Automatique : `tests/unit/test_info_stades.py` ; capture `aide/img/etape1-source
 ## 91. Nuages locaux en Lambert zone ou autre système projeté (2026-12-01) ⭐ P1
 
 Automatique : `tests/unit/test_laz_crs.py`, `test_mnt_densite_parametres.py`, `tests/integration/test_ign_runner_finalize.py` ; banc hors écran (vrai PDAL) `D:/brouillons/lambert_zone_2026-12-01/banc_lambert.py` sous les deux QGIS : Lambert II étendu, Lambert-93 aux noms IGN, sans CRS, UTM 32 → traitements ; géographique, pieds, mélange, hors 1 km → refus.
-- [ ] **91.1** Un dossier de LAZ réels en Lambert II étendu (EPSG:27572) : étape 4 « Système de coordonnées des nuages » = « EPSG:27572 · N nuage(s) » ; traitement → couches chargées au bon endroit sur un fond IGN (QGIS reprojette à la volée), noms `EPSG_27572_…`, rapport « EPSG:27572 ».
-- [ ] **91.2** Un dossier mêlant un nuage en Lambert-93 et un en zone II : refus bloquant qui nomme les deux systèmes.
-- [ ] **91.3** Un nuage de 2 km × 2 km : « Découpage des nuages en dalles de 1 km » refusé, message avec `filters.splitter`.
-- [ ] **91.4** Dalles IGN téléchargées (mode Téléchargement IGN) : rien ne change (noms `LHD_FXX_…_LAMB93`, EPSG:2154).
+- [x] **91.1** Un dossier de LAZ réels en Lambert II étendu (EPSG:27572) : étape 4 « Système de coordonnées des nuages » = « EPSG:27572 · N nuage(s) » ; traitement → couches chargées au bon endroit sur un fond IGN (QGIS reprojette à la volée), noms `EPSG_27572_…`, rapport « EPSG:27572 ». — ✅ 2026-12-03 par MCP sous QGIS 3.44, nuages **synthétiques** du banc (à rejouer sur de vrais LAZ) : « EPSG:27572 · 2 nuage(s) », 8 couches en 27572 à l'emprise exacte, bien placées sur l'orthophoto ; un projet en 2154 fait poser à QGIS la question de transformation (prendre la première).
+- [x] **91.2** Un dossier mêlant un nuage en Lambert-93 et un en zone II : refus bloquant qui nomme les deux systèmes. — ✅ 2026-12-03 par MCP (QGIS 3.44).
+- [x] **91.3** Un nuage de 2 km × 2 km : « Découpage des nuages en dalles de 1 km » refusé, message avec `filters.splitter`. — ✅ 2026-12-03 par MCP (QGIS 3.44).
+- [x] **91.4** Dalles IGN téléchargées (mode Téléchargement IGN) : rien ne change (noms `LHD_FXX_…_LAMB93`, EPSG:2154). — ✅ 2026-12-03 par MCP (QGIS 3.44) : `LHD_FXX_0781_6350_MNT_A_0M50_LAMB93_IGN69.tif`, trace EPSG:2154.
 
 ## 92. Dossier de sortie trop profond pour Windows (2026-12-02) ⭐ P1
 
 Automatique : `tests/unit/test_chemins_longs.py` (longueurs mesurées sur le traitement du constat), `test_find_world_file.py`. En séance, sous Windows, Téléchargement IGN, structures « Grandes dépressions » cochées :
-- [ ] **92.1** Dossier de sortie de 131 caractères ou plus : étape 4 bloquée, « Le dossier de sortie est trop profond pour Windows … plus court d'au moins N caractères » ; pastille sur l'étape concernée.
-- [ ] **92.2** Dossier de sortie court (`D:\essai\sortie`) : pas de message, les cinq modèles aboutissent.
+- [x] **92.1** Dossier de sortie de 131 caractères ou plus : étape 4 bloquée, « Le dossier de sortie est trop profond pour Windows … plus court d'au moins N caractères » ; pastille sur l'étape concernée. — ✅ 2026-12-03 par MCP (QGIS 3.44), après correctif du rangement sur l'étape 1.
+- [x] **92.2** Dossier de sortie court (`D:\essai\sortie`) : pas de message, les cinq modèles aboutissent. — ✅ 2026-12-03 par MCP (QGIS 3.44), 1 dalle, `D:/brouillons/r92/sortie` : cinq modèles aboutis, 6 min 27 s.
