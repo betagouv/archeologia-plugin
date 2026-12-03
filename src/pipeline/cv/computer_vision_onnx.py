@@ -454,6 +454,27 @@ def boites_retenues_hors_fenetre(boxes_out, max_scores, seuil_min: float) -> Opt
     return None
 
 
+#: Plancher des contours extraits d'un masque, en pixels de l'image analysée (``cv2.contourArea`` : le polygone passe
+#: par le centre des pixels du bord, une tache de 3 × 3 pixels compte 4 px²). En dessous, le contour n'est même pas
+#: écrit : il ne passe pas par « Écartées ».
+PLANCHER_CONTOUR_PX = 10.0
+
+
+def plancher_contour_px(nom_classe: str) -> float:
+    """Le plancher d'une classe. Les cratères n'en ont plus (décision de l'utilisateur, 2026-12-03) : mesuré sur 700
+    tuiles de test avec cette fonction, il faisait perdre la moitié des cratères détectés (rappel 0,34 au lieu de
+    0,65, confiance médiane des perdus 0,61) ; l'aire minimale de la structure trie ensuite, visiblement."""
+    nom = str(nom_classe or "").lower()
+    if ("cratere" in nom or "cratère" in nom or "crater" in nom) and "regroupement" not in nom:
+        return 0.0
+    return PLANCHER_CONTOUR_PX
+
+
+def _contour_retenu(aire_px: float, n_points: int, plancher_px: float) -> bool:
+    """Garde-fou géométrique (trois points, aire non nulle), puis plancher de la classe."""
+    return n_points >= 3 and aire_px > 0 and aire_px >= plancher_px
+
+
 def _run_rfdetr_seg_with_sahi(
     pil_image,
     session,
@@ -469,8 +490,12 @@ def _run_rfdetr_seg_with_sahi(
     cancel_check: Optional[CancelCheckFn] = None,
     n_classes: Optional[int] = None,
     silencieux: bool = False,
+    planchers_px: Optional[Dict[int, float]] = None,
 ) -> List[Dict]:
     """
+    ``planchers_px`` ({class_id: plancher en px²}) : plancher des contours par classe, ``PLANCHER_CONTOUR_PX`` à
+    défaut (cf. :func:`plancher_contour_px`).
+
     Exécute RF-DETR Seg avec SAHI slicing en accumulant les masques de probabilité
     par instance dans l'espace image global, puis extrait les polygones par instance.
 
@@ -705,8 +730,9 @@ def _run_rfdetr_seg_with_sahi(
             if hierarchy[cidx][3] != -1:
                 continue
 
+            plancher = (planchers_px or {}).get(class_id, PLANCHER_CONTOUR_PX)
             area = cv2.contourArea(contour)
-            if area < 10 or len(contour) < 3:
+            if not _contour_retenu(area, len(contour), plancher):
                 continue
 
             # Les coordonnées des contours sont relatives au prob_map local → ajouter l'offset bbox
@@ -719,7 +745,7 @@ def _run_rfdetr_seg_with_sahi(
             child_idx = hierarchy[cidx][2]  # premier enfant
             while child_idx != -1:
                 hole_contour = contours[child_idx]
-                if cv2.contourArea(hole_contour) >= 10 and len(hole_contour) >= 3:
+                if _contour_retenu(cv2.contourArea(hole_contour), len(hole_contour), plancher):
                     hole = []
                     for pt in hole_contour:
                         hole.extend([float(pt[0][0] + off_x) / orig_width, float(pt[0][1] + off_y) / orig_height])
@@ -1476,6 +1502,8 @@ def run_onnx_inference(
         if model_type == "rfdetr" and task == "instance_segmentation":
             logger.info("ONNX: mode instance segmentation RF-DETR Seg")
             class_offset = _require_class_offset(model_meta)
+            # class_id (après offset) = indice dans class_names
+            _planchers = {i: plancher_contour_px(n) for i, n in enumerate(class_names or [])}
 
             # Accumulation des masques de probabilité par classe dans l'espace global
             # → polygones extraits une seule fois, pas de doublons ni d'offsets
@@ -1493,6 +1521,7 @@ def run_onnx_inference(
                 class_offset=class_offset,
                 cancel_check=cancel_check,
                 n_classes=len(class_names) if class_names else None,
+                planchers_px=_planchers,
             )
             orig_width, orig_height = pil_image.size
             logger.info(f"RF-DETR Seg: {len(all_detections)} instances après fusion globale")
@@ -1520,6 +1549,7 @@ def run_onnx_inference(
                         cancel_check=cancel_check,
                         n_classes=len(class_names) if class_names else None,
                         silencieux=True,
+                        planchers_px=_planchers,
                     )
 
                 all_detections = recentrer_les_coupes(

@@ -1533,3 +1533,10 @@ Automatique : `test_a_lisser_linéaires_enclos_et_grandes_depressions`, `test_la
 Automatique : `test_aires_minimales.py` (valeurs du catalogue ; filtre après la fusion) ; étude `D:/brouillons/etude_aires_min/rapport.md`, valeurs ajustées par l'utilisateur.
 - [x] **98.1** Étape 3, ▸ Réglages d'une structure : « Aire min » vaut 5 (dépressions circulaires grandes), 20 (charbonnières, fours, chemins creux, parcellaire ancien, talus et fossés), 30 (enclos), 40 (enclos circulaires), 0 (cratères, tranchées) ; ↺ y revient. — ✅ 2026-12-03, vérifié par l'utilisateur dans QGIS.
 - [x] **98.2** Traitement avec parcellaire ancien : les fragments de moins de 20 m² sont dans « Écartées » avec « surface de N m², sous le minimum de 20 m² » au survol ; un tracé fait de morceaux recollés n'y est pas. — ✅ 2026-12-03, vérifié par l'utilisateur sur Fénétrange, après avoir retiré de la configuration « demo_fenetrange » l'aire figée à 0 m² (réglage propre au parcellaire ancien et aux dépressions circulaires grandes, enregistré avec leur seuil de confiance).
+
+## 99. Cratères sans plancher de 10 px² (2026-12-03)
+
+Automatique : `test_plancher_contours.py` ; étude `D:/brouillons/etude_plancher/rapport.md` (700 tuiles de test, fonction du plugin : rappel 0,34 → 0,65, précision 0,73 → 0,64) ; vérifié sur la dalle 0780_6350 de DDTM avec le code du dépôt : 2 180 polygones contre 1 025 avec l'ancien plancher.
+- [ ] **99.1** Relancer un traitement avec cratères dans le même dossier : la détection des cratères est refaite (clé du cache changée pour ce seul modèle, les autres sont réutilisés) ; environ deux fois plus de cratères, les nouveaux petits (1 à 4 m²).
+- [ ] **99.2** Regarder sur le LD une dizaine de petits cratères nouveaux : vrais trous d'obus ou bruit ? (décision : garder 0 m² ou poser une aire minimale par défaut aux cratères).
+- [ ] **99.3** Regroupement de cratères : vérifier que les zones restent pertinentes avec deux fois plus de cratères (sa règle DBSCAN a été calibrée avec l'ancien plancher).
