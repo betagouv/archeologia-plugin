@@ -1526,10 +1526,10 @@ Automatique : `test_l_alias_vers_une_classe_plus_ancienne_tient_a_la_relecture` 
 ## 97. Enclos et dépressions circulaires grandes lissés (2026-12-03)
 
 Automatique : `test_a_lisser_linéaires_enclos_et_grandes_depressions`, `test_la_conversion_lisse_les_lineaires_apres_la_fusion` ; mesuré sur les détections de Fénétrange (43 enclos, 869 dépressions) : écart d'aire médian 0,3 et 0,7 %, contour déplacé de 0,76 m au plus pour 95 % des formes (parcellaire déjà lissé : 0,6 %, 0,76 m).
-- [ ] **97.1** Relancer un traitement avec enclos et grandes dépressions dans le même dossier → à 1:2 000, plus de marches d'escalier sur leurs contours ; cratères et charbonnières inchangés ; le journal dit « Lissage des contours : N polygones ».
+- [x] **97.1** Relancer un traitement avec enclos et grandes dépressions dans le même dossier → à 1:2 000, plus de marches d'escalier sur leurs contours ; cratères et charbonnières inchangés ; le journal dit « Lissage des contours : N polygones ». — ✅ 2026-12-03, vérifié par l'utilisateur dans QGIS (relance de Fénétrange, détection réutilisée).
 
 ## 98. Aires minimales par défaut (2026-12-03)
 
 Automatique : `test_aires_minimales.py` (valeurs du catalogue ; filtre après la fusion) ; étude `D:/brouillons/etude_aires_min/rapport.md`, valeurs ajustées par l'utilisateur.
-- [ ] **98.1** Étape 3, ▸ Réglages d'une structure : « Aire min » vaut 5 (dépressions circulaires grandes), 20 (charbonnières, fours, chemins creux, parcellaire ancien, talus et fossés), 30 (enclos), 40 (enclos circulaires), 0 (cratères, tranchées) ; ↺ y revient.
-- [ ] **98.2** Traitement avec parcellaire ancien : les fragments de moins de 20 m² sont dans « Écartées » avec « surface de N m², sous le minimum de 20 m² » au survol ; un tracé fait de morceaux recollés n'y est pas.
+- [x] **98.1** Étape 3, ▸ Réglages d'une structure : « Aire min » vaut 5 (dépressions circulaires grandes), 20 (charbonnières, fours, chemins creux, parcellaire ancien, talus et fossés), 30 (enclos), 40 (enclos circulaires), 0 (cratères, tranchées) ; ↺ y revient. — ✅ 2026-12-03, vérifié par l'utilisateur dans QGIS.
+- [x] **98.2** Traitement avec parcellaire ancien : les fragments de moins de 20 m² sont dans « Écartées » avec « surface de N m², sous le minimum de 20 m² » au survol ; un tracé fait de morceaux recollés n'y est pas. — ✅ 2026-12-03, vérifié par l'utilisateur sur Fénétrange, après avoir retiré de la configuration « demo_fenetrange » l'aire figée à 0 m² (réglage propre au parcellaire ancien et aux dépressions circulaires grandes, enregistré avec leur seuil de confiance).
