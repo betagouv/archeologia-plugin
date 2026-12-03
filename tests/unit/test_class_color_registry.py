@@ -187,3 +187,20 @@ def test_alias_conserve_la_couleur_de_l_ancien_nom(tmp_path):
         assert relu.rank_for("Cratères — Modèle 2") == 2        # rang propre, pas un alias
     finally:
         set_default_registry(None)
+
+
+def test_parcellaire_renomme_en_parcellaire_ancien_garde_sa_couleur(tmp_path):
+    """2026-12-03 : la structure « Parcellaire » devient « Parcellaire ancien » (le RPG moderne arrive au
+    catalogue). L'ancienne couche « Parcellaire » partageait la clé de la classe ; la nouvelle la rejoint."""
+    from src.pipeline.cv.class_color_registry import aliaser_depuis_runs
+    reg = _reg(tmp_path)
+    reg.rank_for("cratere")
+    avant = reg.color_for("Parcellaire")
+    import src.pipeline.cv.class_color_registry as ccr
+    ancien, ccr.default_registry = ccr.default_registry, lambda: reg
+    try:
+        runs = [{"entities": [{"label": "Parcellaire ancien", "layer_names": {"parcellaire": "Parcellaire ancien"}}]}]
+        assert aliaser_depuis_runs(runs) == 1
+    finally:
+        ccr.default_registry = ancien
+    assert reg.color_for("Parcellaire ancien") == avant

@@ -24,7 +24,7 @@
     },
     {
       "id": "parcellaire",
-      "label": "Parcellaire",
+      "label": "Parcellaire ancien",
       "description": "Limites de parcelles agricoles fossiles.",
       "display_order": 50,
       "morphology": "lineaire"
