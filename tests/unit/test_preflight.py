@@ -573,3 +573,16 @@ def test_moteur_de_detection_absent_normal_hors_windows(monkeypatch, plateforme,
     res = {r.name: r for r in collect_preflight_results(mode="existing_rvt", cv_config={"enabled": True},
                                                         products={}, files_config={}, output_dir=None)}
     assert res["cv_runner_onnx (external)"].ok is ok
+
+
+def test_run_preflight_rend_les_controles_refuses(monkeypatch):
+    """2026-12-03 : le journal de lancement nomme les contrôles bloquants refusés (et pas les avertissements)."""
+    import pipeline.preflight as pf
+    monkeypatch.setattr(pf, "collect_preflight_results", lambda **k: [
+        CheckResult(name="pdal", ok=True, details="trouvé", critical=True),
+        CheckResult(name="CRS du dossier de sortie", ok=False, details="à vérifier", critical=False),
+        CheckResult(name="Découpage des nuages", ok=False, details="1 nuage(s) trop grand(s)", critical=True),
+    ])
+    echecs: list = []
+    assert pf.run_preflight(mode="local_laz", cv_config={}, products={}, log=lambda m: None, echecs=echecs) is False
+    assert echecs == [("Découpage des nuages", "1 nuage(s) trop grand(s)")]

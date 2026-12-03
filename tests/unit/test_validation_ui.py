@@ -92,3 +92,15 @@ def test_dossier_trop_profond_va_a_l_etape_1():
     assert msg
     assert classer_erreurs([msg]) == {1: [msg]}
     assert champ_de_l_erreur(msg) == "sortie"
+
+
+def test_le_bouton_lancer_dit_ce_qui_bloque():
+    """2026-12-03 : un contrôle bloquant de l'étape 4 (données refusées, outil manquant) laissait le bouton actif ;
+    le lancement s'arrêtait ensuite sans dire pourquoi."""
+    from src.app.services.validation_ui import blocage_lancement
+    assert blocage_lancement([], []) is None
+    indice, infobulle = blocage_lancement([], ["Découpage des nuages en dalles de 1 km"])
+    assert indice == "Lancement impossible : 1 vérification en échec (étape 4)"
+    assert "Découpage des nuages en dalles de 1 km" in infobulle
+    indice, _ = blocage_lancement(["Cochez au moins un produit à calculer à l'étape 2"], ["Lecteur LAZ"])
+    assert indice == "Lancement impossible : 1 point à corriger (étape 2), 1 vérification en échec (étape 4)"

@@ -122,7 +122,7 @@ class PipelineController:
             for err in ctx_errors:
                 reporter.error(err)
             slog.end_pipeline(success=False)
-            narrator.preflight_failed()
+            narrator.preflight_failed(ctx_errors)
             return False
 
         slog.section("VÉRIFICATION DES DÉPENDANCES", "info")
@@ -132,7 +132,9 @@ class PipelineController:
         except ImportError:  # pragma: no cover
             from pipeline.preflight import run_preflight
 
+        echecs: list = []
         if not run_preflight(
+            echecs=echecs,
             mode=str(ctx.mode),
             cv_config=ctx.cv.raw,
             products=ctx.processing.products.as_dict(),
@@ -141,7 +143,11 @@ class PipelineController:
             output_dir=ctx.output_dir,
         ):
             slog.end_pipeline(success=False)
-            narrator.preflight_failed()
+            try:
+                from .services.vocabulaire import libelle_environnement
+            except ImportError:  # pragma: no cover — standalone
+                from app.services.vocabulaire import libelle_environnement
+            narrator.preflight_failed([f"{libelle_environnement(nom)} : {detail}" for nom, detail in echecs])
             return False
 
         narrator.preflight_ok()

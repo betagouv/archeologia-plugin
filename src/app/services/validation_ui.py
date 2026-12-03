@@ -10,7 +10,7 @@ clé ``0`` : il reste listé à l'étape 4, sans pastille — le test
 from __future__ import annotations
 
 import re
-from typing import Dict, List, Mapping, Sequence, Tuple
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 ETAPE_DONNEES = 1
 ETAPE_IMAGES = 2
@@ -78,3 +78,21 @@ def bandeau_pret(avertissements_poste: Sequence[str], avertissements_config: Seq
     tous = [*avertissements_poste, *avertissements_config]
     titre = "un avertissement" if len(tous) == 1 else f"{len(tous)} avertissements"
     return "warn", f"<b>Prêt à lancer, avec {titre} :</b><br>" + "<br>".join(f"• {escape(m)}" for m in tous)
+
+
+def blocage_lancement(erreurs: Sequence[str], verifications_en_echec: Sequence[str]) -> Optional[Tuple[str, str]]:
+    """``(indice sous le bouton, infobulle)`` quand le lancement est impossible, sinon ``None``. Les points de
+    configuration sont rangés par étape ; un contrôle bloquant de l'environnement (outil manquant, données
+    refusées) compte aussi (2026-12-03 : il laissait le bouton actif, et le lancement s'arrêtait sans dire pourquoi)."""
+    if not erreurs and not verifications_en_echec:
+        return None
+    morceaux = []
+    if erreurs:
+        etapes = sorted(n for n in classer_erreurs(erreurs) if n)
+        ou = f" (étape{'s' if len(etapes) > 1 else ''} {', '.join(str(n) for n in etapes)})" if etapes else ""
+        morceaux.append(f"{len(erreurs)} point{'s' if len(erreurs) > 1 else ''} à corriger{ou}")
+    if verifications_en_echec:
+        n = len(verifications_en_echec)
+        morceaux.append(f"{n} vérification{'s' if n > 1 else ''} en échec (étape 4)")
+    infobulle = "Corrigez avant de lancer :\n• " + "\n• ".join(list(erreurs) + list(verifications_en_echec))
+    return "Lancement impossible : " + ", ".join(morceaux), infobulle

@@ -622,3 +622,16 @@ class TestCheminsRelatifsV3:
         assert "technique/journaux/" in reporter.user_warning.call_args[0][0]
         narrator.rapport_ecrit("livrable/rapport.html")
         assert "livrable/rapport.html" in reporter.user_info.call_args[0][0]
+
+
+def test_l_echec_des_verifications_dit_pourquoi():
+    """2026-12-03 : le journal ne disait que « Vérifiez les outils installés et les fichiers d'entrée » ; il nomme
+    maintenant chaque contrôle refusé et son détail, et garde la phrase que le renvoi au Dépannage reconnaît."""
+    rep = MagicMock()
+    UserNarrator(rep).preflight_failed(["Découpage des nuages en dalles de 1 km : 1 nuage(s) trop grand(s)"])
+    texte = rep.user_warning.call_args[0][0]
+    assert texte.startswith("✗ Les vérifications préalables ont échoué")
+    assert "Découpage des nuages en dalles de 1 km : 1 nuage(s) trop grand(s)" in texte
+    rep.reset_mock()
+    UserNarrator(rep).preflight_failed()                 # sans raison connue : le message d'avant
+    assert "Vérifiez les outils installés" in rep.user_warning.call_args[0][0]
