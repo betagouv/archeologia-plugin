@@ -213,3 +213,16 @@ def test_purger_geopackages_du_run(tmp_path):
     a.write_bytes(b"x")
     assert purger_geopackages_du_run([str(a), b, str(a)]) == [a]
     assert not a.exists() and purger_geopackages_du_run([a]) == []
+
+
+def test_le_dossier_d_avant_un_renommage_est_perime(tmp_path):
+    """Recette § 93.3 (2026-12-03) : « Parcellaire » devenu « Parcellaire ancien » change le slug ; relancé dans le
+    même dossier, l'ancien detections/parcellaire/ était rechargé et compté au bilan à côté du nouveau."""
+    from src.pipeline.output_paths import detections_dir, select_stale_entity_variant_dirs
+    det = detections_dir(tmp_path)
+    for nom in ("parcellaire", "parcellaire--lin2", "parcellaire_ancien", "crateres", "talus_et_fosses"):
+        (det / nom).mkdir(parents=True)
+    runs = [{"entities": [{"slug": "parcellaire_ancien"}, {"slug": "crateres"}]}]
+    assert [d.name for d in select_stale_entity_variant_dirs(tmp_path, runs)] == ["parcellaire", "parcellaire--lin2"]
+    # Une structure décochée garde son dossier (accumulation entre traitements), l'ancien nom seul ne purge rien.
+    assert select_stale_entity_variant_dirs(tmp_path, [{"entities": [{"slug": "crateres"}]}]) == []

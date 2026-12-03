@@ -552,7 +552,7 @@ fileignoreconfig:
 - filename: src/pipeline/modes/local_laz.py
   checksum: fa3693b0f538ca63b4d805470b87a00d028a78cd658639d03dd57e8651bb1bd5
 - filename: src/pipeline/output_paths.py
-  checksum: 67ea1dbb7a3c8b77d5b84190760e631d934273115771256c8822714b512eea33
+  checksum: b254c0f03c70011082c157b0a92b6b330450645fee97a9f918ae74e93ffebac5
 - filename: src/pipeline/preflight.py
   checksum: 3544e81d7a730b2eda47ca84b676cc10742234683e4c1e02441e4f5dfa47d0aa
 - filename: src/pipeline/types.py
@@ -582,7 +582,7 @@ fileignoreconfig:
 - filename: src/ui/wizard_dialog.py
   checksum: 0c9023757dd2cd6126535cfd2202a405d8b2f7d8640bbc8cfb1e7334b67b3f05
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: 8f5a1a7375d05048cfc2cc7dc31cc96027a1bb370a109f6ebd0ad5b8af6cc228
+  checksum: 5ba40d4b7c9d7186e5f9ee269127eaf6855b35b5c3d457e8a0aa7cfa2b290451
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py

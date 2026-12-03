@@ -181,6 +181,12 @@ def detection_technique_annotated_dir(output_dir: Path, model_slug: str) -> Path
     return detection_technique_dir(output_dir, model_slug) / "annotated_images"
 
 
+#: Slug d'une structure → ses slugs d'avant un renommage de libellé (le slug suit le libellé). Relancé dans le même
+#: dossier, l'ancien dossier est le périmé du nouveau, purgé comme une variante (2026-12-03 : « Parcellaire » devenu
+#: « Parcellaire ancien »).
+ANCIENS_SLUGS = {"parcellaire_ancien": ("parcellaire",)}
+
+
 def select_stale_entity_variant_dirs(output_dir: Path, cv_runs: Any) -> list:
     """Dossiers ``detections/<slug>/`` PÉRIMÉS pour les entités des runs courants.
 
@@ -211,6 +217,7 @@ def select_stale_entity_variant_dirs(output_dir: Path, cv_runs: Any) -> list:
     # Base = tronc avant le séparateur « -- » (un slug de base, issu de
     # slugify, ne contient jamais de tiret : « -- » est donc bien le nôtre).
     bases = {s.split("--", 1)[0] for s in current}
+    bases |= {ancien for base in list(bases) for ancien in ANCIENS_SLUGS.get(base, ())}
     det_dir = detections_dir(output_dir)
     if not det_dir.is_dir():
         return []
