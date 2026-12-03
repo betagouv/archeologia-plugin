@@ -1,7 +1,7 @@
 {
-  "commit": "696514a",
-  "date": "2026-12-03T13:47:36",
-  "sources_sha256": "2f2fcb771eec91caeae9451b5ce80f26862e67091f8e6113a8e336bf0f0c8299",
+  "commit": "af7b2a5",
+  "date": "2026-12-03T14:42:56",
+  "sources_sha256": "674e6ec8ec4c8354f4665bff169674ed611b69641139cda0388ca55cc76781be",
   "onnxruntime": {
     "paquet": "onnxruntime-directml",
     "version": "1.24.4",

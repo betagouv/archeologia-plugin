@@ -57,6 +57,18 @@ def _lisser_polygone(poly, tolerance_m: float):
     return lisse
 
 
+def a_lisser(classe: str) -> bool:
+    """Les classes dont le contour est lissé : les linéaires (2026-12-01), les enclos et les dépressions circulaires
+    grandes (2026-12-03, demande de l'utilisateur). Les cratères, les boîtes des ponctuelles et les regroupements
+    gardent leur contour."""
+    try:
+        from ...app.services.contexte_moderne import est_depression, est_lineaire
+    except ImportError:  # pragma: no cover — tests : src/ sur le path
+        from app.services.contexte_moderne import est_depression, est_lineaire  # type: ignore[no-redef]
+    c = str(classe or "").lower()
+    return est_lineaire(c) or est_depression(c) or "enclos" in c
+
+
 def lisser(geom, pas_pixel_m: float = 0.5, tolerance_px: float = TOLERANCE_PX):
     """Le polygone (ou multipolygone) sans l'escalier des pixels : simplification à ``tolerance_px`` pixels
     puis arrondi de Chaikin. Garde-fous : une forme plus petite que la tolérance, une géométrie que le

@@ -113,7 +113,7 @@ Pour voir l'objet qui a grisé ou informé une détection, lisez son attribut `c
 
 ## Le contour des structures linéaires
 
-Le contour d'une détection vient de l'image analysée, pixel par pixel : il suit des marches d'escalier. Pour les structures linéaires (talus, fossés, chemins creux, parcellaire, tranchées), le plugin retire ces marches et arrondit le tracé, sans déplacer la forme (moins d'un mètre d'écart, surface inchangée à quelques pour cent près). Les autres structures gardent leur contour d'origine. Un traitement antérieur garde ses contours : relancez-le dans le même dossier pour les lisser (la détection déjà faite est réutilisée).
+Le contour d'une détection vient de l'image analysée, pixel par pixel : il suit des marches d'escalier. Pour les structures linéaires (talus, fossés, chemins creux, parcellaire ancien, tranchées), les enclos et les dépressions circulaires grandes, le plugin retire ces marches et arrondit le tracé, sans déplacer la forme (moins d'un mètre d'écart, surface inchangée à quelques pour cent près). Les autres structures gardent leur contour d'origine. Un traitement antérieur garde ses contours : relancez-le dans le même dossier pour les lisser (la détection déjà faite est réutilisée).
 
 ## Axes des linéaires et centres des ponctuelles
 
