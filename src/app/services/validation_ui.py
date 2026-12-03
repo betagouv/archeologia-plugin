@@ -19,7 +19,7 @@ ETAPE_STRUCTURES = 3
 #: (motif, étape, champ) — la première règle qui reconnaît le message gagne.
 _REGLES: Tuple[Tuple[str, int, str], ...] = (
     (r"^Indiquez le dossier de sortie", ETAPE_DONNEES, "sortie"),
-    (r"^Le dossier de sortie est dans", ETAPE_DONNEES, "sortie"),
+    (r"^Le dossier de sortie est (dans|trop profond)", ETAPE_DONNEES, "sortie"),
     (r"^Choisissez un point de départ", ETAPE_DONNEES, "source"),
     (r"^Point de départ inconnu", ETAPE_DONNEES, "source"),
     (r"^Indiquez (la zone d'étude|le dossier)", ETAPE_DONNEES, "source"),

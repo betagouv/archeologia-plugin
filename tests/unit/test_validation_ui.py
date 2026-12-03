@@ -82,3 +82,13 @@ def test_bandeau_pret_liste_les_avertissements_de_configuration():
     assert etat == "warn" and texte.startswith("<b>Prêt à lancer, avec un avertissement :</b><br>• LD : rayon de 1")
     etat, texte = bandeau_pret(["Carte graphique"], ["a < b", "c"])
     assert texte == "<b>Prêt à lancer, avec 3 avertissements :</b><br>• Carte graphique<br>• a &lt; b<br>• c"
+
+
+def test_dossier_trop_profond_va_a_l_etape_1():
+    """Recette § 92.1 (2026-12-03) : le refus des chemins trop longs n'était rangé sur aucune étape (clé 0) —
+    ni pastille sur « Vos données », ni « (étape 1) » sous le bouton."""
+    from src.app.services.sorties_prevues import erreur_chemin_trop_long
+    msg = erreur_chemin_trop_long("D:/" + "x" * 150, 140)
+    assert msg
+    assert classer_erreurs([msg]) == {1: [msg]}
+    assert champ_de_l_erreur(msg) == "sortie"

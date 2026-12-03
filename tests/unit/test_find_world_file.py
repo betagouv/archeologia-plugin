@@ -11,7 +11,22 @@ pandas/geopandas) et est consommé par ``conversion_shp``.
 """
 from __future__ import annotations
 
-from pipeline.geo_utils import find_world_file
+from pipeline.geo_utils import find_world_file, write_world_file
+
+
+def test_ecriture_impossible_renvoie_none_sans_lever(tmp_path, caplog):
+    """2026-12-02 : sous Windows, un ``.pgw`` d'image annotée à 265 caractères de chemin levait
+    ``FileNotFoundError`` et faisait jeter toutes les détections du modèle. Un géoréférencement
+    qui ne s'écrit pas se signale, il n'arrête rien (dossier absent = même ``OSError``, sur tout OS)."""
+    image = tmp_path / "absent" / "tile_detections.png"
+    with caplog.at_level("WARNING"):
+        assert write_world_file(image, 0.5, -0.5, 700000.0, 6600000.0) is None
+    assert "tile_detections.pgw" in caplog.text
+
+
+def test_ecriture_nominale(tmp_path):
+    pgw = write_world_file(tmp_path / "tile.png", 0.5, -0.5, 700000.0, 6600000.0)
+    assert pgw == tmp_path / "tile.pgw" and pgw.read_text().splitlines()[0] == "0.5000000000"
 
 
 def _touch(tmp_path, name):

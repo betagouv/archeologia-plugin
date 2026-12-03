@@ -1,4 +1,6 @@
 fileignoreconfig:
+- filename: tests/unit/test_chemins_longs.py
+  checksum: 85fa3e74475ce53af45bd857f921f7011182ea8cc777e1767dae331a09e0ed9b
 - filename: tests/unit/test_laz_crs.py
   checksum: 093a4e84ca21226a1852122ed550d23b290bebfc8a84cf2bc1583400a337a46e
 - filename: src/pipeline/laz_crs.py
@@ -396,7 +398,7 @@ fileignoreconfig:
 - filename: scripts/validate_models_metadata.py
   checksum: d165c67dd9c51c20682f4645ee8e31891d039445771e4f113ec5747bfbb2c64b
 - filename: src/app/run_context.py
-  checksum: b5bbef361abee973ed65b18c9dbdccfa748430e083be7e0e0b06ab66a813412c
+  checksum: 4f8c6f7b3ad2cde0d446636c15f43646a7f4e280484a2aeccaa3241da054ed0c
 - filename: src/app/services/fiabilite.py
   checksum: d76f70112abba2c8f2a520bc5325797a559ac0577398b5c61ae6409cc10544e6
 - filename: src/app/services/finalize_service.py
@@ -480,7 +482,7 @@ fileignoreconfig:
 - filename: src/ui/wizard_dialog.py
   checksum: 0c9023757dd2cd6126535cfd2202a405d8b2f7d8640bbc8cfb1e7334b67b3f05
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: 0ae270bb4940d65d6a135274a3921e9c537bbd43eecee5e1f760226cbac832b1
+  checksum: 4f2e167c3c099d28a285358a1378bd82cb37fd2fb37d60bc1324651775da2370
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py
@@ -606,7 +608,7 @@ fileignoreconfig:
 - filename: aide/04-etape-2-produits.md
   checksum: 389a6e18cffaad8c6d2a80460aa9c1995f1ffe88c5e97d4acb5cca42e4e5ff9a
 - filename: aide/09-depannage.md
-  checksum: ae06bddd9389a5e79a47378a60e2c263d09a3eada1838e3f355b5f06bf516252
+  checksum: 98d01b39d6c47aa0daab4e6de220b250661e886809ba1cbb1e01b02903159ba8
 - filename: src/ui/widgets/carte_zones.py
   checksum: acb325e398a8bb1c2e2480257b1bc967a563693f9c8c2f0a02f6204b5209f874
 - filename: tests/unit/test_aide.py
@@ -738,7 +740,7 @@ fileignoreconfig:
 - filename: src/app/services/couleurs_couches.py
   checksum: a96a6102dfd2b92cdccbfafc2095047070435c88c03752b6193e2f31abbaccf1
 - filename: src/app/services/sorties_prevues.py
-  checksum: 3ded5ec72803f9b6c4994357cecdd9cfbea602e9e0c84be63a23b85c0c58a219
+  checksum: 7e9315ff0eba1fe4ec7015d57e5b55fe730c3ae40be75bead0ae26b1a814eab2
 - filename: aide/07-etape-5-traitement.md
   checksum: 54cbde072d5a0b99fe8b3133f4aef9b6d95a6173ad4474bc54c6e318cc0beaa1
 - filename: tests/unit/test_sorties_prevues.py
