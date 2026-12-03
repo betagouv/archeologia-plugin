@@ -73,7 +73,7 @@ def test_la_conversion_lisse_les_lineaires_apres_la_fusion():
     i_lissage = src.index('det["geometry"] = lisser(geom, pas_pixel_m)')
     i_bins = src.index("# Recalculer conf_bin/conf_color après post-processing")
     assert i_fusion < i_lissage < i_bins
-    assert "if not est_lineaire(str(class_name)):" in src
+    assert "if not a_lisser(str(class_name)):" in src            # linéaires, enclos, grandes dépressions
 
 
 def test_axe_d_une_forme_carree_passe_par_son_centre():
@@ -87,3 +87,14 @@ def test_axe_d_une_forme_carree_passe_par_son_centre():
     ligne = axe(carre)
     assert ligne.centroid.distance(carre.centroid) < 1e-6
     assert abs(ligne.length - 10) < 1e-6
+
+
+def test_a_lisser_linéaires_enclos_et_grandes_depressions():
+    """2026-12-03 (demande de l'utilisateur) : les enclos et les dépressions circulaires grandes sont lissés comme
+    les linéaires ; les cratères, les boîtes des ponctuelles et les regroupements gardent leur contour."""
+    from pipeline.cv.formes import a_lisser
+    for classe in ("talus_fosse", "chemin_creux", "parcellaire", "tranchees_et_boyaux",
+                   "enclos", "enclos_circulaire", "depression_circulaire_grande"):
+        assert a_lisser(classe), classe
+    for classe in ("cratere", "charbonniere", "four", "regroupement_crateres", "zone_crateres"):
+        assert not a_lisser(classe), classe

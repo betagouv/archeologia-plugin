@@ -1464,20 +1464,17 @@ def create_shapefile_from_detections(
                 f"{total_raw} détections conservées intactes"
             )
         
-        # Lissage des linéaires (demande du 2026-12-01, « petites dents tout le long ») : l'escalier des pixels
-        # du masque retiré, la forme gardée ; après la fusion et la suppression des superpositions, avant les
-        # mesures livrées (longueur_m) et l'écriture. Les autres classes gardent leur contour.
+        # Lissage des linéaires (demande du 2026-12-01, « petites dents tout le long »), des enclos et des
+        # dépressions circulaires grandes (2026-12-03) : l'escalier des pixels du masque retiré, la forme gardée ;
+        # après la fusion et la suppression des superpositions, avant les mesures livrées (longueur_m) et
+        # l'écriture. Les autres classes gardent leur contour (formes.a_lisser).
         try:
-            try:
-                from ...app.services.contexte_moderne import est_lineaire
-            except ImportError:  # pragma: no cover — tests : src/ sur le path
-                from app.services.contexte_moderne import est_lineaire  # type: ignore[no-redef]
-            from .formes import lisser
+            from .formes import a_lisser, lisser
             from .postprocessing import _longueur_equivalente
 
             n_lisses = 0
             for class_name, detections in data_by_class_name.items():
-                if not est_lineaire(str(class_name)):
+                if not a_lisser(str(class_name)):
                     continue
                 for det in detections:
                     geom = det.get("geometry")
@@ -1488,9 +1485,9 @@ def create_shapefile_from_detections(
                         det["longueur_m"] = round(_longueur_equivalente(det["geometry"]), 1)
                     n_lisses += 1
             if n_lisses:
-                logger.info(f"Lissage des linéaires : {n_lisses} polygones (pixel {pas_pixel_m:g} m)")
+                logger.info(f"Lissage des contours : {n_lisses} polygones (pixel {pas_pixel_m:g} m)")
         except Exception as e:  # noqa: BLE001 — un contour non lissé vaut mieux qu'une couche perdue
-            logger.warning(f"Lissage des linéaires ignoré (erreur) : {e}")
+            logger.warning(f"Lissage des contours ignoré (erreur) : {e}")
 
         # Recalculer conf_bin/conf_color après post-processing (la confiance a pu changer par fusion).
         # Le rang de couleur est déjà figé dans __color_idx (registre, par classe).
