@@ -204,3 +204,19 @@ def test_parcellaire_renomme_en_parcellaire_ancien_garde_sa_couleur(tmp_path):
     finally:
         ccr.default_registry = ancien
     assert reg.color_for("Parcellaire ancien") == avant
+
+
+def test_l_alias_vers_une_classe_plus_ancienne_tient_a_la_relecture(tmp_path):
+    """Constat du 2026-12-03 (onglet 6) : « Cratères » et « Dépressions circulaires grandes » toutes deux orange.
+    Le registre du poste a « cratères » au rang 5 et l'alias « cratères » → « cratere » (rang 0, rouge), que
+    ``alias()`` pose (le plus ancien rang gagne) mais que la relecture jetait dès que le nom avait son propre rang :
+    à chaque session QGIS neuve, « Cratères » reprenait l'orange du rang 5. Le code couleur habituel est gardé."""
+    p = tmp_path / "class_color_registry.json"
+    p.write_text(json.dumps({"classes": ["cratere", "parcellaire", "talus_fosse", "tranchees_et_boyaux", "abri",
+                                         "cratères"],
+                             "alias": {"cratères": "cratere", "parcellaire ancien": "parcellaire"}}), encoding="utf-8")
+    reg = ClassColorRegistry(p)
+    assert reg.rank_for("Cratères") == 0 and reg.color_for("Cratères") == reg.color_for("cratere")
+    assert reg.rank_for("Parcellaire ancien") == 1
+    assert reg.rank_for("abri") == 4                                   # les rangs eux-mêmes ne bougent pas
+    assert json.loads(p.read_text(encoding="utf-8"))["classes"][5] == "cratères"   # le fichier n'est pas réécrit
