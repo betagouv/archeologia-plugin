@@ -520,7 +520,7 @@ fileignoreconfig:
 - filename: src/pipeline/cv/alignment.py
   checksum: 2119b5215bf1ef670f1268a3cc4bdedc535ced62faab676adaeae12dbbb0de61
 - filename: src/pipeline/cv/class_color_registry.py
-  checksum: 0e6fb5b01500da16f7fed4cd3e66ac1826981745ecd1ab5f8812946838d5189f
+  checksum: 5423f23c0407281c00a042ce94e95c0a7293b539eb9b582e273b4d6c0f7fb6da
 - filename: src/pipeline/cv/class_utils.py
   checksum: 59880a85c20a5887e2fd5a8fe9020c0df55fb292477b6066f58b3b19e9910dc0
 - filename: src/pipeline/cv/clustering_bounds.py
@@ -568,7 +568,7 @@ fileignoreconfig:
 - filename: src/ui/qgs_writer.py
   checksum: ba6d630015e90c62c20fe366c20a030e380a8d76070a49abdf456915b01e0e6e
 - filename: src/ui/steps/step_1_source.py
-  checksum: f2ffd0994e7425244278514d930d100ef09311c7708287f95eb0a4354d4ea558
+  checksum: 93ce96a07986f7b71e9659bdb15ebab256aea01d0f0395740f1b3f3532a9cd69
 - filename: src/ui/steps/step_2_indices.py
   checksum: 04ec061aac81ca3cdc4c1c38b72db22223c8f770d1fc8da4197e0a08590561f4
 - filename: src/ui/steps/step_3_detection.py
@@ -582,7 +582,7 @@ fileignoreconfig:
 - filename: src/ui/wizard_dialog.py
   checksum: 70cba3eec38f682a1c849096e6009054970d49f8264d0ef57192df463c8cdbaf
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: b6a6f789728d0974942639b5985671fae528ded1de001fe2881f9daa6a747b35
+  checksum: 6578d503d2e83062ebbf969c13c2b22a87ae34fd17930f72ff0cf11bd2e43e55
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py
@@ -742,9 +742,9 @@ fileignoreconfig:
 - filename: aide/img/etape3-fiche-classe.png
   checksum: 9871007c2c0df9fc9876dc45e10a5205b504ffb2a3583898ae862f96c4c288d5
 - filename: data/third_party/cv_runner_onnx/windows/build_info.json
-  checksum: 3042e208fc66bca703e3979dba9e09953617ed7f62e4ef0ec767cf95ace55228
+  checksum: 9872949a2a838fa5b4fe48213e31b19c7ee64f4680b39ad8ddd4bca0209e5b93
 - filename: dev/rendu_hors_ecran.py
-  checksum: 0ec3b3db0711b1087476c26354539967bf195810256308ccfa4a6e2519476066
+  checksum: f79446f05bcc9606e96b8a71a1172a65c0aa37c55b8dc1417204cca72e8ab386
 - filename: aide/img/etape2-produits.png
   checksum: 33dd6625c569d5ba7342b0c042468adf2fb5e91c133c9ce823ae7f40b87e5bfc
 - filename: aide/img/etape4-verifications.png
