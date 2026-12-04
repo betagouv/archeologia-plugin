@@ -1,6 +1,6 @@
 fileignoreconfig:
 - filename: tests/unit/test_aires_minimales.py
-  checksum: 02131eb65cf7814a6e3fbb22bb42e9234c74429809ded54b86d35919f2030828
+  checksum: 7d08e5ddd487176fc1323b528f6e5d48b7371a609ec23c1dccc56e56f4c4cd06
 - filename: data/fonds_publics/vignettes/ctx_mouvements_terrain.jpg
   checksum: 3fe96476410f9ec811cf695f69477e212a4dd6c4f963dd012f04530f8d78cf2e
 - filename: data/fonds_publics/apercus/ctx_equipements_transport.jpg
@@ -466,7 +466,7 @@ fileignoreconfig:
 - filename: metadata.txt
   checksum: 7e8d7e52997bfaea563c2e1ba5a99440db7d16eadcbe3cf1fb44de7e0499bf78
 - filename: tests/unit/test_mnt_chien_de_garde.py
-  checksum: 3a88266951015a42c91f1253d9cb20087afaa1d83caa9f916ca56ff20e436258
+  checksum: 4bf501abc588dc6a09fb493a1ad28ea88e03e38fb7c6f51632cfcbbf2edf0fce
 - filename: src/pipeline/ign/products/mnt.py
   checksum: 0b7e0c40e7efaa8b57e9b57e249efcf501e81bc0498b5459613a062287ffb8e7
 - filename: tests/unit/test_neighbor_halo.py
@@ -528,7 +528,7 @@ fileignoreconfig:
 - filename: src/pipeline/cv/clustering_bounds.py
   checksum: a53968cd2a888ddf1a432388d8fec82c1ec669c7e451499d43107ff0cdadb770
 - filename: src/pipeline/cv/computer_vision_onnx.py
-  checksum: 666c866fe3e8c7c9cfac117920930cd28f792d5fe26316830f2922621971c911
+  checksum: c47a4f1adfe20371e86e69316170c80628caf55a9d4327319115280f851c403c
 - filename: src/pipeline/cv/computer_vision_rfdetr.py
   checksum: 3c3de1d9bab52f155e9cc9f5f54a60f43c2ea784d485f8959603bbdc5e07d768
 - filename: src/pipeline/cv/conversion_shp.py
@@ -584,7 +584,7 @@ fileignoreconfig:
 - filename: src/ui/wizard_dialog.py
   checksum: 70cba3eec38f682a1c849096e6009054970d49f8264d0ef57192df463c8cdbaf
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: e14f1e79f424679e488ba098968565b0ffac69b7ee1fa4dfa8127129912da454
+  checksum: ab1cc5e71c70fed6cc6107693a1fb8ca3fb690d07572cb357be78739d0fd7366
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py
@@ -744,7 +744,7 @@ fileignoreconfig:
 - filename: aide/img/etape3-fiche-classe.png
   checksum: 9871007c2c0df9fc9876dc45e10a5205b504ffb2a3583898ae862f96c4c288d5
 - filename: data/third_party/cv_runner_onnx/windows/build_info.json
-  checksum: 7cb53da99b6e1be54064178b46f7b99d322449e0b58d1adbd6b96bab67ce28d1
+  checksum: b80e7fa99b0ce5f2b41637836ca0aed25d8e14b606ed2205190ad5b1dcf0cc70
 - filename: dev/rendu_hors_ecran.py
   checksum: f79446f05bcc9606e96b8a71a1172a65c0aa37c55b8dc1417204cca72e8ab386
 - filename: aide/img/etape2-produits.png
@@ -760,7 +760,7 @@ fileignoreconfig:
 - filename: tests/unit/test_rvt_embarque.py
   checksum: f08679593e23bdd202081014ad821c4b6797660c668465a463b00ecfe61ab9ac
 - filename: src/pipeline/cv/runner_cache.py
-  checksum: fb5c5cd4de3f0acd9f5f755e4c745df4cb754f6e2041bd4b89200305f7ebabd5
+  checksum: 5d913782b4838deecc373ed87f19e218d68d2ef080dc6d98a6e2120ac8956a9e
 - filename: tests/unit/test_detection_impossible.py
   checksum: 1f870dd3c4a6b38144533cb4a2147d2ea04e1de11706a72d1d3ddd28d5d292ea
 - filename: tests/unit/test_existing_mnt_resolution.py
@@ -810,7 +810,7 @@ fileignoreconfig:
 - filename: tests/unit/test_telechargement_blocage.py
   checksum: 1509722d05865d932e5fbd347ec6e572a73a3d1b4e812c7839b0e26647217236
 - filename: aide/05-etape-3-detection.md
-  checksum: 04944dcfae9d3684705af78781ae98cddcd67c0d1c0fa053fd3705c6b99c5779
+  checksum: 434301a2bc1d612ae3e2875f34242fa47f8f6d2ae4767730701c5ed86791906b
 - filename: aide/06-etape-4-verifications.md
   checksum: 76009e7e1d2d2dccdf7173ce455c723b6d92fe33e6586fe531ce65e4aab72698
 - filename: dev/hooks/stop_tests.py

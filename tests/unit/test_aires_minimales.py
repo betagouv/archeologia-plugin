@@ -1,8 +1,8 @@
 """Aires minimales par défaut des structures (décision de l'utilisateur du 2026-12-03, étude du même jour :
 D:/brouillons/etude_aires_min/rapport.md — la plus grande aire qui ne perd presque aucun objet réel du corpus ni
 aucun vrai positif à l'évaluation, ajustée par l'utilisateur). Une détection plus petite n'est pas supprimée :
-elle passe dans « Écartées » avec sa raison. Cratères et tranchées : rien, le moteur jette déjà les contours de
-moins de 10 px (2,5 m² à 0,5 m)."""
+elle passe dans « Écartées » avec sa raison. Cratères et tranchées : rien (le moteur jette les contours de moins de
+10 px des tranchées ; les cratères n'ont plus ce plancher depuis le 2026-12-03, test_plancher_contours)."""
 import ast
 import json
 from pathlib import Path
