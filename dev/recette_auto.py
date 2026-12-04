@@ -59,6 +59,16 @@ def pump(app, n=6):
         app.processEvents()
 
 
+def attendre_lecture(app, page, secondes=60):
+    """L'aperçu de l'étape 1 se lit dans un fil d'arrière-plan : on tourne la boucle jusqu'à son résultat."""
+    import time
+    fin = time.time() + secondes
+    while page.lecture_en_cours() and time.time() < fin:
+        app.processEvents()
+        time.sleep(0.01)
+    pump(app)
+
+
 def labels(widget):
     from qgis.PyQt.QtWidgets import QLabel
     return [lb.text() for lb in widget.findChildren(QLabel)]
@@ -107,8 +117,9 @@ def p61_2(app, w):
     attendu = [("Dalles IGN à télécharger", "connexion Internet"), ("Nuages LiDAR", "fichiers LAZ ou LAS"),
                ("MNT existant", "TIF projeté en mètres"), ("Indices de visualisation existants", "TIF projeté en mètres"),
                ("Structures à chercher", "facultatif")]
-    ok = vus == attendu and w._source_page._dalles_btn.text() == "Choisir sur la carte"
-    verdict("61.2", ok, f"frise {vus} ; bouton « {w._source_page._dalles_btn.text()} »")
+    cartes = [c.titre() for c in w._source_page._voies.values()]     # refonte de l'étape 1 (2026-12-04)
+    ok = vus == attendu and cartes == ["Choisir sur la carte", "Fichier de zone…", "Couche du projet QGIS…"]
+    verdict("61.2", ok, f"frise {vus} ; cartes de choix {cartes}")
 
 
 @point("61.3")
@@ -211,25 +222,24 @@ def p62_2(app, w, cfg_base, recette):
     page = w._source_page
     w._apply_config(cfg_base)
     pump(app)
-    page._source_edit.setText("")
-    page._source_edit.editingFinished.emit()
+    # Refonte de l'étape 1 (2026-12-04) : la source est dite par l'aperçu, lu dans un fil d'arrière-plan.
+    page._poser_la_source("")
     pump(app)
-    m_vide = page._source_msg.text()
-    page._source_edit.setText("D:/brouillons/recette_0.18.0/entrees/absent.txt")
-    page._source_edit.editingFinished.emit()
-    pump(app)
-    m_absent, k_absent = page._source_msg.text(), page._source_msg.property("kind")
+    m_vide = page._apercu.textes()["message"]
+    page._poser_la_source("D:/brouillons/recette_0.18.0/entrees/absent.txt")
+    attendre_lecture(app, page)
+    m_absent, k_absent = page._apercu.textes()["message"], page._source_edit.property("state")
     cfg = json.loads(json.dumps(cfg_base))      # nuages locaux : le dossier de sortie DANS le dossier des données
     cfg["app"]["files"]["data_mode"] = "local_laz"
     cfg["app"]["files"]["local_laz_dir"] = str(recette / "entrees")
     cfg["app"]["files"]["output_dir"] = str(recette / "entrees" / "sortie_test")
     w._apply_config(cfg)
     pump(app, 8)
-    m_dedans, k_dedans = page._output_msg.text(), page._output_msg.property("kind")
+    m_dedans, k_dedans = page._output_msg._texte, page._output_msg.property("kind")
     w._apply_config(cfg_base)
     pump(app)
-    ok = (m_vide.startswith("Indiquez la zone d'étude") and "choisissez les dalles sur la carte" in m_vide
-          and m_absent.startswith("Ce fichier est introuvable") and k_absent == "error"
+    ok = (m_vide.startswith("Votre zone apparaîtra ici") and "choisissez les dalles sur la carte" in m_absent
+          and m_absent.startswith("Le fichier absent.txt est introuvable") and k_absent == "error"
           and m_dedans.startswith("Ce dossier est dans le dossier de vos données") and k_dedans == "error")
     verdict("62.2", ok, f"vide « {m_vide[:70]}… » ; absent « {m_absent[:50]} » ({k_absent}) ; dedans « {m_dedans[:60]} » ({k_dedans}) ; « N dalles choisies » : au canevas")
 

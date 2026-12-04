@@ -31,8 +31,8 @@ Quatre **modes** entrent dans cette chaîne à des endroits différents :
 
 | Mode | Vous fournissez | Ce qui est calculé |
 |---|---|---|
-| `ign_laz` · Téléchargement IGN | une zone d'étude, une liste de dalles ou une sélection sur la carte | tout |
-| `local_laz` · Nuages locaux | un dossier de `.laz` / `.las` | tout, sans téléchargement |
+| `ign_laz` · Dalles IGN à télécharger | une zone d'étude, une liste de dalles ou une sélection sur la carte | tout |
+| `local_laz` · Nuages LiDAR | un dossier de `.laz` / `.las` | tout, sans téléchargement |
 | `existing_mnt` · MNT existant | un dossier de MNT (`.tif`, `.asc`), dans un CRS projeté en mètres | indices et détection |
 | `existing_rvt` · Indices existants | un dossier d'indices `.tif`, dans un CRS projeté en mètres | détection seule (ou publication des indices en mosaïque) |
 

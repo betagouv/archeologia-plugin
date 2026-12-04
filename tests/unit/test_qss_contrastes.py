@@ -20,15 +20,15 @@ HEX = re.compile(r"#[0-9a-fA-F]{6}\b")
 SANS_CONTRASTE = {"#IndexCheck", "#EntityCheck"}
 #: Badges en MAJUSCULES, seuls textes autorisés sous 10 px.
 BADGES_9PX = {"#RailOpt", "#StageBadge", "#IndexTag", "#RecapBadge", "#FacultatifTag",
-              "#FicheNature", "#FicheColonne", "#ModelInfoKicker"}
+              "#FicheNature", "#FicheColonne", "#ModelInfoKicker", "#ChoixTag"}
 #: Cartes dont la bordure doit se détacher du fond (3:1).
-CARTES = ("#IndexCard", "#EntityLine", "#RunRow", "#Collapsible", "#RunBilanBox", "#StageButton", "#VisuCard")
+CARTES = ("#IndexCard", "#EntityLine", "#RunRow", "#Collapsible", "#RunBilanBox", "#StageButton", "#VisuCard", "#ChoixCarte")
 #: Boutons et liens : hauteur de contenu déclarée ≥ 20 px (24 px avec le padding).
 CIBLES = ("QPushButton", "#GhostButton", "#EntityResetBtn", "#SeeLink", "#CardToggle", "#EntityChangeBtn",
           "#EntityActivateBtn", "#FicheNav", "#FicheToggle",
           "#JournalChipWarn", "#JournalChipErr", "#VisuFamilyBtn")
 #: Anneaux de focus attendus (clavier).
-FOCUS = ("#IndexCard:focus", "#EntityLine:focus", "#StageButton:focus", "#RailItem:focus", "#InfoButton:focus",
+FOCUS = ("#IndexCard:focus", "#EntityLine:focus", "#StageButton:focus", "#ChoixCarte:focus", "#RailItem:focus", "#InfoButton:focus",
          "QPushButton:focus", "QCheckBox::indicator:focus", "#SeeLink:focus", "#CardToggle:focus",
          "#EntityChangeBtn:focus", "#EntityResetBtn:focus")
 

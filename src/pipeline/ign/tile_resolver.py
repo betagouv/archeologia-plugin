@@ -37,6 +37,22 @@ def _get_plugin_root() -> Path:
     return Path(__file__).resolve().parents[3]
 
 
+def _unir(collection):
+    """L'union de toutes les géométries de ``collection`` (polygones, lignes ou points mêlés) en une opération :
+    ``UnaryUnion`` (GDAL ≥ 3.7), sinon l'union pas à pas d'avant. ``None`` si la collection est vide."""
+    n = collection.GetGeometryCount()
+    if n == 0:
+        return None
+    if hasattr(collection, "UnaryUnion"):
+        union = collection.UnaryUnion()
+        if union is not None and not union.IsEmpty():
+            return union
+    union = collection.GetGeometryRef(0).Clone()
+    for k in range(1, n):
+        union = union.Union(collection.GetGeometryRef(k))
+    return union
+
+
 def resolve_tiles_from_polygon(
     polygon_path: Path,
     output_file: Path,
@@ -111,7 +127,9 @@ def resolve_tiles_from_polygon(
     # ── Union des géométries de TOUTES les couches, reprojetées en Lambert 93 ──
     # La reprojection est faite par couche (et non sur l'union finale) : un
     # GeoPackage issu d'un groupe de couches QGIS peut mélanger les CRS.
-    union_geom = None
+    # Union en UNE opération sur toutes les géométries (2026-12-04) : l'union pas à pas (`union = union ∪ g`) refaisait
+    # l'union de la forme entière à chaque entité ; 2 000 parcelles séparées prenaient 15 s, 20 000 plus de 10 min.
+    collection = ogr.Geometry(ogr.wkbGeometryCollection)
     for i in range(n_layers):
         user_layer = user_ds.GetLayer(i)
         if user_layer is None:
@@ -137,9 +155,10 @@ def resolve_tiles_from_polygon(
             geom = geom.Clone()
             if transform is not None:
                 geom.Transform(transform)
-            union_geom = geom if union_geom is None else union_geom.Union(geom)
+            collection.AddGeometry(geom)
         user_layer.ResetReading()
 
+    union_geom = _unir(collection)
     if union_geom is None:
         raise RuntimeError(f"Aucune géométrie valide dans : {polygon_path}")
 

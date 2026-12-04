@@ -33,9 +33,10 @@ def test_reinitialisation_globale_dans_le_menu_seulement():
 
 def test_messages_sous_les_champs_de_l_etape_1():
     src = STEP1.read_text(encoding="utf-8")
-    assert "message_champ(" in src
-    assert src.count('setObjectName("FieldMessage")') == 3, \
-        "un message sous la source, un sous le dossier de sortie, un sous le nom de l'analyse"
+    # Refonte du 2026-12-04 : la source est dite par l'aperçu (zone_etude), plus par une ligne sous un champ.
+    assert "message_sortie(" in src and "zone_etude.lire(" in src
+    assert src.count('setObjectName("FieldMessage")') == 2, \
+        "un message sous le dossier des résultats, un sous le nom de l'analyse"
 
 
 # ---------------------------------------------------------------- lot 9 (2026-10-24)

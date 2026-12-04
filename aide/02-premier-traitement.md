@@ -28,10 +28,10 @@ Le plugin s'ouvre sur un assistant : un rail à gauche indique l'étape courante
 
 ## Étape 1 · Vos données
 
-Cliquez **Dalles IGN à télécharger** sur la frise : c'est le point de départ Téléchargement IGN. Puis :
+Cliquez **Dalles IGN à télécharger** sur la frise : c'est le point de départ. Puis :
 
-- **Choisir sur la carte** : la grille des dalles LiDAR HD s'affiche sur le canevas de QGIS. Zoomez jusqu'à ce que les dalles apparaissent, cliquez-en trois ou quatre contiguës, puis **Valider**. Vous pouvez aussi donner un fichier de zone d'étude (polygone ou points) : toutes les dalles qu'il touche sont retenues.
-- **Dossier de sortie** : un dossier vide.
+- **Choisir sur la carte** : la grille des dalles LiDAR HD s'affiche sur le canevas de QGIS. Zoomez jusqu'à ce que les dalles apparaissent, cliquez-en trois ou quatre contiguës, puis **Valider** : de retour dans l'assistant, l'aperçu les dessine et les compte. Vous pouvez aussi donner un fichier de zone (**Fichier de zone…**) : toutes les dalles qu'il touche sont retenues.
+- **Vos résultats** : un dossier vide ou nouveau, à part de vos données.
 
 Détail dans [Étape 1 · Vos données](etape-1-source.md).
 

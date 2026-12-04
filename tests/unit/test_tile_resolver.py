@@ -121,3 +121,16 @@ def test_quadrillage_par_defaut_sous_la_racine_du_plugin(tmp_path, quadrillage, 
     monkeypatch.setattr(tile_resolver, "_get_plugin_root", lambda: tmp_path)
     n, _ = _resoudre(_zone(tmp_path, _DEUX_DALLES), None, tmp_path / "s.txt")
     assert n == 2
+
+
+def test_union_en_une_operation():
+    """2026-12-04 : l'union pas à pas d'un fichier de parcelles (2 000 parcelles : 15 s, 20 000 : plus de 10 min)
+    est remplacée par une union en une opération ; même forme, polygones et points mêlés compris."""
+    from osgeo import ogr
+
+    col = ogr.Geometry(ogr.wkbGeometryCollection)
+    for wkt in ("POLYGON((0 0,1 0,1 1,0 1,0 0))", "POLYGON((1 0,2 0,2 1,1 1,1 0))", "POINT(5 5)"):
+        col.AddGeometry(ogr.CreateGeometryFromWkt(wkt))
+    u = tile_resolver._unir(col)
+    assert abs(u.GetArea() - 2.0) < 1e-9 and u.Intersects(ogr.CreateGeometryFromWkt("POINT(5 5)"))
+    assert tile_resolver._unir(ogr.Geometry(ogr.wkbGeometryCollection)) is None
