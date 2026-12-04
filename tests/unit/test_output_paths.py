@@ -226,3 +226,24 @@ def test_le_dossier_d_avant_un_renommage_est_perime(tmp_path):
     assert [d.name for d in select_stale_entity_variant_dirs(tmp_path, runs)] == ["parcellaire", "parcellaire--lin2"]
     # Une structure décochée garde son dossier (accumulation entre traitements), l'ancien nom seul ne purge rien.
     assert select_stale_entity_variant_dirs(tmp_path, [{"entities": [{"slug": "crateres"}]}]) == []
+
+
+def test_le_dossier_d_une_structure_cedee_au_regroupement_est_perime(tmp_path):
+    """Recette § 99 (2026-12-04) : « Cratères » et « Regroupement de cratères » cochés ensemble, la classe
+    « cratere » ne va qu'au dossier du regroupement ; relancé dans un dossier où « Cratères » seul avait tourné,
+    l'ancien detections/crateres/ (gpkg, fiabilite.json, axes et centres) restait et le projet chargeait deux
+    couches « Cratères » (734 anciennes + 1 400 nouvelles)."""
+    from src.pipeline.output_paths import build_entity_class_targets, detections_dir, dossiers_sans_sortie
+    entites = [
+        {"id": "cratere", "slug": "crateres", "classes": ["cratere"], "is_derived": False,
+         "layer_names": {"cratere": "cratere"}},
+        {"id": "regroupement_crateres", "slug": "regroupement_de_crateres", "classes": ["cratere", "zone_crateres"],
+         "is_derived": True, "layer_names": {"cratere": "Cratères", "zone_crateres": "Zones de cratères"}},
+    ]
+    cibles = build_entity_class_targets(tmp_path, entites)
+    assert all("regroupement_de_crateres" in g for lst in cibles.values() for g, _ in lst)
+    (detections_dir(tmp_path) / "crateres").mkdir(parents=True)
+    assert dossiers_sans_sortie(tmp_path, entites, cibles) == [detections_dir(tmp_path) / "crateres"]
+    # « Cratères » seul : son dossier reçoit ses détections, rien n'est périmé.
+    seul = entites[:1]
+    assert dossiers_sans_sortie(tmp_path, seul, build_entity_class_targets(tmp_path, seul)) == []
