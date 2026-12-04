@@ -250,6 +250,29 @@ def purger_geopackages_du_run(chemins: Any) -> list:
     return supprimes
 
 
+def _slug_entite(ent: Any) -> str:
+    """Le dossier d'une entité du run : son ``slug`` (repli ``id``), neutralisé pour un chemin (AUDIT PARSE-05 : le
+    repli ``id`` n'est pas garanti slugifié, on retire tout caractère de chemin ou interdit sous Windows)."""
+    ent = ent or {}
+    slug = str(ent.get("slug") or ent.get("id") or "").strip()
+    return re.sub(r"[^a-z0-9_-]+", "_", slug.lower()).strip("_")
+
+
+def dossiers_sans_sortie(output_dir: Path, entities: Any, class_targets: Dict[str, list]) -> list:
+    """Les dossiers ``detections/<slug>/`` des entités du run qui ne recevront aucune détection : leurs classes sont
+    toutes cédées à une entité dérivée (« Cratères » coché avec « Regroupement de cratères », recette § 99,
+    2026-12-04). Relancé dans le même dossier, l'ancien contenu (GeoPackage, ``fiabilite.json``, axes et centres)
+    resterait chargé et compté à côté du nouveau : il est périmé. Seuls les dossiers existants sont rendus."""
+    ecrits = {Path(g).parent for lst in (class_targets or {}).values() for g, _ in lst}
+    out = []
+    for ent in entities or []:
+        slug = _slug_entite(ent)
+        dossier = detection_entity_dir(output_dir, slug) if slug else None
+        if dossier is not None and dossier not in ecrits and dossier.is_dir() and dossier not in out:
+            out.append(dossier)
+    return out
+
+
 def build_entity_class_targets(output_dir: Path, entities: Any):
     """Routage ``classe → [(gpkg, nom_de_couche)]`` pour la sortie entité-centrée.
 
@@ -271,11 +294,7 @@ def build_entity_class_targets(output_dir: Path, entities: Any):
     targets: Dict[str, list] = {}
     for ent in (entities or []):
         ent = ent or {}
-        slug = str(ent.get("slug") or ent.get("id") or "").strip()
-        # Défense en profondeur (AUDIT PARSE-05) : le repli ``id`` n'est pas
-        # garanti slugifié — il entre dans un Path, on neutralise tout
-        # caractère de chemin/interdit Windows avant usage.
-        slug = re.sub(r"[^a-z0-9_-]+", "_", slug.lower()).strip("_")
+        slug = _slug_entite(ent)
         if not slug:
             continue
         gpkg = str(detection_entity_dir(output_dir, slug) / f"{slug}.gpkg")

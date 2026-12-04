@@ -554,7 +554,7 @@ fileignoreconfig:
 - filename: src/pipeline/modes/local_laz.py
   checksum: fa3693b0f538ca63b4d805470b87a00d028a78cd658639d03dd57e8651bb1bd5
 - filename: src/pipeline/output_paths.py
-  checksum: b254c0f03c70011082c157b0a92b6b330450645fee97a9f918ae74e93ffebac5
+  checksum: 0f97c428df17072c3fc00e8251a13749976a45295800527d150228d69107ff39
 - filename: src/pipeline/preflight.py
   checksum: a14fbbfc34b1f48a02357aca16286365b2f7ae0ffcf53223b0d1cee3974f6854
 - filename: src/pipeline/types.py
@@ -584,7 +584,7 @@ fileignoreconfig:
 - filename: src/ui/wizard_dialog.py
   checksum: 70cba3eec38f682a1c849096e6009054970d49f8264d0ef57192df463c8cdbaf
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: ab1cc5e71c70fed6cc6107693a1fb8ca3fb690d07572cb357be78739d0fd7366
+  checksum: ef6303bcc94ad2f7428854e92a89104fb3fa100bdd79f0ebfd84f628205fdaa3
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py
@@ -744,7 +744,7 @@ fileignoreconfig:
 - filename: aide/img/etape3-fiche-classe.png
   checksum: 9871007c2c0df9fc9876dc45e10a5205b504ffb2a3583898ae862f96c4c288d5
 - filename: data/third_party/cv_runner_onnx/windows/build_info.json
-  checksum: b80e7fa99b0ce5f2b41637836ca0aed25d8e14b606ed2205190ad5b1dcf0cc70
+  checksum: 957f6e96fa8b85e5e73bc9ba7c7b8fe869180036052647e095440f7a01c42836
 - filename: dev/rendu_hors_ecran.py
   checksum: f79446f05bcc9606e96b8a71a1172a65c0aa37c55b8dc1417204cca72e8ab386
 - filename: aide/img/etape2-produits.png
