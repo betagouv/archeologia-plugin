@@ -466,7 +466,7 @@ fileignoreconfig:
 - filename: metadata.txt
   checksum: 7e8d7e52997bfaea563c2e1ba5a99440db7d16eadcbe3cf1fb44de7e0499bf78
 - filename: tests/unit/test_mnt_chien_de_garde.py
-  checksum: 3a88266951015a42c91f1253d9cb20087afaa1d83caa9f916ca56ff20e436258
+  checksum: 4bf501abc588dc6a09fb493a1ad28ea88e03e38fb7c6f51632cfcbbf2edf0fce
 - filename: src/pipeline/ign/products/mnt.py
   checksum: 0b7e0c40e7efaa8b57e9b57e249efcf501e81bc0498b5459613a062287ffb8e7
 - filename: tests/unit/test_neighbor_halo.py

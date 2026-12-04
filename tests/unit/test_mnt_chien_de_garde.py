@@ -60,10 +60,15 @@ def test_sans_chien_de_garde_arme_rien_ne_sannule(feedback):
     assert feedback.stop_watchdog() is False
 
 
-def test_depassement_annule_lalgorithme_puis_se_rearme(feedback):
+def test_depassement_annule_lalgorithme_puis_se_rearme(feedback, monkeypatch):
+    # Horloge fictive (2026-12-04) : avec un vrai délai de 10 ms, une machine de CI lente l'avait déjà dépassé au
+    # premier contrôle (échec intermittent sous Windows).
+    import app.cancellable_feedback as cf
+    maintenant = [1000.0]
+    monkeypatch.setattr(cf.time, "monotonic", lambda: maintenant[0])
     feedback.start_watchdog(0.01)
     assert feedback.isCanceled() is False
-    time.sleep(0.02)
+    maintenant[0] += 0.02
     assert feedback.isCanceled() is True, "le dépassement doit rendre la main"
 
     assert feedback.stop_watchdog() is True, "le dépassement doit être rapporté"
