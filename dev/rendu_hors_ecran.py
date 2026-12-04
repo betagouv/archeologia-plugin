@@ -928,12 +928,25 @@ def captures(app, sortie: Path, log) -> int:
     fichiers = _fichiers(w._config)
     if fichiers is not None:
         fichiers["data_mode"] = "ign_laz"      # le scénario de démonstration, quel que soit le dernier mode utilisé sur le poste
-        fichiers["input_file"] = "C:/Temp/archeologia_demo/dalles.txt"
+        # Douze dalles « choisies sur la carte » (noms de la grille, adresses factices) : l'aperçu de l'étape 1 les
+        # dessine et les compte. Rangées comme le fait le plugin, dans un dossier temp_zones.
+        liste = sortie / "temp_zones" / "dalles_selection.txt"
+        liste.parent.mkdir(parents=True, exist_ok=True)
+        liste.write_text("".join(
+            f"LHD_FXX_{x:04d}_{y:04d}_PTS_LAMB93_IGN69.copc.laz,https://exemple.invalid/LHD_FXX_{x:04d}_{y:04d}_PTS_LAMB93_IGN69.copc.laz\n"
+            for x, y in [(923, 6685), (924, 6685), (925, 6685), (926, 6685), (923, 6684), (924, 6684), (925, 6684),
+                         (926, 6684), (924, 6683), (925, 6683), (926, 6683), (927, 6684)]), encoding="utf-8")
+        fichiers["input_file"] = str(liste)
         fichiers["output_dir"] = "C:/Temp/archeologia_demo/sortie"
         w._source_page.load_from(w._config)
         w._refresh_validation()
         w._refresh_rail_subs()                 # sinon le rail garde le mode du poste (« MNT existant » sous « Dalles IGN »)
     w._goto_step(1)
+    import time
+    fin = time.time() + 30
+    while w._source_page.lecture_en_cours() and time.time() < fin:   # l'aperçu se lit dans un fil d'arrière-plan
+        app.processEvents()
+        time.sleep(0.01)
     for _ in range(5):   # un texte à la ligne prend sa hauteur à la passe suivante : sinon l'image le tronque
         app.processEvents()
     w.grab().save(str(img / "etape1-source.png"))

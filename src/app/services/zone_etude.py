@@ -274,9 +274,10 @@ def apercu_rasters(mode: str, dossier: str, n: int, lus: int, crs: str = "", *, 
     elif len(resolutions) == 1:
         resolution = Ligne("ok", f"Une seule résolution : {_metres(resolutions[0][0])} m")
     else:
-        comptes = ", ".join(f"{pluriel(k, 'fichier')} à {_metres(pas)} m"
-                            for pas, k in sorted(resolutions, key=lambda r: (-r[1], -r[0])))
-        resolution = Ligne("ko", f"Plusieurs résolutions ({comptes}) : un dossier par résolution")
+        tri = sorted(resolutions, key=lambda r: (-r[1], -r[0]))
+        comptes = ", ".join(f"{pluriel(k, 'fichier')} à {_metres(pas)} m" for pas, k in tri[:3])
+        resolution = Ligne("ko", f"Plusieurs résolutions ({comptes}{', …' if len(tri) > 3 else ''}) : "
+                                 "un dossier par résolution")
     return _dossier(mode, (_ligne_fichiers(mode, n, lus), systeme, resolution), lus, bornes, dossier)
 
 

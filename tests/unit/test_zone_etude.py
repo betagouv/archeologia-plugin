@@ -134,6 +134,9 @@ def test_rasters_refuses():
     assert mele.etat == "erreur" and not mele.carres
     assert mele.lignes[2] == ze.Ligne("ko", "Plusieurs résolutions (200 fichiers à 0,5 m, 5 fichiers à 1 m) : "
                                             "un dossier par résolution")
+    # vu sur 1 317 MNT réels : onze groupes de résolution ; la ligne n'en nomme que trois
+    onze = ze.apercu_rasters("existing_mnt", "D:/m", 66, 66, "EPSG:2154", resolutions=[(0.49 + i / 1000, i + 1) for i in range(11)])
+    assert onze.lignes[2].texte.count(" à ") == 3 and ", …)" in onze.lignes[2].texte
     sans = ze.apercu_rasters("existing_mnt", "D:/m", 3, 3, "EPSG:2154", sans_crs=2, resolutions=[(0.5, 3)])
     assert sans.etat == "ok" and sans.lignes[1].etat == "warn" and "Lambert-93 supposé" in sans.lignes[1].texte
     illisibles = ze.apercu_rasters("existing_mnt", "D:/m", 3, 0)

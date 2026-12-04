@@ -44,6 +44,13 @@ class TestModeInfo:
             assert info.icon
             assert info.entry_stage in (1, 2, 3, 4)
 
+    def test_un_seul_nom_par_point_de_depart(self):
+        """Constat 8 de l'étude de l'étape 1 (2026-12-04) : « Dalles IGN à télécharger » sur la frise,
+        « Téléchargement IGN » au rail ; « Nuages LiDAR » et « Nuages locaux ». Le nom de la frise vaut partout."""
+        from app.services.source_modes import pipeline_stages
+        frise = {st.mode: st.label for st in pipeline_stages() if st.mode}
+        assert {m: mode_info(m).banner_label for m in ordered_modes()} == frise
+
     def test_ordered_modes_matches_frise(self):
         assert ordered_modes() == ["ign_laz", "local_laz", "existing_mnt", "existing_rvt"]
 

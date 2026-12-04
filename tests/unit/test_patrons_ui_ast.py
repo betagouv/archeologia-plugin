@@ -73,6 +73,11 @@ def test_lien_comparer_depuis_la_page():
 
 # ---------------------------------------------------------------- lot 4 : panneau ⓘ, lignes
 
+def _constantes(path) -> list:
+    return [n.value for n in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+            if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+
+
 def _fonction(fichier: Path, nom: str) -> ast.AST:
     fns = _fonctions(fichier.read_text(encoding="utf-8"))
     assert nom in fns, f"{fichier.name} : {nom} introuvable"
@@ -297,12 +302,76 @@ def test_le_bouton_de_fiche_est_un_i_dans_un_rond():
 
 def test_etape_1_sans_defilement_et_blocs_de_hauteur_fixe():
     """Demande de l'utilisateur (2026-12-03) : pas de barre de défilement à l'étape 1 à la taille d'ouverture, et
-    les blocs « Point de départ » et « Vos fichiers » ne changent pas de hauteur d'un point de départ à l'autre.
-    Mesuré hors écran sous QGIS 3.44 et 4.0.3 (1120 × 700, quatre modes) ; ici, les règles qui le tiennent."""
+    aucun bloc ne change de hauteur d'un point de départ à l'autre. Refonte du 2026-12-04 : trois blocs, et la
+    règle vaut aussi d'un ÉTAT à l'autre (rien choisi, lecture en cours, rempli, erreur). Mesuré hors écran sous
+    QGIS 3.44 et 4.0.3 (1120 × 700, quatre modes, 25 états : 156 + 254 + 88 px) ; ici, les règles qui le tiennent."""
     step1 = UI / "steps" / "step_1_source.py"
     src = step1.read_text(encoding="utf-8")
     assert "WizardPageHeading" not in src and "WizardPageSub" not in src        # ni titre ni phrase en tête
-    poser = ast.unparse(_fonction(step1, "_poser_message"))
-    assert "setVisible" not in poser and r"texte or '\xa0'" in poser              # la ligne du message reste réservée
+    build = ast.unparse(_fonction(step1, "_build"))
+    assert "_zone_corps.setFixedHeight(_HAUTEUR_ZONE)" in build                  # choix + aperçu : hauteur constante
     mode = ast.unparse(_fonction(step1, "_apply_mode_ui"))
-    assert "_banner_desc.setMinimumHeight(" in mode                              # deux lignes de description
+    assert "_intro.setFixedHeight(" in mode                                      # deux lignes pour la phrase du mode
+    # aucune ligne n'apparaît ni ne disparaît dans les blocs : on change de page (pile) ou de texte, jamais de hauteur
+    for nom in ("_apply_mode_ui", "_montrer", "_refresh_output_validation", "_refresh_source_validation"):
+        corps = ast.unparse(_fonction(step1, nom))
+        assert "setVisible(" not in corps and ".hide()" not in corps and ".show()" not in corps, nom
+    sortie = ast.unparse(_fonction(step1, "_refresh_output_validation"))
+    assert "texte or 'Dossier des résultats" in sortie                           # la ligne du message reste réservée
+    widgets = UI / "widgets" / "zone_etude.py"
+    liste = ast.unparse(next(n for n in ast.walk(ast.parse(widgets.read_text(encoding="utf-8")))
+                             if isinstance(n, ast.ClassDef) and n.name == "ListeAttendu"))
+    assert "setVisible(" not in liste and "range(3)" in liste                    # toujours trois lignes
+
+
+def test_etape_1_trois_blocs_et_zone_d_etude_dans_les_quatre_modes():
+    """Décision du porteur du produit (2026-12-04) : le bloc 2 s'intitule « Votre zone d'étude » dans les quatre
+    points de départ, jamais « Vos fichiers » ; le bandeau bleu du point de départ disparaît (sa phrase passe en
+    tête du bloc 2) ; « Vos résultats » est un bloc à part."""
+    step1 = UI / "steps" / "step_1_source.py"
+    src = step1.read_text(encoding="utf-8")
+    build = ast.unparse(_fonction(step1, "_build"))
+    titres = [n.args[0].value for n in ast.walk(_fonction(step1, "_build"))
+              if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "build_card"]
+    assert titres == ["Point de départ", "Votre zone d'étude", "Vos résultats"]
+    assert "Vos fichiers" not in [c for c in _constantes(step1)]
+    assert "ModeBanner" not in src and "_banner" not in src
+    assert "ModeBanner" not in (UI / "theme" / "v2.qss").read_text(encoding="utf-8")
+    assert "zone_etude.intro(" in ast.unparse(_fonction(step1, "_apply_mode_ui"))
+    assert "_output_edit" in build and "_nom_edit" in build
+
+
+def test_etape_1_ign_trois_cartes_sans_champ_de_chemin():
+    """Point de départ IGN : trois cartes de choix qui déclenchent les gestes existants, « Choisir sur la carte »
+    en premier et marquée « le plus simple » ; plus de champ de chemin (le fichier de travail du plugin,
+    data/temp_zones, ne s'affiche jamais)."""
+    step1 = UI / "steps" / "step_1_source.py"
+    src = step1.read_text(encoding="utf-8")
+    voies = ast.literal_eval(src[src.index("_VOIES = (") + len("_VOIES = "):src.index("\n)\n", src.index("_VOIES = (")) + 2])
+    assert [v[1] for v in voies] == ["Choisir sur la carte", "Fichier de zone…", "Couche du projet QGIS…"]
+    assert voies[0][3] == "LE PLUS SIMPLE" and not voies[1][3] and not voies[2][3]
+    page = ast.unparse(_fonction(step1, "_build_voies"))
+    assert "QLineEdit" not in page
+    for geste in ("self._pick_dalles_on_canvas", "self._browse_source", "self._pick_qgis_layer"):
+        assert geste in page, geste
+    widgets = (UI / "widgets" / "zone_etude.py").read_text(encoding="utf-8")
+    assert 'QPushButton("Modifier")' in widgets and 'QPushButton("Effacer")' in widgets
+
+
+def test_etape_1_la_source_se_lit_en_arriere_plan():
+    """Un dossier de centaines de fichiers, un disque réseau injoignable : rien ne se lit dans le fil de
+    l'interface, ni le contenu ni même l'existence du chemin. La lecture part dans un fil, son résultat revient
+    par un signal, et une lecture périmée (jeton) est ignorée."""
+    step1 = UI / "steps" / "step_1_source.py"
+    rafraichir = ast.unparse(_fonction(step1, "_refresh_source_validation"))
+    for bloquant in ("path_state(", "is_dir(", "is_file(", "exists(", "zone_etude.lire("):
+        assert bloquant not in rafraichir, bloquant
+    assert "apercu_lecture(" in rafraichir and "self._jeton += 1" in rafraichir
+    lire = _fonction(step1, "_lire_la_source")
+    travail = next(n for n in ast.walk(lire) if isinstance(n, ast.FunctionDef) and n.name == "travail")
+    assert "zone_etude.lire(" in ast.unparse(travail)
+    assert ast.unparse(lire).count("zone_etude.lire(") == 1                      # nulle part ailleurs que dans le fil
+    assert "threading.Thread(target=travail" in ast.unparse(lire)
+    assert "if jeton != self._jeton:\n        return" in ast.unparse(_fonction(step1, "_sur_lecture_finie"))
+    # tapé au clavier : une lecture par pause, pas par touche
+    assert "differe=self._source_edit.hasFocus()" in ast.unparse(_fonction(step1, "_on_source_text_changed"))

@@ -54,7 +54,7 @@ def test_lister_trie_par_date(tmp_path):
     r = lister(profil)
     assert [x.dossier for x in r] == [recent, ancien]
     premier = r[0]
-    assert premier.date == "2026-10-24T09:30:00" and premier.mode == "Téléchargement IGN"
+    assert premier.date == "2026-10-24T09:30:00" and premier.mode == "Dalles IGN à télécharger"
     assert premier.images == ("MNT", "SVF") and premier.structures == ("Parcellaire",)
     assert premier.n_detections == 103
     assert premier.projet == recent / "livrable" / "projet.qgs" and premier.rapport == recent / "livrable" / "rapport.html"
