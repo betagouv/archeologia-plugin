@@ -176,3 +176,15 @@ class TestPathIsValid:
 
     def test_missing_file_is_invalid(self, tmp_path):
         assert path_is_valid(str(tmp_path / "nope.shp"), expect_dir=False) is False
+
+
+def test_le_journal_nomme_le_point_de_depart_comme_la_frise():
+    """2026-12-04 : le journal gardait ses propres noms (« téléchargement IGN », « nuages LAZ locaux », « RVT
+    existant ») alors que la frise, le rail, le récapitulatif, le rapport et l'onglet 6 disent « Dalles IGN à
+    télécharger », « Nuages LiDAR »… Un seul nom par point de départ."""
+    from app.pipeline_controller import libelle_mode
+    from app.services.source_modes import mode_info
+    for mode in ("ign_laz", "local_laz", "existing_mnt", "existing_rvt"):
+        assert libelle_mode(mode) == mode_info(mode).banner_label
+    assert libelle_mode("ign_laz") == "Dalles IGN à télécharger"
+    assert libelle_mode("inconnu") == "inconnu"

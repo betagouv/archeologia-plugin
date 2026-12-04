@@ -292,3 +292,16 @@ class TestPlanRasterInputs:
         plan = plan_raster_inputs([p], declared_crs="EPSG:2154")
         assert plan.crs == "EPSG:2154"
         assert plan.tiles[0].crs is None  # none in metadata
+
+
+def test_les_arrondis_d_un_meme_demi_metre_font_une_seule_resolution():
+    """2026-12-04 : les 621 MNT de Loire-Atlantique (0,499 / 0,501 / 0,5 / 0,498 m, arrondis de géoréférencement d'un
+    même 0,5 m) étaient refusés pour « résolutions hétérogènes » à l'étape 1 comme à l'étape 4. Tolérance relative de
+    1 % : 0,5 et 1 m restent deux résolutions."""
+    from pipeline.ingest_plan import groupes_de_resolution
+
+    tiles = [_spec(f"{i}.tif", px=px) for i, px in enumerate((0.499, 0.499, 0.501, 0.5, 0.498))]
+    assert len(groupes_de_resolution(tiles)) == 1
+    plan = plan_from_specs(tiles)
+    assert plan.mosaicable is True and not any("hétérogènes" in w for w in plan.warnings)
+    assert len(groupes_de_resolution([_spec("a.tif", px=0.5), _spec("b.tif", px=1.0)])) == 2

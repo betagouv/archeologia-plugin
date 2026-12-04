@@ -38,12 +38,11 @@ def _files_as_dict(ctx: RunContext) -> dict:
 
 
 # Libellés FR des modes pour le narrateur (pas de jargon "ign_laz" en UI).
-MODE_LABELS = {
-    "ign_laz": "téléchargement IGN",
-    "local_laz": "nuages LAZ locaux",
-    "existing_mnt": "MNT existant",
-    "existing_rvt": "RVT existant",
-}
+def libelle_mode(mode: str) -> str:
+    """Le nom du point de départ au journal : celui de la frise, du rail et du rapport (un seul nom, 2026-12-04 ;
+    le journal avait les siens : « téléchargement IGN », « nuages LAZ locaux », « RVT existant »)."""
+    from .services.source_modes import DATA_MODES
+    return DATA_MODES[mode].banner_label if mode in DATA_MODES else mode
 
 
 @contextmanager
@@ -108,7 +107,7 @@ class PipelineController:
 
         output_str = str(ctx.output_dir) if ctx.output_dir is not None else ""
         slog.start_pipeline(ctx.mode, output_str)
-        narrator.pipeline_starting(MODE_LABELS.get(ctx.mode, ctx.mode))
+        narrator.pipeline_starting(libelle_mode(ctx.mode))
 
         # Validation métier centralisée (mode + chemins requis).
         # Sépare les erreurs config-side ("dossier MNT non renseigné")
