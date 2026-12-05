@@ -769,6 +769,7 @@ class SourcePage(QWidget):
         from qgis.core import QgsFeatureRequest
 
         from ...app.services.tile_selection import estimate_download_size, format_dalles_urls, urls_de_la_liste
+        from ...app.services.zone_etude import nom_liste_carte
 
         n = len(ids)
         if n > _LARGE_SELECTION_THRESHOLD:
@@ -798,8 +799,8 @@ class SourcePage(QWidget):
             ]
             export_dir = self._plugin_root() / "data" / "temp_zones"
             export_dir.mkdir(parents=True, exist_ok=True)
-            out_path = export_dir / "dalles_selection.txt"
             contenu = format_dalles_urls(tiles)
+            out_path = export_dir / nom_liste_carte(contenu)   # un fichier par sélection (recette 100.9)
             out_path.write_text(contenu, encoding="utf-8")
             n_ecrites = len(urls_de_la_liste(contenu))   # sans URL http ou en double : pas écrites
         except Exception:

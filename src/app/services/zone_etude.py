@@ -29,7 +29,16 @@ from .vocabulaire import pluriel
 Bornes = Tuple[float, float, float, float]   # xmin, ymin, xmax, ymax
 
 DOSSIER_TRAVAIL = "temp_zones"               # data/temp_zones du plugin : ce que l'écran ne montre jamais
-NOM_LISTE_CARTE = "dalles_selection.txt"
+NOM_LISTE_CARTE = "dalles_selection.txt"        # avant le 2026-12-05 : une seule liste, réécrite à chaque sélection
+
+
+def nom_liste_carte(contenu: str) -> str:
+    """Le fichier d'une sélection sur la carte, nommé par son contenu : une configuration enregistrée ou une trace
+    qui le désigne garde SES dalles (recette 100.9 : l'unique ``dalles_selection.txt`` réécrit faisait relire les
+    dalles d'une sélection ultérieure). La même sélection retombe sur le même fichier."""
+    import hashlib
+
+    return f"dalles_selection_{hashlib.sha1(contenu.encode('utf-8')).hexdigest()[:10]}.txt"
 PRET_A_LANCER = "vérifié à l'étape « Prêt à lancer »"
 
 
@@ -156,7 +165,7 @@ def voie_de(chemin: str) -> str:
         return ""
     p = Path(chemin.strip())
     travail = p.parent.name == DOSSIER_TRAVAIL
-    if travail and p.name == NOM_LISTE_CARTE:
+    if travail and p.suffix.lower() == ".txt" and p.name.startswith("dalles_selection"):
         return "carte"
     if travail and p.suffix.lower() == ".gpkg" and p.name.startswith("zone_"):
         return "couche"

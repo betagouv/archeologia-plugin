@@ -2,7 +2,7 @@ fileignoreconfig:
 - filename: aide/img/etape1-source.png
   checksum: cd78bb2eb216fd62e56d40eaad9580d63da98d3bd3794699065b640e4ce236c1
 - filename: src/app/services/zone_etude.py
-  checksum: 83e0b6c3d5bed1e11516be8034ef1f8a4baeb11bfaccf72302e1d6db0609de60
+  checksum: 969142efdb393c1e0ad5cf0c19e8014cbc72957dcfdff9f337774ef5c539c3ae
 - filename: src/ui/widgets/zone_etude.py
   checksum: d9e27d9b480fbc9ae9d9f0b02c1864a903e58e422f29c23459101cc16b610c23
 - filename: tests/unit/test_aires_minimales.py
@@ -488,7 +488,7 @@ fileignoreconfig:
 - filename: .githooks/pre-push
   checksum: c3ba1eb42246b032f6a556dd8813efdeab7151044c6e9942a252822ca56905da
 - filename: CLAUDE.md
-  checksum: 63004e75c44d66db73684092c3f2dfb9687ff3cd8d935dc7b7b4915f8606e9eb
+  checksum: 9f7f3f0f51a4bd97ce9afbffad5242cca4b06d3bfb5b2eff1708f76fb7b8df0e
 - filename: README.md
   checksum: 7982ad084c68106917f996eb785effca39588804bff82b8f5d1798748e7bf6a1
 - filename: dev/docs/documentation_utilisateur_v1.docx
@@ -576,7 +576,7 @@ fileignoreconfig:
 - filename: src/ui/qgs_writer.py
   checksum: ba6d630015e90c62c20fe366c20a030e380a8d76070a49abdf456915b01e0e6e
 - filename: src/ui/steps/step_1_source.py
-  checksum: 551f4a27761d4df7e125ce585dbc39629ba5185d869d3d8ad13beb266030205a
+  checksum: 441a078ffb54303ced16c15994d3c440ad3f7889e16e55371a9b3042857382f1
 - filename: src/ui/steps/step_2_indices.py
   checksum: 04ec061aac81ca3cdc4c1c38b72db22223c8f770d1fc8da4197e0a08590561f4
 - filename: src/ui/steps/step_3_detection.py
@@ -590,7 +590,7 @@ fileignoreconfig:
 - filename: src/ui/wizard_dialog.py
   checksum: 70cba3eec38f682a1c849096e6009054970d49f8264d0ef57192df463c8cdbaf
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: 802d22d602bc77314b528f8723b34bc082de8014fd92cdb124a22a9153b261e7
+  checksum: 43bf723156b63f6b3908ac749dc0185ddfa25bcce621785092d54a04545c8392
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py
@@ -712,7 +712,7 @@ fileignoreconfig:
 - filename: .claude/commands/livraison.md
   checksum: 8f711fc10ed444550f87c74263679db44be4d7c073c412f715c71ee12695a9ff
 - filename: aide/08-resultats.md
-  checksum: da5926b9148167611e4da8d80d402c234ac5eb99c89847e9f2b85ba91353098f
+  checksum: 16bff9f27c33ced12af14b6d34614e229be0fde790c959011d8050911baa95ae
 - filename: aide/04-etape-2-produits.md
   checksum: 389a6e18cffaad8c6d2a80460aa9c1995f1ffe88c5e97d4acb5cca42e4e5ff9a
 - filename: aide/09-depannage.md
@@ -844,7 +844,7 @@ fileignoreconfig:
 - filename: tests/unit/test_tile_resolver.py
   checksum: 24a85612ebd028c939a59404dade02b0f927d75348b72dc87a1f757ce53af62e
 - filename: src/app/services/resultats_connus.py
-  checksum: 86f5bb650b70353b26e3c8d3328a98ceeefc652a7cc7d96e208d631d85d04a28
+  checksum: 08b3cd152e0dc1c59daada556664d9bb40dbd008dd67837e0ce3ecb31149e935
 - filename: src/app/services/couleurs_couches.py
   checksum: a96a6102dfd2b92cdccbfafc2095047070435c88c03752b6193e2f31abbaccf1
 - filename: src/app/services/sorties_prevues.py

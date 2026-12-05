@@ -83,6 +83,36 @@ def test_config_du_resultat_lit_ui_config(tmp_path):
     assert cfg["app"]["files"]["data_mode"] == "ign_laz" and cfg["computer_vision"]["enabled"] is True
 
 
+def _relance(tmp_path, source: str, *, liste: bool = True):
+    d = _dossier(tmp_path, "r", "2026-10-24T09:30:00")
+    trace = d / "technique" / "journaux" / "metadata_20261024_1200.json"
+    meta = json.loads(trace.read_text(encoding="utf-8"))
+    meta["ui_config"]["app"]["files"]["input_file"] = source
+    trace.write_text(json.dumps(meta), encoding="utf-8")
+    if liste:
+        (d / "technique" / "sources").mkdir(parents=True)
+        (d / "technique" / "sources" / "dalles_urls.txt").write_text("a,https://x/a.laz\n", encoding="utf-8")
+    enregistrer_run(tmp_path / "profil", d)
+    return d, config_du_resultat(lister(tmp_path / "profil")[0])["app"]["files"]["input_file"]
+
+
+def test_la_relance_reprend_les_dalles_traitees_pas_la_selection_courante(tmp_path):
+    """Recette 100.9 (2026-12-05) : l'analyse DDTM (6 dalles choisies sur la carte) se relançait avec les 9 dalles
+    d'une sélection ultérieure — la trace pointait data/temp_zones/dalles_selection.txt, réécrit à chaque sélection.
+    Une source du dossier de travail (carte, couche exportée) est remplacée par la liste que le traitement a écrite."""
+    for source in ("C:/plugin/data/temp_zones/dalles_selection.txt", "C:/plugin/data/temp_zones/zone_parcelles.gpkg"):
+        d, relue = _relance(tmp_path / source[-8:].replace(".", "_"), source)
+        assert Path(relue) == d / "technique" / "sources" / "dalles_urls.txt"
+
+
+def test_la_relance_garde_un_fichier_de_l_utilisateur_ou_sans_liste(tmp_path):
+    _, relue = _relance(tmp_path / "u", "D:/zones/ma_zone.gpkg")
+    assert relue == "D:/zones/ma_zone.gpkg"
+    source = "C:/plugin/data/temp_zones/dalles_selection.txt"
+    _, relue = _relance(tmp_path / "v", source, liste=False)    # traitement interrompu avant la liste
+    assert relue == source
+
+
 def test_sans_metadata_renvoie_none(tmp_path):
     d = _dossier(tmp_path, "r", "2026-10-24T09:30:00", metadata=False)
     enregistrer_run(tmp_path / "profil", d)

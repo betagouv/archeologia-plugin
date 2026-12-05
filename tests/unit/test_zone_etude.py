@@ -50,11 +50,21 @@ def test_carre_d_une_dalle_lu_dans_son_nom():
 
 @pytest.mark.parametrize("chemin, voie", [
     ("", ""), ("C:/plugin/data/temp_zones/dalles_selection.txt", "carte"),
+    ("C:/plugin/data/temp_zones/dalles_selection_3f9a0c1e7b.txt", "carte"),
     ("C:/plugin/data/temp_zones/zone_Foret_de_Chaux.gpkg", "couche"),
     ("D:/sig/dalles.txt", "liste"), ("D:/sig/zone_foret.shp", "fichier"), ("D:/sig/zone_foret.gpkg", "fichier"),
 ])
 def test_le_geste_se_reconnait_au_chemin(chemin, voie):
     assert ze.voie_de(chemin) == voie
+
+
+def test_chaque_selection_sur_la_carte_a_son_propre_fichier():
+    """Recette 100.9 (2026-12-05) : une seule liste réécrite à chaque sélection faisait relire à une configuration
+    enregistrée les dalles d'une sélection ultérieure. Le nom dépend du contenu : une autre sélection, un autre
+    fichier ; la même sélection, le même fichier."""
+    a, b = "# 2\nA,https://x/a\nB,https://x/b\n", "# 1\nC,https://x/c\n"
+    assert ze.nom_liste_carte(a) == ze.nom_liste_carte(a) != ze.nom_liste_carte(b)
+    assert ze.voie_de(f"C:/p/data/temp_zones/{ze.nom_liste_carte(a)}") == "carte"
 
 
 def test_dalles_retenues_nombre_surface_volume():

@@ -109,7 +109,33 @@ def config_du_resultat(r: Resultat) -> Optional[Dict[str, Any]]:
         return None
     d = _json(r.metadata)
     cfg = (d or {}).get("ui_config")
-    return dict(cfg) if isinstance(cfg, dict) and cfg else None
+    if not (isinstance(cfg, dict) and cfg):
+        return None
+    cfg = dict(cfg)
+    _reprendre_les_dalles_traitees(cfg, r.dossier)
+    return cfg
+
+
+def _reprendre_les_dalles_traitees(cfg: Dict[str, Any], dossier: Path) -> None:
+    """Recette 100.9 (2026-12-05) : une source IGN du dossier de travail du plugin (sélection sur la carte, couche
+    exportée) a pu être réécrite depuis le traitement ; la relance reprend la liste que le traitement a écrite
+    (``technique/sources/dalles_urls.txt``, gardée pour ça : ``input_strategy.persist_resolved_dalles_list``).
+    Un fichier de l'utilisateur, ou un traitement interrompu avant la liste, garde sa source."""
+    try:
+        from ...pipeline.output_paths import dalles_urls_path
+    except ImportError:  # pragma: no cover — import hors paquet (tests)
+        from pipeline.output_paths import dalles_urls_path  # type: ignore[no-redef]
+    from .zone_etude import DOSSIER_TRAVAIL
+
+    app = cfg.get("app")
+    files = app.get("files") if isinstance(app, dict) else None
+    if not isinstance(files, dict) or files.get("data_mode", "ign_laz") != "ign_laz":
+        return
+    cle = mode_info("ign_laz").config_key
+    source = str(files.get(cle) or "").strip()
+    liste = dalles_urls_path(dossier)
+    if source and Path(source).parent.name == DOSSIER_TRAVAIL and liste.is_file():
+        cfg["app"] = {**app, "files": {**files, cle: str(liste)}}
 
 
 def chemins_du_livrable(r: Resultat) -> Tuple[List[str], List[str], List[str]]:
