@@ -164,15 +164,39 @@ QPushButton:disabled { color: #707070; border: 1px dashed #b0b0b0; background: #
     padding: 2px 9px; border-radius: 3px;
 }
 
-/* ---- Bandeau de mode ---- */
-#ModeBanner { background: #d6e6f4; border: 1px solid #2b79c2; border-radius: 6px; }
-#ModeBannerIcon {
+/* ---- Étape 1 · bloc « Votre zone d'étude » (2026-12-04) ---- */
+#ZoneIntro { color: #2c2c2c; font-size: 11px; }
+/* Carte de choix (désigner la zone, point de départ IGN) : même langage que la frise. */
+#ChoixCarte { background: #ffffff; border: 1px solid #8a94a0; border-radius: 6px; }
+#ChoixCarte:hover { background: #eaf2fa; border-color: #2b79c2; }
+#ChoixCarte[on="true"] { background: #d6e6f4; border: 1px solid #2b79c2; }
+#ChoixCarte:focus { border: 2px solid #2b79c2; }
+#ChoixCarte:disabled { background: #e3e3e3; border-color: #c4c4c4; }
+#ChoixPuce { color: #4f5a66; font-size: 13px; }
+#ChoixCarte[on="true"] #ChoixPuce, #ChoixCarte[on="true"] #ChoixTitre { color: #1d5a96; }
+#ChoixTitre { font-weight: bold; font-size: 11px; color: #000000; }
+#ChoixSous { font-size: 11px; color: #4f5a66; }
+/* Qt ignore l'état d'un ancêtre dans un sélecteur : l'état « désactivé » se lit sur le libellé lui-même. */
+#ChoixTitre:disabled, #ChoixSous:disabled, #ChoixPuce:disabled { color: #909090; }
+#ChoixTag {
     background: #2b79c2; color: #ffffff;
-    border-radius: 3px; font-size: 13px; font-weight: bold;
+    font-size: 9px; font-weight: bold; letter-spacing: 0.5px;
+    padding: 1px 6px; border-radius: 3px;
 }
-#ModeBannerTitle { color: #1d5a96; font-weight: bold; font-size: 12px; }
-#ModeBannerSub { color: #4f5a66; font-size: 11px; }
-#ModeBannerText { color: #2c2c2c; font-size: 11px; }
+/* Aperçu de ce qui est désigné : les dalles ou les fichiers dessinés, puis le fait. */
+#Apercu { background: #fafafa; border: 1px solid #c4c4c4; border-radius: 6px; }
+#ApercuTitre { color: #4f5a66; font-size: 10px; font-weight: bold; letter-spacing: 0.5px; }
+#ApercuMessage { color: #4f5a66; font-size: 11px; }
+#ApercuMessage[kind="error"] { color: #a83838; }
+#ApercuFait { color: #000000; font-size: 11px; font-weight: bold; }
+#ApercuDetail { color: #4f5a66; font-size: 11px; }
+/* « Ce que le plugin attend » : cochée à la lecture des fichiers. */
+#AttenduTitre { color: #000000; font-size: 11px; font-weight: bold; }
+#AttenduPuce { color: #4f5a66; font-size: 11px; font-weight: bold; }
+#AttenduTexte { color: #2c2c2c; font-size: 11px; }
+#AttenduPuce[kind="ok"] { color: #2d6a2d; }
+#AttenduPuce[kind="warn"], #AttenduTexte[kind="warn"] { color: #8a5e18; }
+#AttenduPuce[kind="ko"], #AttenduTexte[kind="ko"] { color: #a83838; }
 
 /* ---- Étape 2 : verrou MNT (les produits de base sont des #IndexCard) ---- */
 #MntHint { color: #4f5a66; font-style: italic; font-size: 10px; }

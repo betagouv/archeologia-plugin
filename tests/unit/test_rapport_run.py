@@ -298,7 +298,7 @@ def test_finalize_ecrit_le_rapport_sans_rien_situer(tmp_path, monkeypatch):
     )
     assert ok is True
     h = (tmp_path / "livrable" / NOM_RAPPORT).read_text(encoding="utf-8")
-    assert "Nuages locaux" in h and "2 dalles traitées, sur 3 prévues." in h
+    assert "Nuages LiDAR" in h and "2 dalles traitées, sur 3 prévues." in h
     assert "rayon de 5 à 10 m (10 à 20 px), résolution angulaire 15°, hauteur d'observateur 1,7 m" in h
     assert "Modèle test (LD), sur LD" in h and "0,29" in h and "4 images en 9s" in h and "Parcellaire" in h
     assert "Dalle 3 abandonnée" in h and "Une dalle est abandonnée" in h

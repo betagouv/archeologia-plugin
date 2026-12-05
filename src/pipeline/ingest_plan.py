@@ -14,6 +14,7 @@ construits via ``from_values`` ; :func:`plan_raster_inputs` lit le disque.
 from __future__ import annotations
 
 import re
+import statistics
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional, Sequence, Tuple
@@ -85,22 +86,34 @@ class IngestPlan:
         return ", ".join(parts)
 
 
-def groupes_de_resolution(tiles: Sequence[TileSpec]) -> List[Tuple[float, int]]:
-    """Dalles groupées par résolution, à la tolérance de ``model_config.meme_resolution`` près
-    (0,999993 / 1 / 1,000003 m = un seul groupe) : ``[(pas, effectif), ...]`` par pas croissant, le pas
-    étant celui de la première dalle du groupe arrondi à 6 décimales. Pur."""
-    from .cv.model_config import meme_resolution
+#: Homogénéité d'un lot de rasters : écart relatif toléré entre les pas de deux dalles d'une même résolution.
+#: 2026-12-05 : 5 %. Des dalles de bord incomplètes, rééchantillonnées sur un nombre fixe de pixels, s'écartent du pas
+#: nominal (MNT de Loire-Atlantique : 0,49342 m en Y pour 0,5 m) ; la mosaïque les rééchantillonne. Deux résolutions
+#: de MNT réelles (0,5 / 1 / 2 m) s'écartent d'un facteur 2. La comparaison au GSD d'un modèle garde
+#: ``model_config.TOLERANCE_RESOLUTION`` (1 %).
+TOLERANCE_LOT = 5e-2
 
-    groupes: List[List] = []   # [dalle représentante, effectif]
+
+def _meme_pas(a, b) -> bool:
+    if not a or not b:
+        return False
+    a, b = abs(float(a)), abs(float(b))
+    return abs(a - b) <= TOLERANCE_LOT * max(a, b)
+
+
+def groupes_de_resolution(tiles: Sequence[TileSpec]) -> List[Tuple[float, int]]:
+    """Dalles groupées par résolution, à :data:`TOLERANCE_LOT` près (0,999993 / 1 / 1,000003 m, ou une dalle de
+    bord à 0,4934 m parmi des 0,5 m = un seul groupe) : ``[(pas, effectif), ...]`` par pas croissant, le pas
+    étant le pas médian (bas) du groupe arrondi à 6 décimales — jamais celui d'une dalle atypique lue en premier. Pur."""
+    groupes: List[List] = []   # [dalle représentante, pas en X des dalles]
     for t in tiles:
         for g in groupes:
-            if meme_resolution(t.pixel_size_x, g[0].pixel_size_x) and meme_resolution(t.pixel_size_y,
-                                                                                     g[0].pixel_size_y):
-                g[1] += 1
+            if _meme_pas(t.pixel_size_x, g[0].pixel_size_x) and _meme_pas(t.pixel_size_y, g[0].pixel_size_y):
+                g[1].append(abs(float(t.pixel_size_x)))
                 break
         else:
-            groupes.append([t, 1])
-    return sorted((round(abs(float(g[0].pixel_size_x)), 6), g[1]) for g in groupes)
+            groupes.append([t, [abs(float(t.pixel_size_x))]])
+    return sorted((round(statistics.median_low(g[1]), 6), len(g[1])) for g in groupes)
 
 
 def _metres(pas: float) -> str:

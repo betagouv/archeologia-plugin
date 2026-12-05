@@ -178,7 +178,10 @@ FACTEUR_ECHELLE_MAX = 8
 #: 2026-11-01 : les dalles GSI Irlande (0,999989 m) et Environment Agency (0,999993 m) sont à 1 m au bruit de
 #: géotransformation près (1e-5) ; 1e-3 l'absorbe largement et reste mille fois sous le plus petit écart réel entre
 #: deux résolutions de MNT (0,5 / 1 / 2 m). Sur une fenêtre de 648 px, 1e-3 vaut au plus 0,65 px.
-TOLERANCE_RESOLUTION = 1e-3
+#: 2026-12-04 : 1e-2. Les 621 MNT de Loire-Atlantique sont à 0,498–0,501 m (arrondis de géoréférencement d'un même
+#: 0,5 m, écart de 0,6 %) et étaient refusés comme « résolutions hétérogènes ». 1 % reste cent fois sous l'écart réel
+#: le plus petit entre deux résolutions de MNT (0,5 / 1 m) ; sur une fenêtre de 648 px il vaut au plus 6,5 px.
+TOLERANCE_RESOLUTION = 1e-2
 
 
 def meme_resolution(a: Optional[float], b: Optional[float]) -> bool:

@@ -116,7 +116,10 @@ def test_la_page_relit_la_liste_et_suit_la_couche():
     src = (_P(__file__).resolve().parents[2] / "src/ui/steps/step_1_source.py").read_text(encoding="utf-8")
     assert "urls_de_la_liste(" in src
     assert "selectionChanged.connect(" in src and "selectionChanged.disconnect(" in src
-    assert "self._source_edit.setText(str(out_path))\n        self._refresh_source_validation()" in src
+    # setText d'un chemin inchangé n'émet pas textChanged : le geste relit lui-même (refonte du 2026-12-04)
+    assert "self._poser_la_source(str(out_path))" in src
+    poser = src[src.index("def _poser_la_source("):src.index("def _modifier_la_zone(")]
+    assert "if self._source_edit.text() == chemin:\n            self._refresh_source_validation()" in poser
 
 
 def test_barre_des_dalles_fermee_par_sa_croix_revient():
