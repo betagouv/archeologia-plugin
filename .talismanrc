@@ -624,7 +624,7 @@ fileignoreconfig:
 - filename: tests/unit/test_indices_model.py
   checksum: 2b960d320cd27a02887087fc397fb60152d946dc7ee7ed5a13aa9eef401552c9
 - filename: tests/unit/test_ingest_plan.py
-  checksum: cc914d74545820a0ff36fb66f92dad23b49fdcddd29fed58b1b343302363b1a2
+  checksum: 992f222311ef47d6e38eadb57e8b8dc2de542ff6f7b176ca9301f662ca814ac1
 - filename: tests/unit/test_model_orchestrator.py
   checksum: d3919fa0151c4b1213bbf04bee211b78ad62af18050dfb2d5983a3333e1a33b5
 - filename: tests/unit/test_model_profile.py
@@ -734,7 +734,7 @@ fileignoreconfig:
 - filename: dev/build_quadrillage_from_wfs.py
   checksum: 5286a1495ce8a7a8bf350eb5bcff2c2827dca6e2c50454ef6b3210995610e3f6
 - filename: docs/contrats.md
-  checksum: c1f481f456f07a9622f076c9735b28f35a63ba6d454da5851d75546f98f9c57f
+  checksum: 383a374be045b314b5694cb61fb374670ebee76ffee4af2936209675e04ec706
 - filename: src/app/services/arborescence.py
   checksum: c5e606980a36c45a1741ce2471bb8eae676f7dab2f222ab8cb75a360a074f91c
 - filename: src/app/services/carte_zones.py
@@ -888,7 +888,7 @@ fileignoreconfig:
 - filename: tests/unit/test_echelle_metres.py
   checksum: 4957f145ccde1d29829ed89ef1b9395b2984ebfbbec513b453dd3c55be3ede8b
 - filename: src/pipeline/ingest_plan.py
-  checksum: 4dd9792772937ff9161f18ece2e2d76d076922a48f7d683c13974f6d562d76b2
+  checksum: 3c776184fc423a480588b1c707538aeece2b8e1f66dc3292a51f489d4e68577c
 - filename: tests/unit/test_nommage_crs.py
   checksum: e16fe12dadb3a30cc4ddc296da4aeecfbd32a90726b2d23175fbf20e0a711a29
 - filename: src/app/services/cv_post_service.py
