@@ -590,7 +590,7 @@ fileignoreconfig:
 - filename: src/ui/wizard_dialog.py
   checksum: 70cba3eec38f682a1c849096e6009054970d49f8264d0ef57192df463c8cdbaf
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: f3e1a041f36b3a3bcc2447d867a581c53e8e7ef033489b9a7e76a78a8ee7c4db
+  checksum: 602dd4a598e337ed027f46f4a12ad7ba8aa81754210939dd07930f0b009bd05d
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py
