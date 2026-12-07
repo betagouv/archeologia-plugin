@@ -788,7 +788,8 @@ def finalize_pipeline(
         import shutil
         for _stale_dir in select_stale_entity_variant_dirs(output_dir, cv_runs):
             shutil.rmtree(_stale_dir, ignore_errors=True)
-            log(f"Détections : variante périmée purgée -> {_stale_dir.name}/")
+            log(f"Détections : dossier d'une relance précédente retiré (ses détections sont réécrites "
+                f"ailleurs par ce traitement) -> {_stale_dir.name}/")
     except Exception as _e:  # jamais bloquant pour la finalisation
         log(f"Purge des variantes périmées ignorée ({_e})")
     shapefile_paths: List[str] = _collect_shapefiles(det_dir)

@@ -200,8 +200,16 @@ def select_stale_entity_variant_dirs(output_dir: Path, cv_runs: Any) -> list:
     qualification que celles des runs courants. Les entités absentes des runs
     courants ne sont jamais touchées (l'accumulation historique entre runs
     successifs dans un même ``output_dir`` est conservée).
+
+    Périmé aussi (2026-12-07) : un dossier absent des runs courants dont le sidecar
+    ``fiabilite.json`` déclare une classe que ces runs écrivent — « Cratères » seul
+    relancé après « Cratères » + « Regroupement de cratères » : l'ancien dossier du
+    regroupement porte sa propre couche « Cratères », qui serait chargée et comptée
+    une seconde fois. Jugé ici, à la finalisation, parce qu'on y connaît TOUS les runs
+    du traitement : un dossier écrit par un autre run n'est jamais pris pour périmé.
     """
     current: set = set()
+    classes_ecrites: set = set()
     for run in (cv_runs or []):
         if not isinstance(run, dict):
             continue
@@ -212,6 +220,7 @@ def select_stale_entity_variant_dirs(output_dir: Path, cv_runs: Any) -> list:
             slug = re.sub(r"[^a-z0-9_-]+", "_", slug.lower()).strip("_")
             if slug:
                 current.add(slug)
+                classes_ecrites.update(str(c) for c in (ent.get("classes") or []))
     if not current:
         return []
     # Base = tronc avant le séparateur « -- » (un slug de base, issu de
@@ -227,9 +236,20 @@ def select_stale_entity_variant_dirs(output_dir: Path, cv_runs: Any) -> list:
             continue
         if d.name in current:
             continue
-        if d.name.split("--", 1)[0] in bases:
+        if d.name.split("--", 1)[0] in bases or _classes_du_sidecar(d) & classes_ecrites:
             stale.append(d)
     return stale
+
+
+def _classes_du_sidecar(dossier: Path) -> set:
+    """Les classes déclarées par le ``fiabilite.json`` d'un dossier d'entité ; vide s'il est absent ou illisible
+    (dans le doute, un dossier n'est jamais périmé)."""
+    import json
+    try:
+        entrees = json.loads((dossier / "fiabilite.json").read_text(encoding="utf-8"))
+        return {str(e["classe"]) for e in entrees.values() if isinstance(e, dict) and e.get("classe")}
+    except Exception:  # noqa: BLE001
+        return set()
 
 
 def purger_geopackages_du_run(chemins: Any) -> list:
