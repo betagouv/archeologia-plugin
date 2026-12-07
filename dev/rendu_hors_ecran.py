@@ -421,7 +421,13 @@ def _etape6(app, w, img: Path, log) -> bool:
     app.processEvents()
     w.grab().save(str(img / "etape6-resultats.png"))
     log("étape 6 :", w._resultats_page.summary(), "| bouton :", w._next_btn.text(), "| actif :", w._next_btn.isEnabled())
-    return len(w._resultats_page.resultats()) == 2 and not w._next_btn.isEnabled()
+    # Aucun bouton plus étroit que son texte : à la largeur minimale de la fenêtre, Qt5 rognait la dernière
+    # lettre de « Ajouter au projet QGIS courant » depuis l'ajout d'un quatrième bouton (2026-12-07).
+    from qgis.PyQt.QtWidgets import QPushButton
+    rognes = [(b.text(), b.width(), b.sizeHint().width())
+              for b in w._resultats_page.findChildren(QPushButton) if b.isVisible() and b.width() < b.sizeHint().width()]
+    log("étape 6, boutons rognés (texte, largeur, largeur voulue) :", rognes or "aucun")
+    return len(w._resultats_page.resultats()) == 2 and not w._next_btn.isEnabled() and not rognes
 
 
 def _consulter_flux(app, w, img: Path, log) -> bool:
