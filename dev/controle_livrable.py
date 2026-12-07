@@ -10,6 +10,7 @@ données contiennent — ce que les tests unitaires ne voient pas sur un vrai tr
   exacte, sans « autres valeurs » : un objet hors légende ne s'affiche pas), effectifs = bilan de
   ``traitement.json``, cases cochées = ``fiabilite.visible_par_defaut``, contour seul, une couleur
   par structure, une couche par entité ayant des objets ;
+* axes et centres (``_axes_centres/``) : décochés ; ils ne sont ni au bilan ni dans les contrôles de légende ;
 * indices : mosaïque valide, NoData posé, toutes ses dalles présentes ;
 * ``traitement.json`` sans chemin de poste.
 
@@ -123,6 +124,15 @@ def controler(dossier: Path) -> None:
     verdict(d, "groupe_structures", not hors if detections else None,
             "aucune couche de détection" if not detections else
             (f"hors du groupe : {hors}" if hors else f"{len(detections)} couches sous « Structures »"))
+
+    # --- Axes des linéaires et centres des ponctuelles (2026-12-01) : couches d'appoint, hors bilan et hors
+    # légende de fiabilité « contour seul » ; la seule règle est qu'elles arrivent décochées.
+    appoint = [c for c in detections if "/_axes_centres/" in c.source().replace("\\", "/")]
+    detections = [c for c in detections if c not in appoint]
+    cochees = [c.name() for c in appoint if projet.layerTreeRoot().findLayer(c.id()).itemVisibilityChecked()]
+    verdict(d, "axes_et_centres_decoches", not cochees if appoint else None,
+            "aucune couche d'axes ou de centres" if not appoint else
+            (f"cochées : {cochees}" if cochees else f"{len(appoint)} couches, toutes décochées"))
 
     # --- Une couche par entité qui a des objets.
     bilan = {b.get("couche"): b for b in (trace.get("bilan_fiabilite") or [])}

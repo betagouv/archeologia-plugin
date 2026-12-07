@@ -870,7 +870,7 @@ fileignoreconfig:
 - filename: aide/10-glossaire.md
   checksum: 8fc3e874856bfd7872144088614e9c34c8a60194b62b3275b105b25e3f20f246
 - filename: dev/recette_auto.py
-  checksum: 760422226a631ea4ce2839042bbef1d100b6abfc82d1aa8d0a90815e9fd31871
+  checksum: eb91f605abbe8b79c0731a791d541074538374bf32e5285d3d658e307cae4f05
 - filename: aide/img/etape6-resultats.png
   checksum: 5afe2a1b6f337b2c410e24f55a19f2a6c76b6d7d14b3568bee5aa6a3712f8032
 - filename: src/ui/widgets/entity_row.py
