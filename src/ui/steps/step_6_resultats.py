@@ -60,7 +60,9 @@ class _Ligne(QFrame):
         self._r = r
         self.setObjectName("ResultatLigne")
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(12, 8, 12, 8)
+        # 10 et 4 px (au lieu de 12 et 6) : à 980 px de fenêtre, les quatre boutons tiennent aussi sous Qt5,
+        # dont le texte est plus large (contrôle « boutons rognés » de dev/rendu_hors_ecran.py).
+        lay.setContentsMargins(10, 8, 10, 8)
         lay.setSpacing(4)
 
         titre = QLabel(f"{_date_fr(r.date)}" + (f" · {r.mode}" if r.mode else ""))
@@ -84,7 +86,7 @@ class _Ligne(QFrame):
         lay.addWidget(detail)
 
         boutons = QHBoxLayout()
-        boutons.setSpacing(6)
+        boutons.setSpacing(4)
         ajouter = QPushButton("Ajouter au projet QGIS courant")
         ajouter.setObjectName("GhostButton")
         ajouter.setToolTip("Charge les mosaïques et les couches de détections de ce traitement, stylées, dans le projet ouvert")

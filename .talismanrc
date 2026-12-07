@@ -752,7 +752,7 @@ fileignoreconfig:
 - filename: data/third_party/cv_runner_onnx/windows/build_info.json
   checksum: c8488454809fb4414dad890b94c80d9fb88a6099be2f14e5ee0a43a7cf94961b
 - filename: dev/rendu_hors_ecran.py
-  checksum: d7ec96018fd67524f6be1ab6e12d6652cdb4127fd622a7a3d79b3d744f2dbd39
+  checksum: c75ca4e471ace1cbe6faa620b175e9de899136da0b1004418836c8a70de9953e
 - filename: aide/img/etape2-produits.png
   checksum: 6c97d807eae3352c67b2610a8138317b54f3f1beabfba31144e5c8f96fda7a1d
 - filename: aide/img/etape4-verifications.png
