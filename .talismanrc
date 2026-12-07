@@ -510,7 +510,7 @@ fileignoreconfig:
 - filename: src/app/services/fiabilite.py
   checksum: d76f70112abba2c8f2a520bc5325797a559ac0577398b5c61ae6409cc10544e6
 - filename: src/app/services/finalize_service.py
-  checksum: a4a59d56e43f2d7358f808ac4cd515929e5622689f37baad08cdbd01eafe07f9
+  checksum: 436f491284491fd0adb16b2222ea314ae59207a5832f7c82d82ad26533418579
 - filename: src/app/services/indices_model.py
   checksum: 97dac499e334628db02cdf1a39e4342610245d6b8f8049ea22c3c3a4365096c7
 - filename: src/app/services/model_orchestrator.py
@@ -560,7 +560,7 @@ fileignoreconfig:
 - filename: src/pipeline/modes/local_laz.py
   checksum: fa3693b0f538ca63b4d805470b87a00d028a78cd658639d03dd57e8651bb1bd5
 - filename: src/pipeline/output_paths.py
-  checksum: 0f97c428df17072c3fc00e8251a13749976a45295800527d150228d69107ff39
+  checksum: fface81922af7b302b3d3c472ad2a6f9a0398a520227e336873a5d42c46c8607
 - filename: src/pipeline/preflight.py
   checksum: a14fbbfc34b1f48a02357aca16286365b2f7ae0ffcf53223b0d1cee3974f6854
 - filename: src/pipeline/types.py
@@ -590,7 +590,7 @@ fileignoreconfig:
 - filename: src/ui/wizard_dialog.py
   checksum: 70cba3eec38f682a1c849096e6009054970d49f8264d0ef57192df463c8cdbaf
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: d7258fd7c73c31d6bb892369e813828e54f5611a83ae64484ef22f5f1efd6dc7
+  checksum: 38802f61176c63040dd73325bb4837119f2471ea9d015b613a15b67e81732a82
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py
@@ -850,7 +850,7 @@ fileignoreconfig:
 - filename: src/app/services/sorties_prevues.py
   checksum: 7e9315ff0eba1fe4ec7015d57e5b55fe730c3ae40be75bead0ae26b1a814eab2
 - filename: aide/07-etape-5-traitement.md
-  checksum: 0f644186155aaf0cb15caa5d6ca0c83ff83ac44884f31edd6e09dc1e176249c6
+  checksum: bdf44e44ba03908ad27ba075a9a5c8f74dbbbaf064b46fb26f170a612eade3b3
 - filename: tests/unit/test_sorties_prevues.py
   checksum: b25f3282553a6d5fe6ecfee0eec124a5a73dc44fff637e14c7883d972ab976df
 - filename: src/app/services/vocabulaire.py
