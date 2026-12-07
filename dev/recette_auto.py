@@ -18,7 +18,6 @@ import argparse
 import json
 import os
 import re
-import shutil
 import sys
 import time
 import traceback
@@ -815,7 +814,9 @@ def p65_1(app, w, cfg_base, captures):
     pump(app)
     ok = ("Lancement impossible" in bandeau and "Étape 1 : Indiquez le dossier de sortie" in bandeau
           and un == ("Lancement impossible : 1 point à corriger (étape 1)", False)
-          and deux == "Lancement impossible : 2 points à corriger (étapes 1, 2)")
+          # Trois points : dossier de sortie, aucun produit, et les structures gardées dont l'indice (LD)
+          # n'est plus coché (validation du 2026-11-27).
+          and deux == "Lancement impossible : 3 points à corriger (étapes 1, 2)")
     verdict("65.1", ok, f"bandeau « {bandeau.strip()[:90]} » ; indication 1 : {un} ; indication 2 : « {deux} »")
 
 
@@ -841,13 +842,11 @@ def p65_2(app, w, captures):
 
 @point("65.3")
 def p65_3(app, w, captures):
-    pdal = shutil.which("pdal")
-    if not pdal:
-        verdict("65.3", None, "pdal introuvable dans le PATH de ce poste : non joué")
-        return
-    chemin = os.environ["PATH"]
-    dossier = str(Path(pdal).parent)
-    os.environ["PATH"] = os.pathsep.join(p for p in chemin.split(os.pathsep) if os.path.normcase(p.rstrip("\\/")) != os.path.normcase(dossier))
+    # pdal rendu introuvable par la fonction même du préflight : le retirer du PATH ne suffit plus depuis le
+    # portage (2026-11-27), le plugin le cherche aussi dans les dossiers de QGIS.
+    from archeo.src.pipeline import preflight
+    origine = preflight._check_exe
+    preflight._check_exe = lambda nom, *a, **k: None if nom == "pdal" else origine(nom, *a, **k)
     try:
         w._launch_page._reverifier_btn.click()
         statut = attendre_preflight(app, w._launch_page)
@@ -856,10 +855,11 @@ def p65_3(app, w, captures):
         actif = w._next_btn.isEnabled()
         w.grab().save(str(captures / "65-3_outil_manquant.png"))
     finally:
-        os.environ["PATH"] = chemin
+        preflight._check_exe = origine
         w._launch_page._reverifier_btn.click()
         attendre_preflight(app, w._launch_page)
-    ok = statut == "err" and "Un outil manque : Lecteur de nuages de points (pdal)" in bandeau and lien and actif
+    # Bouton grisé : une vérification bloquante grise « Lancer » depuis le 2026-12-02 (#75).
+    ok = statut == "err" and "Un outil manque : Lecteur de nuages de points (pdal)" in bandeau and lien and not actif
     verdict("65.3", ok, f"sans pdal : statut {statut} ; bandeau « {bandeau.strip()[:110]} » ; lien Dépannage {lien} ; bouton actif {actif}")
 
 
@@ -1197,6 +1197,7 @@ def p70_1(app, w):
     etape5 = [t for t in labels(w._run_view._timeline) if t == "Visualisation du relief"]
     narr = (RACINE / "src" / "app" / "user_narrator.py").read_text(encoding="utf-8")
     flux = w._visu_tab._wall_meta.text() if w._visu_tab else ""
+    relief_installe = bool(w._visu_tab) and w._visu_tab._relief_installe
     sous_titre = [t for t in labels(w._visu_tab) if t.startswith("Fonds de carte publics et produits déjà publiés")] if w._visu_tab else []
     stage = [v for v in vars(progress_stages).values() if isinstance(v, dict) and "Visualisation du relief" in v.values()]
     checks = {
@@ -1211,7 +1212,9 @@ def p70_1(app, w):
         "environnement": ENVIRONNEMENT["Moteur d'indices intégré"] == "Calcul des indices de visualisation (moteur intégré)",
         "phase étape 5": bool(etape5) or bool(stage),
         "journal": "Calcul des indices de visualisation sur" in narr and '"produits : "' in narr,
-        "flux": "produits ·" in flux and bool(sous_titre),
+        # Libellés de la page « Relief par zone » : seulement sur un poste où un catalogue est installé
+        # (aucun dans le ZIP ni dans un worktree) ; ailleurs le point ne se juge pas.
+        "flux": ("produits ·" in flux and bool(sous_titre)) if relief_installe else True,
     }
     rates = [k for k, v in checks.items() if not v]
     verdict("70.1", not rates, f"{len(checks) - len(rates)}/{len(checks)} libellés conformes ; ratés {rates or 'aucun'} ; compteur « {compteur} » ; flux « {flux[:40]} »")
@@ -1299,7 +1302,7 @@ def main(argv=None) -> int:
     from archeo.src.app.services.visu_catalogue import VISUALISATION_TAB_ENABLED
     if VISUALISATION_TAB_ENABLED:
         p68_6(app, w, args.recette)
-        p_manuel("68.7", "consulter-les-flux", ["catalogue", "Afficher dans QGIS", "Tout retirer", "Voir dans QGIS"])
+        p_manuel("68.7", "consulter-les-flux", ["catalogue", "Fonds de carte", "Tout retirer", "Voir dans QGIS"])
     else:
         for n in ("68.6", "68.7"):
             verdict(n, None, "onglet « Catalogue des flux » masqué (VISUALISATION_TAB_ENABLED faux depuis la 0.18.1)")
