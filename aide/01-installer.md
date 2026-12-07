@@ -67,11 +67,11 @@ Le plugin lit cette configuration pour télécharger les dalles. À défaut, il 
 
 ## Vérifier l'installation
 
-Rien à faire de particulier : à l'étape 4 de l'assistant, le panneau **Environnement** vérifie en tâche de fond les outils (PDAL, GDAL), QGIS Processing et le moteur intégré de calcul des indices, le moteur de détection, et vos dossiers d'entrée et de sortie. Un élément manquant est nommé en rouge ; lancé quand même, le traitement s'arrête aussitôt sur ses vérifications préalables. Voir [Étape 4 · Vérifications](etape-4-verifications.md#environnement).
+Rien à faire de particulier : à l'étape 4 de l'assistant, le panneau **Environnement** vérifie en tâche de fond les outils (PDAL, GDAL), QGIS Processing et le moteur intégré de calcul des indices, le moteur de détection, et vos dossiers d'entrée et de sortie. Un élément manquant est nommé en rouge, et le bouton **Lancer le traitement** est grisé, avec la raison à sa gauche. Voir [Étape 4 · Vérifications](etape-4-verifications.md#environnement).
 
 ## macOS et Linux
 
-Le plugin a été conçu sous Windows ; sous macOS et Linux il est à l'essai. Trois différences :
+Le plugin a été conçu sous Windows ; sous macOS et Linux il est à l'essai. Quatre différences :
 
 - **Les bibliothèques Python.** QGIS a son propre Python : ce qui est installé sur le système ne lui sert pas. Quand une bibliothèque manque (scipy, geopandas, opencv, onnxruntime…), le bandeau de l'étape 4 affiche la commande toute prête qui l'installe dans un dossier réservé au plugin, dans votre profil QGIS ; copiez-la dans un terminal, lancez-la, puis redémarrez QGIS. Ni le Python du système ni celui de QGIS ne sont modifiés.
 - **PDAL** n'est pas une bibliothèque Python : il vient avec QGIS. Sans lui, seuls les points de départ « MNT existants » et « Indices existants » fonctionnent. Sous Ubuntu, le traitement des nuages de points demande un QGIS compilé avec PDAL : ajoutez d'abord le dépôt ubuntugis-unstable (https://trac.osgeo.org/ubuntugis/wiki/UbuntuGISRepository), puis installez la version LTR de QGIS selon le guide officiel (https://qgis.org/resources/installation-guide/) ; Ubuntu 24.04 est la dernière version pour laquelle ce QGIS existe tout compilé. L'installeur officiel de macOS inclut PDAL.

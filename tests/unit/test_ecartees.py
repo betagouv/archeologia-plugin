@@ -77,3 +77,11 @@ def test_une_seule_ecartee_au_singulier():
     ligne = bf.LigneBilan(slug="fours", label="Fours", couche="Fours", classe="four", modele="m", categories=(),
                           effectifs={"douteux": 1}, ecartes={"douteux": 1})
     assert ligne.phrase() == "Fours : 1 détection — 1 écartée"
+
+
+def test_l_etape_4_nomme_la_categorie_ecartees():
+    """Audit du manuel (2026-12-05) : la note de la case « Signaler le contexte moderne » disait encore que la
+    détection passe dans la catégorie « Contexte moderne », renommée « Écartées » le 2026-11-19."""
+    source = (RACINE / "src" / "ui" / "steps" / "step_4_launch.py").read_text(encoding="utf-8")
+    assert "« Contexte moderne », décochée" not in source
+    assert "« Écartées », décochée" in source

@@ -37,13 +37,13 @@ Détail dans [Étape 1 · Vos données](etape-1-source.md).
 
 ## Étape 2 · Visualisation du relief
 
-Rien n'est coché d'avance : cochez ce que vous voulez calculer. Pour un premier regard, trois produits suffisent : le **MNT** (le relief nu), **SVF** (facteur de vue du ciel, qui révèle les creux) et **LD** (dominance locale, qui fait ressortir les reliefs). Chaque carte a une vignette et un bouton **ⓘ** qui explique ce que montre l'image et ce qu'elle ne montre pas ; le lien **Comparer les images** dit laquelle choisir pour quel type de vestige.
+Rien n'est coché d'avance : cochez ce que vous voulez calculer. Pour un premier regard, trois produits suffisent : le **MNT** (le relief nu), **SVF** (facteur de vue du ciel, qui révèle les creux) et **LD** (dominance locale, qui fait ressortir les reliefs). Chaque carte a une vignette et un bouton **ⓘ** qui explique ce que montre l'image et ce qu'elle ne montre pas ; le lien **Comparer les produits** dit laquelle choisir pour quel type de vestige.
 
 Laissez les réglages par défaut. Détail dans [Étape 2 · Visualisation du relief](etape-2-produits.md).
 
 ## Étape 3 · Structures à chercher
 
-Activez la détection, puis cochez une structure, par exemple **Parcellaire ancien** ou **Cratères**. Vous ne choisissez pas de modèle : le plugin retient le modèle entraîné pour cette structure et vérifie que l'indice dont il a besoin est bien coché à l'étape 2 (sinon, un bouton **+ Cocher** l'ajoute). Le bouton **ⓘ** de chaque structure ouvre sa fiche dans une fenêtre à part, sans bloquer la page : à quoi ressemble la structure sur le relief et où le modèle l'a apprise.
+Activez la détection, puis cochez une structure, par exemple **Parcellaire ancien** ou **Cratères**. Vous ne choisissez pas de modèle : le plugin retient le modèle entraîné pour cette structure et vérifie que l'indice dont il a besoin est bien coché à l'étape 2 (sinon, le lien **l'ajouter** le coche). Le bouton **ⓘ** de chaque structure ouvre sa fiche dans une fenêtre à part, sans bloquer la page : à quoi ressemble la structure sur le relief et où le modèle l'a apprise.
 
 Détail dans [Étape 3 · Structures à chercher](etape-3-detection.md).
 
