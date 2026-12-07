@@ -570,7 +570,7 @@ fileignoreconfig:
 - filename: src/ui/icons.py
   checksum: df0d068fd896cf1361d0a6286e537fc015e473c5bc58924f9d79c3813df543b0
 - filename: src/ui/layer_loader.py
-  checksum: b280a8bf3401d13681159e8efd021b6b6857c2e3c50f3523cd6af4aa3544c8d7
+  checksum: c0effd2f7f4509f826b31fd932cd4ba5d78b42e0e1d06b7991e070a262f0434a
 - filename: src/ui/map_tools/tile_picker_tool.py
   checksum: 54f1e09233be20b03558ae316ea804f793a795112149ef19584b552aaaeeed26
 - filename: src/ui/qgs_writer.py
@@ -752,7 +752,7 @@ fileignoreconfig:
 - filename: data/third_party/cv_runner_onnx/windows/build_info.json
   checksum: c8488454809fb4414dad890b94c80d9fb88a6099be2f14e5ee0a43a7cf94961b
 - filename: dev/rendu_hors_ecran.py
-  checksum: c75ca4e471ace1cbe6faa620b175e9de899136da0b1004418836c8a70de9953e
+  checksum: 0d73efb019e5d521a9fe6cc671b2a1c80917c37fc11934b8bbe799221056cdee
 - filename: aide/img/etape2-produits.png
   checksum: 6c97d807eae3352c67b2610a8138317b54f3f1beabfba31144e5c8f96fda7a1d
 - filename: aide/img/etape4-verifications.png
