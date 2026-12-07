@@ -839,9 +839,10 @@ def _axes_centres(app, sortie: Path, log) -> bool:
 
     from archeo.src.app.services import axes_centres as ac
     from archeo.src.app.services.finalize_service import _collect_shapefiles
-    from archeo.src.ui.layer_loader import load_result_layers
+    from archeo.src.ui.layer_loader import detacher_couches_du_dossier, load_result_layers, rattacher_couches
 
-    det = Path(tempfile.mkdtemp(prefix="archeo_axes_")) / "detections"
+    sortie_run = Path(tempfile.mkdtemp(prefix="archeo_axes_"))
+    det = sortie_run / "livrable" / "detections"
     sidecar = {"categories": [{"categorie": "douteux", "seuil": 0.1, "garanti": 0.0, "mesure": 0.2, "n": 40},
                               {"categorie": "probable", "seuil": 0.5, "garanti": 0.6, "mesure": 0.7, "n": 40}],
                "modele": "essai", "provenance": "", "effectifs": {}}
@@ -887,6 +888,24 @@ def _axes_centres(app, sortie: Path, log) -> bool:
     douteux_axe = next(c for c in garde_a if c.value() == "Douteux").symbol()
     controles["douteux en pointillé"] = (douteux_poly.symbolLayer(0).strokeStyle() == Qt.PenStyle.DashLine
                                          and douteux_axe.symbolLayer(0).penStyle() == Qt.PenStyle.DashLine)
+    # Relance dans le même dossier : les couches sont détachées puis rebranchées, style intact. Joué depuis un
+    # dossier courant qui contient un shapefile de polygones (séance du 2026-12-07, QGIS lancé dans « Documents ») :
+    # une source vide y était lue comme ce dossier, la couche « en attente » se branchait sur le shapefile et
+    # les axes et les centres perdaient leur rendu.
+    import os
+    piege = Path(tempfile.mkdtemp(prefix="archeo_cwd_"))
+    gpd.GeoDataFrame({"a": [1]}, geometry=[Point(0, 0).buffer(1)], crs="EPSG:2154").to_file(piege / "piege.shp")
+    def _rendus():
+        return {n: (type(c.renderer()).__name__, len(getattr(c.renderer(), "categories", lambda: [])())) for n, c in par_nom.items()}
+    avant, ici = _rendus(), os.getcwd()
+    os.chdir(piege)
+    try:
+        detachees = detacher_couches_du_dossier(str(sortie_run), logging.getLogger("axes"))
+        en_attente = [c.name() for c in par_nom.values() if c.isValid()]
+        rattacher_couches(detachees, logging.getLogger("axes"))
+    finally:
+        os.chdir(ici)
+    controles["style gardé après relance"] = len(detachees) == len(par_nom) and not en_attente and avant == _rendus()
     for n in racine.findLayers():   # tous les niveaux cochés pour le rendu
         for c in getattr(n.layer().renderer(), "categories", lambda: [])():
             n.layer().renderer().updateCategoryRenderState(n.layer().renderer().categoryIndexForValue(c.value()), True)
@@ -900,8 +919,8 @@ def _axes_centres(app, sortie: Path, log) -> bool:
     job.waitForFinished()
     sortie.mkdir(parents=True, exist_ok=True)
     job.renderedImage().save(str(sortie / "axes-centres.png"))
-    ok = ecrites == 2 and controles["douteux en pointillé"] and all(
-        isinstance(v, dict) and all(v.values()) for k, v in controles.items() if k != "douteux en pointillé")
+    ok = ecrites == 2 and controles["douteux en pointillé"] and controles["style gardé après relance"] and all(
+        isinstance(v, dict) and all(v.values()) for v in controles.values() if isinstance(v, dict))
     log("axes et centres :", ok, "| couches écrites :", ecrites, "| contrôles :", controles)
     projet.clear()
     return ok

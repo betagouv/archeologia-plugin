@@ -745,6 +745,8 @@ def detacher_couches_du_dossier(output_dir, logger: logging.Logger) -> list:
     par-dessus le nouveau. Les couches visées sont celles de ``select_layers_to_purge`` (par chemin, jamais par
     nom). Rend ``[(id, source, nom, fournisseur), …]`` pour :func:`rattacher_couches`. Thread principal."""
     try:
+        import os
+
         from qgis.core import QgsProject
 
         from ..app.services.layer_purge import select_layers_to_purge
@@ -754,10 +756,15 @@ def detacher_couches_du_dossier(output_dir, logger: logging.Logger) -> list:
         project = QgsProject.instance()
         couches = project.mapLayers()
         detachees = []
+        # Source d'attente : un chemin qui n'existe pas, jamais une chaîne vide. OGR lit « "" » comme le dossier
+        # courant : QGIS lancé dans un dossier qui contient un shapefile (« Documents », séance du 2026-12-07) y
+        # branchait la couche en silence, et une couche de lignes ou de points, prise pour des polygones, perdait
+        # son rendu (axes, centres, contexte moderne en couleur quelconque après une relance).
+        en_attente = os.path.join(str(output_dir), "technique", "couche_en_attente.absent")
         for lid in select_layers_to_purge({i: c.source() for i, c in couches.items()}, str(output_dir)):
             couche = couches[lid]
             detachees.append((lid, couche.source(), couche.name(), couche.providerType()))
-            couche.setDataSource("", couche.name(), couche.providerType())      # libère le fichier, garde le style
+            couche.setDataSource(en_attente, couche.name(), couche.providerType())   # libère le fichier, garde le style
         if detachees:
             logger.info(f"{len(detachees)} couche(s) du dossier de sortie mise(s) en attente le temps du "
                         "traitement ; elles seront rebranchées à la fin.")
