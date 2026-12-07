@@ -64,16 +64,16 @@ class TestPlanFromSpecs:
 
         tiles = [_spec("a.tif", px=0.999993), _spec("b.tif", px=1.0), _spec("c.tif", px=1.000003),
                  _spec("d.tif", px=0.5)]
-        assert groupes_de_resolution(tiles) == [(0.5, 1), (0.999993, 3)]
-        assert groupes_de_resolution(tiles[:3]) == [(0.999993, 3)]
+        assert groupes_de_resolution(tiles) == [(0.5, 1), (1.0, 3)]
+        assert groupes_de_resolution(tiles[:3]) == [(1.0, 3)]
         plan = plan_from_specs(tiles)
-        assert plan.resolutions == ((0.5, 1), (0.999993, 3))
+        assert plan.resolutions == ((0.5, 1), (1.0, 3))
         (msg,) = [w for w in plan.warnings if "hétérogènes" in w]
         assert "3 dalle(s) à 1 m, 1 dalle(s) à 0,5 m" in msg
         assert "première dalle" not in msg and "convertis à" not in msg
         assert "un dossier et un traitement" in msg
         homogene = plan_from_specs(tiles[:3])
-        assert homogene.resolutions == ((0.999993, 3),)
+        assert homogene.resolutions == ((1.0, 3),)
         assert not any("hétérogènes" in w for w in homogene.warnings)
 
     def test_model_resolution_mismatch_warns(self):
@@ -292,3 +292,30 @@ class TestPlanRasterInputs:
         plan = plan_raster_inputs([p], declared_crs="EPSG:2154")
         assert plan.crs == "EPSG:2154"
         assert plan.tiles[0].crs is None  # none in metadata
+
+
+def test_les_arrondis_d_un_meme_demi_metre_font_une_seule_resolution():
+    """2026-12-04 : les 621 MNT de Loire-Atlantique (0,499 / 0,501 / 0,5 / 0,498 m, arrondis de géoréférencement d'un
+    même 0,5 m) étaient refusés pour « résolutions hétérogènes » à l'étape 1 comme à l'étape 4. Tolérance relative de
+    1 % : 0,5 et 1 m restent deux résolutions."""
+    from pipeline.ingest_plan import groupes_de_resolution
+
+    tiles = [_spec(f"{i}.tif", px=px) for i, px in enumerate((0.499, 0.499, 0.501, 0.5, 0.498))]
+    assert len(groupes_de_resolution(tiles)) == 1
+    plan = plan_from_specs(tiles)
+    assert plan.mosaicable is True and not any("hétérogènes" in w for w in plan.warnings)
+    assert len(groupes_de_resolution([_spec("a.tif", px=0.5), _spec("b.tif", px=1.0)])) == 2
+
+
+def test_une_dalle_de_bord_reechantillonnee_reste_dans_le_lot():
+    """2026-12-05 : deux des 621 MNT de Loire-Atlantique (LIDAR_301_6695, LIDAR_302_6683) ont un pas en Y de
+    0,49375 / 0,49342 m (1,3 % sous 0,5 : dalle de bord incomplète, rééchantillonnée) ; l'étape 1 affichait encore
+    « Plusieurs résolutions (619 / 2) ». Le lot se juge à TOLERANCE_LOT (5 %), loin de 0,5 / 1 m."""
+    from dataclasses import replace
+
+    from pipeline.ingest_plan import groupes_de_resolution
+
+    bord = replace(_spec("bord.tif", px=0.501088), pixel_size_y=-0.49375)   # lue en premier
+    lot = [bord, _spec("a.tif", px=0.499995), _spec("b.tif", px=0.5)]
+    assert groupes_de_resolution(lot) == [(0.5, 3)]   # pas médian, pas celui de la dalle atypique
+    assert len(groupes_de_resolution([_spec("a.tif", px=0.5), _spec("b.tif", px=0.55)])) == 2

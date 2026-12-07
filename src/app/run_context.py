@@ -444,6 +444,88 @@ def chemin_dans(a: Path, b: Path) -> bool:
     return pa == pb or pb in pa.parents
 
 
+def cle_produit_rvt(rvt: Any) -> str:
+    """Clé produit (``LD``, ``M_HS``) de l'indice lu par un modèle (``target_rvt``, tiré de
+    ``preferred_rvt.type``) : majuscules, tiret → soulignement (« M-HS »), et nom de section des réglages
+    (``ldo``, ``mdh``, ``slope`` : :data:`services.reglages_defaut.SECTION_PRODUIT`)."""
+    from .services.reglages_defaut import SECTION_PRODUIT
+
+    brut = str(rvt or "").strip()
+    return SECTION_PRODUIT.get(brut.lower()) or brut.upper().replace("-", "_")
+
+
+def indices_des_detections_errors(ctx: RunContext) -> List[str]:
+    """Une erreur par indice lu par une détection mais pas coché à l'étape 2 (constat 2026-11-27 : LD décoché,
+    quatre modèles sur LD ; le lancement passait, chaque modèle échouait après le calcul). Seulement quand le
+    traitement calcule les indices ; en ``existing_rvt`` ils sont fournis. Les analyses à zéro classe, déjà
+    signalées comme ignorées, ne comptent pas."""
+    if ctx.mode not in ("ign_laz", "local_laz", "existing_mnt") or not ctx.cv.enabled:
+        return []
+    from .services.indices_model import product
+    from .services.model_orchestrator import nom_affichage_modele
+
+    actifs = set(ctx.processing.products.active())
+    par_indice: Dict[str, List[str]] = {}
+    for run in ctx.cv.runs:
+        sel = run.get("selected_classes")
+        if isinstance(sel, list) and not sel:
+            continue
+        cle = cle_produit_rvt(run.get("target_rvt") or "LD")   # même défaut que l'exécution (cv_post_service)
+        if cle in actifs:
+            continue
+        nom = nom_affichage_modele(str(run.get("selected_model") or run.get("model") or "?"))
+        noms = par_indice.setdefault(cle, [])
+        if nom not in noms:
+            noms.append(nom)
+    erreurs = []
+    for cle, noms in par_indice.items():
+        try:
+            sigle = product(cle).tag
+        except KeyError:
+            sigle = cle
+        qui = f"du modèle « {noms[0]} » lisent" if len(noms) == 1 else f"de {len(noms)} modèles lisent"
+        erreurs.append(
+            f"Les détections {qui} l'indice {sigle}, qui n'est pas coché à l'étape 2 : cochez {sigle} à "
+            f"l'étape 2, ou décochez à l'étape 3 les structures qui en dépendent ({', '.join(noms)})"
+        )
+    return erreurs
+
+
+_WINDOWS = os.name == "nt"
+
+
+def chemin_trop_long_errors(ctx: RunContext) -> List[str]:
+    """Sous Windows, refuse un dossier de sortie où les fichiers du traitement dépasseraient 259 caractères
+    (constat 2026-12-02 : deux modèles sur cinq perdus après le calcul). Estimé avec les noms de dalle du
+    plugin ; en ``existing_rvt`` les noms sont ceux des fichiers fournis, rien n'est estimé."""
+    if not _WINDOWS or ctx.output_dir is None or ctx.mode not in ("ign_laz", "local_laz", "existing_mnt"):
+        return []
+    from .services import sorties_prevues as sp
+
+    try:
+        rvt_px = rvt_params_du_run(ctx)
+        dossiers = [sp._nom_dossier_indice(p, rvt_px) for p in ctx.processing.products.active()]
+        modeles = []
+        if ctx.cv.enabled:
+            for run in ctx.cv.runs:
+                sel = run.get("selected_classes")
+                if isinstance(sel, list) and not sel:
+                    continue
+                modeles.append((
+                    str(run.get("selected_model") or run.get("model") or ""),
+                    sp._nom_dossier_indice(cle_produit_rvt(run.get("target_rvt") or "LD"), rvt_px),
+                ))
+    except Exception:   # nom de dossier incalculable (réglage hors bornes, déjà signalé ailleurs) : pas d'estimation
+        return []
+    longueur = sp.plus_long_chemin(
+        dossiers, modeles,
+        images_annotees=bool(ctx.cv.raw.get("generate_annotated_images")),
+        nuages=ctx.mode in ("ign_laz", "local_laz"),
+    )
+    erreur = sp.erreur_chemin_trop_long(ctx.output_dir, longueur)
+    return [erreur] if erreur else []
+
+
 def validate_run_context(ctx: RunContext) -> Tuple[List[str], List[str]]:
     """Vérifie que ``ctx`` est exécutable pour son ``mode``.
 
@@ -520,6 +602,7 @@ def validate_run_context(ctx: RunContext) -> Tuple[List[str], List[str]]:
                 errors.append("Cochez au moins un indice de visualisation à l'étape 2")
         elif not ctx.processing.products.active():
             errors.append("Cochez au moins un produit à calculer à l'étape 2")
+        errors.extend(indices_des_detections_errors(ctx))
 
     # ── Warnings (non bloquants) ─────────────────────────────────────
     # tile_overlap=0 : pas de marge entre dalles. Calcul réussit mais
@@ -608,6 +691,7 @@ def validate_run_context(ctx: RunContext) -> Tuple[List[str], List[str]]:
                 f"Le dossier source est dans le dossier de sortie ({source}) : il ne sera jamais "
                 "déplacé ni supprimé par le plugin, mais données et résultats se mélangent"
             )
+    errors.extend(chemin_trop_long_errors(ctx))
     return errors, warnings
 
 

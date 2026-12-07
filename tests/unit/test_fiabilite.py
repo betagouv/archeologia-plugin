@@ -308,7 +308,10 @@ def test_style_spec_degrade_de_la_couleur_de_classe():
     from pipeline.cv.color_palette import apply_confidence
 
     assert set(STYLE_SPEC) == set(CATEGORIES)
-    assert all("fill_alpha" not in s and "dash" not in s for s in STYLE_SPEC.values())
+    assert all("fill_alpha" not in s for s in STYLE_SPEC.values())
+    # Douteux en pointillé, même couleur (décision utilisateur 2026-12-01) ; les autres en trait plein.
+    assert {k: s["outline_style"] for k, s in STYLE_SPEC.items()} == {
+        "quasi_certain": "solid", "probable": "solid", "possible": "solid", "douteux": "dash"}
     assert len({s["outline_width"] for s in STYLE_SPEC.values()}) == 1  # largeur constante
     reprs = [STYLE_SPEC[k]["repr"] for k in CATEGORIES]
     assert reprs == sorted(reprs) and all(0.0 <= r <= 1.0 for r in reprs)  # douteux -> très probable

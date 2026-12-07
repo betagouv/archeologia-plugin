@@ -459,3 +459,130 @@ def test_les_12_indices_sans_rvt_qgis(monkeypatch):
                                                         output_dir=None)}
     assert "Algorithmes RVT (Processing)" not in res
     assert res["Moteur d'indices intégré"].ok and all(p in res["Moteur d'indices intégré"].details for p in douze)
+
+
+# --- Portage macOS/Linux (2026-11-27) ------------------------------------------------------------------------
+# Retour de séance (Linux) : le traitement démarrait puis mourait sur « pdal:exportraster » — le fournisseur
+# Processing pdal manquait et rien ne le vérifiait. Et la détection importait pandas/shapely/geopandas sans que
+# leur absence bloque le lancement.
+
+def _faux_registre(monkeypatch, algos):
+    import sys
+    import types
+
+    class _Registre:
+        def algorithmById(self, algo_id):
+            return object() if algo_id in algos else None
+
+        def providerById(self, provider_id):
+            return object() if any(a.startswith(provider_id + ":") for a in algos) else None
+
+    class _App:
+        @staticmethod
+        def processingRegistry():
+            return _Registre()
+
+    core = types.ModuleType("qgis.core")
+    core.QgsApplication = _App
+    qgis = types.ModuleType("qgis")
+    qgis.core = core
+    monkeypatch.setitem(sys.modules, "qgis", qgis)
+    monkeypatch.setitem(sys.modules, "qgis.core", core)
+
+
+def _pdal(mode="ign_laz", products=None):
+    res = {r.name: r for r in collect_preflight_results(mode=mode, cv_config={"enabled": False},
+                                                        products=products or {"MNT": True, "DENSITE": True},
+                                                        files_config={}, output_dir=None)}
+    return res.get("Algorithmes PDAL (Processing)")
+
+
+def test_fournisseur_pdal_absent_bloque(monkeypatch):
+    _faux_registre(monkeypatch, algos=set())
+    r = _pdal()
+    assert r is not None and not r.ok and r.critical
+    assert "pdal" in r.details.lower()
+
+
+def test_fournisseur_pdal_present(monkeypatch):
+    _faux_registre(monkeypatch, algos={"pdal:exportrastertin", "pdal:exportraster", "pdal:density"})
+    r = _pdal()
+    assert r.ok and r.critical
+
+
+def test_densite_cochee_exige_pdal_density(monkeypatch):
+    _faux_registre(monkeypatch, algos={"pdal:exportrastertin"})
+    r = _pdal()
+    assert not r.ok and "pdal:density" in r.details
+    assert _pdal(products={"MNT": True}).ok   # sans densité, l'export du MNT suffit
+
+
+def test_pdal_hors_qgis_non_bloquant():
+    r = _pdal()
+    assert r.ok and not r.critical
+
+
+def test_pdal_non_verifie_hors_modes_laz(monkeypatch):
+    _faux_registre(monkeypatch, algos=set())
+    assert _pdal(mode="existing_mnt") is None
+
+
+def test_gdalbuildvrt_controle(monkeypatch):
+    monkeypatch.setattr("pipeline.preflight._check_exe", lambda n: None)
+    res = {r.name: r for r in collect_preflight_results(mode="existing_rvt", cv_config={"enabled": False},
+                                                        products={}, files_config={}, output_dir=None)}
+    assert "gdalbuildvrt" in res and not res["gdalbuildvrt"].ok
+
+
+def test_bibliotheques_de_la_detection_bloquantes(monkeypatch):
+    import pipeline.preflight as pf
+
+    vrai = pf._check_import
+
+    def _faux(mod):
+        if mod in ("pandas", "shapely", "geopandas"):
+            raise ModuleNotFoundError(f"No module named '{mod}'")
+        return vrai(mod)
+
+    monkeypatch.setattr(pf, "_check_import", _faux)
+    res = {r.name: r for r in collect_preflight_results(mode="existing_rvt", cv_config={"enabled": True},
+                                                        products={}, files_config={}, output_dir=None)}
+    for mod in ("pandas", "shapely", "geopandas"):
+        assert not res[f"python:{mod}"].ok and res[f"python:{mod}"].critical, mod
+    assert "python:scipy" in res
+
+
+def test_sans_binaire_opencv_exige(monkeypatch):
+    import pipeline.preflight as pf
+
+    monkeypatch.setattr(pf, "_find_external_cv_runner", lambda: None)
+    res = {r.name for r in collect_preflight_results(mode="existing_rvt", cv_config={"enabled": True},
+                                                     products={}, files_config={}, output_dir=None)}
+    assert {"python:onnxruntime", "python:PIL", "python:cv2"} <= res
+
+
+@pytest.mark.parametrize("plateforme, ok", [("linux", True), ("darwin", True), ("win32", False)])
+def test_moteur_de_detection_absent_normal_hors_windows(monkeypatch, plateforme, ok):
+    """Rapport Ubuntu (2026-11-27) : « Moteur de détection » orange alors que rien ne manque — il n'y a pas de
+    binaire hors Windows, l'inférence passe par le Python de QGIS. Sous Windows, son absence reste signalée
+    (antivirus)."""
+    import pipeline.preflight as pf
+
+    monkeypatch.setattr(pf, "_find_external_cv_runner", lambda: None)
+    monkeypatch.setattr(pf.sys, "platform", plateforme)
+    res = {r.name: r for r in collect_preflight_results(mode="existing_rvt", cv_config={"enabled": True},
+                                                        products={}, files_config={}, output_dir=None)}
+    assert res["cv_runner_onnx (external)"].ok is ok
+
+
+def test_run_preflight_rend_les_controles_refuses(monkeypatch):
+    """2026-12-03 : le journal de lancement nomme les contrôles bloquants refusés (et pas les avertissements)."""
+    import pipeline.preflight as pf
+    monkeypatch.setattr(pf, "collect_preflight_results", lambda **k: [
+        CheckResult(name="pdal", ok=True, details="trouvé", critical=True),
+        CheckResult(name="CRS du dossier de sortie", ok=False, details="à vérifier", critical=False),
+        CheckResult(name="Découpage des nuages", ok=False, details="1 nuage(s) trop grand(s)", critical=True),
+    ])
+    echecs: list = []
+    assert pf.run_preflight(mode="local_laz", cv_config={}, products={}, log=lambda m: None, echecs=echecs) is False
+    assert echecs == [("Découpage des nuages", "1 nuage(s) trop grand(s)")]

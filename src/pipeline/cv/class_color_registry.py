@@ -61,7 +61,10 @@ class ClassColorRegistry:
             if isinstance(alias, dict):
                 for k, v in alias.items():
                     nk, nv = _normalize(k), _normalize(v)
-                    if nk and nk not in self._ranks and nv in self._ranks:
+                    # Même règle qu'à la pose (``alias``) : un nom de couche qui a aussi son propre rang garde
+                    # son alias tant que la classe visée est plus ancienne. Jusqu'au 2026-12-03 il était jeté
+                    # ici, et « Cratères » reprenait à chaque session l'orange de son rang au lieu du rouge.
+                    if nk and nv in self._ranks and self._ranks.get(nk, len(self._ranks)) > self._ranks[nv]:
                         self._alias[nk] = nv
         except Exception as e:  # noqa: BLE001 — registre best-effort
             logger.warning(f"Registre couleurs illisible ({self.path}): {e} — réinitialisé")

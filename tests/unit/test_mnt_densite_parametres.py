@@ -29,7 +29,7 @@ def test_mnt_n_envoie_que_des_parametres_de_l_algorithme(tmp_path, monkeypatch):
     recus: list = []
     monkeypatch.setattr(mnt_mod, "validate_las_or_laz_with_pdal", lambda p: (True, ""))
     monkeypatch.setattr(mnt_mod, "run_qgis_algorithm", _algo(recus))
-    monkeypatch.setattr(mnt_mod, "assign_crs_if_missing", lambda p: None)
+    monkeypatch.setattr(mnt_mod, "assign_crs_if_missing", lambda *a, **k: None)
     laz = _laz(tmp_path)
     mnt_mod.create_terrain_model(
         input_laz_path=laz, temp_dir=tmp_path / "t", current_tile_name=TILE,
@@ -75,3 +75,26 @@ def test_densite_sur_la_grille_calee_du_mnt(tmp_path, monkeypatch):
         density_resolution=1.0, tile_overlap_percent=20.0, filter_expression="Classification = 2",
     )
     assert recus[0][1]["FILTER_EXTENT"] == "815799.0,817201.0,6331800.0,6333200.0 [EPSG:2154]"
+
+
+def test_nuage_en_lambert_zone_emprise_et_etiquette_dans_son_crs(tmp_path, monkeypatch):
+    """2026-12-01 : l'emprise étiquetée « [EPSG:2154] » sur un nuage en EPSG:27572 serait reprojetée par QGIS,
+    loin du nuage (MNT vide). Emprise dans le CRS du nuage ; MNT sans CRS étiqueté dans ce CRS."""
+    recus: list = []
+    etiquettes: list = []
+    bornes = (650000.2, 650999.8, 1859000.1, 1859998.8)
+    for mod in (mnt_mod, density_mod):
+        monkeypatch.setattr(mod, "validate_las_or_laz_with_pdal", lambda p: (True, ""))
+        monkeypatch.setattr(mod, "run_qgis_algorithm", _algo(recus))
+    monkeypatch.setattr(mnt_mod, "_bornes_du_nuage", lambda p: bornes)
+    monkeypatch.setattr(mnt_mod, "assign_crs_if_missing", lambda p, crs="EPSG:2154": etiquettes.append(crs))
+    laz = _laz(tmp_path)
+    commun = dict(input_laz_path=laz, temp_dir=tmp_path / "t", current_tile_name=TILE, tile_overlap_percent=20.0,
+                  filter_expression="", crs="EPSG:27572")
+    mnt_mod.create_terrain_model(mnt_resolution=0.5, **commun)
+    density_mod.create_density_map(density_resolution=1.0, **commun)
+    assert recus[0][1]["FILTER_EXTENT"].endswith(" [EPSG:27572]")
+    assert recus[1][1]["FILTER_EXTENT"].endswith(" [EPSG:27572]")
+    assert etiquettes == ["EPSG:27572"]
+    # CRS sans code EPSG : pas d'étiquette, QGIS prend celui de la couche
+    assert mnt_mod.emprise_parametre(0, 1, 2, 3, 'PROJCS["x"]') == "0,1,2,3"

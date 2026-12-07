@@ -27,8 +27,10 @@ le dépôt est déposé par l'utilisateur (FTP), le runbook s'arrête au ZIP et 
 ## Étapes
 
 1. **État des branches.** `git fetch`, `git log --oneline origin/main..dev`, `git log --oneline dev..$2`.
-   Lister ce qui part dans la version ; signaler ce qui doit rester caché (ex. l'onglet Visualisation :
-   `VISUALISATION_TAB_ENABLED`, dans `src/app/services/visu_catalogue.py`, reste False tant que le catalogue public n'existe pas — décision du 2026-10-27 ; la 0.18.0 l'avait livré à tort, la 0.18.1 l'a masqué).
+   Lister ce qui part dans la version ; signaler ce qui doit rester caché (ex. les modèles de tumulus, mis de côté
+   hors du dossier du plugin le 2026-12-07 tant qu'ils ne sont pas validés ; la page « Relief par zone » du Catalogue des flux, qui
+   ne doit apparaître que sur un poste équipé d'un catalogue : ni `demo_catalogue/` ni `local_catalogue/` dans le ZIP. L'onglet
+   « Catalogue des flux » lui-même est montré depuis la 0.21.0, page « Fonds de carte »).
 2. **Fusionner `$2` dans dev** avec commit de fusion (`git merge --no-ff`), jamais de squash. Résoudre,
    `python run_tests.py unit`, `ruff check src/`.
 3. **Grille IGN à jour** : `python dev/build_quadrillage_from_wfs.py` depuis le dossier principal
@@ -86,7 +88,7 @@ le dépôt est déposé par l'utilisateur (FTP), le runbook s'arrête au ZIP et 
 13. **Retour dans les branches en cours** : fusionner `dev` (ou `main`) dans chaque branche de
     fonctionnalité vivante (ex. `feat/visu-flux-gpf`) pour qu'elle reparte de la version livrée ;
     remettre le dossier principal sur la branche de travail de l'utilisateur.
-13bis. **Dépôt archeologia-ovh** : si la version touche `src/pipeline/` ou `src/app/` (chemins de
+13bis. **Dépôt archeologia-infra** (ex-archeologia-ovh) : si la version touche `src/pipeline/` ou `src/app/` (chemins de
     sortie, finalisation, stratégie d'entrée…), le dire à l'utilisateur — ce dépôt privé vendorise une
     copie de `src/` et la resynchronise lui-même (puis ré-applique son patch v2). Rien à faire ici,
     jamais de copie depuis ce dépôt : le signaler, c'est tout (cf. CLAUDE.md § Trois dépôts).

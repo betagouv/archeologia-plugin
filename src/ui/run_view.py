@@ -1190,82 +1190,20 @@ class RunView(QWidget):
             ),
         )
 
-    def _zone_etudiee(self):
-        """``(rectangle, système)`` de ce que le traitement a couvert — l'emprise de ses mosaïques —, ou
-        ``None`` si elle n'est pas connue (toutes les données sont alors ajoutées)."""
-        try:
-            from qgis.core import QgsRasterLayer
-
-            out_dir = self._output_dir()
-            if not out_dir:
-                return None
-            zone = scr = None
-            for vrt in sorted(Path(livrable_dir(out_dir)).glob("indices/*/tif/index_*.vrt")):
-                couche = QgsRasterLayer(str(vrt), "zone", "gdal")
-                if not couche.isValid() or couche.extent().isEmpty():
-                    continue
-                if zone is None:
-                    zone, scr = couche.extent(), couche.crs()
-                elif couche.crs() == scr:
-                    zone.combineExtentWith(couche.extent())
-            return (zone, scr) if zone is not None else None
-        except Exception:  # noqa: BLE001 — zone inconnue : on ajoute tout, comme avant
-            return None
-
-    def _contexte_local(self) -> Optional[Path]:
-        """Le fichier des objets qui ont servi au croisement (``livrable/contexte/contexte_moderne.gpkg``),
-        ou ``None`` : traitement antérieur au 2026-11-13, sans détection, ou croisement non fait."""
-        from ..app.services.contexte_gpkg import chemin_contexte
+    def _ajouter_contexte_moderne(self) -> None:
+        """Ajoute au projet les données vectorielles du contexte moderne de ce traitement : même logique que
+        l'étape 6 (``fonds_page.ajouter_contexte_du_traitement`` : fichier du traitement, sinon en direct sur
+        la zone étudiée ; groupe de l'analyse, sous les détections)."""
+        from .fonds_page import ajouter_contexte_du_traitement
 
         out_dir = self._output_dir()
-        chemin = chemin_contexte(detections_dir(out_dir)) if out_dir else None
-        return chemin if chemin is not None and chemin.is_file() else None
-
-    def _ajouter_contexte_moderne(self) -> None:
-        """Ajoute au projet les données vectorielles du contexte moderne, par le même chemin que la page
-        « Fonds de carte » du Catalogue des flux (groupe « Contexte moderne »). Lues dans le fichier du
-        traitement quand il existe (aucune attente, 2026-11-13) ; sinon en direct, comme avant."""
-        from ..app.services import fonds_publics as fp
-        from .fonds_page import FondsPage
-
-        local = self._contexte_local()
+        if not out_dir:
+            return
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            # ponytail: une page du catalogue jamais montrée, pour réutiliser son ajout tel quel ;
-            # à extraire en fonction si un troisième appelant arrive.
-            page = FondsPage(Path(__file__).resolve().parents[2], iface=self._iface)
-            if local is not None:
-                ajoutes, deja = page.ajouter_contexte_moderne(gpkg=local)
-            else:
-                ajoutes, deja = page.ajouter_contexte_moderne(zone=self._zone_etudiee())
-            absentes = list(page.absentes)
-            indisponibles = list(page.indisponibles)
-            page.deleteLater()
+            message = ajouter_contexte_du_traitement(Path(__file__).resolve().parents[2], self._iface, out_dir)
         finally:
             QApplication.restoreOverrideCursor()
-        if ajoutes and local is not None:
-            message = (f"Contexte moderne : {ajoutes} donnée{'s' if ajoutes > 1 else ''} "
-                       f"ajoutée{'s' if ajoutes > 1 else ''} au projet dans le groupe « {fp.GROUPE_CONTEXTE} », "
-                       "lues dans le dossier du traitement (livrable/contexte) : celles qui ont servi à griser "
-                       "ou informer les détections. Elles se dessinent à partir du 1:25 000 : zoomez sur une "
-                       "détection. Les autres données (routes, réseaux, risques…) s'ajoutent depuis le "
-                       "Catalogue des flux.")
-        elif ajoutes:
-            message = (f"Contexte moderne : {ajoutes} donnée{'s' if ajoutes > 1 else ''} "
-                       f"ajoutée{'s' if ajoutes > 1 else ''} au projet, rangées par famille dans le groupe "
-                       f"« {fp.GROUPE_CONTEXTE} ». Celles qui sont décochées se cochent dans l'arbre des couches. "
-                       "Elles se dessinent à partir du 1:25 000 : zoomez sur une détection.")
-            if absentes:
-                message += (f" Sans objet dans la zone étudiée, donc pas ajoutée{'s' if len(absentes) > 1 else ''} : "
-                            + ", ".join(absentes) + ".")
-        elif deja:
-            message = "Contexte moderne : ces données sont déjà dans le projet."
-        else:
-            message = "Contexte moderne : aucune donnée n'a pu être ajoutée (connexion à internet ?)."
-        if indisponibles and (ajoutes or deja):
-            # Service muet pour certaines seulement (2026-11-18) : les nommer plutôt que les taire.
-            message += (f" Indisponible{'s' if len(indisponibles) > 1 else ''} (service sans réponse) : "
-                        + ", ".join(indisponibles) + ".")
         self._logger.log(25, message)
 
     def _afficher_etat_contexte(self) -> None:
@@ -1318,6 +1256,7 @@ class RunView(QWidget):
                 min_conf_by_slug=min_conf_by_slug,
                 qa_paths=qa_paths, coverage_threshold_percent=cov_thr,
                 titre_analyse=titre_du_livrable(self._output_dir()) if self._output_dir() else "",
+                dossier_analyse=self._output_dir() or "",   # relance dans le même dossier : même groupe
             )
         finally:
             QApplication.restoreOverrideCursor()

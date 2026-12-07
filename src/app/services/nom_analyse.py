@@ -16,21 +16,26 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any, Callable, Optional, Sequence
 
 from .finalize_service import GROUPE_STRUCTURES
+from .fonds_publics import GROUPE_CONTEXTE
 
 SEPARATEUR = " · "
 GROUPE_INDICES = "Indices"
 #: Groupe des produits de contrôle (2026-11-18) : le libellé de la section de l'étape 2 qui les propose.
 GROUPE_QUALITE = "Qualité de la donnée"
-#: Ordre des groupes dans celui d'une analyse, quel que soit l'ordre où ils sont créés.
-ORDRE_GROUPES = (GROUPE_QUALITE, GROUPE_STRUCTURES, GROUPE_INDICES)
+#: Ordre des groupes dans celui d'une analyse, quel que soit l'ordre où ils sont créés. « Contexte moderne »
+#: (bouton de fin de traitement) sous les détections et au-dessus des indices opaques (recette 2026-12-01).
+ORDRE_GROUPES = (GROUPE_QUALITE, GROUPE_STRUCTURES, GROUPE_CONTEXTE, GROUPE_INDICES)
 #: Marque posée sur le groupe d'une analyse : son titre d'origine. Retrouve le groupe même
 #: renommé par l'utilisateur, et distingue un groupe du plugin d'un groupe de même nom.
 PROPRIETE = "archeologia/analyse"
+#: Son dossier de sortie (2026-12-01) : une relance dans le même dossier reprend le même groupe.
+PROPRIETE_DOSSIER = "archeologia/dossier"
 
 
 def nom_par_defaut(output_dir: Any) -> str:
@@ -73,16 +78,49 @@ def titre_du_livrable(output_dir: Any) -> str:
 
 
 # ── arbre des couches ───────────────────────────────────────────────
-def groupe_analyse(root, titre: str):
-    """Le groupe de l'analyse ``titre`` (retrouvé par sa marque), sinon créé en haut de l'arbre.
-    Sans titre : la racine (arbre à plat d'avant 0.19.0)."""
+def _cle_dossier(dossier: Any) -> str:
+    return os.path.normcase(os.path.normpath(str(dossier))) if dossier else ""
+
+
+def trouver_groupe_analyse(root, titre: str, dossier: Any = ""):
+    """Le groupe de l'analyse ``titre`` (retrouvé par sa marque, même renommé), ou celui du même ``dossier``
+    de sortie (relance : le titre porte une autre date) ; ``None`` sinon."""
+    cle = _cle_dossier(dossier)
+    for n in root.children():
+        # Même titre, mais un AUTRE dossier connu : deux analyses distinctes au même nom, jamais fusionnées.
+        autre = cle and n.customProperty(PROPRIETE_DOSSIER) not in (None, "", cle)
+        if titre and n.customProperty(PROPRIETE) == titre and not autre:
+            return n
+    for n in root.children():
+        if cle and n.customProperty(PROPRIETE_DOSSIER) == cle:
+            return n
+    return None
+
+
+def groupe_analyse(root, titre: str, dossier: Any = ""):
+    """Le groupe de l'analyse ``titre`` (retrouvé par sa marque, ou par son ``dossier`` de sortie), sinon créé
+    en haut de l'arbre. Sans titre : la racine (arbre à plat d'avant 0.19.0).
+
+    Relance dans le même dossier (séance MCP du 2026-12-01) : le titre porte une autre date ; sans le dossier,
+    un second groupe se créait, les nouvelles couches et l'indice y partaient, au-dessus des polygones restés
+    dans le premier. Le groupe repris prend le nouveau titre, sauf s'il a été renommé par l'utilisateur."""
     if not titre:
         return root
-    for n in root.children():
-        if n.customProperty(PROPRIETE) == titre:
-            return n
+    cle = _cle_dossier(dossier)
+    trouve = trouver_groupe_analyse(root, titre, dossier)
+    if trouve is not None:
+        ancien = trouve.customProperty(PROPRIETE)
+        if ancien != titre:
+            if trouve.name() == ancien:   # nom d'origine : il suit la nouvelle date
+                trouve.setName(titre)
+            trouve.setCustomProperty(PROPRIETE, titre)
+        if cle:
+            trouve.setCustomProperty(PROPRIETE_DOSSIER, cle)
+        return trouve
     g = root.insertGroup(0, titre)
     g.setCustomProperty(PROPRIETE, titre)
+    if cle:
+        g.setCustomProperty(PROPRIETE_DOSSIER, cle)
     return g
 
 
@@ -112,6 +150,11 @@ def groupe_structures(parent, sous_groupe: str = ""):
     """« Structures » (sous « Qualité de la donnée »), et le sous-groupe d'une dérivée ou d'une comparaison."""
     s = _groupe_ordonne(parent, GROUPE_STRUCTURES)
     return (s.findGroup(sous_groupe) or s.insertGroup(0, sous_groupe)) if sous_groupe else s
+
+
+def groupe_contexte(parent):
+    """« Contexte moderne » dans le groupe d'une analyse : sous « Structures », au-dessus des indices."""
+    return _groupe_ordonne(parent, GROUPE_CONTEXTE)
 
 
 def groupe_indices(parent):

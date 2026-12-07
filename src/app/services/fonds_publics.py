@@ -46,11 +46,11 @@ CONTEXTE_MODERNE = (
         ("batiments", "Bâtiments", _T + "batiment", "surface", "nature", "", True),
         ("ctx_reservoirs", "Réservoirs, châteaux d'eau, bassins", _T + "reservoir", "surface", "nature", "", True),
         ("ctx_cimetieres", "Cimetières", _T + "cimetiere", "surface", "nature", "", True),
-        ("ctx_constructions_surfaciques", "Constructions surfaciques (barrages, dalles, ruines…)",
+        ("ctx_constructions_surfaciques", "Constructions surfaciques (barrages, ponts, écluses…)",
          _T + "construction_surfacique", "surface", "nature", "", False),
         ("ctx_constructions_lineaires", "Constructions linéaires (murs, digues, quais…)",
          _T + "construction_lineaire", "ligne", "nature", "", False),
-        ("ctx_constructions_ponctuelles", "Constructions ponctuelles (calvaires, antennes, silos…)",
+        ("ctx_constructions_ponctuelles", "Constructions ponctuelles (calvaires, antennes, éoliennes…)",
          _T + "construction_ponctuelle", "point", "nature", "", False),
         ("ctx_terrains_sport", "Terrains de sport", _T + "terrain_de_sport", "surface", "nature", "", False),
         ("zones_activite", "Zones d'activité ou d'intérêt (carrières, usines, campings…)",
@@ -64,6 +64,10 @@ CONTEXTE_MODERNE = (
          _T + "detail_hydrographique", "point", "nature", "", False),
     )),
     # Ce que le croisement des linéaires consulte (2026-11-19) : talus et levées que l'IGN a déjà relevés.
+    # Haies (2026-12-01) : un parcellaire est parfois une ancienne haie ; BD Haie du DSB (IGN-OFB) dans la BD TOPO.
+    ("Végétation", "#1b7837", (
+        ("ctx_haies", "Haies (BD Haie)", _T + "haie", "ligne", "sources", "", True),
+    )),
     ("Relief recensé par l'IGN", "#8c510a", (
         ("ctx_talus_ign", "Talus, levées et fronts de carrière", _T + "ligne_orographique", "ligne", "nature", "",
          False),
@@ -295,7 +299,8 @@ def couches_contexte(catalogue: Sequence[Fond] = ()) -> List[Tuple[str, Fond, bo
                             style="", zmin=0, zmax=19, typename=typename, couleur=couleur, attribut=attribut,
                             geometrie=geometrie, filtre=filtre,
                             service_objets=SERVICE_GEORISQUES if typename.startswith("ms:") else "",
-                            srs="EPSG:4326" if typename.startswith("wfs_sup:") else "EPSG:2154")
+                            # Géorisques sert CASIAS et les SIS en 4326 : en 2154, QGIS les ouvre sans système.
+                            srs="EPSG:4326" if typename.startswith(("wfs_sup:", "ms:SSP_")) else "EPSG:2154")
             out.append((famille, fond, cochee))
     return out
 
@@ -339,6 +344,36 @@ def resume_ajout(ajoutes: int, deja: int, indisponibles: int = 0) -> str:
     phrase = (f"{ajoutes} fond{pluriel} ajouté{pluriel} dans QGIS, décoché{pluriel} : cochez-en un dans le groupe "
               f"« {GROUPE_FONDS} » de l'arbre des couches. Un seul s'affiche à la fois.")
     return f"{phrase} {manque}" if manque else phrase
+
+
+def message_ajout_contexte(ajoutes: int, deja: int, *, local: bool, absentes: Sequence[str] = (),
+                           indisponibles: Sequence[str] = ()) -> str:
+    """Phrase du journal (fin de traitement) ou du message (étape 6) après « Ajouter le contexte moderne ».
+    ``local`` : lues dans ``livrable/contexte`` du traitement plutôt qu'en direct."""
+    def s(n: int) -> str:
+        return "s" if n > 1 else ""
+
+    if ajoutes and local:
+        message = (f"Contexte moderne : {ajoutes} donnée{s(ajoutes)} ajoutée{s(ajoutes)} au projet dans le groupe "
+                   f"« {GROUPE_CONTEXTE} », lues dans le dossier du traitement (livrable/contexte) : celles qui ont "
+                   "servi à griser ou informer les détections. Elles se dessinent à partir du 1:25 000 : zoomez sur "
+                   "une détection. Les autres données (routes, réseaux, risques…) s'ajoutent depuis le Catalogue "
+                   "des flux.")
+    elif ajoutes:
+        message = (f"Contexte moderne : {ajoutes} donnée{s(ajoutes)} ajoutée{s(ajoutes)} au projet, rangées par "
+                   f"famille dans le groupe « {GROUPE_CONTEXTE} ». Celles qui sont décochées se cochent dans l'arbre "
+                   "des couches. Elles se dessinent à partir du 1:25 000 : zoomez sur une détection.")
+        if absentes:
+            message += (f" Sans objet dans la zone étudiée, donc pas ajoutée{s(len(absentes))} : "
+                        + ", ".join(absentes) + ".")
+    elif deja:
+        message = "Contexte moderne : ces données sont déjà dans le projet."
+    else:
+        message = "Contexte moderne : aucune donnée n'a pu être ajoutée (connexion à internet ?)."
+    if indisponibles and (ajoutes or deja):
+        # Service muet pour certaines seulement (2026-11-18) : les nommer plutôt que les taire.
+        message += (f" Indisponible{s(len(indisponibles))} (service sans réponse) : " + ", ".join(indisponibles) + ".")
+    return message
 
 
 # ----------------------------------------------------------------------

@@ -15,13 +15,21 @@ VECTEURS = ["batiments", "zones_habitation", "surfaces_en_eau", "cours_eau", "ro
             # 2026-11-13 : le thème « Archéologie connue et patrimoine », validé en entier
             "archeo_plu_surfaces", "archeo_plu_points", "bretagne_sites", "bretagne_zppa", "bretagne_operations",
             "bretagne_voies", "bretagne_monuments", "aura_zppa", "cvl_zppa", "hdf_monuments", "sites_classes",
-            "sites_patrimoniaux"]
+            "sites_patrimoniaux",
+            # 2026-12-03 : tout le contexte moderne au catalogue, dans l'ordre de ses familles
+            "ctx_ronds_points", "ctx_ronds_points_centres", "ctx_voies_ferrees", "ctx_equipements_transport",
+            "ctx_pistes_aerodrome", "ctx_transport_cable", "ctx_reservoirs", "ctx_cimetieres",
+            "ctx_constructions_surfaciques", "ctx_constructions_lineaires", "ctx_constructions_ponctuelles",
+            "ctx_terrains_sport", "ctx_plans_eau", "ctx_details_hydro", "ctx_haies", "ctx_talus_ign",
+            "ctx_lignes_electriques", "ctx_pylones", "ctx_postes_transformation", "ctx_canalisations", "ctx_rpg",
+            "ctx_cavites", "ctx_mouvements_terrain", "ctx_sites_industriels", "ctx_sols_pollues"]
 
 
-def test_le_catalogue_livre_porte_49_images_et_22_vecteurs():
-    """15 images d'origine, plus les 40 « à l'essai » validées le 2026-11-13."""
+def test_le_catalogue_livre_porte_49_images_et_47_vecteurs():
+    """15 images d'origine, plus les 40 « à l'essai » validées le 2026-11-13 ; 25 vecteurs du contexte moderne
+    le 2026-12-03."""
     assert SERVICE == "https://data.geopf.fr/wmts"
-    assert len(FONDS) == 71 and len(PAR_ID) == 71   # 6 fonds de Strasbourg retirés le 2026-11-18
+    assert len(FONDS) == 96 and len(PAR_ID) == 96   # 6 fonds de Strasbourg retirés le 2026-11-18
     assert sum(1 for f in FONDS if not f.objets) == 49
     assert [f.id for f in FONDS if f.objets] == VECTEURS
 
@@ -300,12 +308,13 @@ def test_le_contexte_moderne_ajoute_les_donnees_que_cite_le_croisement():
     assert "routes_chemins" in ids and "routes_chemins" not in cochees               # les routes noient la carte
     # La sélection validée le 2026-11-12, sans les lieux-dits (2026-11-19 : retirés du croisement le 18/11,
     # de simples étiquettes de carte) : les autres présentes et décochées.
-    assert cochees == {"ctx_ronds_points", "batiments", "ctx_reservoirs", "ctx_cimetieres", "surfaces_en_eau",
+    # Haies cochées (2026-12-01, demande utilisateur : un parcellaire est parfois une ancienne haie).
+    assert cochees == {"ctx_haies", "ctx_ronds_points", "batiments", "ctx_reservoirs", "ctx_cimetieres", "surfaces_en_eau",
                        "cours_eau", "zones_habitation", "monuments_historiques",
                        "ctx_cavites", "ctx_mouvements_terrain",
                        # le patrimoine que croise le contexte (2026-11-19)
                        "archeo_plu_surfaces", "archeo_plu_points", "bretagne_zppa", "aura_zppa", "cvl_zppa"}
-    assert len(ids) == 37                  # + talus de l'IGN et cinq données de patrimoine (2026-11-19)
+    assert len(ids) == 38                  # + talus de l'IGN et cinq données de patrimoine (2026-11-19), haies (2026-12-01)
     # Géorisques et les services régionaux (patrimoine) ont leur propre service ; le reste vient de la
     # Géoplateforme. Une couche « ms: » hors du catalogue est de Géorisques.
     for _g, fond, _v in couches:
@@ -315,10 +324,19 @@ def test_le_contexte_moderne_ajoute_les_donnees_que_cite_le_croisement():
             assert fond.service_objets == fp.SERVICE_GEORISQUES
 
 
+def test_tout_le_contexte_moderne_est_au_catalogue():
+    """Règle de l'utilisateur (2026-12-03) : ce que « Ajouter le contexte moderne » pose dans le projet se trouve
+    aussi dans le Catalogue des flux, sous le même identifiant (c'est aussi le titre que nomme ``contexte_source``) —
+    l'inverse n'est pas exigé."""
+    absentes = [ident for _fam, _coul, couches in fp.CONTEXTE_MODERNE for ident, *_ in couches if ident not in PAR_ID]
+    assert absentes == []
+
+
 def test_le_contexte_moderne_est_range_par_famille_comme_dans_les_essais():
     couches = fp.couches_contexte(list(PAR_ID.values()))
     familles = list(dict.fromkeys(g for g, _f, _v in couches))
-    assert familles == ["Routes et transports", "Bâti et constructions", "Hydrographie", "Relief recensé par l'IGN",
+    assert familles == ["Routes et transports", "Bâti et constructions", "Hydrographie", "Végétation",
+                        "Relief recensé par l'IGN",
                         "Énergie et réseaux",
                         "Parcellaire et toponymie", "IGN complément", "Géorisques (BRGM)", "Patrimoine"]
     for _g, fond, _v in couches:
@@ -351,7 +369,7 @@ def test_le_contexte_moderne_n_ajoute_que_ce_qui_existe_dans_la_zone_etudiee():
     """Demande du 2026-11-12 : pas de couche vide dans l'arbre. La zone est l'emprise des mosaïques du
     traitement ; une donnée sans objet n'est pas ajoutée et le journal la nomme ; dans le doute, elle l'est."""
     page = (RACINE / "src" / "ui" / "fonds_page.py").read_text(encoding="utf-8")
-    assert "def ajouter_contexte_moderne(self, zone=None, gpkg=None)" in page
+    assert "def ajouter_contexte_moderne(self, zone=None, gpkg=None, analyse=None)" in page
     assert "def _presente(couche, fond: fp.Fond, zone)" in page
     assert "if zone is not None and fond.objets and not self._presente(couche, fond, zone):" in page
     assert "self.absentes.append(fond.titre)" in page
@@ -359,9 +377,10 @@ def test_le_contexte_moderne_n_ajoute_que_ce_qui_existe_dans_la_zone_etudiee():
     # Une limite envoyée au service faisait répondre « rien » à tort (53 cours d'eau, 0 trouvé).
     assert ".setLimit(" not in presente.split('"""')[2]
     assert presente.rstrip().endswith("return True")                # une erreur n'écarte jamais une donnée
-    vue = (RACINE / "src" / "ui" / "run_view.py").read_text(encoding="utf-8")
-    assert "page.ajouter_contexte_moderne(zone=self._zone_etudiee())" in vue
-    assert 'glob("indices/*/tif/index_*.vrt")' in vue and "Sans objet dans la zone étudiée" in vue
+    # Logique partagée fin de traitement / étape 6 (2026-12-01) : fonds_page.ajouter_contexte_du_traitement.
+    assert "page.ajouter_contexte_moderne(zone=zone_etudiee(out_dir), analyse=analyse)" in page
+    assert 'glob("indices/*/tif/index_*.vrt")' in page
+    assert "Sans objet dans la zone étudiée" in (RACINE / "src/app/services/fonds_publics.py").read_text(encoding="utf-8")
 
 
 def test_le_contexte_moderne_s_ajoute_meme_sans_modele_de_detection():
@@ -376,7 +395,7 @@ def test_le_bouton_est_a_cote_de_l_ajout_au_projet():
     src = (RACINE / "src" / "ui" / "run_view.py").read_text(encoding="utf-8")
     i = src.index("actions_fin.addWidget(self._open_project_btn)")
     assert src[i:].splitlines()[1].strip() == "actions_fin.addWidget(self._contexte_btn)"
-    assert 'QPushButton("Ajouter le contexte moderne")' in src and "ajouter_contexte_moderne(zone=" in src
+    assert 'QPushButton("Ajouter le contexte moderne")' in src and "ajouter_contexte_du_traitement(" in src
 
 
 def test_le_contexte_moderne_se_lit_dans_le_dossier_du_traitement_quand_il_y_est():
@@ -388,12 +407,11 @@ def test_le_contexte_moderne_se_lit_dans_le_dossier_du_traitement_quand_il_y_est
     ids = {f.id for _g, f, _v in fp.couches_contexte(list(PAR_ID.values()))}
     assert set(cg.COUCHE_PAR_FOND) <= ids                        # chaque couche locale est une donnée du bouton
     page = (RACINE / "src" / "ui" / "fonds_page.py").read_text(encoding="utf-8")
-    assert 'f"{gpkg}|layername={couche}"' in page and "if f.id in locales]" in page
+    assert "locales = sources_du_fichier(gpkg)" in page and "if f.id in locales]" in page
     assert 'QgsVectorLayer(locale, fond.nom_couche, "ogr")' in page
     ajout = page[page.index("def ajouter_fonds("):page.index("def _couche_objets(")]
     assert ajout.index("if fond.id in locales:") < ajout.index("self._presente(couche, fond, zone)")   # aucune question
-    vue = (RACINE / "src" / "ui" / "run_view.py").read_text(encoding="utf-8")
-    assert "chemin_contexte(detections_dir(out_dir))" in vue and "page.ajouter_contexte_moderne(gpkg=local)" in vue
+    assert "chemin_contexte(detections_dir(out_dir))" in page and "page.ajouter_contexte_moderne(gpkg=local, analyse=analyse)" in page
 
 
 def test_un_bouton_decoche_tout_sans_toucher_au_projet():
@@ -403,3 +421,14 @@ def test_un_bouton_decoche_tout_sans_toucher_au_projet():
     corps = src[src.index("def tout_decocher("):src.index("def _sync_bouton(")]
     assert "for ligne in self._lignes.values():" in corps and "removeMapLayer" not in corps
     assert "self._decocher.setVisible(n > 0)" in src
+
+
+def test_les_sites_industriels_et_sols_pollues_sont_demandes_en_4326():
+    """2026-12-03 : Géorisques sert CASIAS et les SIS en EPSG:4326 ; demandées en EPSG:2154, QGIS ouvrait ces couches
+    sans système de coordonnées et n'en dessinait rien — au catalogue comme dans le contexte moderne."""
+    for catalogue in ([], list(PAR_ID.values())):
+        par_id = {f.id: f for _g, f, _v in fp.couches_contexte(catalogue)}
+        for ident in ("ctx_sites_industriels", "ctx_sols_pollues"):
+            assert par_id[ident].srs == "EPSG:4326", (ident, bool(catalogue))
+            assert "srsname='EPSG:4326'" in fp.uri_objets(par_id[ident])
+        assert par_id["ctx_cavites"].srs == "EPSG:2154"

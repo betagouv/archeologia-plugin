@@ -105,7 +105,7 @@ def _journal_en_cours(app, img: Path, log) -> None:
     v._cancel_btn.setEnabled(True)
     v._cancel_btn.setVisible(True)                   # à côté du chrono, pendant le traitement seulement
     v._open_log_btn.setEnabled(True)
-    for ligne in ("▶ Démarrage du traitement — Téléchargement IGN", "📍 Zone : 12 dalles à télécharger",
+    for ligne in ("▶ Démarrage du traitement — Dalles IGN à télécharger", "📍 Zone : 12 dalles à télécharger",
                   "      ↳ Dalle 12/12 : 174 Mo", "✓ 12 dalles téléchargées", "✓ MNT et indices : 12 dalles, 3 produits",
                   "🔍 « Modèle cratères LD v1 » sur LD : 43 images"):
         v._append_log("INFO", ligne)
@@ -152,12 +152,12 @@ def _journal_fin(app, img: Path, log) -> bool:
     v._running = True
     durees = (61, 1202, 590, 82)                     # 32min 15s au total
     v._run_started_at = time.monotonic() - sum(durees)
-    for ligne in ("▶ Démarrage du traitement — Téléchargement IGN", "✓ 12 dalles téléchargées",
+    for ligne in ("▶ Démarrage du traitement — Dalles IGN à télécharger", "✓ 12 dalles téléchargées",
                   "✓ MNT et indices : 12 dalles, 3 produits",
                   "✓ « Modèle cratères LD v1 » : 43 images analysées en 3min 12s (≈ 4s par image)",
                   "✓ « Structures linéaires 3 classes (LD) » : 43 images analysées en 3min 40s (≈ 5s par image)",
                   "✓ « Modèle ponctuelles LD v1 » : 43 images analysées en 2min 58s (≈ 4s par image)",
-                  "📂 Projet QGIS écrit : livrable/projet.qgs"):
+                  "📦 Assemblage des résultats finaux (mosaïque, projet QGIS)…"):
         v._append_log("INFO", ligne)
     for i, (sid, metrique) in enumerate((("download", (12, 12, "dalles")), ("products", (12, 12, "dalles")),
                                           ("detection", (43, 43, "images")), ("finalize", None))):
@@ -178,7 +178,7 @@ def _journal_fin(app, img: Path, log) -> bool:
                    niveaux((0.29, 0.35, 0.5, 0.65), (0.0, 0.35, 0.6, 0.85)),
                    {"quasi_certain": 412, "probable": 158, "possible": 61, "douteux": 97},
                    ecartes={"quasi_certain": 9, "probable": 14, "possible": 11, "douteux": 31}),   # grisés : contexte moderne
-        LigneBilan("parcellaire", "Parcellaire", "parcellaire", "parcellaire", "lineaires_seg_v3_1",
+        LigneBilan("parcellaire", "Parcellaire ancien", "parcellaire", "parcellaire", "lineaires_seg_v3_1",
                    niveaux((0.26, 0.3, 0.45, 0.6), (0.0, 0.35, 0.6, 0.85)),
                    {"quasi_certain": 18, "probable": 46, "possible": 39, "douteux": 22}),
         LigneBilan("talus_fosse", "Talus et fossés", "talus_fosse", "talus_fosse", "lineaires_seg_v3_1",
@@ -408,10 +408,10 @@ def _etape6(app, w, img: Path, log) -> bool:
 
     base = Path("C:/Temp/archeologia_demo")
     fictifs = [
-        Resultat(base / "foret_de_parroy", "2026-10-24T09:30:00", "Téléchargement IGN", ("MNT", "SVF", "LD"),
-                 ("Cratères", "Parcellaire", "Talus et fossés"), 952, base / "foret_de_parroy/livrable/projet.qgs",
+        Resultat(base / "foret_de_parroy", "2026-10-24T09:30:00", "Dalles IGN à télécharger", ("MNT", "SVF", "LD"),
+                 ("Cratères", "Parcellaire ancien", "Talus et fossés"), 952, base / "foret_de_parroy/livrable/projet.qgs",
                  base / "foret_de_parroy/livrable/rapport.html", base / "foret_de_parroy/technique/journaux/metadata_20261024_093000.json"),
-        Resultat(base / "verdun_nord", "2026-10-18T14:05:00", "Nuages LiDAR locaux", ("MNT", "LD"),
+        Resultat(base / "verdun_nord", "2026-10-18T14:05:00", "Nuages LiDAR", ("MNT", "LD"),
                  ("Cratères",), 4120, base / "verdun_nord/livrable/projet.qgs",
                  base / "verdun_nord/livrable/rapport.html", None),
     ]
@@ -421,7 +421,13 @@ def _etape6(app, w, img: Path, log) -> bool:
     app.processEvents()
     w.grab().save(str(img / "etape6-resultats.png"))
     log("étape 6 :", w._resultats_page.summary(), "| bouton :", w._next_btn.text(), "| actif :", w._next_btn.isEnabled())
-    return len(w._resultats_page.resultats()) == 2 and not w._next_btn.isEnabled()
+    # Aucun bouton plus étroit que son texte : à la largeur minimale de la fenêtre, Qt5 rognait la dernière
+    # lettre de « Ajouter au projet QGIS courant » depuis l'ajout d'un quatrième bouton (2026-12-07).
+    from qgis.PyQt.QtWidgets import QPushButton
+    rognes = [(b.text(), b.width(), b.sizeHint().width())
+              for b in w._resultats_page.findChildren(QPushButton) if b.isVisible() and b.width() < b.sizeHint().width()]
+    log("étape 6, boutons rognés (texte, largeur, largeur voulue) :", rognes or "aucun")
+    return len(w._resultats_page.resultats()) == 2 and not w._next_btn.isEnabled() and not rognes
 
 
 def _consulter_flux(app, w, img: Path, log) -> bool:
@@ -655,6 +661,271 @@ def _etape4(app, w, img: Path, log) -> bool:
     return statut == "ok" and w._next_btn.isEnabled()
 
 
+def _etape4_bibliotheques_manquantes(app, w, sortie: Path, log) -> bool:
+    """<sortie>/etape4-bibliotheques-manquantes.png : macOS/Linux sans geopandas ni scipy (portage, 2026-11-27) →
+    bandeau rouge qui porte la commande pip toute prête, sélectionnable, sans déborder de l'assistant. Les
+    résultats du préflight sont simulés : le poste a ces bibliothèques."""
+    import re
+    import time
+
+    from archeo.src.pipeline.preflight import CheckResult
+
+    resultats = [
+        CheckResult("Moteur d'indices intégré", False, "ModuleNotFoundError: No module named 'scipy' — LD non "
+                    "calculable(s)", True),
+        CheckResult("cv_runner_onnx (external)", True, "par le Python de QGIS", False),
+        CheckResult("python:geopandas", False, "ModuleNotFoundError(\"No module named 'geopandas'\")", True),
+        CheckResult("Dossier de sortie", True, "/home/utilisateur/sortie · 120 Go libres", True),
+    ]
+    w._goto_step(4)
+    page = w._launch_page
+    limite = time.monotonic() + 120   # la vérification de fond rendrait par-dessus les résultats simulés
+    while page._preflight_status == "pending" and time.monotonic() < limite:
+        app.processEvents()
+        time.sleep(0.05)
+    page._render_preflight(resultats)
+    for _ in range(8):
+        app.processEvents()
+    sortie.mkdir(parents=True, exist_ok=True)
+    w.grab().save(str(sortie / "etape4-bibliotheques-manquantes.png"))
+    texte = page._banner.text()
+    ok = ("<code>" in texte and "--target" in texte and "scipy geopandas" in texte
+          and page._banner.width() <= w.width())
+    log("étape 4 bibliothèques manquantes :", ok, "| bandeau :", re.sub("<[^>]+>", " ", texte).strip(),
+        "| largeur bandeau :", page._banner.width(), "/", w.width())
+    return ok
+
+
+def _etape4_indice_non_coche(app, w, sortie: Path, log) -> bool:
+    """<sortie>/etape4-indice-non-coche.png : LD décoché à l'étape 2, structures sur LD gardées (constat
+    2026-11-27) → bandeau rouge « Étape 2 : Les détections de N modèles lisent l'indice LD… », étape 2 « à
+    corriger » sur le rail, lancement grisé."""
+    import re
+
+    from archeo.src.app.services.validation_ui import classer_erreurs, etat_rail
+
+    page2 = w._indices_page
+    page2._products["LD"] = False
+    page2._refresh()
+    page2.changed.emit()
+    w._refresh_validation()
+    w._goto_step(4)
+    for _ in range(8):
+        app.processEvents()
+    sortie.mkdir(parents=True, exist_ok=True)
+    w.grab().save(str(sortie / "etape4-indice-non-coche.png"))
+    texte = re.sub("<[^>]+>", " ", w._launch_page._banner.text())
+    rail = etat_rail(2, 4, classer_erreurs(w._validation_errors))
+    ok = ("lisent l'indice LD" in texte and "Étape 2" in texte and rail == "a_corriger"
+          and not w._next_btn.isEnabled() and w._launch_page._banner.width() <= w.width())
+    log("étape 4 indice non coché :", ok, "| rail étape 2 :", rail, "| bouton actif :", w._next_btn.isEnabled(),
+        "| bandeau :", texte.strip(), "| largeur bandeau :", w._launch_page._banner.width(), "/", w.width())
+    page2.activate_product("LD")
+    w._refresh_validation()
+    app.processEvents()
+    return ok
+
+
+def _etape4_dossier_inaccessible(app, w, sortie: Path, log) -> bool:
+    """<sortie>/etape4-dossier-inaccessible.png : dossier de sortie sur un lecteur absent (recette en séance
+    2026-11-27, disque D: débranché) → colonne « volume inaccessible », jamais « trouvé » ; bandeau
+    « Introuvable ou inaccessible », jamais « Un outil manque »."""
+    import re
+    import string
+    import time
+
+    from qgis.PyQt.QtWidgets import QLabel
+
+    lettre = next(c for c in reversed(string.ascii_uppercase) if not Path(f"{c}:/").exists())
+    champ = w._source_page._output_edit
+    sauve = champ.text()
+    champ.setText(f"{lettre}:/archeologia_absent/sortie")
+    w._refresh_validation()
+    w._goto_step(1)
+    w._goto_step(4)
+    page = w._launch_page
+    limite = time.monotonic() + 120
+    while page._preflight_status == "pending" and time.monotonic() < limite:
+        app.processEvents()
+        time.sleep(0.05)
+    for _ in range(8):
+        app.processEvents()
+    sortie.mkdir(parents=True, exist_ok=True)
+    w.grab().save(str(sortie / "etape4-dossier-inaccessible.png"))
+    g = page._preflight_grid
+    colonne = ""
+    for r in range(g.rowCount()):
+        cases = [g.itemAtPosition(r, c) for c in range(3)]
+        textes = [c.widget().text() if c and isinstance(c.widget(), QLabel) else "" for c in cases]
+        if textes[1] == "Dossier de sortie":
+            colonne = textes[2]
+    bandeau = re.sub("<[^>]+>", " ", page._banner.text()).strip()
+    ok = ("inaccessible" in colonne and "trouvé" not in colonne and "Introuvable ou inaccessible" in bandeau
+          and "outil manque" not in bandeau and page._banner.width() <= w.width())
+    log("étape 4 dossier inaccessible :", ok, "| colonne :", colonne, "| bandeau :", bandeau,
+        "| largeur bandeau :", page._banner.width(), "/", w.width())
+    champ.setText(sauve)
+    w._refresh_validation()
+    app.processEvents()
+    return ok
+
+
+def _fond_de_repere(app, w, sortie: Path, log) -> bool:
+    """<sortie>/fond-repere-france.png et fond-repere-zone.png : projet sans fond (retour de séance 2026-11, grille
+    « invisible » faute de repère) → le choix des dalles ajoute le Plan IGN, visible, dans « Fonds de carte »,
+    une seule fois ; rendu réel (tuiles du réseau) à l'échelle de la France puis d'une zone de travail.
+    Vide le projet : à garder en dernier."""
+    from qgis.core import (QgsCoordinateReferenceSystem, QgsMapRendererSequentialJob, QgsMapSettings, QgsProject,
+                           QgsRectangle)
+    from qgis.PyQt.QtCore import QSize
+
+    from archeo.src.app.services import fonds_publics as fp
+    from archeo.src.ui.map_tools.grid_layer import APERCU_LAYER_NAME, charger_apercu, load_quadrillage_layer
+
+    projet = QgsProject.instance()
+    projet.clear()
+    grille = load_quadrillage_layer(RACINE)
+    charger_apercu(grille)   # aplat de la couverture, visible seulement quand la grille est masquée
+    apercus = projet.mapLayersByName(APERCU_LAYER_NAME)
+    apercu_ok = len(apercus) == 1 and apercus[0].featureCount() > 100
+    w._source_page._ajouter_fond_si_aucun()
+    w._source_page._ajouter_fond_si_aucun()   # une seconde fois : jamais de doublon
+    fonds = [c for c in projet.mapLayers().values() if c.customProperty(fp.PROPRIETE) == "plan_ign"]
+    groupe = projet.layerTreeRoot().findGroup(fp.GROUPE_FONDS)
+    noeud = projet.layerTreeRoot().findLayer(fonds[0].id()) if fonds else None
+    racine = projet.layerTreeRoot()
+    noms = [n.name() for n in racine.children()]
+    # La grille AU-DESSUS du fond opaque (vu en séance : le groupe du fond s'insérait en tête et la recouvrait).
+    ordre_ok = noms.index("Quadrillage IGN") < noms.index(fp.GROUPE_FONDS) if fp.GROUPE_FONDS in noms else False
+    structure_ok = (grille is not None and len(fonds) == 1 and fonds[0].isValid() and groupe is not None
+                    and noeud is not None and noeud.isVisible() and ordre_ok)
+    rendus = {}
+    for nom, emprise in (("france", (99000, 6046000, 1243000, 7111000)), ("zone", (640000, 6850000, 660000, 6866000))):
+        ms = QgsMapSettings()
+        ms.setLayers([c for c in racine.layerOrder() if racine.findLayer(c.id()).isVisible()])   # l'ordre réel
+        ms.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:2154"))
+        ms.setOutputSize(QSize(900, 700))
+        ms.setExtent(QgsRectangle(*emprise))
+        job = QgsMapRendererSequentialJob(ms)
+        job.start()
+        job.waitForFinished()
+        image = job.renderedImage()
+        sortie.mkdir(parents=True, exist_ok=True)
+        image.save(str(sortie / f"fond-repere-{nom}.png"))
+        couleurs = {image.pixel(x, y) for x in range(0, 900, 15) for y in range(0, 700, 15)}
+        rendus[nom] = (len(couleurs), round(ms.scale()))
+    ok = structure_ok and apercu_ok and all(n > 20 for n, _e in rendus.values())
+    log("fond de repère :", ok, "| Plan IGN ajouté une fois, visible, dans « Fonds de carte », sous la grille :",
+        structure_ok, "| aperçu :", apercu_ok, apercus[0].featureCount() if apercus else 0, "bandes | arbre :", noms,
+        "| rendus (couleurs distinctes, échelle) :", rendus)
+    projet.clear()
+    return ok
+
+
+def _axes_centres(app, sortie: Path, log) -> bool:
+    """<sortie>/axes-centres.png : parcellaire lissé avec ses axes, charbonnières avec leurs centres (2026-12-01),
+    écrits par ``axes_centres.ecrire`` puis chargés par le vrai chargeur : couches dérivées chargées décochées,
+    trait pour les axes, disque pour les centres, même couleur que leur polygone, « douteux » en pointillé
+    (polygone et axe). Données fabriquées, avec un fiabilite.json minimal. Vide le projet."""
+    import json
+    import logging
+    import tempfile
+
+    import geopandas as gpd
+    from qgis.core import (QgsCoordinateReferenceSystem, QgsLineSymbol, QgsMapRendererSequentialJob,
+                           QgsMapSettings, QgsMarkerSymbol, QgsProject)
+    from qgis.PyQt.QtCore import QSize, Qt
+    from shapely.geometry import LineString, Point
+
+    from archeo.src.app.services import axes_centres as ac
+    from archeo.src.app.services.finalize_service import _collect_shapefiles
+    from archeo.src.ui.layer_loader import detacher_couches_du_dossier, load_result_layers, rattacher_couches
+
+    sortie_run = Path(tempfile.mkdtemp(prefix="archeo_axes_"))
+    det = sortie_run / "livrable" / "detections"
+    sidecar = {"categories": [{"categorie": "douteux", "seuil": 0.1, "garanti": 0.0, "mesure": 0.2, "n": 40},
+                              {"categorie": "probable", "seuil": 0.5, "garanti": 0.6, "mesure": 0.7, "n": 40}],
+               "modele": "essai", "provenance": "", "effectifs": {}}
+    for dossier, couche, classe, geoms in (
+            ("parcellaire", "Parcellaire ancien", "parcellaire",
+             [LineString([(650000, 6860000), (650120, 6860040), (650200, 6860150)]).buffer(3),
+              LineString([(650000, 6860100), (650080, 6860100)]).buffer(3)]),
+            ("charbonnieres", "Charbonnières", "charbonniere",
+             [Point(650100, 6860120).buffer(6), Point(650150, 6860060).buffer(5)])):
+        (det / dossier).mkdir(parents=True)
+        gpd.GeoDataFrame({"fiabilite": ["Probable", "Douteux"], "confidence": [0.8, 0.2]}, geometry=geoms,
+                         crs="EPSG:2154").to_file(det / dossier / f"{dossier}.gpkg", layer=couche, driver="GPKG")
+        (det / dossier / "fiabilite.json").write_text(json.dumps({couche: dict(sidecar, classe=classe)}), encoding="utf-8")
+    ecrites = ac.ecrire(det)
+    projet = QgsProject.instance()
+    projet.clear()
+    load_result_layers([], _collect_shapefiles(det), None, logging.getLogger("axes"), 0.1, titre_analyse="Essai")
+    racine = projet.layerTreeRoot()
+    par_nom = {c.name(): c for c in projet.mapLayers().values()}
+    controles = {}
+    for derive, source, genre in (("Parcellaire ancien · axes", "Parcellaire ancien", QgsLineSymbol),
+                                  ("Charbonnières · centres", "Charbonnières", QgsMarkerSymbol)):
+        d, src = par_nom.get(derive), par_nom.get(source)
+        if d is None or src is None:
+            controles[derive] = "absente"
+            continue
+        # categories() rend des copies : les garder en vie tant qu'on lit leurs symboles (sinon accès mémoire
+        # libérée, plantage natif sous QGIS 4).
+        garde_d, garde_s = list(d.renderer().categories()), list(src.renderer().categories())
+        cats_d = {c.value(): c for c in garde_d}
+        cats_s = {c.value(): c for c in garde_s}
+        controles[derive] = {
+            "décochée": not racine.findLayer(d.id()).itemVisibilityChecked(),
+            "symbole": all(isinstance(c.symbol(), genre) for c in garde_d),
+            # la couleur de classe est dans le CONTOUR du polygone (remplissage transparent)
+            "même couleur": all(cats_d[k].symbol().color().name() == cats_s[k].symbol().symbolLayer(0).strokeColor().name()
+                                for k in cats_s if k in cats_d),
+        }
+        racine.findLayer(d.id()).setItemVisibilityChecked(True)   # pour le rendu
+    garde_p = list(par_nom["Parcellaire ancien"].renderer().categories())
+    garde_a = list(par_nom["Parcellaire ancien · axes"].renderer().categories())
+    douteux_poly = next(c for c in garde_p if c.value() == "Douteux").symbol()
+    douteux_axe = next(c for c in garde_a if c.value() == "Douteux").symbol()
+    controles["douteux en pointillé"] = (douteux_poly.symbolLayer(0).strokeStyle() == Qt.PenStyle.DashLine
+                                         and douteux_axe.symbolLayer(0).penStyle() == Qt.PenStyle.DashLine)
+    # Relance dans le même dossier : les couches sont détachées puis rebranchées, style intact. Joué depuis un
+    # dossier courant qui contient un shapefile de polygones (séance du 2026-12-07, QGIS lancé dans « Documents ») :
+    # une source vide y était lue comme ce dossier, la couche « en attente » se branchait sur le shapefile et
+    # les axes et les centres perdaient leur rendu.
+    import os
+    piege = Path(tempfile.mkdtemp(prefix="archeo_cwd_"))
+    gpd.GeoDataFrame({"a": [1]}, geometry=[Point(0, 0).buffer(1)], crs="EPSG:2154").to_file(piege / "piege.shp")
+    def _rendus():
+        return {n: (type(c.renderer()).__name__, len(getattr(c.renderer(), "categories", lambda: [])())) for n, c in par_nom.items()}
+    avant, ici = _rendus(), os.getcwd()
+    os.chdir(piege)
+    try:
+        detachees = detacher_couches_du_dossier(str(sortie_run), logging.getLogger("axes"))
+        en_attente = [c.name() for c in par_nom.values() if c.isValid()]
+        rattacher_couches(detachees, logging.getLogger("axes"))
+    finally:
+        os.chdir(ici)
+    controles["style gardé après relance"] = len(detachees) == len(par_nom) and not en_attente and avant == _rendus()
+    for n in racine.findLayers():   # tous les niveaux cochés pour le rendu
+        for c in getattr(n.layer().renderer(), "categories", lambda: [])():
+            n.layer().renderer().updateCategoryRenderState(n.layer().renderer().categoryIndexForValue(c.value()), True)
+    ms = QgsMapSettings()
+    ms.setLayers([n.layer() for n in racine.findLayers()])
+    ms.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:2154"))
+    ms.setOutputSize(QSize(900, 650))
+    ms.setExtent(par_nom["Parcellaire ancien"].extent().buffered(30))
+    job = QgsMapRendererSequentialJob(ms)
+    job.start()
+    job.waitForFinished()
+    sortie.mkdir(parents=True, exist_ok=True)
+    job.renderedImage().save(str(sortie / "axes-centres.png"))
+    ok = ecrites == 2 and controles["douteux en pointillé"] and controles["style gardé après relance"] and all(
+        isinstance(v, dict) and all(v.values()) for v in controles.values() if isinstance(v, dict))
+    log("axes et centres :", ok, "| couches écrites :", ecrites, "| contrôles :", controles)
+    projet.clear()
+    return ok
+
+
 def captures(app, sortie: Path, log) -> int:
     """Étapes 1 à 4 et 6 de l'assistant, la fiche d'une classe, la vue d'exécution et l'onglet
     « Catalogue des flux » → aide/img/, chemins neutres, SVF + LD cochés, détection activée."""
@@ -664,6 +935,9 @@ def captures(app, sortie: Path, log) -> int:
     img.mkdir(exist_ok=True)
     _journal_en_cours(app, img, log)
     fin_ok = _journal_fin(app, img, log)
+    # Une capture du manuel ne montre pas la pastille « nouveautés non lues », qui dépend du poste.
+    import archeo.src.ui.wizard_dialog as _wd
+    _wd.nouveautes_non_lues = lambda: False
     w = WizardDialog()
     w.show()
     w.resize(980, 760)
@@ -682,12 +956,27 @@ def captures(app, sortie: Path, log) -> int:
     fichiers = _fichiers(w._config)
     if fichiers is not None:
         fichiers["data_mode"] = "ign_laz"      # le scénario de démonstration, quel que soit le dernier mode utilisé sur le poste
-        fichiers["input_file"] = "C:/Temp/archeologia_demo/dalles.txt"
+        # Douze dalles « choisies sur la carte » (noms de la grille, adresses factices) : l'aperçu de l'étape 1 les
+        # dessine et les compte. Rangées comme le fait le plugin, dans un dossier temp_zones.
+        liste = sortie / "temp_zones" / "dalles_selection.txt"
+        liste.parent.mkdir(parents=True, exist_ok=True)
+        liste.write_text("".join(
+            f"LHD_FXX_{x:04d}_{y:04d}_PTS_LAMB93_IGN69.copc.laz,https://exemple.invalid/LHD_FXX_{x:04d}_{y:04d}_PTS_LAMB93_IGN69.copc.laz\n"
+            for x, y in [(923, 6685), (924, 6685), (925, 6685), (926, 6685), (923, 6684), (924, 6684), (925, 6684),
+                         (926, 6684), (924, 6683), (925, 6683), (926, 6683), (927, 6684)]), encoding="utf-8")
+        fichiers["input_file"] = str(liste)
         fichiers["output_dir"] = "C:/Temp/archeologia_demo/sortie"
         w._source_page.load_from(w._config)
         w._refresh_validation()
+        w._refresh_rail_subs()                 # sinon le rail garde le mode du poste (« MNT existant » sous « Dalles IGN »)
     w._goto_step(1)
-    app.processEvents()
+    import time
+    fin = time.time() + 30
+    while w._source_page.lecture_en_cours() and time.time() < fin:   # l'aperçu se lit dans un fil d'arrière-plan
+        app.processEvents()
+        time.sleep(0.01)
+    for _ in range(5):   # un texte à la ligne prend sa hauteur à la passe suivante : sinon l'image le tronque
+        app.processEvents()
     w.grab().save(str(img / "etape1-source.png"))
     for cle in ("SVF", "LD"):
         w._indices_page.activate_product(cle)
@@ -710,12 +999,19 @@ def captures(app, sortie: Path, log) -> int:
     corriger_ok = _etape4_a_corriger(app, w, img, log, fichiers) if fichiers is not None else False
     refus_ok = _etape4_donnees_refusees(app, w, sortie, log, fichiers) if fichiers is not None else False
     grossier_ok = _etape4_donnees_grossieres(app, w, sortie, log, fichiers) if fichiers is not None else False
+    biblio_ok = _etape4_bibliotheques_manquantes(app, w, sortie, log)
+    indice_ok = _etape4_indice_non_coche(app, w, sortie, log)
+    dossier_ok = _etape4_dossier_inaccessible(app, w, sortie, log)
+    fond_ok = _fond_de_repere(app, w, sortie, log)
+    axes_ok = _axes_centres(app, sortie, log)
     log("captures écrites dans", img, "— taille de l'assistant :", w.width(), "x", w.height())
     log("contrôles : structures", bool(n), "| fin", fin_ok, "| ligne", ligne_ok, "| fiches", fiche_ok,
         "| à corriger", corriger_ok, "| étape 4", etape4_ok, "| étape 6", etape6_ok, "| flux", flux_ok,
-        "| données refusées", refus_ok, "| données grossières", grossier_ok)
+        "| données refusées", refus_ok, "| données grossières", grossier_ok, "| bibliothèques", biblio_ok,
+        "| indice non coché", indice_ok, "| dossier inaccessible", dossier_ok,
+        "| fond de repère", fond_ok, "| axes et centres", axes_ok)
     return 0 if (n and fin_ok and ligne_ok and fiche_ok and corriger_ok and etape4_ok and etape6_ok and flux_ok
-                 and refus_ok and grossier_ok) else 1
+                 and refus_ok and grossier_ok and biblio_ok and indice_ok and dossier_ok and fond_ok and axes_ok) else 1
 
 
 def manuel(app, sortie: Path, log, chapitre: str, ancre: str, recherche: str = "", tous: bool = False) -> int:
@@ -875,7 +1171,7 @@ def journal(app, sortie: Path, log) -> int:
     cats = (Categorie("douteux", 0.29, 0.0, 0.26, 100), Categorie("possible", 0.35, 0.35, 0.45, 100),
             Categorie("probable", 0.5, 0.6, 0.72, 100), Categorie("quasi_certain", 0.65, 0.85, 0.92, 100))
     v._bilan = [
-        LigneBilan("parcellaire", "Parcellaire", "parcellaire", "parcellaire", "m", cats,
+        LigneBilan("parcellaire", "Parcellaire ancien", "parcellaire", "parcellaire", "m", cats,
                    {"quasi_certain": 12, "probable": 30, "possible": 41, "douteux": 20}),
         LigneBilan("crateres", "Cratères", "cratere", "cratere", "m", cats,
                    {"quasi_certain": 240, "probable": 90, "possible": 35, "douteux": 60}),

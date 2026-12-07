@@ -508,13 +508,16 @@ class FondsPage(QWidget):
         from qgis.core import QgsProject
 
         from ..app.services.finalize_service import GROUPE_STRUCTURES
+        from .map_tools.grid_layer import GRID_GROUP_NAME
 
         racine = QgsProject.instance().layerTreeRoot()
         groupe = racine.findGroup(nom)
         if groupe is not None:
             return groupe
-        # Ordre de haut en bas : Structures, Données vectorielles, Repères, Fonds de carte, puis le relief.
-        ordre = [GROUPE_STRUCTURES, fp.GROUPE_CONTEXTE, fp.GROUPE_OBJETS, fp.GROUPE_REPERES, fp.GROUPE_FONDS]
+        # Ordre de haut en bas : quadrillage des dalles (un fond opaque ajouté pendant le choix des dalles le
+        # recouvrait, 2026-12-01), Structures, Données vectorielles, Repères, Fonds de carte, puis le relief.
+        ordre = [GRID_GROUP_NAME, GROUPE_STRUCTURES, fp.GROUPE_CONTEXTE, fp.GROUPE_OBJETS, fp.GROUPE_REPERES,
+                 fp.GROUPE_FONDS]
         noms = [n.name() for n in racine.children()]
         rang = ordre.index(nom)
         avant = [g for g in ordre[:rang] if g in noms]
@@ -534,7 +537,7 @@ class FondsPage(QWidget):
         """Ajoute les fonds cochés au projet, **décochés**. Rend ``(ajoutés, déjà présents)``."""
         return self.ajouter_fonds(self.coches())
 
-    def ajouter_contexte_moderne(self, zone=None, gpkg=None) -> Tuple[int, int]:
+    def ajouter_contexte_moderne(self, zone=None, gpkg=None, analyse=None) -> Tuple[int, int]:
         """Les données vectorielles du contexte moderne (``fp.CONTEXTE_MODERNE``) : **toutes** ajoutées,
         rangées par famille dans le groupe « Contexte moderne », cochées pour celles que la sélection
         retient — les autres restent là, décochées, à cocher au besoin. Appelé par le bouton de fin de
@@ -544,16 +547,20 @@ class FondsPage(QWidget):
 
         ``gpkg`` (2026-11-13) : le fichier ``livrable/contexte/contexte_moderne.gpkg`` du traitement. Seules
         les données qu'il contient sont ajoutées, lues dans ce fichier : aucun appel au service, donc aucune
-        attente. Les autres familles restent au Catalogue des flux."""
+        attente. Les autres familles restent au Catalogue des flux.
+
+        ``analyse`` (2026-12-01) : le groupe de l'analyse du traitement ; « Contexte moderne » y va, sous les
+        détections et au-dessus des indices opaques. Sans lui (arbre à plat), à la racine comme avant."""
         voulus = fp.couches_contexte(self._fonds)
         locales = {}
         if gpkg is not None:
-            from ..app.services.contexte_gpkg import COUCHE_PAR_FOND
+            from ..app.services.contexte_gpkg import sources_du_fichier
 
-            locales = {ident: f"{gpkg}|layername={couche}" for ident, couche in COUCHE_PAR_FOND.items()}
+            locales = sources_du_fichier(gpkg)
             voulus = [(g, f, v) for g, f, v in voulus if f.id in locales]
         return self.ajouter_fonds([f for _g, f, _v in voulus], visibles={f.id for _g, f, v in voulus if v},
-                                  familles={f.id: g for g, f, _v in voulus}, zone=zone, locales=locales)
+                                  familles={f.id: g for g, f, _v in voulus}, zone=zone, locales=locales,
+                                  analyse=analyse)
 
     @staticmethod
     def _presente(couche, fond: fp.Fond, zone) -> bool:
@@ -588,7 +595,8 @@ class FondsPage(QWidget):
         except Exception:  # noqa: BLE001 — dans le doute, la donnée est ajoutée
             return True
 
-    def ajouter_fonds(self, fonds, visibles=frozenset(), familles=None, zone=None, locales=None) -> Tuple[int, int]:
+    def ajouter_fonds(self, fonds, visibles=frozenset(), familles=None, zone=None, locales=None,
+                      analyse=None) -> Tuple[int, int]:
         """Ajoute ces fonds au projet, décochés sauf ``visibles``. Rend ``(ajoutés, déjà présents)``.
         ``familles`` (``id → famille``) : les range dans un sous-groupe de « Contexte moderne », dans
         l'ordre reçu, au lieu des groupes du catalogue. ``locales`` (``id → source OGR``) : ces fonds sont
@@ -626,7 +634,12 @@ class FondsPage(QWidget):
                 couche.setLegendPlaceholderImage(str(legende))   # la légende officielle, sous la couche
             projet.addMapLayer(couche, False)
             if familles:
-                parent = self._groupe(fp.GROUPE_CONTEXTE)
+                if analyse is not None:
+                    from ..app.services.nom_analyse import groupe_contexte
+
+                    parent = groupe_contexte(analyse)
+                else:
+                    parent = self._groupe(fp.GROUPE_CONTEXTE)
                 groupe = parent.findGroup(familles[fond.id])
                 if groupe is None:
                     groupe = parent.addGroup(familles[fond.id])
@@ -740,3 +753,63 @@ class FondsPage(QWidget):
         if ids:
             self._message.setText(CONSIGNE)
         return len(ids)
+
+
+# ----------------------------------------------------------------------
+# « Ajouter le contexte moderne » d'un traitement : fin de traitement ET étape 6 (2026-12-01)
+# ----------------------------------------------------------------------
+def zone_etudiee(out_dir):
+    """``(rectangle, système)`` de ce que le traitement a couvert — l'emprise de ses mosaïques —, ou
+    ``None`` si elle n'est pas connue (toutes les données sont alors ajoutées)."""
+    try:
+        from qgis.core import QgsRasterLayer
+
+        from ..pipeline.output_paths import livrable_dir
+
+        zone = scr = None
+        for vrt in sorted(Path(livrable_dir(out_dir)).glob("indices/*/tif/index_*.vrt")):
+            couche = QgsRasterLayer(str(vrt), "zone", "gdal")
+            if not couche.isValid() or couche.extent().isEmpty():
+                continue
+            if zone is None:
+                zone, scr = couche.extent(), couche.crs()
+            elif couche.crs() == scr:
+                zone.combineExtentWith(couche.extent())
+        return (zone, scr) if zone is not None else None
+    except Exception:  # noqa: BLE001 — zone inconnue : on ajoute tout, comme avant
+        return None
+
+
+def contexte_local(out_dir) -> Optional[Path]:
+    """Le fichier des objets qui ont servi au croisement (``livrable/contexte/contexte_moderne.gpkg``),
+    ou ``None`` : traitement antérieur au 2026-11-13, sans détection, ou croisement non fait."""
+    from ..app.services.contexte_gpkg import chemin_contexte
+    from ..pipeline.output_paths import detections_dir
+
+    chemin = chemin_contexte(detections_dir(out_dir))
+    return chemin if chemin is not None and chemin.is_file() else None
+
+
+def ajouter_contexte_du_traitement(plugin_root: Path, iface, out_dir) -> str:
+    """Ajoute au projet le contexte moderne du traitement ``out_dir`` et rend la phrase à montrer.
+
+    Lues dans le fichier du traitement quand il existe (aucune attente, 2026-11-13) ; sinon en direct sur la
+    zone étudiée (traitements anciens). Rangées dans le groupe de l'analyse de ce traitement, sous les
+    détections et au-dessus des indices opaques (2026-12-01) ; à la racine sans groupe d'analyse."""
+    from qgis.core import QgsProject
+
+    from ..app.services.nom_analyse import titre_du_livrable, trouver_groupe_analyse
+
+    local = contexte_local(out_dir)
+    analyse = trouver_groupe_analyse(QgsProject.instance().layerTreeRoot(), titre_du_livrable(out_dir), dossier=out_dir)
+    # ponytail: une page du catalogue jamais montrée, pour réutiliser son ajout tel quel.
+    page = FondsPage(plugin_root, iface=iface)
+    try:
+        if local is not None:
+            ajoutes, deja = page.ajouter_contexte_moderne(gpkg=local, analyse=analyse)
+        else:
+            ajoutes, deja = page.ajouter_contexte_moderne(zone=zone_etudiee(out_dir), analyse=analyse)
+        return fp.message_ajout_contexte(ajoutes, deja, local=local is not None,
+                                         absentes=list(page.absentes), indisponibles=list(page.indisponibles))
+    finally:
+        page.deleteLater()

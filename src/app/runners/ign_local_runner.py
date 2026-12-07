@@ -58,6 +58,7 @@ class IgnOrLocalRunner:
         tile_index: int,
         total_tiles: int,
         active_products: list,
+        crs: str = "EPSG:2154",
     ) -> None:
         try:  # fallback standalone (tests : src/ sur le path)
             from ...pipeline.ign.products.coverage import create_coverage_map
@@ -92,6 +93,7 @@ class IgnOrLocalRunner:
             filter_expression=str(filter_expression),
             log=lambda m: reporter.info(m),
             feedback=feedback,
+            crs=crs,
         )
         if getattr(mnt_res, "repli", False):
             reporter.user_warning(
@@ -119,6 +121,7 @@ class IgnOrLocalRunner:
                 filter_expression=str(filter_expression),
                 log=lambda m: reporter.info(m),
                 feedback=feedback,
+                crs=crs,
             )
 
             if cancel.is_cancelled():
@@ -155,6 +158,7 @@ class IgnOrLocalRunner:
             mnt_resolution=mnt_resolution,
             log=lambda m: reporter.info(m),
             cancel_check=cancel.is_cancelled,
+            crs=crs,
         )
 
         if cropped:
@@ -169,6 +173,7 @@ class IgnOrLocalRunner:
                 log=lambda m: reporter.info(m),
                 cancel_check=cancel.is_cancelled,
                 mnt_resolution=mnt_resolution,
+                crs=crs,
             )
 
         if slog:
@@ -194,6 +199,16 @@ class IgnOrLocalRunner:
         start_time = time.time()
         # Rayons des indices réglés en mètres → pixels à la résolution du MNT calculé (règle 2026-10-31).
         rvt_px = rvt_params_du_run(ctx)
+        # CRS du run (2026-12-01) : celui des nuages fournis (Lambert zone, UTM…), lu une fois — homologue de
+        # ingest_plan.crs_des_entrees des modes MNT/indices existants ; le LiDAR HD IGN reste en EPSG:2154.
+        crs = "EPSG:2154"
+        if ctx.mode == "local_laz" and ctx.files.local_laz_dir is not None:
+            try:  # fallback standalone (tests : src/ sur le path)
+                from ...pipeline.laz_crs import crs_des_laz
+            except ImportError:  # pragma: no cover
+                from pipeline.laz_crs import crs_des_laz
+            crs = crs_des_laz(ctx.files.local_laz_dir, ctx.files.declared_crs)
+            reporter.info(f"Système de coordonnées du run : {crs if crs.startswith('EPSG:') else 'CRS projeté (WKT)'}")
 
         # Validation centralisée dans PipelineController.run() — ici on
         # peut supposer que ctx.output_dir et les chemins requis pour
@@ -296,6 +311,7 @@ class IgnOrLocalRunner:
                 stage=lambda s: reporter.stage(s),
                 max_workers=processing.max_workers,
                 on_tile_merged=_on_tile_merged,
+                crs=crs,
             )
             if merged_result.failed:
                 reporter.error(
@@ -348,6 +364,7 @@ class IgnOrLocalRunner:
                         tile_index=i,
                         total_tiles=total_mnt,
                         active_products=active_products,
+                        crs=crs,
                     )
                     reporter.progress(strategy.products_progress_for_tile(i, total_mnt))
 
@@ -391,6 +408,7 @@ class IgnOrLocalRunner:
                             # d'intermediaires/ servent de source d'inférence.
                             halo_source_dir=intermediaires_dir(ctx.output_dir),
                             stats_out=cv_stats,
+                            crs=crs,
                         )
                     except PipelineCancelled:
                         raise
@@ -433,6 +451,7 @@ class IgnOrLocalRunner:
                 cancel_check=cancel.is_cancelled,
                 pdal_version=version_pdal(),
                 fusion=fusion_mode(),
+                crs=crs,
             )
 
         if cancelled or cancel.is_cancelled():

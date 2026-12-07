@@ -111,7 +111,10 @@ def test_lancer_un_traitement_ne_ferme_aucune_couche():
     racine = Path(__file__).resolve().parents[2] / "src" / "ui"
     chargeur = (racine / "layer_loader.py").read_text(encoding="utf-8")
     detacher = chargeur[chargeur.index("def detacher_couches_du_dossier("):chargeur.index("def rattacher_couches(")]
-    assert "select_layers_to_purge(" in detacher and 'couche.setDataSource("", couche.name(), couche.providerType())' in detacher
+    assert "select_layers_to_purge(" in detacher
+    # Jamais de source vide : OGR la lit comme le dossier courant et y branche la couche (2026-12-07).
+    assert "couche.setDataSource(en_attente, couche.name(), couche.providerType())" in detacher
+    assert 'setDataSource(""' not in detacher and "couche_en_attente.absent" in detacher
     assert "removeMapLayer" not in detacher                         # détachée, jamais retirée
     rattacher = chargeur[chargeur.index("def rattacher_couches("):chargeur.index("def _deferred_zoom(")]
     assert "couche.setDataSource(source, nom, fournisseur)" in rattacher

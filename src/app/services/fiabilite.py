@@ -57,11 +57,13 @@ CHAMP_PCT = "fiabilite_pct"      # part de vrais objets mesurée sur le banc, en
 # une classe) déclinée en luminosité par catégorie via ``color_palette.apply_confidence``
 # (plus sombre = plus sûr, plus clair = plus douteux). `repr` = valeur représentative
 # donnée au dégradé, fixe par catégorie donc identique pour tous les modèles.
+# « douteux » en pointillé, dans la même couleur (décision utilisateur 2026-12-01) : le niveau le moins sûr
+# se reconnaît d'un coup d'œil, sans changer la couleur de la classe.
 STYLE_SPEC: Dict[str, Dict[str, Any]] = {
-    "quasi_certain": {"repr": 0.9, "outline_width": 0.6},   # base assombrie de 30 %
-    "probable":      {"repr": 0.7, "outline_width": 0.6},   # base assombrie de 15 %
-    "possible":      {"repr": 0.5, "outline_width": 0.6},   # couleur de base
-    "douteux":       {"repr": 0.3, "outline_width": 0.6},   # base éclaircie de 35 %
+    "quasi_certain": {"repr": 0.9, "outline_width": 0.6, "outline_style": "solid"},   # base assombrie de 30 %
+    "probable":      {"repr": 0.7, "outline_width": 0.6, "outline_style": "solid"},   # base assombrie de 15 %
+    "possible":      {"repr": 0.5, "outline_width": 0.6, "outline_style": "solid"},   # couleur de base
+    "douteux":       {"repr": 0.3, "outline_width": 0.6, "outline_style": "dash"},    # base éclaircie de 35 %
 }
 
 # Niveaux présents dans la légende mais décochés à l'ouverture (décision utilisateur

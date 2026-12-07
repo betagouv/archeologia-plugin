@@ -187,3 +187,36 @@ def test_alias_conserve_la_couleur_de_l_ancien_nom(tmp_path):
         assert relu.rank_for("Cratères — Modèle 2") == 2        # rang propre, pas un alias
     finally:
         set_default_registry(None)
+
+
+def test_parcellaire_renomme_en_parcellaire_ancien_garde_sa_couleur(tmp_path):
+    """2026-12-03 : la structure « Parcellaire » devient « Parcellaire ancien » (le RPG moderne arrive au
+    catalogue). L'ancienne couche « Parcellaire » partageait la clé de la classe ; la nouvelle la rejoint."""
+    from src.pipeline.cv.class_color_registry import aliaser_depuis_runs
+    reg = _reg(tmp_path)
+    reg.rank_for("cratere")
+    avant = reg.color_for("Parcellaire")
+    import src.pipeline.cv.class_color_registry as ccr
+    ancien, ccr.default_registry = ccr.default_registry, lambda: reg
+    try:
+        runs = [{"entities": [{"label": "Parcellaire ancien", "layer_names": {"parcellaire": "Parcellaire ancien"}}]}]
+        assert aliaser_depuis_runs(runs) == 1
+    finally:
+        ccr.default_registry = ancien
+    assert reg.color_for("Parcellaire ancien") == avant
+
+
+def test_l_alias_vers_une_classe_plus_ancienne_tient_a_la_relecture(tmp_path):
+    """Constat du 2026-12-03 (onglet 6) : « Cratères » et « Dépressions circulaires grandes » toutes deux orange.
+    Le registre du poste a « cratères » au rang 5 et l'alias « cratères » → « cratere » (rang 0, rouge), que
+    ``alias()`` pose (le plus ancien rang gagne) mais que la relecture jetait dès que le nom avait son propre rang :
+    à chaque session QGIS neuve, « Cratères » reprenait l'orange du rang 5. Le code couleur habituel est gardé."""
+    p = tmp_path / "class_color_registry.json"
+    p.write_text(json.dumps({"classes": ["cratere", "parcellaire", "talus_fosse", "tranchees_et_boyaux", "abri",
+                                         "cratères"],
+                             "alias": {"cratères": "cratere", "parcellaire ancien": "parcellaire"}}), encoding="utf-8")
+    reg = ClassColorRegistry(p)
+    assert reg.rank_for("Cratères") == 0 and reg.color_for("Cratères") == reg.color_for("cratere")
+    assert reg.rank_for("Parcellaire ancien") == 1
+    assert reg.rank_for("abri") == 4                                   # les rangs eux-mêmes ne bougent pas
+    assert json.loads(p.read_text(encoding="utf-8"))["classes"][5] == "cratères"   # le fichier n'est pas réécrit

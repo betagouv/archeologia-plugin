@@ -87,7 +87,7 @@ def test_dalle_isolee_reecrite_jamais_copiee(tmp_path, pdal_dit_oui, monkeypatch
         return subprocess.CompletedProcess(cmd, 0, "", "")
 
     monkeypatch.setattr(preprocess, "run_pdal_command_cancellable", pdal)
-    monkeypatch.setattr(preprocess.shutil, "copy2", lambda *a, **k: pytest.fail("copie brute"))
+    monkeypatch.setattr("shutil.copy2", lambda *a, **k: pytest.fail("copie brute"))
 
     assert preprocess.merge_tiles(central_path=central, neighbor_paths=[], output_path=sortie)
     assert commandes == ["translate"] and sortie.read_bytes() == b"LASF-reecrit"

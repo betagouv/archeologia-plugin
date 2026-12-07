@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -18,6 +17,7 @@ from .pdal_validation import (
     validate_laz_deep,
 )
 from ..types import LogFn, CancelFn
+from ..executables import trouver_executable
 
 
 @dataclass(frozen=True)
@@ -158,9 +158,9 @@ def calculate_crop_bounds(voisin_x: int, voisin_y: int, place_dalle: int, margin
 
 
 def _pdal_exe() -> str:
-    p = shutil.which("pdal")
+    p = trouver_executable("pdal")
     if not p:
-        raise FileNotFoundError("pdal executable not found in PATH")
+        raise FileNotFoundError("pdal introuvable (PATH et dossiers de QGIS)")
     return p
 
 
@@ -839,8 +839,14 @@ def prepare_merged_tiles(
     stage: StageFn = _default_stage,
     on_tile_merged: Optional[Callable[[int, int, str], None]] = None,
     filter_expression: str = "",
+    crs: str = "EPSG:2154",
 ) -> IgnPreprocessResult:
     """Fusionne chaque dalle avec ses voisines (préfixage des bords).
+
+    Le carré de 1 km d'une dalle vient de SES COORDONNÉES (métadonnées), le nom ne sert qu'à défaut : un nuage
+    fourni s'appelle souvent ``chantier_nord_12.laz``. Une dalle dont le nom ne porte pas ses coordonnées est
+    renommée ``prefixe_dalle(x, y, crs)`` (``EPSG_27572_0650_1860`` en Lambert zone II étendu), et ses
+    voisines sont retrouvées par coordonnées.
 
     ``on_tile_merged`` (optionnel) est invoqué après chaque dalle
     finalisée avec ``(completed_index_1based, total, tile_name)``. Le
@@ -902,8 +908,12 @@ def prepare_merged_tiles(
 
         x, y = _extract_coordinates(filename, dalles_dir=dalles_dir, log=log, cancel=cancel)
         tile_name = base_tile_name
-        if len(base_tile_name.split("_")) < 4:
-            tile_name = f"LHD_FXX_{x}_{y}"
+        # Nom IGN gardé tel quel (téléchargement identique à l'octet près) ; un autre nom qui ne porte pas
+        # les coordonnées de la dalle en x/y (parts[2]/[3], lus en aval) est remplacé.
+        jetons = base_tile_name.split("_")
+        if not (base_tile_name.startswith("LHD_FXX_") and len(jetons) >= 4) and jetons[2:4] != [x, y]:
+            from .products.rvt_naming import prefixe_dalle   # différé : products/__init__ tire QGIS
+            tile_name = prefixe_dalle(x, y, crs)
 
         tasks.append(_PreprocessTask(
             index=idx,
@@ -921,6 +931,10 @@ def prepare_merged_tiles(
             proxies=proxies,
             filtre=filtre,
         ))
+
+    # Voisines par coordonnées (celles des métadonnées priment sur un nom qui en porterait d'autres).
+    for t in tasks:
+        file_index[f"{t.x}_{t.y}"] = (t.filename, t.url)
 
     # Configuration parallélisation
     # PDAL est un subprocess externe → thread-safe

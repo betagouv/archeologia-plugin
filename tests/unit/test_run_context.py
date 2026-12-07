@@ -825,4 +825,7 @@ def test_sortie_dans_la_source_refusee_source_dans_la_sortie_signalee(tmp_path: 
     cfg["app"]["files"]["output_dir"] = str(tmp_path / "ailleurs")
     errors, warnings = validate_run_context(build_run_context(cfg))
     assert errors == [] and not any("dossier de sortie" in w for w in warnings)
-    assert chemin_dans(Path("C:/a/B/c"), Path("c:/A/b")) and not chemin_dans(Path("C:/ab"), Path("C:/a"))
+    import os
+    if os.name == "nt":   # casse ignorée : seulement sous Windows (Linux et macOS distinguent C:/a et c:/A)
+        assert chemin_dans(Path("C:/a/B/c"), Path("c:/A/b"))
+    assert not chemin_dans(Path("C:/ab"), Path("C:/a"))

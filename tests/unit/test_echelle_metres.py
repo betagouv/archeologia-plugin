@@ -428,12 +428,13 @@ def test_meme_gsd_partout_meme_fiche_incomplete(tmp_path, tp, card_pref, card_mn
 
 # ── crash tests 2026-11-01 (MNT étrangers) : tolérance de résolution, fenêtre bornée ───────────────────────────
 @pytest.mark.parametrize("a,b,meme", [(0.999989, 1.0, True), (0.999993, 1.0, True), (0.499996, 0.5, True),
-                                      (1.0, 1.002, False), (0.5, 1.0, False), (None, 1.0, False)])
+                                      (0.498, 0.501, True), (1.0, 1.02, False), (0.5, 1.0, False),
+                                      (None, 1.0, False)])
 def test_tolerance_de_resolution_partagee(a, b, meme):
     """GSI Irlande (0,999989 m), Environment Agency (0,999993 m) : du bruit de géotransformation, pas une autre
     résolution. Une seule tolérance RELATIVE (model_config.TOLERANCE_RESOLUTION) pour tous les comparateurs."""
     from pipeline.cv.model_config import TOLERANCE_RESOLUTION, meme_resolution
-    assert TOLERANCE_RESOLUTION == 1e-3
+    assert TOLERANCE_RESOLUTION == 1e-2          # 1e-3 jusqu'au 2026-12-04 (MNT de Loire-Atlantique, 0,498–0,501 m)
     assert meme_resolution(a, b) is meme
 
 

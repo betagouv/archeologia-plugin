@@ -213,3 +213,66 @@ def test_purger_geopackages_du_run(tmp_path):
     a.write_bytes(b"x")
     assert purger_geopackages_du_run([str(a), b, str(a)]) == [a]
     assert not a.exists() and purger_geopackages_du_run([a]) == []
+
+
+def test_le_dossier_d_avant_un_renommage_est_perime(tmp_path):
+    """Recette § 93.3 (2026-12-03) : « Parcellaire » devenu « Parcellaire ancien » change le slug ; relancé dans le
+    même dossier, l'ancien detections/parcellaire/ était rechargé et compté au bilan à côté du nouveau."""
+    from src.pipeline.output_paths import detections_dir, select_stale_entity_variant_dirs
+    det = detections_dir(tmp_path)
+    for nom in ("parcellaire", "parcellaire--lin2", "parcellaire_ancien", "crateres", "talus_et_fosses"):
+        (det / nom).mkdir(parents=True)
+    runs = [{"entities": [{"slug": "parcellaire_ancien"}, {"slug": "crateres"}]}]
+    assert [d.name for d in select_stale_entity_variant_dirs(tmp_path, runs)] == ["parcellaire", "parcellaire--lin2"]
+    # Une structure décochée garde son dossier (accumulation entre traitements), l'ancien nom seul ne purge rien.
+    assert select_stale_entity_variant_dirs(tmp_path, [{"entities": [{"slug": "crateres"}]}]) == []
+
+
+def test_le_dossier_d_une_structure_cedee_au_regroupement_est_perime(tmp_path):
+    """Recette § 99 (2026-12-04) : « Cratères » et « Regroupement de cratères » cochés ensemble, la classe
+    « cratere » ne va qu'au dossier du regroupement ; relancé dans un dossier où « Cratères » seul avait tourné,
+    l'ancien detections/crateres/ (gpkg, fiabilite.json, axes et centres) restait et le projet chargeait deux
+    couches « Cratères » (734 anciennes + 1 400 nouvelles)."""
+    from src.pipeline.output_paths import build_entity_class_targets, detections_dir, dossiers_sans_sortie
+    entites = [
+        {"id": "cratere", "slug": "crateres", "classes": ["cratere"], "is_derived": False,
+         "layer_names": {"cratere": "cratere"}},
+        {"id": "regroupement_crateres", "slug": "regroupement_de_crateres", "classes": ["cratere", "zone_crateres"],
+         "is_derived": True, "layer_names": {"cratere": "Cratères", "zone_crateres": "Zones de cratères"}},
+    ]
+    cibles = build_entity_class_targets(tmp_path, entites)
+    assert all("regroupement_de_crateres" in g for lst in cibles.values() for g, _ in lst)
+    (detections_dir(tmp_path) / "crateres").mkdir(parents=True)
+    assert dossiers_sans_sortie(tmp_path, entites, cibles) == [detections_dir(tmp_path) / "crateres"]
+    # « Cratères » seul : son dossier reçoit ses détections, rien n'est périmé.
+    seul = entites[:1]
+    assert dossiers_sans_sortie(tmp_path, seul, build_entity_class_targets(tmp_path, seul)) == []
+
+
+def test_le_regroupement_d_une_relance_precedente_ne_double_pas_les_crateres(tmp_path):
+    """Miroir de la recette § 99 (vu le 2026-12-07 sur un vrai dossier) : « Cratères » seul, relancé dans un
+    dossier où « Cratères » + « Regroupement de cratères » avaient tourné. L'ancien dossier du regroupement
+    porte sa propre couche « Cratères » (classe « cratere ») : gardé, le projet chargeait deux couches
+    « Cratères » et le bilan comptait 1 400 + 1 400. Un dossier absent du traitement dont le sidecar déclare
+    une classe que le traitement écrit est périmé ; les autres ne sont jamais touchés."""
+    import json
+
+    from src.pipeline.output_paths import detections_dir, select_stale_entity_variant_dirs
+    det = detections_dir(tmp_path)
+    for nom, sidecar in (("crateres", {"Cratères": {"classe": "cratere"}}),
+                         ("regroupement_de_crateres", {"Cratères": {"classe": "cratere"}}),
+                         ("charbonnieres", {"Charbonnières": {"classe": "charbonniere"}}),
+                         ("sans_sidecar", None), ("illisible", "{")):
+        (det / nom).mkdir(parents=True)
+        if sidecar is not None:
+            (det / nom / "fiabilite.json").write_text(
+                sidecar if isinstance(sidecar, str) else json.dumps(sidecar), encoding="utf-8")
+    crateres = {"id": "cratere", "slug": "crateres", "classes": ["cratere"]}
+    regroupement = {"id": "regroupement_crateres", "slug": "regroupement_de_crateres",
+                    "classes": ["cratere", "zone_crateres"]}
+    assert select_stale_entity_variant_dirs(tmp_path, [{"entities": [crateres]}]) == [det / "regroupement_de_crateres"]
+    # Les deux cochés, même dans deux runs distincts du traitement : les deux dossiers sont écrits, rien n'est périmé.
+    assert select_stale_entity_variant_dirs(tmp_path, [{"entities": [crateres]}, {"entities": [regroupement]}]) == []
+    # Un traitement sans cratères ne touche ni l'un ni l'autre.
+    autre = {"id": "charbonniere", "slug": "charbonnieres", "classes": ["charbonniere"]}
+    assert select_stale_entity_variant_dirs(tmp_path, [{"entities": [autre]}]) == []

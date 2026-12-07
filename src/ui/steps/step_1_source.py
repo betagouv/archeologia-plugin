@@ -1,59 +1,92 @@
-"""Étape 1 — Source. Frise cliquable (= sélecteur de mode) + entrée/sortie.
+"""Étape 1 — Vos données. Trois blocs : le point de départ, la zone d'étude, les résultats.
 
-La frise EST le sélecteur : chaque stade fixe le ``data_mode``. Les stades avant
-le point d'entrée sont « sautés », celui d'entrée est mis en avant (badge
-« ENTRÉE »), ceux d'après « exécutés ». La logique métier (modes, stades,
-validation de chemin) vient du module pur :mod:`app.services.source_modes`.
+1. **Point de départ** : la frise cliquable EST le sélecteur ; chaque stade fixe le ``data_mode``. Les stades
+   avant le point d'entrée sont « sautés », celui d'entrée porte le badge, ceux d'après sont « exécutés ».
+2. **Votre zone d'étude** (refonte du 2026-12-04) : on désigne à gauche — trois cartes de choix pour les
+   dalles de l'IGN, un dossier pour les autres points de départ — et on voit à droite ce qui est désigné :
+   les dalles ou les fichiers dessinés, leur nombre, la surface. La lecture se fait dans un fil
+   d'arrière-plan (:mod:`app.services.zone_etude`), jamais dans celui de l'interface.
+3. **Vos résultats** : le dossier des résultats et le nom de l'analyse.
+
+La logique métier (modes, stades, phrases, lecture des emprises) vient des modules purs
+:mod:`app.services.source_modes` et :mod:`app.services.zone_etude`.
 """
 from __future__ import annotations
 
 import logging
 import re
+import threading
 from pathlib import Path
 
 from qgis.PyQt.QtCore import QPoint, Qt, QTimer, pyqtSignal
 from qgis.PyQt.QtWidgets import (
     QFileDialog,
-    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
+from ...app.services import zone_etude
 from ...app.services.nom_analyse import est_automatique, nom_par_defaut
 from ...app.services.source_modes import (
-    message_champ,
+    aide_stade,
+    message_sortie,
     mode_info,
     normalize_vector_input,
     ordered_modes,
     path_state,
     pipeline_stages,
 )
-from ..icons import colored_pixmap
 from ..widgets.card import build_card
+from ..widgets.entity_row import _Elide
 from ..widgets.stage_button import ArrowConnector, StageButton
+from ..widgets.zone_etude import ApercuZone, CarteChoix, ListeAttendu
 
 logger = logging.getLogger(__name__)
 
 # Au-delà de ce nombre de dalles, on demande confirmation (téléchargement lourd).
 _LARGE_SELECTION_THRESHOLD = 50
+# Hauteur du corps du bloc « Votre zone d'étude » : la même dans les quatre points de départ et tous les états
+# (rien choisi, lecture, rempli, erreur) — pas de défilement à 1120 × 700 (décision du 2026-12-03).
+_HAUTEUR_ZONE = 174
+# Délai avant de lire ce qui est tapé au clavier dans le champ du dossier (une lecture par pause, pas par touche).
+_DELAI_SAISIE_MS = 400
+
+#: Les trois façons de désigner la zone (point de départ IGN) : (clé, titre, explication, étiquette).
+_VOIES = (
+    ("carte", "Choisir sur la carte", "je clique les dalles dans QGIS", "LE PLUS SIMPLE"),
+    ("fichier", "Fichier de zone…", "un fichier qui dessine ma zone, ou une liste de dalles", ""),
+    ("couche", "Couche du projet QGIS…", "une couche ou un groupe déjà ouvert", ""),
+)
 
 
 class SourcePage(QWidget):
-    """Page « Source » : frise de stades + bandeau de mode + entrée/sortie."""
+    """Page « Vos données » : frise de stades, zone d'étude avec son aperçu, résultats."""
 
     mode_changed = pyqtSignal(str)
     changed = pyqtSignal()
+    # Fil de lecture → fil de l'interface : (jeton de la lecture, …). Un jeton périmé est ignoré.
+    _lecture_avance = pyqtSignal(int, int, int)
+    _lecture_finie = pyqtSignal(int, object, object)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._mode = "ign_laz"
         self._source_values: dict = {}  # config_key -> texte (par mode)
         self._loading = False
+        # Lecture de la source en arrière-plan : jeton de la demande courante, drapeau d'abandon de la
+        # lecture en cours, aperçus déjà lus (revenir à un point de départ ne relit pas le dossier).
+        self._jeton = 0
+        self._abandon = threading.Event()
+        self._lecture = False
+        self._apercus: dict = {}
+        self._couche = ("", "")            # (chemin, nom) de la couche du projet choisie pendant la séance
+        self._lecture_seule = False
         # État de la sélection des dalles sur le canevas (mode ign_laz).
         self._tile_tool = None
         self._grid_layer = None
@@ -65,29 +98,24 @@ class SourcePage(QWidget):
         # ``scaleChanged`` (déconnecté au teardown pour ne pas fuiter le signal).
         self._scale_msg_item = None
         self._scale_canvas = None
+        self._minuteur = QTimer(self)
+        self._minuteur.setSingleShot(True)
+        self._minuteur.timeout.connect(self._lire_la_source)
+        self._lecture_avance.connect(self._sur_lecture_avance)
+        self._lecture_finie.connect(self._sur_lecture_finie)
         self._build()
         self._apply_mode_ui()
 
     # ------------------------------------------------------------------
     def _build(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(16, 16, 16, 16)
-        root.setSpacing(12)
+        # Sans barre de défilement à la taille d'ouverture (demande de l'utilisateur, 2026-12-03) : ni titre ni
+        # phrase d'aide en tête de page (« Cliquez sur ce que vous possédez… » est le sous-titre de l'en-tête de
+        # l'assistant), marges resserrées.
+        root.setContentsMargins(16, 12, 16, 12)
+        root.setSpacing(10)
 
-        heading = QLabel("Choisissez le point de départ de votre traitement")
-        heading.setObjectName("WizardPageHeading")
-        root.addWidget(heading)
-        sub = QLabel(
-            "Cliquez sur ce que vous possédez : le traitement part de là, "
-            "les étapes précédentes sont ignorées."
-        )
-        sub.setObjectName("WizardPageSub")
-        sub.setWordWrap(True)
-        root.addWidget(sub)
-
-        # ── Carte frise + bandeau ──
-        # Numérotée « 1 » : la carte « Entrée & sortie » porte le « 2 », la
-        # séquence visuelle doit être complète sur la page.
+        # ── 1 · Point de départ : la frise, sans bandeau (sa phrase est en tête du bloc 2) ──
         self._frise_card, fv = build_card("Point de départ", "1")
         frise_row = QHBoxLayout()
         frise_row.setContentsMargins(0, 12, 0, 0)  # place en haut pour le badge ENTRÉE
@@ -100,14 +128,14 @@ class SourcePage(QWidget):
                 frise_row.addWidget(conn)
                 self._connectors.append((conn, st.id))
             btn = StageButton(
-                st.icon, st.label, st.sub, clickable=(st.mode is not None), optional=st.optional
+                st.icon, st.label, st.sub, clickable=(st.mode is not None), optional=st.optional,
+                aide=aide_stade(st.id),
             )
             if st.mode is not None:
                 btn.clicked.connect(lambda m=st.mode: self._on_mode_clicked(m))
             self._stage_buttons[st.id] = btn
             frise_row.addWidget(btn, 1)
         fv.addLayout(frise_row)
-        fv.addWidget(self._build_banner())
         root.addWidget(self._frise_card)
 
         # Badge « POINT DE DÉPART » flottant — overlay sur la bordure haute du stade d'entrée.
@@ -116,113 +144,114 @@ class SourcePage(QWidget):
         self._entry_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._entry_badge.hide()
 
-        # ── Carte entrée & sortie ──
-        io_card, iv = build_card("Vos fichiers", "2")
-        self._source_label = QLabel("")
-        self._source_label.setObjectName("FieldLabel")
-        row1 = QHBoxLayout()
-        row1.setSpacing(8)
-        self._source_edit = QLineEdit()
-        self._source_edit.textChanged.connect(self._on_source_text_changed)
-        self._browse_btn = QPushButton("Parcourir…")
-        self._browse_btn.clicked.connect(self._browse_source)
-        self._qgis_btn = QPushButton("Couche / groupe QGIS")
-        self._qgis_btn.setObjectName("GhostButton")
-        self._qgis_btn.setToolTip(
-            "Sélectionner une couche ou un groupe de couches du projet QGIS "
-            "(points, lignes ou polygones)"
-        )
-        self._qgis_btn.clicked.connect(self._pick_qgis_layer)
-        self._dalles_btn = QPushButton("Choisir sur la carte")
-        self._dalles_btn.setObjectName("GhostButton")
-        self._dalles_btn.setToolTip("Choisir les dalles IGN en cliquant sur la carte de QGIS")
-        self._dalles_btn.clicked.connect(self._pick_dalles_on_canvas)
-        row1.addWidget(self._source_edit, 1)
-        row1.addWidget(self._browse_btn)
-        row1.addWidget(self._qgis_btn)
-        row1.addWidget(self._dalles_btn)
-        iv.addWidget(self._source_label)
-        iv.addLayout(row1)
-        # Le message sous le champ dit ce qui manque et le geste (lot 2, 2026-10-24) :
-        # la bordure rouge seule ne disait rien.
-        self._source_msg = QLabel("")
-        self._source_msg.setObjectName("FieldMessage")
-        self._source_msg.setWordWrap(True)
-        iv.addWidget(self._source_msg)
+        # ── 2 · Votre zone d'étude : ce titre dans les quatre points de départ (décision du 2026-12-04) ──
+        self._zone_card, zv = build_card("Votre zone d'étude", "2")
+        self._intro = QLabel("")
+        self._intro.setObjectName("ZoneIntro")
+        self._intro.setWordWrap(True)
+        self._intro.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        zv.addWidget(self._intro)
+        self._zone_corps = QWidget()
+        self._zone_corps.setFixedHeight(_HAUTEUR_ZONE)
+        corps = QHBoxLayout(self._zone_corps)
+        corps.setContentsMargins(0, 0, 0, 0)
+        corps.setSpacing(12)
+        self._zone_pile = QStackedWidget()
+        self._zone_pile.addWidget(self._build_voies())      # 0 : dalles de l'IGN
+        self._zone_pile.addWidget(self._build_dossier())    # 1 : nuages, MNT, indices
+        self._apercu = ApercuZone()
+        self._apercu.modifier.connect(self._modifier_la_zone)
+        self._apercu.effacer.connect(lambda: self._source_edit.setText(""))
+        corps.addWidget(self._zone_pile, 5)
+        corps.addWidget(self._apercu, 4)
+        zv.addWidget(self._zone_corps)
+        root.addWidget(self._zone_card)
 
-        out_label = QLabel("Dossier de sortie")
-        out_label.setObjectName("FieldLabel")
+        # ── 3 · Vos résultats : ce qui ne dépend pas du point de départ ──
+        self._resultats_card, rv = build_card("Vos résultats", "3")
+        colonnes = QHBoxLayout()
+        colonnes.setSpacing(12)
+        gauche = QVBoxLayout()
+        gauche.setSpacing(3)
         row2 = QHBoxLayout()
         row2.setSpacing(8)
         self._output_edit = QLineEdit()
-        self._output_edit.setPlaceholderText("Chemin du dossier de sortie des résultats")
+        self._output_edit.setPlaceholderText("Dossier des résultats : vide ou nouveau, en dehors de vos données")
+        self._output_edit.setToolTip("Dossier des résultats")
         self._output_edit.textChanged.connect(self._on_output_changed)
         self._out_browse_btn = QPushButton("Parcourir…")
         self._out_browse_btn.clicked.connect(self._browse_output)
         row2.addWidget(self._output_edit, 1)
         row2.addWidget(self._out_browse_btn)
-        iv.addWidget(out_label)
-        iv.addLayout(row2)
-        self._output_msg = QLabel("")
+        gauche.addLayout(row2)
+        # Messages élidés (texte complet en infobulle) : un QLabel ordinaire ferait de la largeur de sa phrase
+        # la largeur minimale de la fenêtre.
+        self._output_msg = _Elide("")
         self._output_msg.setObjectName("FieldMessage")
-        self._output_msg.setWordWrap(True)
-        iv.addWidget(self._output_msg)
+        gauche.addWidget(self._output_msg)
 
-        # Nom de l'analyse (0.19.0) : proposé d'après le dossier de sortie et suivi tant que
+        # Nom de l'analyse (0.19.0) : proposé d'après le dossier des résultats et suivi tant que
         # l'utilisateur ne l'a pas écrit lui-même (textEdited = saisie seule, pas setText).
-        nom_label = QLabel("Nom de l'analyse")
-        nom_label.setObjectName("FieldLabel")
+        droite = QVBoxLayout()
+        droite.setSpacing(3)
         self._nom_edit = QLineEdit()
-        self._nom_edit.setPlaceholderText("Proposé d'après le dossier de sortie")
+        self._nom_edit.setPlaceholderText("Nom de l'analyse (proposé d'après le dossier)")
         self._nom_edit.setToolTip(
             "Nom du groupe de couches dans QGIS (suivi de la date du traitement) et titre du rapport"
         )
         self._nom_edit.textEdited.connect(self._on_nom_edited)
         self._nom_auto = True
-        iv.addWidget(nom_label)
-        iv.addWidget(self._nom_edit)
-        self._nom_msg = QLabel(
-            "Nomme le groupe de vos couches dans QGIS, suivi de la date du traitement, et titre le rapport."
-        )
+        self._nom_msg = _Elide("Nom de l'analyse : nomme vos couches et titre le rapport.")
         self._nom_msg.setObjectName("FieldMessage")
-        self._nom_msg.setWordWrap(True)
-        self._poser_message(self._nom_msg, self._nom_msg.text(), "")
-        iv.addWidget(self._nom_msg)
-
-        root.addWidget(io_card)
+        droite.addWidget(self._nom_edit)
+        droite.addWidget(self._nom_msg)
+        colonnes.addLayout(gauche, 3)
+        colonnes.addLayout(droite, 2)
+        rv.addLayout(colonnes)
+        root.addWidget(self._resultats_card)
         root.addStretch(1)
 
-    def _build_banner(self) -> QWidget:
-        self._banner = QFrame()
-        self._banner.setObjectName("ModeBanner")
-        layout = QHBoxLayout(self._banner)
-        layout.setContentsMargins(10, 8, 10, 8)
-        layout.setSpacing(10)
-        self._banner_icon = QLabel("")
-        self._banner_icon.setObjectName("ModeBannerIcon")
-        self._banner_icon.setFixedSize(28, 28)
-        self._banner_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        text = QVBoxLayout()
-        text.setSpacing(1)
-        # Titre + complément en deux QLabel stylés par le QSS (pas de couleur
-        # en dur dans du rich text, qui échapperait au thème).
-        title_row = QHBoxLayout()
-        title_row.setSpacing(6)
-        self._banner_title = QLabel("")
-        self._banner_title.setObjectName("ModeBannerTitle")
-        self._banner_sub = QLabel("")
-        self._banner_sub.setObjectName("ModeBannerSub")
-        title_row.addWidget(self._banner_title)
-        title_row.addWidget(self._banner_sub)
-        title_row.addStretch(1)
-        self._banner_desc = QLabel("")
-        self._banner_desc.setObjectName("ModeBannerText")
-        self._banner_desc.setWordWrap(True)
-        text.addLayout(title_row)
-        text.addWidget(self._banner_desc)
-        layout.addWidget(self._banner_icon, 0, Qt.AlignmentFlag.AlignTop)
-        layout.addLayout(text, 1)
-        return self._banner
+    def _build_voies(self) -> QWidget:
+        """Point de départ IGN : trois cartes de choix exclusives. Plus de champ de chemin : la réponse est
+        l'aperçu, et le fichier de travail du plugin (``data/temp_zones``) ne s'affiche jamais."""
+        page = QWidget()
+        v = QVBoxLayout(page)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(6)
+        self._voies: dict = {}
+        gestes = {"carte": self._pick_dalles_on_canvas, "fichier": self._browse_source,
+                  "couche": self._pick_qgis_layer}
+        for cle, titre, sous, etiquette in _VOIES:
+            carte = CarteChoix(titre, sous, etiquette)
+            carte.clicked.connect(gestes[cle])
+            self._voies[cle] = carte
+            v.addWidget(carte, 1)
+        return page
+
+    def _build_dossier(self) -> QWidget:
+        """Nuages, MNT, indices : le dossier, puis « Ce que le plugin attend », coché à la lecture."""
+        page = QWidget()
+        v = QVBoxLayout(page)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(6)
+        self._source_label = QLabel("")
+        self._source_label.setObjectName("FieldLabel")
+        row1 = QHBoxLayout()
+        row1.setSpacing(8)
+        # Le champ porte la source des QUATRE points de départ (pour l'IGN il n'est pas montré).
+        self._source_edit = QLineEdit()
+        self._source_edit.textChanged.connect(self._on_source_text_changed)
+        self._browse_btn = QPushButton("Parcourir…")
+        self._browse_btn.clicked.connect(self._browse_source)
+        row1.addWidget(self._source_edit, 1)
+        row1.addWidget(self._browse_btn)
+        self._attendu = ListeAttendu()
+        v.addWidget(self._source_label)
+        v.addLayout(row1)
+        v.addSpacing(8)
+        v.addWidget(self._attendu)
+        v.addStretch(1)
+        return page
 
     # ------------------------------------------------------------------
     # Mode
@@ -254,25 +283,23 @@ class SourcePage(QWidget):
         for conn, right_id in self._connectors:
             conn.set_active(right_id >= entry)
 
-        self._banner_icon.setPixmap(
-            colored_pixmap(info.icon, "#ffffff", 20, dpr=self.devicePixelRatioF())
-        )
-        self._banner_title.setText(info.banner_label)
-        self._banner_sub.setText(f"· {info.banner_sub}")
-        description = info.description
+        # La phrase de l'ancien bandeau, en tête du bloc 2. Pour l'IGN, la fraîcheur de la grille livrée (A8,
+        # 2026-10-08), lue dans le fichier.
+        phrase = ""
         if self._mode == "ign_laz":
-            # Fraîcheur de la grille livrée (A8, 2026-10-08) : lue dans le fichier.
             from ...pipeline.ign.quadrillage_paths import (
                 phrase_quadrillage, quadrillage_info, resolve_quadrillage_path,
             )
             phrase = phrase_quadrillage(quadrillage_info(resolve_quadrillage_path(self._plugin_root())))
-            if phrase:
-                description = f"{description} {phrase} Les dalles publiées depuis n'y sont pas encore."
-        self._banner_desc.setText(description)
+        # Deux lignes réservées : la phrase d'un point de départ en tient une ou deux, et le bloc ne doit pas
+        # changer de hauteur quand on en change (2026-12-03). Mesurées sur le libellé lui-même.
+        self._intro.ensurePolished()
+        self._intro.setText("A\nA")
+        self._intro.setFixedHeight(self._intro.sizeHint().height())
+        self._intro.setText(zone_etude.intro(self._mode, phrase))
         self._source_label.setText(info.source_label)
         self._source_edit.setPlaceholderText(info.placeholder)
-        self._qgis_btn.setVisible(self._mode == "ign_laz")
-        self._dalles_btn.setVisible(self._mode == "ign_laz")
+        self._zone_pile.setCurrentIndex(0 if self._mode == "ign_laz" else 1)
         if self._mode != "ign_laz":
             # Changer de mode pendant une sélection en cours : on ferme proprement.
             self.cancel_dalles_selection_if_active()
@@ -283,7 +310,8 @@ class SourcePage(QWidget):
             self._source_edit.setText(self._source_values.get(info.config_key, ""))
         finally:
             self._loading = prev
-        self._refresh_validation()
+        self._refresh_source_validation(deja_lu=True)
+        self._refresh_output_validation()
         QTimer.singleShot(0, self._reposition_entry_badge)
 
     def _reposition_entry_badge(self) -> None:
@@ -322,14 +350,42 @@ class SourcePage(QWidget):
         if info.is_file:
             path, _ = QFileDialog.getOpenFileName(
                 self,
-                "Sélectionner la zone d'étude (polygone ou points)",
+                "Choisir le fichier qui dessine votre zone (polygones, lignes ou points), ou une liste de dalles",
                 "",
-                "Vecteurs (*.shp *.dbf *.geojson *.json *.gpkg *.txt);;Tous (*.*)",
+                "Zone ou liste de dalles (*.shp *.dbf *.geojson *.json *.gpkg *.txt);;Tous (*.*)",
             )
         else:
-            path = QFileDialog.getExistingDirectory(self, "Sélectionner un dossier")
+            path = QFileDialog.getExistingDirectory(self, "Choisir le dossier de vos fichiers")
         if path:
-            self._source_edit.setText(path)
+            self._poser_la_source(path)
+
+    def _poser_la_source(self, chemin: str, couche: str = "") -> None:
+        """Un geste a désigné la source : on la pose et on la relit, même si le chemin n'a pas changé (un
+        ``setText`` identique n'émet pas ``textChanged`` : nouvelle sélection sur la carte, dossier complété)."""
+        self._couche = (chemin, couche) if couche else ("", "")
+        self._minuteur.stop()
+        if self._source_edit.text() == chemin:
+            self._refresh_source_validation()
+        else:
+            self._source_edit.setText(chemin)
+
+    def _modifier_la_zone(self) -> None:
+        """« Modifier » de l'aperçu : refaire le geste qui a désigné la zone."""
+        voie = self._voie()
+        if voie == "carte":
+            self._pick_dalles_on_canvas()
+        elif voie == "couche":
+            self._pick_qgis_layer()
+        else:
+            self._browse_source()
+
+    def _voie(self) -> str:
+        """La carte de choix qui correspond à la source IGN courante (``""`` si rien n'est choisi)."""
+        texte = self._source_edit.text().strip()
+        if texte and texte == self._couche[0]:
+            return "couche"
+        voie = zone_etude.voie_de(texte)
+        return "fichier" if voie == "liste" else voie
 
     def _browse_output(self) -> None:
         directory = QFileDialog.getExistingDirectory(self, "Sélectionner le dossier de sortie")
@@ -390,7 +446,7 @@ class SourcePage(QWidget):
         if len(layers) == 1:
             p = normalize_vector_input(Path(layers[0].source().split("|")[0].strip()))
             if p.exists() and p.suffix.lower() in (".shp", ".geojson", ".json", ".gpkg"):
-                self._source_edit.setText(str(p))
+                self._poser_la_source(str(p), couche=base_name)
                 return
 
         # Sinon (groupe, couche mémoire, couche distante) : export dans un seul
@@ -404,9 +460,9 @@ class SourcePage(QWidget):
         except OSError as e:
             QMessageBox.warning(
                 self,
-                "Fichier verrouillé",
-                f"Impossible de remplacer {out.name} : {e}\n"
-                "Déchargez cette couche du projet QGIS puis réessayez.",
+                "Couche déjà ouverte",
+                "La copie précédente de cette zone est encore ouverte dans QGIS : retirez-la du projet, "
+                f"puis réessayez.\n({e})",
             )
             return
 
@@ -435,7 +491,7 @@ class SourcePage(QWidget):
                     f"Impossible d'exporter la couche « {lyr.name()} ».\n{error[1]}",
                 )
                 return
-        self._source_edit.setText(str(out))
+        self._poser_la_source(str(out), couche=base_name)
 
     # ------------------------------------------------------------------
     # Sélection des dalles IGN directement sur le canevas (mode ign_laz)
@@ -446,10 +502,10 @@ class SourcePage(QWidget):
     def _pick_dalles_on_canvas(self) -> None:
         """Active l'outil de sélection des dalles sur la carte QGIS."""
         try:
-            from qgis.core import Qgis
             from qgis.utils import iface
 
             from ..map_tools.grid_layer import (
+                charger_apercu,
                 load_quadrillage_layer,
                 zoom_to_france_metro_if_hidden,
             )
@@ -479,10 +535,11 @@ class SourcePage(QWidget):
                 "index .qix) dans ce dossier.",
             )
             return
+        # Toujours 0 dalle au départ (décision du 2026-12-01) ; la liste du champ se reprend par le bouton
+        # « Reprendre la liste » de la barre (avant : présélection d'office, 2026-11-10).
         layer.removeSelection()
-        # Rouvrir le choix retrouve la liste du champ déjà sélectionnée, à compléter (constat du 2026-11-10 :
-        # « 0 dalle sur la carte alors que 25 sélectionnées ») ; « Tout effacer » repart de zéro.
-        self._preselectionner_depuis_le_champ(layer)
+        charger_apercu(layer)   # aplat de la couverture, visible tant que la grille est masquée
+        self._ajouter_fond_si_aucun()
         zoom_to_france_metro_if_hidden(layer)  # cadre la métropole si la vue est perdue (U1)
 
         canvas = iface.mapCanvas()
@@ -496,26 +553,7 @@ class SourcePage(QWidget):
         tool.too_zoomed_out.connect(self._on_too_zoomed_out)
         self._tile_tool = tool
         canvas.setMapTool(tool)
-
-        # Barre de message QGIS : reste visible même si le dialogue est réduit.
-        bar = iface.messageBar()
-        widget = bar.createMessage(
-            "Sélection des dalles IGN",
-            "Cliquez une dalle (bascule), encadrez pour ajouter, Ctrl+encadré pour retirer. "
-            "Échap pour annuler.",
-        )
-        self._validate_btn = QPushButton("Valider (0 dalle)", widget)
-        self._validate_btn.clicked.connect(self._on_tiles_validate)
-        self._on_tiles_selection_changed(layer.selectedFeatureCount())   # dalles resélectionnées depuis le champ
-        clear_btn = QPushButton("Tout effacer", widget)
-        clear_btn.clicked.connect(self._on_clear_selection)
-        cancel_btn = QPushButton("Annuler", widget)
-        cancel_btn.clicked.connect(self._on_tiles_cancel)
-        widget.layout().addWidget(self._validate_btn)
-        widget.layout().addWidget(clear_btn)
-        widget.layout().addWidget(cancel_btn)
-        bar.pushWidget(widget, Qgis.MessageLevel.Info)
-        self._msg_item = widget
+        self._pousser_barre_dalles()
 
         # Bandeau persistant + suivi de l'échelle : tant que la grille est masquée
         # (vue trop dézoomée), un avertissement reste affiché et se met à jour ;
@@ -524,7 +562,7 @@ class SourcePage(QWidget):
         canvas.scaleChanged.connect(self._on_canvas_scale_changed)
         self._refresh_scale_notice()
 
-        self._dalles_btn.setEnabled(False)
+        self._voies["carte"].setEnabled(False)
         # Dégager le canevas en MASQUANT l'assistant (2026-11-12) : sa taille et sa place ne
         # changent plus (l'ancien resserrement contre le bord droit, H-02, les modifiait) ; une
         # barrette flottante dit qu'il attend, la barre de message de QGIS porte le compte et
@@ -538,22 +576,99 @@ class SourcePage(QWidget):
         except Exception:
             self._masquee_pour_la_carte = False
 
-    def _preselectionner_depuis_le_champ(self, layer) -> None:
-        """Sélectionne sur la grille les dalles de la liste ``.txt`` du champ (celle de la carte ou une liste
-        fournie) : on la complète au lieu de repartir de zéro. Silencieux si le champ n'en porte pas."""
+    def _ajouter_fond_si_aucun(self) -> None:
+        """Ajoute et affiche le Plan IGN quand le projet n'a aucun fond (``grid_view.fond_a_ajouter``) : sans
+        repère, la grille cadrée sur la France paraissait absente (retour de séance, 2026-11). Le fond reste
+        dans le projet après le choix des dalles, dans le groupe « Fonds de carte » du catalogue."""
+        try:
+            from qgis.core import Qgis, QgsProject, QgsRasterLayer
+            from qgis.utils import iface
+
+            from ...app.services import fonds_publics as fp
+            from ...app.services.grid_view import fond_a_ajouter
+            from ..fonds_page import FondsPage
+        except ImportError:
+            return
+        couches = QgsProject.instance().mapLayers().values()
+        fond_id = fond_a_ajouter(types_couches=["raster" if isinstance(c, QgsRasterLayer) else "vector"
+                                                for c in couches])
+        if not fond_id:
+            return
+        try:
+            _service, fonds = fp.charger(self._plugin_root() / fp.CATALOGUE)
+            fond = next(f for f in fonds if f.id == fond_id)
+            page = FondsPage(self._plugin_root(), iface=iface)
+            ajoutes, _deja = page.ajouter_fonds([fond], visibles={fond_id})
+            indisponible = bool(page.indisponibles)
+            page.deleteLater()
+        except Exception:  # noqa: BLE001 — un fond de confort ne doit jamais empêcher de choisir les dalles
+            logger.exception("Fond de repère non ajouté")
+            return
+        if iface is None:   # hors QGIS de bureau (rendu hors écran) : pas de barre de message
+            return
+        bar = iface.messageBar()
+        if ajoutes:
+            bar.pushMessage("Fond de carte", f"« {fond.titre} » ajouté pour vous repérer (groupe « Fonds de carte »)",
+                            level=Qgis.MessageLevel.Info, duration=6)
+        elif indisponible:
+            bar.pushMessage("Fond de carte", f"« {fond.titre} » indisponible (connexion ?) : ajoutez un fond de "
+                            "carte pour vous repérer", level=Qgis.MessageLevel.Warning, duration=8)
+
+    def _pousser_barre_dalles(self) -> None:
+        """Barre de message QGIS (compteur, Valider, Tout effacer, Annuler) : reste visible même si le dialogue
+        est réduit. Remise par le compteur si l'utilisateur l'a fermée par sa croix (le bouton est alors détruit)."""
+        from qgis.core import Qgis
+        from qgis.utils import iface
+
+        layer = self._grid_layer
+        bar = iface.messageBar()
+        widget = bar.createMessage(
+            "Sélection des dalles IGN",
+            "Cliquez une dalle (bascule), encadrez pour ajouter, Ctrl+encadré pour retirer. "
+            "Échap pour annuler.",
+        )
+        self._validate_btn = QPushButton("Valider (0 dalle)", widget)
+        self._validate_btn.clicked.connect(self._on_tiles_validate)
+        self._on_tiles_selection_changed(layer.selectedFeatureCount())   # barre remise : le compte en cours
+        clear_btn = QPushButton("Tout effacer", widget)
+        clear_btn.clicked.connect(self._on_clear_selection)
+        cancel_btn = QPushButton("Annuler", widget)
+        cancel_btn.clicked.connect(self._on_tiles_cancel)
+        widget.layout().addWidget(self._validate_btn)
+        n_liste = len(self._urls_du_champ())
+        if n_liste:   # seulement si le champ porte déjà une liste (choix précédent sur la carte, ou fichier fourni)
+            reprendre_btn = QPushButton(f"Reprendre la liste ({n_liste} dalle{'s' if n_liste > 1 else ''})", widget)
+            reprendre_btn.setToolTip("Ajoute à la sélection les dalles déjà retenues")
+            reprendre_btn.clicked.connect(lambda: self._preselectionner_depuis_le_champ(self._grid_layer))
+            widget.layout().addWidget(reprendre_btn)
+        widget.layout().addWidget(clear_btn)
+        widget.layout().addWidget(cancel_btn)
+        bar.pushWidget(widget, Qgis.MessageLevel.Info)
+        self._msg_item = widget
+
+    def _urls_du_champ(self) -> list:
+        """Adresses des dalles de la liste ``.txt`` du champ (choix précédent sur la carte, ou liste fournie) ;
+        ``[]`` si le champ n'en porte pas."""
         from ...app.services.tile_selection import urls_de_la_liste
 
         chemin = Path(self._source_edit.text().strip())
         if chemin.suffix.lower() != ".txt" or not chemin.is_file():
-            return
+            return []
         try:
-            urls = urls_de_la_liste(chemin.read_text(encoding="utf-8"))
+            return urls_de_la_liste(chemin.read_text(encoding="utf-8"))
         except OSError:
-            return
-        if not urls:
+            return []
+
+    def _preselectionner_depuis_le_champ(self, layer) -> None:
+        """Bouton « Reprendre la liste » : AJOUTE à la sélection les dalles de la liste du champ (celles déjà
+        prises sur la carte restent). Silencieux si le champ n'en porte pas."""
+        from qgis.core import Qgis
+
+        urls = self._urls_du_champ()
+        if not urls or layer is None:
             return
         valeurs = ", ".join("'" + u.replace("'", "''") + "'" for u in urls)
-        layer.selectByExpression(f'"url_telech" IN ({valeurs})')
+        layer.selectByExpression(f'"url_telech" IN ({valeurs})', Qgis.SelectBehavior.AddToSelection)
         logger.info("Sélection dalles : %s dalle(s) de la liste du champ resélectionnée(s) (liste : %s)",
                     layer.selectedFeatureCount(), len(urls))
 
@@ -562,6 +677,11 @@ class SourcePage(QWidget):
             self._on_tiles_selection_changed(self._grid_layer.selectedFeatureCount())
 
     def _on_tiles_selection_changed(self, n: int) -> None:
+        from qgis.PyQt import sip
+
+        if self._validate_btn is not None and sip.isdeleted(self._validate_btn):
+            self._pousser_barre_dalles()  # barre fermée par sa croix : elle revient avec le bon compte
+            return
         if self._validate_btn is not None:
             from ...app.services.tile_selection import estimate_download_size
 
@@ -649,6 +769,7 @@ class SourcePage(QWidget):
         from qgis.core import QgsFeatureRequest
 
         from ...app.services.tile_selection import estimate_download_size, format_dalles_urls, urls_de_la_liste
+        from ...app.services.zone_etude import nom_liste_carte
 
         n = len(ids)
         if n > _LARGE_SELECTION_THRESHOLD:
@@ -678,8 +799,8 @@ class SourcePage(QWidget):
             ]
             export_dir = self._plugin_root() / "data" / "temp_zones"
             export_dir.mkdir(parents=True, exist_ok=True)
-            out_path = export_dir / "dalles_selection.txt"
             contenu = format_dalles_urls(tiles)
+            out_path = export_dir / nom_liste_carte(contenu)   # un fichier par sélection (recette 100.9)
             out_path.write_text(contenu, encoding="utf-8")
             n_ecrites = len(urls_de_la_liste(contenu))   # sans URL http ou en double : pas écrites
         except Exception:
@@ -702,8 +823,7 @@ class SourcePage(QWidget):
         except Exception:
             pass
         self._defer_teardown()
-        self._source_edit.setText(str(out_path))
-        self._refresh_source_validation()   # setText d'un chemin inchangé n'émet pas textChanged : relire le compte
+        self._poser_la_source(str(out_path))   # relit le compte même si le chemin n'a pas changé
 
     def _on_tiles_cancel(self) -> None:
         self._defer_teardown()
@@ -781,8 +901,8 @@ class SourcePage(QWidget):
         self._scale_msg_item = None
         self._scale_canvas = None
         # Ne ré-activer le bouton que hors lecture seule (run en cours).
-        if not self._source_edit.isReadOnly():
-            self._dalles_btn.setEnabled(True)
+        if not self._lecture_seule:
+            self._voies["carte"].setEnabled(True)
         # Remontrer l'assistant, tel qu'il était, à la fin du choix sur la carte.
         try:
             win = self.window()
@@ -798,11 +918,13 @@ class SourcePage(QWidget):
     # Validation (bordure : ok / warn / error)
     # ------------------------------------------------------------------
     def _on_source_text_changed(self) -> None:
-        self._refresh_source_validation()
-        self._refresh_output_validation()   # « dossier de sortie dans vos données » dépend des deux
-        if not self._loading:
-            self._stash_current_source()
-            self.changed.emit()
+        if self._loading:      # changement de point de départ ou chargement : _apply_mode_ui relit une fois
+            return
+        # Tapé au clavier : une lecture par pause, pas par touche ; posé par un geste : tout de suite.
+        self._refresh_source_validation(differe=self._source_edit.hasFocus())
+        self._refresh_output_validation()   # « dossier des résultats dans vos données » dépend des deux
+        self._stash_current_source()
+        self.changed.emit()
 
     def _on_output_changed(self) -> None:
         self._refresh_output_validation()
@@ -816,44 +938,85 @@ class SourcePage(QWidget):
         if not self._loading:
             self.changed.emit()
 
-    def _refresh_validation(self) -> None:
-        self._refresh_source_validation()
-        self._refresh_output_validation()
+    def _refresh_source_validation(self, differe: bool = False, deja_lu: bool = False) -> None:
+        """Relit la source et met l'aperçu à jour. La lecture (existence du chemin comprise : un dossier
+        réseau injoignable ne doit pas figer l'écran) tourne dans un fil d'arrière-plan ; l'aperçu dit
+        « lecture en cours » d'ici là. ``deja_lu`` : revenir à un point de départ reprend l'aperçu déjà lu."""
+        self._jeton += 1                      # toute lecture en cours est périmée
+        self._abandon.set()
+        self._minuteur.stop()
+        self._lecture = False
+        texte = self._source_edit.text().strip()
+        connu = self._apercus.get((self._mode, texte)) if deja_lu else None
+        if not texte or connu is not None:
+            self._montrer(connu or zone_etude.apercu_vide(self._mode))
+            return
+        self._lecture = True
+        self._montrer(zone_etude.apercu_lecture(self._mode))
+        if differe:
+            self._minuteur.start(_DELAI_SAISIE_MS)
+        else:
+            self._lire_la_source()
 
-    def _refresh_source_validation(self) -> None:
-        info = mode_info(self._mode)
-        state = path_state(
-            self._source_edit.text(), expect_dir=not info.is_file, valid_exts=info.valid_exts
-        )
-        self._set_state(self._source_edit, state)
-        self._poser_message(self._source_msg, message_champ(self._mode, self._source_edit.text(), state), state)
+    def _lire_la_source(self) -> None:
+        jeton, mode, texte = self._jeton, self._mode, self._source_edit.text().strip()
+        couche = self._couche[1] if texte == self._couche[0] else ""
+        racine = self._plugin_root()
+        abandon = self._abandon = threading.Event()
+
+        def emettre(signal, *args) -> None:
+            try:
+                signal.emit(*args)
+            except RuntimeError:
+                pass    # la page a été détruite pendant la lecture
+
+        def avance(i: int, n: int) -> None:
+            if i == n or i % max(1, n // 100) == 0:
+                emettre(self._lecture_avance, jeton, i, n)
+
+        def travail() -> None:
+            apercu = zone_etude.lire(mode, texte, racine, couche=couche, cancel=abandon.is_set, progression=avance)
+            emettre(self._lecture_finie, jeton, apercu, (mode, texte))
+
+        threading.Thread(target=travail, name="archeologia-apercu", daemon=True).start()
+
+    def _sur_lecture_avance(self, jeton: int, fait: int, total: int) -> None:
+        if jeton == self._jeton:
+            self._montrer(zone_etude.apercu_lecture(self._mode, fait, total))
+
+    def _sur_lecture_finie(self, jeton: int, apercu, cle) -> None:
+        if jeton != self._jeton:
+            return
+        self._lecture = False
+        if apercu.etat == "ok":             # une erreur se relit : le dossier a pu être corrigé entre-temps
+            self._apercus[cle] = apercu
+        self._montrer(apercu)
+
+    def lecture_en_cours(self) -> bool:
+        """Une lecture de la source est-elle attendue (rendu hors écran, recette automatique) ?"""
+        return self._lecture
+
+    def _montrer(self, apercu) -> None:
+        ign = self._mode == "ign_laz"
+        self._apercu.montrer(apercu, liens=ign and apercu.etat in ("ok", "erreur"))
+        if not ign:
+            self._attendu.montrer(apercu.lignes)
+        voie = self._voie() if ign else ""
+        for cle, carte in self._voies.items():
+            carte.set_on(cle == voie)
+        self._set_state(self._source_edit, "error" if apercu.etat == "erreur" else "ok")
 
     def _refresh_output_validation(self) -> None:
         state = path_state(self._output_edit.text(), expect_dir=True, allow_create=True)
         self._set_state(self._output_edit, state)
-        self._poser_message(
-            self._output_msg,
-            message_champ(self._mode, self._output_edit.text(), state, sortie=True, source=self._source_edit.text()),
-            state,
-        )
-
-    @staticmethod
-    def _poser_message(label: QLabel, texte: str, state: str) -> None:
-        """Affiche (ou retire) le message sous un champ, teinté comme l'état :
-        erreur, avertissement, confirmation (« 3 dalles choisies ») ou simple geste."""
-        label.setText(texte)
-        label.setVisible(bool(texte))
-        if not texte:
-            kind = ""
-        elif state in ("error", "warn") or texte.startswith("Ce dossier est dans"):
-            kind = "error" if state == "error" or texte.startswith("Ce dossier est dans") else "warn"
-        elif texte[:1].isdigit():
-            kind = "ok"
-        else:
-            kind = "hint"
-        label.setProperty("kind", kind)
-        label.style().unpolish(label)
-        label.style().polish(label)
+        texte = message_sortie(self._output_edit.text(), state, self._source_edit.text())
+        self._output_edit.setToolTip(self._output_edit.text() or "Dossier des résultats")   # chemin long tronqué
+        # Sans message à dire, la ligne rappelle ce qu'est le champ ; elle reste toujours là (hauteur constante).
+        self._output_msg.set_texte(texte or "Dossier des résultats · à part de vos données")
+        refus = state == "error" or texte.startswith("Ce dossier est dans")
+        self._output_msg.setProperty("kind", "error" if refus else "")
+        self._output_msg.style().unpolish(self._output_msg)
+        self._output_msg.style().polish(self._output_msg)
 
     @staticmethod
     def _set_state(edit: QLineEdit, state: str) -> None:
@@ -869,7 +1032,7 @@ class SourcePage(QWidget):
 
     def summary(self) -> str:
         """Résumé court pour le sous-libellé du rail (étape Source)."""
-        return mode_info(self._mode).banner_label
+        return mode_info(self._mode).banner_label   # le nom de la frise : un seul nom par point de départ
 
     def set_readonly(self, ro: bool) -> None:
         """Verrouille la saisie pour consultation pendant un run (lecture seule).
@@ -881,11 +1044,13 @@ class SourcePage(QWidget):
             # Un run démarre : on referme une sélection de dalles en cours
             # AVANT de désactiver le bouton (sinon il resterait actif).
             self.cancel_dalles_selection_if_active()
+        self._lecture_seule = ro
         self._source_edit.setReadOnly(ro)
         self._output_edit.setReadOnly(ro)
         self._nom_edit.setReadOnly(ro)
-        for btn in (self._browse_btn, self._qgis_btn, self._dalles_btn, self._out_browse_btn):
+        for btn in (self._browse_btn, self._out_browse_btn, *self._voies.values()):
             btn.setEnabled(not ro)
+        self._apercu.verrouiller(ro)                    # « Modifier » et « Effacer » suivent le verrou
         for btn in self._stage_buttons.values():
             btn.setEnabled(not ro)
 
@@ -897,6 +1062,7 @@ class SourcePage(QWidget):
             for mode in ordered_modes():
                 key = mode_info(mode).config_key
                 self._source_values[key] = str(files.get(key) or "")
+            self._apercus.clear()             # configuration chargée : tout se relit
             self._mode = str(files.get("data_mode") or "ign_laz")
             if self._mode not in [s.mode for s in pipeline_stages() if s.mode]:
                 self._mode = "ign_laz"

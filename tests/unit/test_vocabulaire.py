@@ -150,3 +150,25 @@ def test_bandeau_controles_en_echec_distingue_donnees_et_outils():
     les_deux = bandeau_controles_en_echec(["CRS des rasters", "gdalwarp"])
     assert "Système de coordonnées des rasters" in les_deux and "Un outil manque : Reprojection" in les_deux
     assert "Un outil manque : un outil." in bandeau_controles_en_echec([])
+
+
+@pytest.mark.parametrize("details, attendu", [
+    ("D:\pipeline_results\test — volume inaccessible (D:\)", "volume inaccessible (D:\)"),
+    ("C:\sortie — dossier parent non inscriptible (C:\)", "dossier parent non inscriptible (C:\)"),
+    ("C:\mnt (aucun fichier TIF/TIFF/ASC trouvé)", "aucun fichier TIF/TIFF/ASC trouvé"),
+    ("introuvable: C:\laz", "manquant"),
+    ("C:/bizarre", "en échec"),
+    ("Z:/archeologia_absent/sortie — volume inaccessible (Z:\)", "volume inaccessible (Z:\)"),
+    ("EPSG:4326 : système géographique", "EPSG:4326 : système géographique"),
+])
+def test_resume_detail_d_un_controle_en_echec(details, attendu):
+    """Recette en séance (2026-11-27) : « Dossier de sortie » en ✗ (disque D: absent) affichait « trouvé » —
+    le résumé ne regardait que le texte, qui commence par un chemin."""
+    assert resume_detail(details, ok=False) == attendu
+
+
+def test_bandeau_dossier_inaccessible_n_est_pas_un_outil():
+    texte = bandeau_controles_en_echec(["Dossier de sortie"])
+    assert "outil manque" not in texte and "Dossier de sortie" in texte and "inaccessible" in texte
+    mixte = bandeau_controles_en_echec(["Dossier de sortie", "pdal (CLI)"])
+    assert "Un outil manque : Lecteur de nuages de points (pdal)" in mixte and "Dossier de sortie" in mixte

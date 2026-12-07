@@ -18,7 +18,6 @@ import argparse
 import json
 import os
 import re
-import shutil
 import sys
 import time
 import traceback
@@ -57,6 +56,16 @@ def point(num: str):
 def pump(app, n=6):
     for _ in range(n):
         app.processEvents()
+
+
+def attendre_lecture(app, page, secondes=60):
+    """L'aperçu de l'étape 1 se lit dans un fil d'arrière-plan : on tourne la boucle jusqu'à son résultat."""
+    import time
+    fin = time.time() + secondes
+    while page.lecture_en_cours() and time.time() < fin:
+        app.processEvents()
+        time.sleep(0.01)
+    pump(app)
 
 
 def labels(widget):
@@ -107,8 +116,9 @@ def p61_2(app, w):
     attendu = [("Dalles IGN à télécharger", "connexion Internet"), ("Nuages LiDAR", "fichiers LAZ ou LAS"),
                ("MNT existant", "TIF projeté en mètres"), ("Indices de visualisation existants", "TIF projeté en mètres"),
                ("Structures à chercher", "facultatif")]
-    ok = vus == attendu and w._source_page._dalles_btn.text() == "Choisir sur la carte"
-    verdict("61.2", ok, f"frise {vus} ; bouton « {w._source_page._dalles_btn.text()} »")
+    cartes = [c.titre() for c in w._source_page._voies.values()]     # refonte de l'étape 1 (2026-12-04)
+    ok = vus == attendu and cartes == ["Choisir sur la carte", "Fichier de zone…", "Couche du projet QGIS…"]
+    verdict("61.2", ok, f"frise {vus} ; cartes de choix {cartes}")
 
 
 @point("61.3")
@@ -211,25 +221,24 @@ def p62_2(app, w, cfg_base, recette):
     page = w._source_page
     w._apply_config(cfg_base)
     pump(app)
-    page._source_edit.setText("")
-    page._source_edit.editingFinished.emit()
+    # Refonte de l'étape 1 (2026-12-04) : la source est dite par l'aperçu, lu dans un fil d'arrière-plan.
+    page._poser_la_source("")
     pump(app)
-    m_vide = page._source_msg.text()
-    page._source_edit.setText("D:/brouillons/recette_0.18.0/entrees/absent.txt")
-    page._source_edit.editingFinished.emit()
-    pump(app)
-    m_absent, k_absent = page._source_msg.text(), page._source_msg.property("kind")
+    m_vide = page._apercu.textes()["message"]
+    page._poser_la_source("D:/brouillons/recette_0.18.0/entrees/absent.txt")
+    attendre_lecture(app, page)
+    m_absent, k_absent = page._apercu.textes()["message"], page._source_edit.property("state")
     cfg = json.loads(json.dumps(cfg_base))      # nuages locaux : le dossier de sortie DANS le dossier des données
     cfg["app"]["files"]["data_mode"] = "local_laz"
     cfg["app"]["files"]["local_laz_dir"] = str(recette / "entrees")
     cfg["app"]["files"]["output_dir"] = str(recette / "entrees" / "sortie_test")
     w._apply_config(cfg)
     pump(app, 8)
-    m_dedans, k_dedans = page._output_msg.text(), page._output_msg.property("kind")
+    m_dedans, k_dedans = page._output_msg._texte, page._output_msg.property("kind")
     w._apply_config(cfg_base)
     pump(app)
-    ok = (m_vide.startswith("Indiquez la zone d'étude") and "choisissez les dalles sur la carte" in m_vide
-          and m_absent.startswith("Ce fichier est introuvable") and k_absent == "error"
+    ok = (m_vide.startswith("Votre zone apparaîtra ici") and "choisissez les dalles sur la carte" in m_absent
+          and m_absent.startswith("Le fichier absent.txt est introuvable") and k_absent == "error"
           and m_dedans.startswith("Ce dossier est dans le dossier de vos données") and k_dedans == "error")
     verdict("62.2", ok, f"vide « {m_vide[:70]}… » ; absent « {m_absent[:50]} » ({k_absent}) ; dedans « {m_dedans[:60]} » ({k_dedans}) ; « N dalles choisies » : au canevas")
 
@@ -805,7 +814,9 @@ def p65_1(app, w, cfg_base, captures):
     pump(app)
     ok = ("Lancement impossible" in bandeau and "Étape 1 : Indiquez le dossier de sortie" in bandeau
           and un == ("Lancement impossible : 1 point à corriger (étape 1)", False)
-          and deux == "Lancement impossible : 2 points à corriger (étapes 1, 2)")
+          # Trois points : dossier de sortie, aucun produit, et les structures gardées dont l'indice (LD)
+          # n'est plus coché (validation du 2026-11-27).
+          and deux == "Lancement impossible : 3 points à corriger (étapes 1, 2)")
     verdict("65.1", ok, f"bandeau « {bandeau.strip()[:90]} » ; indication 1 : {un} ; indication 2 : « {deux} »")
 
 
@@ -831,13 +842,11 @@ def p65_2(app, w, captures):
 
 @point("65.3")
 def p65_3(app, w, captures):
-    pdal = shutil.which("pdal")
-    if not pdal:
-        verdict("65.3", None, "pdal introuvable dans le PATH de ce poste : non joué")
-        return
-    chemin = os.environ["PATH"]
-    dossier = str(Path(pdal).parent)
-    os.environ["PATH"] = os.pathsep.join(p for p in chemin.split(os.pathsep) if os.path.normcase(p.rstrip("\\/")) != os.path.normcase(dossier))
+    # pdal rendu introuvable par la fonction même du préflight : le retirer du PATH ne suffit plus depuis le
+    # portage (2026-11-27), le plugin le cherche aussi dans les dossiers de QGIS.
+    from archeo.src.pipeline import preflight
+    origine = preflight._check_exe
+    preflight._check_exe = lambda nom, *a, **k: None if nom == "pdal" else origine(nom, *a, **k)
     try:
         w._launch_page._reverifier_btn.click()
         statut = attendre_preflight(app, w._launch_page)
@@ -846,10 +855,11 @@ def p65_3(app, w, captures):
         actif = w._next_btn.isEnabled()
         w.grab().save(str(captures / "65-3_outil_manquant.png"))
     finally:
-        os.environ["PATH"] = chemin
+        preflight._check_exe = origine
         w._launch_page._reverifier_btn.click()
         attendre_preflight(app, w._launch_page)
-    ok = statut == "err" and "Un outil manque : Lecteur de nuages de points (pdal)" in bandeau and lien and actif
+    # Bouton grisé : une vérification bloquante grise « Lancer » depuis le 2026-12-02 (#75).
+    ok = statut == "err" and "Un outil manque : Lecteur de nuages de points (pdal)" in bandeau and lien and not actif
     verdict("65.3", ok, f"sans pdal : statut {statut} ; bandeau « {bandeau.strip()[:110]} » ; lien Dépannage {lien} ; bouton actif {actif}")
 
 
@@ -1187,6 +1197,7 @@ def p70_1(app, w):
     etape5 = [t for t in labels(w._run_view._timeline) if t == "Visualisation du relief"]
     narr = (RACINE / "src" / "app" / "user_narrator.py").read_text(encoding="utf-8")
     flux = w._visu_tab._wall_meta.text() if w._visu_tab else ""
+    relief_installe = bool(w._visu_tab) and w._visu_tab._relief_installe
     sous_titre = [t for t in labels(w._visu_tab) if t.startswith("Fonds de carte publics et produits déjà publiés")] if w._visu_tab else []
     stage = [v for v in vars(progress_stages).values() if isinstance(v, dict) and "Visualisation du relief" in v.values()]
     checks = {
@@ -1201,7 +1212,9 @@ def p70_1(app, w):
         "environnement": ENVIRONNEMENT["Moteur d'indices intégré"] == "Calcul des indices de visualisation (moteur intégré)",
         "phase étape 5": bool(etape5) or bool(stage),
         "journal": "Calcul des indices de visualisation sur" in narr and '"produits : "' in narr,
-        "flux": "produits ·" in flux and bool(sous_titre),
+        # Libellés de la page « Relief par zone » : seulement sur un poste où un catalogue est installé
+        # (aucun dans le ZIP ni dans un worktree) ; ailleurs le point ne se juge pas.
+        "flux": ("produits ·" in flux and bool(sous_titre)) if relief_installe else True,
     }
     rates = [k for k, v in checks.items() if not v]
     verdict("70.1", not rates, f"{len(checks) - len(rates)}/{len(checks)} libellés conformes ; ratés {rates or 'aucun'} ; compteur « {compteur} » ; flux « {flux[:40]} »")
@@ -1289,7 +1302,7 @@ def main(argv=None) -> int:
     from archeo.src.app.services.visu_catalogue import VISUALISATION_TAB_ENABLED
     if VISUALISATION_TAB_ENABLED:
         p68_6(app, w, args.recette)
-        p_manuel("68.7", "consulter-les-flux", ["catalogue", "Afficher dans QGIS", "Tout retirer", "Voir dans QGIS"])
+        p_manuel("68.7", "consulter-les-flux", ["catalogue", "Fonds de carte", "Tout retirer", "Voir dans QGIS"])
     else:
         for n in ("68.6", "68.7"):
             verdict(n, None, "onglet « Catalogue des flux » masqué (VISUALISATION_TAB_ENABLED faux depuis la 0.18.1)")

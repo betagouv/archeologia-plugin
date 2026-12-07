@@ -6,6 +6,7 @@ ils les prennent ici, ce qui garde le même vocabulaire partout.
 """
 from __future__ import annotations
 
+import html
 import re
 from typing import Dict
 
@@ -33,13 +34,21 @@ ENVIRONNEMENT: Dict[str, str] = {
     "gdalwarp": "Reprojection des rasters (gdalwarp)",
     "gdal_translate": "Conversion des rasters (gdal_translate)",
     "gdaladdo": "Aperçus des rasters (gdaladdo)",
+    "gdalbuildvrt": "Mosaïques des rasters (gdalbuildvrt)",
+    "Algorithmes PDAL (Processing)": "MNT et densité par la boîte à outils de QGIS (pdal)",
     "Moteur d'indices intégré": "Calcul des indices de visualisation (moteur intégré)",
     "Algorithmes RVT (Processing)": "Indices de visualisation par l'extension rvt-qgis",
     "cv_runner_onnx (external)": "Moteur de détection",
     "python:onnxruntime": "Bibliothèque de détection (onnxruntime)",
     "python:PIL": "Bibliothèque d'images (Pillow)",
     "python:geopandas": "Bibliothèque de géométries (geopandas)",
+    "python:pandas": "Bibliothèque de tableaux (pandas)",
+    "python:shapely": "Bibliothèque de formes (shapely)",
+    "python:scipy": "Bibliothèque de calcul (scipy)",
+    "python:cv2": "Bibliothèque de traitement d'images (opencv)",
     "CRS des rasters": "Système de coordonnées des rasters",
+    "CRS des nuages": "Système de coordonnées des nuages",
+    "Découpage des nuages": "Découpage des nuages en dalles de 1 km",
     "CRS du dossier de sortie": "Système de coordonnées du dossier de sortie",
     "Résolution des rasters": "Résolution des rasters",
     "Dalles dégénérées": "Dalles trop petites",
@@ -54,22 +63,35 @@ ENVIRONNEMENT: Dict[str, str] = {
 
 
 #: Contrôles des DONNÉES fournies (et non de l'environnement) : leur échec ne se règle pas en installant un outil.
-CONTROLES_DONNEES = frozenset({"CRS des rasters", "Résolution des rasters"})
+CONTROLES_DONNEES = frozenset({"CRS des rasters", "Résolution des rasters", "CRS des nuages", "Découpage des nuages"})
+
+#: Contrôles d'un CHEMIN de l'étape 1 (dossier ou fichier) : en échec, il est introuvable ou inaccessible (disque
+#: débranché, partage réseau démonté) — ce n'est pas un outil qui manque (recette en séance, 2026-11-27).
+CONTROLES_CHEMINS = frozenset({"Dossier de sortie", "Zone d'étude (vecteur)", "Fichier liste URLs IGN",
+                               "Dossier LAZ locaux", "Dossier MNT existants", "Dossier RVT existants"})
 
 
-def bandeau_controles_en_echec(noms) -> str:
+def bandeau_controles_en_echec(noms, commande: str = "") -> str:
     """Bandeau rouge de l'étape 4 pour des contrôles bloquants en échec (``noms`` = noms techniques) : les
     contrôles de données disent que les données ne passent pas en l'état, les autres qu'un outil manque, avec
     le renvoi au Dépannage (audit Fable 2026-11-02, A3)."""
     donnees = [libelle_environnement(n) for n in noms if n in CONTROLES_DONNEES]
-    outils = [libelle_environnement(n) for n in noms if n not in CONTROLES_DONNEES]
+    chemins = [libelle_environnement(n) for n in noms if n in CONTROLES_CHEMINS]
+    outils = [libelle_environnement(n) for n in noms if n not in CONTROLES_DONNEES | CONTROLES_CHEMINS]
     parts = []
+    if chemins:
+        parts.append(f"<b>Introuvable ou inaccessible : {', '.join(chemins)}</b> — vérifiez le chemin à l'étape 1 "
+                     "(disque débranché, partage réseau) ; détail en infobulle du contrôle.")
     if donnees:
         parts.append(f"<b>Les données fournies ne peuvent pas être traitées en l'état : {', '.join(donnees)}</b>"
                      " — détail en infobulle du contrôle.")
-    if outils or not donnees:
+    if outils or not (donnees or chemins):
         parts.append(f"<b>Un outil manque : {', '.join(outils) or 'un outil'}.</b>&nbsp;&nbsp;"
                      "<a href=\"manuel:depannage#les-verifications-prealables-ont-echoue\">Voir l'aide › Dépannage</a>")
+    if commande:
+        # Portage macOS/Linux : la commande toute prête (sélectionnable), plutôt qu'un nom de module à chercher.
+        parts.append("Bibliothèques Python manquantes : lancez dans un terminal, puis redémarrez QGIS<br>"
+                     f"<code>{html.escape(commande)}</code>")
     return "<br>".join(parts)
 
 
@@ -120,7 +142,7 @@ _MANQUANT = ("not found", "introuvable", "manquant", "absent", "no module", "mod
 _CHEMIN = re.compile(r"^(?:[A-Za-z]:[\\/]|/|\\\\)")
 
 
-def resume_detail(details: str) -> str:
+def resume_detail(details: str, ok: bool = True) -> str:
     """Le détail d'un contrôle de l'environnement en un mot pour la colonne de l'étape 4 ;
     le texte complet (chemin, erreur) reste en infobulle. Un chemin → « trouvé » (avec
     son complément « · 120 Go libres » s'il y en a un) ; une absence ou une erreur →
@@ -132,6 +154,11 @@ def resume_detail(details: str) -> str:
         return ""
     if bas.startswith("skipped"):
         return "non requis"
+    if _CHEMIN.match(texte) and not ok:
+        # Contrôle en échec qui commence par son chemin : la raison, jamais « trouvé » (recette 2026-11-27) ;
+        # avant les mots d'absence : un chemin peut en contenir un (« …\essai_absent\ »).
+        raison = re.search(r" — (.+)$", texte) or re.search(r"\(([^()]*)\)\s*$", texte)
+        return raison.group(1).strip() if raison else "en échec"
     if any(m in bas for m in _MANQUANT):
         return "manquant"
     if bas.startswith("import ok"):

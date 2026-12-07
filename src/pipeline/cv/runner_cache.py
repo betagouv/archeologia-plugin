@@ -166,7 +166,26 @@ def cle_cache_detections(
         "iou_threshold": cv_config.get("iou_threshold"),
         "moteur": moteur,
     }
+    # Plancher des contours (2026-12-03) : une classe qui s'écarte du plancher commun (les cratères, sans plancher)
+    # change la clé de SON modèle, et de lui seul — les caches des autres modèles restent valables.
+    planchers = _planchers_particuliers(weights_path)
+    if planchers:
+        cle["plancher_px"] = planchers
     return json.loads(json.dumps(cle, sort_keys=True))
+
+
+def _planchers_particuliers(weights_path: Optional[Path]) -> Dict[str, float]:
+    """``{classe: plancher}`` des classes du modèle (``classes.txt``) dont le plancher diffère du commun."""
+    if weights_path is None:
+        return {}
+    poids = Path(weights_path)
+    dossier = poids.parent.parent if poids.parent.name == "weights" else poids.parent
+    try:
+        noms = [n.strip() for n in (dossier / "classes.txt").read_text(encoding="utf-8").splitlines() if n.strip()]
+    except OSError:
+        return {}
+    from .computer_vision_onnx import PLANCHER_CONTOUR_PX, plancher_contour_px
+    return {n: plancher_contour_px(n) for n in noms if plancher_contour_px(n) != PLANCHER_CONTOUR_PX}
 
 
 def aligner_cache_detections(raw_dir: Path, cle: Dict[str, Any]) -> int:

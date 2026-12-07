@@ -23,4 +23,17 @@ def run_qgis_algorithm(
     if context is not None:
         kwargs["context"] = context
 
-    return processing.run(algorithm_id, parameters, **kwargs)
+    # Le feedback est partagé par tout le run : seul ce que CET appel y a écrit est rapporté.
+    texte_log = getattr(feedback, "textLog", None)
+    debut = len(texte_log()) if texte_log else 0
+    try:
+        return processing.run(algorithm_id, parameters, **kwargs)
+    except Exception as e:
+        # processing.run ne lève que « There were errors executing the algorithm » ; le message de l'outil
+        # (PDAL, GDAL…) est dans le feedback (rapport Ubuntu 2026-11-27 : échec de pdal:exportrastertin
+        # impossible à diagnostiquer depuis le journal).
+        sortie = texte_log()[debut:].strip() if texte_log else ""
+        if not sortie:
+            raise
+        lignes = sortie.splitlines()[-20:]   # la fin : c'est là que l'outil dit pourquoi il s'arrête
+        raise RuntimeError(f"{algorithm_id} : {e}\n" + "\n".join(lignes)) from e

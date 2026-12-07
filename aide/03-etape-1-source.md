@@ -1,10 +1,14 @@
 # Étape 1 · Vos données
 
-La frise du haut représente la chaîne de traitement (le [schéma complet](premier-traitement.md#ce-que-fait-le-plugin) est au chapitre Premier traitement). Cliquez sur ce que vous possédez déjà : c'est le **point de départ** du traitement, marqué d'un badge et rappelé dans un bandeau. Les étapes qui le précèdent sont ignorées et disent « sautée » : le traitement ne passe pas par là. Le champ de vos fichiers s'adapte. Il n'y a pas de liste déroulante ; au clavier, la touche Tab passe d'un point de départ à l'autre et Espace le choisit.
+L'écran tient en trois blocs, dans l'ordre où vous les remplissez : **1 Point de départ** (ce que vous possédez déjà), **2 Votre zone d'étude** (où travailler : vous la désignez à gauche, vous la voyez à droite), **3 Vos résultats** (où les ranger, et sous quel nom).
 
-[![Étape 1 : la frise des points d'entrée, le bandeau du point de départ, la source, le dossier de sortie et le nom de l'analyse](img/etape1-source.png)](img/etape1-source.png)
+La frise du premier bloc représente la chaîne de traitement (le [schéma complet](premier-traitement.md#ce-que-fait-le-plugin) est au chapitre Premier traitement). Cliquez sur ce que vous possédez déjà : c'est le **point de départ** du traitement, marqué d'un badge. Les étapes qui le précèdent sont ignorées et disent « sautée » : le traitement ne passe pas par là. Le bloc **Votre zone d'étude** s'adapte, et sa première phrase dit ce que le plugin fera à partir de là. Il n'y a pas de liste déroulante ; au clavier, la touche Tab passe d'un point de départ à l'autre et Espace le choisit.
+
+[![Étape 1 : la frise des points de départ, la zone d'étude avec ses trois façons de la désigner et son aperçu, puis le dossier des résultats et le nom de l'analyse](img/etape1-source.png)](img/etape1-source.png)
 
 ## Les quatre points de départ
+
+Chaque étape de la frise porte un **i** dans son coin : survolez-le ou cliquez-le pour lire ce qu'elle attend de vous, ce que le plugin calcule à partir de là et ce dont il a besoin, sans avoir à la choisir.
 
 | Point de départ | Vous fournissez | Internet |
 |---|---|---|
@@ -15,33 +19,48 @@ La frise du haut représente la chaîne de traitement (le [schéma complet](prem
 
 Les deux premiers points de départ exécutent toute la chaîne. Depuis un MNT existant, le traitement commence aux indices de visualisation. Depuis des indices de visualisation existants, il ne calcule aucun produit : avec une structure cochée, il les analyse ; sans détection, il se contente de les publier en mosaïque dans `livrable/indices/RVT/`.
 
-Dans tous les cas, indiquez un **dossier de sortie**, de préférence vide. Relancer dans le même dossier est possible : voir [Relancer dans le même dossier](etape-5-traitement.md#relancer-dans-le-meme-dossier).
+## Votre zone d'étude
 
-Sous chaque champ, une ligne dit ce qui manque et le geste à faire : « Indiquez la zone d'étude… », « Ce dossier est introuvable : vérifiez le chemin », « Ce dossier est dans le dossier de vos données : choisissez un dossier de sortie à part ». Elle disparaît quand le champ est bon, et dit « 3 dalles choisies sur la carte » après une sélection sur la carte. Le rail de gauche marque « à corriger » l'étape qui porte encore un problème.
+À gauche, vous désignez ; à droite, l'**aperçu** montre ce qui est retenu. Tant que rien n'est choisi, il le dit. Pendant que le plugin lit votre zone ou vos fichiers, il affiche « lecture en cours » : vous pouvez continuer à régler le reste, l'écran ne se fige pas. Ensuite :
+
+- pour les **dalles de l'IGN**, l'aperçu dessine les dalles retenues, un carré par dalle d'un kilomètre, et donne leur nombre, la surface et le volume à télécharger, par exemple « 12 dalles · 12 km² · ≈ 0,6–4,8 Go à télécharger ». Dessous, d'où elles viennent (« choisies sur la carte », « couvrent zone_foret.shp »), puis **Modifier** pour refaire le geste et **Effacer** pour repartir de rien ;
+- pour un **dossier** (nuages, MNT, indices), l'aperçu dessine l'emprise des fichiers, un rectangle par fichier, avec leur nombre et la surface couverte. À gauche, sous le champ, la liste **Ce que le plugin attend** se coche à la lecture des fichiers : le nombre de fichiers du bon type, leur système de coordonnées, puis la résolution (MNT et indices) ou le découpage en dalles d'un kilomètre (nuages).
+
+Une ligne de la liste passe au rouge quand vos fichiers ne conviennent pas, avec la raison en mots simples : « Aucun fichier TIF ou ASC dans ce dossier », « Système en degrés : le plugin attend un système en mètres », « Plusieurs systèmes de coordonnées : un seul par dossier », « Plusieurs résolutions : un dossier par résolution », « 3 nuages ne tiennent pas dans un carré de 1 km ». Survolez la ligne pour lire le détail. Un fichier ou un dossier introuvable est dit de la même façon, dans l'aperçu. Ces contrôles sont ceux de l'étape 4, montrés plus tôt : c'est [la vérification de l'étape 4](etape-4-verifications.md) qui fait foi avant le lancement, et rien ne vous empêche d'avancer d'ici là. Le rail de gauche marque « à corriger » l'étape qui porte encore un problème.
+
+## Vos résultats
+
+Indiquez le **dossier des résultats**, de préférence vide ou nouveau, et toujours **à part de vos données** : un dossier placé dans le dossier de vos fichiers est refusé, en rouge, « Ce dossier est dans le dossier de vos données : choisissez un dossier à part ». Le plugin y range ce que vous gardez et ses fichiers de travail (voir [Vos résultats dans QGIS](resultats.md)). Relancer dans le même dossier est possible : voir [Relancer dans le même dossier](etape-5-traitement.md#relancer-dans-le-meme-dossier).
 
 ## Nom de l'analyse
 
-Sous le dossier de sortie, le **nom de l'analyse** est proposé d'après lui : le dossier qui le contient, puis le dossier de sortie, « be_vl · indices » pour un dossier de sortie `…\be_vl\indices`. Il suit le dossier de sortie tant que vous ne l'avez pas écrit vous-même ; une fois saisi, il ne bouge plus. Videz le champ pour revenir à la proposition.
+À droite du dossier des résultats, le **nom de l'analyse** est proposé d'après lui : le dossier qui le contient, puis le dossier des résultats, « be_vl · indices » pour un dossier `…\be_vl\indices`. Il suit le dossier des résultats tant que vous ne l'avez pas écrit vous-même ; une fois saisi, il ne bouge plus. Videz le champ pour revenir à la proposition.
 
 Ce nom, suivi de la date et de l'heure du traitement, « be_vl · indices — 01/11/2026 14:05 », est celui du groupe qui réunit les couches du traitement dans QGIS (voir [Le projet de validation](resultats.md#le-projet-de-validation)) ; il titre aussi le rapport et figure dans la trace `traitement.json`. Il est enregistré avec la configuration et revient avec elle, comme avec **Relancer avec un seuil changé** ; une configuration enregistrée avant ce champ reprend la proposition.
 
-## Téléchargement IGN
+## Dalles IGN à télécharger
 
-Le plugin identifie les dalles LiDAR HD de l'IGN qui couvrent votre zone, les télécharge depuis la Géoplateforme, puis traite. Trois façons de désigner les dalles :
+Le plugin identifie les dalles LiDAR HD de l'IGN qui couvrent votre zone, les télécharge depuis la Géoplateforme, puis traite. Trois cartes de choix proposent trois façons de désigner la zone ; celle qui a servi reste marquée :
 
-- **Choisir sur la carte** : la grille nationale s'affiche sur le canevas de QGIS. Elle n'apparaît qu'à une échelle assez fine : zoomez sur votre secteur jusqu'à ce que les dalles soient dessinées (la barre de messages indique l'échelle requise). Cliquez une dalle pour la prendre ou la retirer, encadrez à la souris pour en ajouter plusieurs, **Ctrl** + encadrer pour en retirer, **Échap** pour abandonner. **Valider** enregistre la liste, avec une estimation du volume à télécharger. Rouvrir **Choisir sur la carte** retrouve les dalles de la liste du champ déjà sélectionnées, à compléter ou à retirer ; **Tout effacer** repart de zéro. Pendant le choix, l'assistant est masqué pour dégager la carte, sans changer de taille : une barrette « Archéolog'IA · Choix des dalles sur la carte » reste en haut à droite de QGIS, et la fenêtre revient telle quelle quand vous validez ou abandonnez.
-- **Zone d'étude** : un fichier vectoriel (`.shp`, `.gpkg`, `.geojson`), polygone ou points, dans n'importe quelle projection. Toutes les dalles qui touchent l'emprise sont retenues.
-- **Liste de dalles** : un fichier `.txt`, une dalle par ligne au format `nom,url`, tel que l'écrit la sélection sur carte ou tel que le fournit le site de téléchargement de l'IGN.
+- **Choisir sur la carte**, le plus simple : la grille nationale s'affiche sur le canevas de QGIS. Elle n'apparaît qu'à une échelle assez fine : zoomez sur votre secteur jusqu'à ce que les dalles soient dessinées (la barre de messages indique l'échelle requise). D'ici là, un aplat orange léger montre où il y a des dalles : les zones blanches n'en ont pas encore. Si votre projet n'a encore aucun fond de carte, le plugin ajoute le **Plan IGN** pour vous repérer, dans le groupe « Fonds de carte » de l'arbre des couches, où il reste ensuite ; un fond déjà présent, même décoché, est respecté. Cliquez une dalle pour la prendre ou la retirer, encadrez à la souris pour en ajouter plusieurs, **Ctrl** + encadrer pour en retirer, **Échap** pour abandonner. **Valider** enregistre le choix, avec une estimation du volume à télécharger. Le choix part toujours de zéro dalle. Si des dalles sont déjà retenues (un choix précédent sur la carte, ou une liste fournie), le bouton **Reprendre la liste (N dalles)** de la barre les ajoute à la sélection, pour la compléter ou en retirer ; **Tout effacer** repart de zéro. Pendant le choix, l'assistant est masqué pour dégager la carte, sans changer de taille : une barrette « Archéolog'IA · Choix des dalles sur la carte » reste en haut à droite de QGIS, et la fenêtre revient telle quelle quand vous validez ou abandonnez.
+- **Fichier de zone…** : un fichier qui dessine votre zone (`.shp`, `.gpkg`, `.geojson`), en polygones, lignes ou points, dans n'importe quelle projection. Toutes les dalles qui touchent l'emprise sont retenues ; le plugin les compte et les dessine dès que le fichier est choisi. Le même bouton accepte une **liste de dalles** : un fichier `.txt`, une dalle par ligne au format `nom,url`, tel que le fournit le site de téléchargement de l'IGN.
+- **Couche du projet QGIS…** : une couche ou un groupe de couches déjà ouvert dans QGIS, choisi dans une liste. Les couches d'un groupe sont réunies.
+
+Il n'y a pas de chemin à saisir : la réponse est l'aperçu. Quand la zone vient d'un de vos fichiers, son emplacement se lit en survolant la ligne sous le dessin.
 
 [![La grille des dalles sur le canevas de QGIS, avec la barre de messages de la sélection](img/etape1-selection-dalles.jpg)](img/etape1-selection-dalles.jpg)
 
-La grille des dalles est livrée avec le plugin et remise à jour à chaque version. Le bandeau du point de départ indique sa date et son nombre de dalles : les dalles publiées par l'IGN depuis cette date n'y figurent pas encore.
+La grille des dalles est livrée avec le plugin et remise à jour à chaque version. La première phrase du bloc **Votre zone d'étude** indique sa date et son nombre de dalles : les dalles publiées par l'IGN depuis cette date n'y figurent pas encore.
 
 Chaque dalle couvre un kilomètre carré. Les dalles voisines sont fusionnées avant le calcul des produits, avec une marge, pour que les produits se raccordent sans couture : voir [Marge entre dalles](etape-2-produits.md#marge-entre-dalles).
 
-## Nuages locaux
+## Nuages LiDAR
 
-Vous avez déjà les fichiers `.laz` ou `.las`. Le plugin lit le dossier, reconnaît les dalles IGN à leur nom, fusionne les voisines et applique le même traitement que le point de départ Téléchargement IGN. Les fichiers doivent être en Lambert-93 ; ce n'est pas vérifié : un nuage dans une autre projection donne un MNT faux, sans message.
+Vous avez déjà les fichiers `.laz` ou `.las`. Le plugin lit le dossier, situe chaque dalle par ses coordonnées (pas par son nom : `chantier_nord.laz` convient), fusionne les voisines et applique le même traitement que le point de départ Dalles IGN à télécharger.
+
+Les nuages peuvent être dans **n'importe quel système projeté en mètres** : Lambert-93, mais aussi les anciennes zones Lambert (I à IV, II étendu : EPSG:27571 à 27574, 27572), UTM… Même règle que pour les rasters fournis, ci-dessous : pas de reprojection, toutes les sorties dans le système des nuages, et la vérification refuse un système géographique, un système qui n'est pas en mètres et un mélange de systèmes. Un nuage sans système de coordonnées est traité en Lambert-93, avec un avertissement. Les fichiers d'un autre système que Lambert-93 sont nommés `EPSG_<code>_<x>_<y>_…` (par exemple `EPSG_27572_0650_1860_MNT…`), x et y en kilomètres dans ce système.
+
+Chaque nuage doit tenir dans **un carré de 1 km aligné sur le kilomètre**, comme les dalles de l'IGN : la fusion avec les voisines et le découpage final raisonnent par carré. Un nuage plus grand ou à cheval sur deux kilomètres est signalé dès l'étape 1 et refusé à la vérification ; redécoupez-le en dalles de 1 km (par exemple avec le filtre `filters.splitter` de PDAL, longueur 1000, origine sur le kilomètre).
 
 ## MNT existant
 
@@ -53,7 +72,7 @@ Le plugin inspecte l'emprise de chaque raster :
 - **petit raster** : moins d'un kilomètre, ou d'environ un kilomètre mais hors de la grille (une fenêtre de 1 010 m décalée de 20 m) : l'emprise est conservée telle quelle, sans rognage ;
 - **grand raster**, plus d'un kilomètre dans une dimension : aucun pré-découpage, les produits sont calculés sur toute l'emprise et la détection découpe elle-même l'indice en fenêtres d'analyse.
 
-**Une seule résolution par dossier.** Les rayons des indices et les fenêtres de détection sont réglés en mètres et convertis en pixels à la résolution des rasters, une fois par traitement. Un dossier qui mêle des rasters à 1 m et à 0,5 m est refusé par la vérification de l'étape 4 (« Résolution des rasters »), qui compte les rasters de chaque résolution : rangez-les dans un dossier par résolution et lancez un traitement par dossier, chacun avec son dossier de sortie. Des pas qui ne diffèrent que d'un arrondi (0,999993 m et 1 m) comptent pour une seule résolution. Même règle pour les indices existants.
+**Une seule résolution par dossier.** Les rayons des indices et les fenêtres de détection sont réglés en mètres et convertis en pixels à la résolution des rasters, une fois par traitement. Un dossier qui mêle des rasters à 1 m et à 0,5 m est signalé dès l'étape 1 et refusé par la vérification de l'étape 4 (« Résolution des rasters »), qui compte les rasters de chaque résolution : rangez-les dans un dossier par résolution et lancez un traitement par dossier, chacun avec son dossier de sortie. Des pas qui diffèrent de moins de 5 % comptent pour une seule résolution : arrondis de géoréférencement (0,999993 m et 1 m ; 0,498 m, 0,499 m, 0,501 m et 0,5 m) ou dalles de bord incomplètes, rééchantillonnées (0,4934 m parmi des dalles à 0,5 m). Même règle pour les indices existants.
 
 **Dalles jointives.** Une dalle d'un kilomètre dont les voisines sont dans le dossier est calculée avec le terrain de ces voisines sur une largeur égale au plus grand rayon des indices demandés (au moins 50 m : 200 m pour le MSTP par défaut), puis recoupée à son kilomètre : les indices se raccordent d'une dalle à l'autre, sans couture au joint. Des dalles d'un kilomètre jointives mais décalées de la grille du kilomètre (même de quelques mètres) sont désormais traitées seules, à leur emprise entière et sans marge inter-dalles, au lieu d'être recoupées au kilomètre avec perte de terrain. La marge n'est prise que du côté où une voisine existe ; une dalle isolée, un petit raster ou un grand raster sont calculés seuls, comme avant. Les mêmes images, ramenées à 50 m de marge, servent à la détection, pour que les objets à cheval sur deux dalles soient vus entiers. Par rapport à la version précédente, les indices d'un lot de dalles jointives changent sur les 10 premiers mètres de part et d'autre des joints (France comprise) ; le MNT publié ne change pas.
 

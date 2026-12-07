@@ -146,7 +146,7 @@ def _structure(det_dir: Path, gpkg: Path, couche: str) -> str:
 TITRES_PAR_DEFAUT = {cm.BATIMENT: "Bâtiments", cm.EAU: "Surfaces en eau et mares", cm.COURS_EAU: "Cours d'eau",
                      cm.HABITATION: "Zones d'habitation", cm.ROND_POINT: "Ronds-points",
                      cm.ROUTE: "Routes et chemins", cm.VOIE_FERREE: "Voies ferrées",
-                     cm.TALUS_IGN: "Talus, levées et fronts de carrière", cm.CANALISATION: "Canalisations",
+                     cm.TALUS_IGN: "Talus, levées et fronts de carrière", cm.CANALISATION: "Canalisations", cm.HAIE: "Haies (BD Haie)",
                      cm.MONUMENT: "Monuments historiques", cm.PLU_ZONE: "Archéologie des PLU (zones)",
                      cm.PLU_POINT: "Archéologie des PLU (points)",
                      cm.ZPPA_BRETAGNE: "Zones de présomption (Bretagne)",
@@ -173,6 +173,21 @@ def titres_catalogue() -> Dict[str, str]:
 
 #: Couche du GeoPackage local (= source du croisement) par fond du bouton « Ajouter le contexte moderne ».
 COUCHE_PAR_FOND = {fond: source for source, fond in cc.ID_CATALOGUE.items()}
+
+
+def sources_du_fichier(gpkg: Path) -> Dict[str, str]:
+    """``fond → source QGIS`` des seules données que le fichier de contexte contient. Une donnée sans objet dans
+    la zone n'y a pas de couche : la tenter rendait une couche invalide, annoncée à tort « Indisponible (service
+    sans réponse) » (séance du 2026-12-07). Fichier absent ou illisible : rien."""
+    try:
+        base = sqlite3.connect(f"file:{Path(gpkg).as_posix()}?mode=ro", uri=True)
+        try:
+            presentes = {r[0] for r in base.execute("select table_name from gpkg_contents")}
+        finally:
+            base.close()
+    except sqlite3.Error:
+        return {}
+    return {fond: f"{gpkg}|layername={couche}" for fond, couche in COUCHE_PAR_FOND.items() if couche in presentes}
 
 
 def chemin_contexte(det_dir: Path) -> Path:

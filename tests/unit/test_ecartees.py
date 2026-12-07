@@ -63,10 +63,12 @@ def test_la_raison_de_taille_est_dans_l_infobulle():
     assert cm.CHAMP_ECART_TAILLE in html
 
 
-def test_defaut_50_m2_pour_les_enclos_dans_le_catalogue():
+def test_aires_par_defaut_lues_par_le_catalogue():
+    """Les aires minimales décidées le 2026-12-03 (test_aires_minimales) arrivent bien par le chargeur du catalogue
+    (50 m² pour les seuls enclos avant)."""
     cat = {e.id: e for e in mo.load_entities_catalog(RACINE / "data" / "entities_catalog.json")}
-    assert cat["enclos"].min_area_m2 == 50 and cat["enclos_circulaire"].min_area_m2 == 50
-    assert cat["parcellaire"].min_area_m2 is None
+    assert cat["enclos"].min_area_m2 == 30 and cat["enclos_circulaire"].min_area_m2 == 40
+    assert cat["parcellaire"].min_area_m2 == 20 and cat["cratere"].min_area_m2 is None
 
 
 
@@ -75,3 +77,11 @@ def test_une_seule_ecartee_au_singulier():
     ligne = bf.LigneBilan(slug="fours", label="Fours", couche="Fours", classe="four", modele="m", categories=(),
                           effectifs={"douteux": 1}, ecartes={"douteux": 1})
     assert ligne.phrase() == "Fours : 1 détection — 1 écartée"
+
+
+def test_l_etape_4_nomme_la_categorie_ecartees():
+    """Audit du manuel (2026-12-05) : la note de la case « Signaler le contexte moderne » disait encore que la
+    détection passe dans la catégorie « Contexte moderne », renommée « Écartées » le 2026-11-19."""
+    source = (RACINE / "src" / "ui" / "steps" / "step_4_launch.py").read_text(encoding="utf-8")
+    assert "« Contexte moderne », décochée" not in source
+    assert "« Écartées », décochée" in source

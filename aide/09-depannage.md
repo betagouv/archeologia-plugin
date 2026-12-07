@@ -26,17 +26,22 @@ Certains antivirus signalent ou mettent en quarantaine `cv_runner_onnx.exe`, le 
 
 Le panneau **Environnement** de l'étape 4 nomme ce qui manque :
 
-- **PDAL** ou **GDAL** introuvables : installez QGIS par OSGeo4W, qui les fournit, ou ajoutez-les au chemin du système.
-- **Calcul des indices de visualisation (moteur intégré)** indisponible : une bibliothèque livrée avec QGIS (numpy, scipy ou matplotlib) manque ou ne se charge pas ; le détail la nomme. Réinstallez QGIS par OSGeo4W.
+- **PDAL** ou **GDAL** introuvables : le plugin les cherche dans le chemin du système puis dans les dossiers de QGIS. Sous Windows, installez QGIS par OSGeo4W, qui les fournit ; sous macOS et Linux, voir [macOS et Linux](installer.md#macos-et-linux).
+- **MNT et densité par la boîte à outils de QGIS (pdal)** en ✗ : ce QGIS a été construit sans PDAL, le traitement d'un nuage de points ne peut pas partir. Installez un QGIS qui l'inclut, ou partez de MNT existants.
+- **Bibliothèque** manquante (geopandas, pandas, shapely, scipy, opencv…) : le bandeau affiche une commande à lancer dans un terminal, qui l'installe dans un dossier réservé au plugin ; redémarrez ensuite QGIS. Elle figure aussi dans le journal du traitement.
+- **Calcul des indices de visualisation (moteur intégré)** indisponible : une bibliothèque livrée avec QGIS (numpy, scipy ou matplotlib) manque ou ne se charge pas ; le détail la nomme. Sous Windows, réinstallez QGIS par OSGeo4W ; sous macOS et Linux, lancez la commande du bandeau.
 - **Algorithmes RVT** absents : n'apparaît que si l'ancien calcul par l'extension a été forcé pour un diagnostic (variable d'environnement `ARCHEO_INDICES_MOTEUR=processing`) ; installez alors Relief Visualization Toolbox, puis relancez QGIS. Ce mode de secours garde les comportements de l'extension : pente « Pourcentage » étirée de 0 à 51 % en 8 bits, nombre de directions du M-HS limité à 64 même en 8 bits ; ses images sont réutilisées d'une relance à l'autre tant qu'on y reste, et recalculées une fois au retour du calcul intégré.
-- « cv_runner_onnx (external) » en ✗, puis « python:onnxruntime » signalé : le moteur de détection manque, voir l'alerte antivirus ci-dessus.
-- « CRS des rasters » refusé : le message dit pourquoi — système géographique (en degrés), système projeté qui n'est pas en mètres, ou plusieurs systèmes différents dans le même dossier. Reprojetez les rasters dans un seul système projeté en mètres (Lambert-93 en France, UTM, British National Grid…) ; ils n'ont pas besoin d'être en Lambert-93.
+- « Moteur de détection » en ✗, puis « Bibliothèque de détection (onnxruntime) » signalée : le moteur de détection manque, voir l'alerte antivirus ci-dessus.
+- « Découpage des nuages en dalles de 1 km » refusé : un nuage local est plus grand qu'un kilomètre ou à cheval sur deux. Redécoupez-le en dalles de 1 km alignées sur le kilomètre (PDAL `filters.splitter`, longueur 1000).
+- « Système de coordonnées des rasters » ou « Système de coordonnées des nuages » refusé : le message dit pourquoi — système géographique (en degrés), système projeté qui n'est pas en mètres, ou plusieurs systèmes différents dans le même dossier. Reprojetez les rasters dans un seul système projeté en mètres (Lambert-93 en France, UTM, British National Grid…) ; ils n'ont pas besoin d'être en Lambert-93.
 - « Résolution des rasters » refusée : le dossier mêle des rasters de résolutions différentes, par exemple « 25 dalle(s) à 1 m, 5 dalle(s) à 0,5 m ». Les rayons des indices et les fenêtres de détection ne se convertissent qu'à une résolution par traitement : rangez les rasters dans un dossier par résolution et lancez un traitement par dossier, avec un dossier de sortie distinct pour chacun.
-- **Dossier** introuvable ou vide : le chemin, ou l'extension des fichiers attendue par le point de départ.
+- **Dossier** introuvable, vide ou inaccessible : le chemin, l'extension des fichiers attendue par le point de départ, ou un disque externe ou un partage réseau qui n'est plus branché (« volume inaccessible ») ; rebranchez-le ou choisissez un autre dossier à l'étape 1.
 
 ## Impossible de lancer, corrigez
 
-Le bandeau de l'étape 4 liste les points bloquants et le rail pose une pastille sur l'étape concernée : une source manquante, un dossier de sortie absent, aucun produit coché.
+Le bandeau de l'étape 4 liste les points bloquants et le rail pose une pastille sur l'étape concernée : une source manquante, un dossier de sortie absent, aucun produit coché, ou un indice décoché à l'étape 2 alors que des structures cochées à l'étape 3 sont cherchées dessus (« Les détections … lisent l'indice LD, qui n'est pas coché »).
+
+« Le dossier de sortie est trop profond pour Windows » : Windows refuse les chemins de plus de 259 caractères, et les fichiers du traitement ajoutent leurs propres dossiers et des noms longs à celui que vous avez choisi. Le message donne le nombre de caractères à gagner : choisissez un dossier de sortie plus court, près de la racine d'un disque, ou raccourcissez les noms des dossiers qui y mènent.
 
 ## Le téléchargement échoue
 
@@ -46,7 +51,7 @@ Le bandeau de l'étape 4 liste les points bloquants et le rail pose une pastille
 
 ## Zoomez davantage pour afficher les dalles
 
-La grille des dalles ne se dessine qu'à une échelle assez fine, pour rester fluide. Zoomez sur votre secteur : la barre de messages indique l'échelle requise.
+La grille des dalles ne se dessine qu'à une échelle assez fine, pour rester fluide. Zoomez sur votre secteur : la barre de messages indique l'échelle requise, et un aplat orange léger montre en attendant où il y a des dalles. Sans fond de carte, rien ne permet de savoir où zoomer : le plugin ajoute le Plan IGN quand le projet n'en a aucun. S'il est annoncé « indisponible », la connexion à la Géoplateforme a échoué (voir [Le téléchargement échoue](#le-telechargement-echoue)) ; ajoutez alors un autre fond, par exemple un fichier raster de votre poste.
 
 ## Méthode de calcul mise à jour
 
@@ -72,7 +77,7 @@ Quand le calcul du MNT d'une dalle plante deux fois de suite, le plugin le calcu
 
 ## Le filtre des points n'est pas reconnu
 
-Le journal dit « Filtre des points non reconnu … : fusion sans filtre » ou « Filtre des points refusé par PDAL … : fusion sans filtre ». Dans le premier cas, le filtre de l'étape 2 est écrit dans une syntaxe que le plugin ne sait pas traduire pour ne garder que ces points dès la fusion des dalles : comparaisons d'une dimension à un nombre (`Classification = 2`, `Z >= 10`), reliées par `AND`, `OR`, `NOT` et des parenthèses. Dans le second, la syntaxe est bonne mais l'outil de fusion la refuse, le plus souvent pour une dimension mal orthographiée ; la fin du message cite sa raison. Le traitement n'est pas en cause : le nuage fusionné garde tous les points, et le MNT comme la densité appliquent le filtre eux-mêmes, comme dans les versions précédentes, en plus lent. Ramenez le filtre à cette syntaxe, ou au défaut par le bouton ↺ de l'onglet, pour retrouver la fusion filtrée.
+Le journal dit « Filtre des points non reconnu … : fusion sans filtre » ou « Filtre des points refusé par PDAL … : fusion sans filtre ». Dans le premier cas, le filtre de l'étape 2 est écrit dans une syntaxe que le plugin ne sait pas traduire pour ne garder que ces points dès la fusion des dalles : comparaisons d'une dimension à un nombre (`Classification = 2`, `Z >= 10`), reliées par `AND`, `OR`, `NOT` et des parenthèses. Dans le second, la syntaxe est bonne mais l'outil de fusion la refuse, le plus souvent pour une dimension mal orthographiée ; la fin du message cite sa raison. Le traitement n'est pas en cause : le nuage fusionné garde tous les points, et le MNT comme la densité appliquent le filtre eux-mêmes, comme dans les versions précédentes, en plus lent. Ramenez le filtre à cette syntaxe, ou au défaut par le bouton ↺ des réglages de la carte, pour retrouver la fusion filtrée.
 
 ## La carte graphique n'est pas utilisée
 
@@ -91,12 +96,18 @@ Pour forcer une nouvelle vérification avant les sept jours, supprimez le fichie
 
 ## La détection est impossible
 
-Le moteur de détection est un programme livré avec l'extension. S'il manque, l'état du système de l'étape 4 le signale en rouge, et un traitement lancé quand même s'arrête aussitôt sur ses vérifications. S'il s'arrête en cours de traitement, par exemple mis en quarantaine par un antivirus à sa première exécution, la fin du traitement le dit en rouge, avec la cause, et le rapport aussi. Les produits, eux, sont calculés ; seules manquent les détections du modèle en cause. Quand deux modèles sont comparés sur une même structure, l'autre détecte normalement et la ligne de fin nomme celui qui a échoué.
+Le moteur de détection est un programme livré avec l'extension. S'il manque, le panneau Environnement de l'étape 4 le signale en rouge et le bouton **Lancer le traitement** est grisé ; si la vérification n'était pas finie au moment du lancement, le traitement s'arrête aussitôt et le journal nomme le contrôle refusé. S'il s'arrête en cours de traitement, par exemple mis en quarantaine par un antivirus à sa première exécution, la fin du traitement le dit en rouge, avec la cause, et le rapport aussi. Les produits, eux, sont calculés ; seules manquent les détections du modèle en cause. Quand deux modèles sont comparés sur une même structure, l'autre détecte normalement et la ligne de fin nomme celui qui a échoué.
 
 - Un antivirus l'a mis en quarantaine : voir [Alerte antivirus à l'installation](#alerte-antivirus-a-l-installation).
 - Le fichier est endommagé, ou une mise à jour a été interrompue : réinstallez l'extension depuis le dépôt.
 
 Relancez ensuite dans le même dossier : les produits déjà calculés sont conservés, seule la détection est refaite.
+
+## Un modèle n'a pas tourné
+
+Le journal dit « « Cratères d'obus (LD) » n'a pas tourné : l'indice LD n'a pas été produit », une fois par indice, avec les modèles concernés. Le calcul de cet indice a échoué sur toutes les dalles : l'erreur est écrite plus haut dans le journal (voir [Erreur PDAL ou mémoire](#erreur-pdal-ou-memoire) ou [Une dalle est abandonnée](#une-dalle-est-abandonnee)). La fin du traitement le dit en rouge et le rapport aussi ; les autres produits sont calculés.
+
+Quand aucun modèle n'a pu tourner, le journal écrit « Aucune détection n'a tourné », et non « aucune zone d'intérêt détectée » : l'absence de détection ne dit alors rien de la zone. Corrigez la cause, puis relancez dans le même dossier : ce qui est déjà calculé est conservé.
 
 ## Rien à analyser, ou aucune détection
 
@@ -119,4 +130,4 @@ La durée dépend du nombre de dalles, des produits cochés, des modèles et de 
 
 ## Signaler un problème
 
-Joignez le journal complet du dossier de sortie et la trace `metadata_<date>.json` du même lancement, tous deux dans `technique/journaux/` (voir [Les traces d'un traitement](resultats.md#les-traces-d-un-traitement)), la version du plugin (dans le titre de la fenêtre) et celle de QGIS. Les anomalies se signalent sur le suivi public du projet : https://github.com/betagouv/archeologia-traitement/issues
+Joignez le journal complet du dossier de sortie et la trace `metadata_<date>.json` du même lancement, tous deux dans `technique/journaux/` (voir [Les traces d'un traitement](resultats.md#les-traces-d-un-traitement)), la version du plugin (dans le titre de la fenêtre) et celle de QGIS. Les anomalies se signalent sur le suivi public du projet : https://github.com/betagouv/archeologia-plugin/issues

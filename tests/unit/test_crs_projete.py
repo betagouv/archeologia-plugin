@@ -268,7 +268,7 @@ def test_mosaique_reetiquette_dans_le_crs_du_run(tmp_path, monkeypatch):
     monkeypatch.setattr(res, "assign_crs_if_missing", lambda p, crs="EPSG:2154": vus.append(crs))
     _tif(tmp_path / "a.tif", None)
     # Construction simulée (gdalbuildvrt en échec) : seul compte le CRS de repli passé aux sources.
-    monkeypatch.setattr(res.shutil, "which", lambda _n: "gdalbuildvrt")
+    monkeypatch.setattr(res, "trouver_executable", lambda _n: "gdalbuildvrt")
     monkeypatch.setattr(res.subprocess, "run", lambda *a, **k: type("R", (), {"returncode": 1, "stderr": "", "stdout": ""})())
     res.build_vrt_index(tmp_path, crs="EPSG:25832")
     assert vus == ["EPSG:25832"]
@@ -318,10 +318,10 @@ def test_trace_par_defaut_2154_et_absente_avant(tmp_path, monkeypatch):
     assert finalize_service.crs_du_traitement(tmp_path) == "EPSG:2154"
 
 
-def test_runners_lidar_restent_en_2154():
-    """ign_laz / local_laz ne calculent pas de CRS d'entrée : finalisation et détections au défaut."""
+def test_ign_laz_reste_en_2154_local_laz_lit_ses_nuages():
+    """ign_laz reste en EPSG:2154 ; local_laz lit le CRS de ses nuages (règle 2026-12-01, Lambert zone)."""
     texte = (SRC / "app" / "runners" / "ign_local_runner.py").read_text(encoding="utf-8")
-    assert "crs_des_entrees" not in texte and "crs=" not in texte
+    assert 'crs = "EPSG:2154"' in texte and 'ctx.mode == "local_laz"' in texte and "crs_des_laz" in texte
     for nom in ("existing_mnt_runner.py", "existing_rvt_runner.py"):
         t = (SRC / "app" / "runners" / nom).read_text(encoding="utf-8")
         assert "crs_des_entrees(" in t and t.count("crs=crs") >= 2, nom

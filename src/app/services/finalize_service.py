@@ -194,6 +194,7 @@ def _build_coverage_polygons(
     idx_dir: Path,
     threshold_percent: float,
     log: LogFn,
+    crs: str = "EPSG:2154",
 ) -> Optional[str]:
     """Vectorise les zones sous le seuil de ``indices/COUVERTURE/`` (si présent)
     vers ``indices/COUVERTURE/zones_mal_couvertes.gpkg``.
@@ -215,7 +216,7 @@ def _build_coverage_polygons(
             log("Couverture : aucune zone sous le seuil — pas de polygones générés")
             return None
         gpkg = write_low_coverage_gpkg(
-            polygons, idx_dir / "COUVERTURE" / "zones_mal_couvertes.gpkg"
+            polygons, idx_dir / "COUVERTURE" / "zones_mal_couvertes.gpkg", crs=crs
         )
         if gpkg is None:
             return None
@@ -754,7 +755,7 @@ def finalize_pipeline(
 
     # Polygones QA « zones mal couvertes » (si le produit COUVERTURE a tourné).
     qa_paths: List[str] = []
-    qa_gpkg = _build_coverage_polygons(idx_dir, coverage_threshold_percent, log)
+    qa_gpkg = _build_coverage_polygons(idx_dir, coverage_threshold_percent, log, crs=crs)
     if qa_gpkg:
         qa_paths.append(qa_gpkg)
 
@@ -787,7 +788,8 @@ def finalize_pipeline(
         import shutil
         for _stale_dir in select_stale_entity_variant_dirs(output_dir, cv_runs):
             shutil.rmtree(_stale_dir, ignore_errors=True)
-            log(f"Détections : variante périmée purgée -> {_stale_dir.name}/")
+            log(f"Détections : dossier d'une relance précédente retiré (ses détections sont réécrites "
+                f"ailleurs par ce traitement) -> {_stale_dir.name}/")
     except Exception as _e:  # jamais bloquant pour la finalisation
         log(f"Purge des variantes périmées ignorée ({_e})")
     shapefile_paths: List[str] = _collect_shapefiles(det_dir)
@@ -798,6 +800,18 @@ def finalize_pipeline(
     contexte = _contexte_moderne(det_dir, cv_cfg, cv_stats, outcome, crs, reporter, narrator, cancel_check)
     # 2c. Un même objet sous deux structures (2026-11-12) : les deux sont gardés, chacun nomme l'autre.
     _doublons_structures(det_dir, outcome, narrator)
+    # 2d. Axes des linéaires et centres des ponctuelles (2026-12-01) : après le lissage, le croisement et les
+    # doublons, pour en reprendre les attributs ; rangés à part (axes_centres.DOSSIER), jamais comptés.
+    if outcome == "success" and Path(det_dir).is_dir():
+        try:
+            from .axes_centres import ecrire as _ecrire_axes_centres
+
+            n_derives = _ecrire_axes_centres(det_dir, annule=cancel_check or (lambda: False))
+            if n_derives:
+                reporter.info(f"Axes et centres : {n_derives} couche(s) écrite(s), chargées décochées")
+                shapefile_paths = _collect_shapefiles(det_dir)
+        except Exception as _axes_e:  # noqa: BLE001 — jamais bloquant : les polygones sont là
+            reporter.info(f"Note: axes et centres non écrits ({_axes_e})")
 
     # 3. Les couleurs ne sont plus pré-calculées ici : chaque classe dérive sa
     # couleur de son nom via le registre partagé (pipeline.cv.class_color_registry),
@@ -985,10 +999,12 @@ def finalize_pipeline(
         narrator.pipeline_failed("erreur inattendue pendant le traitement", duree_s=elapsed,
                                  journal=_journal_relatif(output_dir))
     elif outcome == "success" and detection_impossible:
-        from .rapport_run import suite_detection_impossible
+        from .rapport_run import fin_detection_impossible
+        data_mode = str((((ui_config or {}).get("app") or {}).get("files") or {}).get("data_mode") or "")
         reporter.error(
             f"✗ Détection impossible : {cv_motif or 'moteur de détection indisponible'}. "
-            f"Les produits sont calculés ; {suite_detection_impossible(cv_stats or [])}"
+            + fin_detection_impossible(cv_stats or [], data_mode=data_mode, tiles_processed=tiles_processed,
+                                       tiles_total=total)
         )
     elif outcome == "success" and all_tiles_failed:
         narrator.pipeline_failed("aucune dalle n'a produit de sortie", duree_s=elapsed,

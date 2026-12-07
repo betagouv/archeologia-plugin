@@ -34,6 +34,7 @@ from qgis.PyQt.QtWidgets import (
 from ...app.services.aide import AIDE_DIRNAME, CLE_DEPANNAGE, resoudre_cible
 from ...app.services.carte_graphique import oublier, phrase_decision, registre_path
 from ...app.services.validation_ui import bandeau_pret, classer_erreurs
+from ...app.services.bibliotheques import commande_pour
 from ...app.services.vocabulaire import bandeau_controles_en_echec, libelle_environnement, pluriel, resume_detail
 from ..widgets.card import build_card
 from ..widgets.collapsible import CollapsibleSection
@@ -124,6 +125,7 @@ class LaunchPage(QWidget):
     carte_graphique_changed = pyqtSignal(bool)
     contexte_moderne_changed = pyqtSignal(bool)
     reverifier_demande = pyqtSignal()        # « Revérifier » : l'assistant relance les vérifications
+    etat_verification = pyqtSignal()         # la vérification a changé d'état : le bouton « Lancer » se met à jour
     modifier_demande = pyqtSignal(int)       # « modifier » d'une section du récap : l'étape à ouvrir
 
     def __init__(self, parent=None):
@@ -140,6 +142,7 @@ class LaunchPage(QWidget):
         # ne doit pas dire « prêt à lancer » (vert) au-dessus d'un contrôle rouge.
         self._preflight_status = "pending"
         self._pf_manquants: List[str] = []
+        self._pf_commande = ""   # pip des bibliothèques manquantes (app.services.bibliotheques)
         self._pf_avertissements: List[str] = []
         self._pf_emitter = _PreflightEmitter(self)
         self._pf_emitter.done.connect(self._on_preflight_done)
@@ -172,6 +175,8 @@ class LaunchPage(QWidget):
         self._banner.setTextFormat(Qt.TextFormat.RichText)
         self._banner.setWordWrap(True)
         self._banner.setOpenExternalLinks(False)
+        # La commande pip du bandeau se copie (portage macOS/Linux) ; les liens restent cliquables.
+        self._banner.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
         self._banner.linkActivated.connect(self._sur_lien)
         self._banner.setVisible(False)
         v.addWidget(self._banner)
@@ -317,7 +322,7 @@ class LaunchPage(QWidget):
         note_ctx = QLabel(
             "À la fin du traitement, chaque détection est comparée aux bâtiments et aux surfaces en eau de "
             "l'IGN. Une détection posée sur un hangar ou un bassin passe dans la catégorie grise "
-            "« Contexte moderne », décochée ; rien n'est supprimé. Demande une connexion à internet."
+            "« Écartées », décochée ; rien n'est supprimé. Demande une connexion à internet."
         )
         note_ctx.setObjectName("WorkersNote")
         note_ctx.setWordWrap(True)
@@ -460,7 +465,7 @@ class LaunchPage(QWidget):
             self._banner.setProperty("state", "pending")
         elif self._preflight_status == "err":
             # Contrôle de données (CRS, résolution) ≠ outil manquant (audit Fable 2026-11-02, A3).
-            self._banner.setText(bandeau_controles_en_echec(self._pf_manquants))
+            self._banner.setText(bandeau_controles_en_echec(self._pf_manquants, self._pf_commande))
             self._banner.setProperty("state", "tool_missing")
         else:
             poste = (self._pf_avertissements or ["un contrôle"]) if self._preflight_status == "warn" else []
@@ -470,6 +475,13 @@ class LaunchPage(QWidget):
         self._banner.setVisible(True)
         self._banner.style().unpolish(self._banner)
         self._banner.style().polish(self._banner)
+        self.etat_verification.emit()
+
+    def verifications_en_echec(self) -> List[str]:
+        """Les contrôles bloquants refusés, en français (vide tant que la vérification tourne ou passe)."""
+        if self._preflight_status != "err":
+            return []
+        return [libelle_environnement(n) for n in self._pf_manquants] or ["vérification de l'environnement"]
 
     def _sur_lien(self, lien: str) -> None:
         """Lien du bandeau → le manuel, sur la rubrique de Dépannage."""
@@ -626,6 +638,7 @@ class LaunchPage(QWidget):
         self._set_pill("●  ✗", "err")
         self._preflight_status = "err"
         self._pf_manquants = ["configuration illisible"]
+        self._pf_commande = ""
         self._reverifier_btn.setEnabled(True)
         self._update_banner()
         lbl = QLabel(f"Configuration illisible : {msg}")
@@ -638,6 +651,7 @@ class LaunchPage(QWidget):
         self._reverifier_btn.setEnabled(True)
         self._pf_manquants = []
         self._pf_avertissements = []
+        self._pf_commande = commande_pour(results)
         if not results:
             lbl = QLabel("Aucune vérification applicable pour cette configuration.")
             lbl.setObjectName("PreflightDetail")
@@ -678,7 +692,7 @@ class LaunchPage(QWidget):
 
             # Un mot dans la colonne (« trouvé », « manquant »…) ; le détail brut —
             # chemin, erreur — seulement en infobulle.
-            detail = QLabel(resume_detail(r.details))
+            detail = QLabel(resume_detail(r.details, r.ok))
             detail.setObjectName("PreflightDetail")
             detail.setWordWrap(True)
             detail.setToolTip(r.details)

@@ -181,6 +181,12 @@ def detection_technique_annotated_dir(output_dir: Path, model_slug: str) -> Path
     return detection_technique_dir(output_dir, model_slug) / "annotated_images"
 
 
+#: Slug d'une structure → ses slugs d'avant un renommage de libellé (le slug suit le libellé). Relancé dans le même
+#: dossier, l'ancien dossier est le périmé du nouveau, purgé comme une variante (2026-12-03 : « Parcellaire » devenu
+#: « Parcellaire ancien »).
+ANCIENS_SLUGS = {"parcellaire_ancien": ("parcellaire",)}
+
+
 def select_stale_entity_variant_dirs(output_dir: Path, cv_runs: Any) -> list:
     """Dossiers ``detections/<slug>/`` PÉRIMÉS pour les entités des runs courants.
 
@@ -194,8 +200,16 @@ def select_stale_entity_variant_dirs(output_dir: Path, cv_runs: Any) -> list:
     qualification que celles des runs courants. Les entités absentes des runs
     courants ne sont jamais touchées (l'accumulation historique entre runs
     successifs dans un même ``output_dir`` est conservée).
+
+    Périmé aussi (2026-12-07) : un dossier absent des runs courants dont le sidecar
+    ``fiabilite.json`` déclare une classe que ces runs écrivent — « Cratères » seul
+    relancé après « Cratères » + « Regroupement de cratères » : l'ancien dossier du
+    regroupement porte sa propre couche « Cratères », qui serait chargée et comptée
+    une seconde fois. Jugé ici, à la finalisation, parce qu'on y connaît TOUS les runs
+    du traitement : un dossier écrit par un autre run n'est jamais pris pour périmé.
     """
     current: set = set()
+    classes_ecrites: set = set()
     for run in (cv_runs or []):
         if not isinstance(run, dict):
             continue
@@ -206,11 +220,13 @@ def select_stale_entity_variant_dirs(output_dir: Path, cv_runs: Any) -> list:
             slug = re.sub(r"[^a-z0-9_-]+", "_", slug.lower()).strip("_")
             if slug:
                 current.add(slug)
+                classes_ecrites.update(str(c) for c in (ent.get("classes") or []))
     if not current:
         return []
     # Base = tronc avant le séparateur « -- » (un slug de base, issu de
     # slugify, ne contient jamais de tiret : « -- » est donc bien le nôtre).
     bases = {s.split("--", 1)[0] for s in current}
+    bases |= {ancien for base in list(bases) for ancien in ANCIENS_SLUGS.get(base, ())}
     det_dir = detections_dir(output_dir)
     if not det_dir.is_dir():
         return []
@@ -220,9 +236,20 @@ def select_stale_entity_variant_dirs(output_dir: Path, cv_runs: Any) -> list:
             continue
         if d.name in current:
             continue
-        if d.name.split("--", 1)[0] in bases:
+        if d.name.split("--", 1)[0] in bases or _classes_du_sidecar(d) & classes_ecrites:
             stale.append(d)
     return stale
+
+
+def _classes_du_sidecar(dossier: Path) -> set:
+    """Les classes déclarées par le ``fiabilite.json`` d'un dossier d'entité ; vide s'il est absent ou illisible
+    (dans le doute, un dossier n'est jamais périmé)."""
+    import json
+    try:
+        entrees = json.loads((dossier / "fiabilite.json").read_text(encoding="utf-8"))
+        return {str(e["classe"]) for e in entrees.values() if isinstance(e, dict) and e.get("classe")}
+    except Exception:  # noqa: BLE001
+        return set()
 
 
 def purger_geopackages_du_run(chemins: Any) -> list:
@@ -241,6 +268,29 @@ def purger_geopackages_du_run(chemins: Any) -> list:
             chemin.unlink()
             supprimes.append(chemin)
     return supprimes
+
+
+def _slug_entite(ent: Any) -> str:
+    """Le dossier d'une entité du run : son ``slug`` (repli ``id``), neutralisé pour un chemin (AUDIT PARSE-05 : le
+    repli ``id`` n'est pas garanti slugifié, on retire tout caractère de chemin ou interdit sous Windows)."""
+    ent = ent or {}
+    slug = str(ent.get("slug") or ent.get("id") or "").strip()
+    return re.sub(r"[^a-z0-9_-]+", "_", slug.lower()).strip("_")
+
+
+def dossiers_sans_sortie(output_dir: Path, entities: Any, class_targets: Dict[str, list]) -> list:
+    """Les dossiers ``detections/<slug>/`` des entités du run qui ne recevront aucune détection : leurs classes sont
+    toutes cédées à une entité dérivée (« Cratères » coché avec « Regroupement de cratères », recette § 99,
+    2026-12-04). Relancé dans le même dossier, l'ancien contenu (GeoPackage, ``fiabilite.json``, axes et centres)
+    resterait chargé et compté à côté du nouveau : il est périmé. Seuls les dossiers existants sont rendus."""
+    ecrits = {Path(g).parent for lst in (class_targets or {}).values() for g, _ in lst}
+    out = []
+    for ent in entities or []:
+        slug = _slug_entite(ent)
+        dossier = detection_entity_dir(output_dir, slug) if slug else None
+        if dossier is not None and dossier not in ecrits and dossier.is_dir() and dossier not in out:
+            out.append(dossier)
+    return out
 
 
 def build_entity_class_targets(output_dir: Path, entities: Any):
@@ -264,11 +314,7 @@ def build_entity_class_targets(output_dir: Path, entities: Any):
     targets: Dict[str, list] = {}
     for ent in (entities or []):
         ent = ent or {}
-        slug = str(ent.get("slug") or ent.get("id") or "").strip()
-        # Défense en profondeur (AUDIT PARSE-05) : le repli ``id`` n'est pas
-        # garanti slugifié — il entre dans un Path, on neutralise tout
-        # caractère de chemin/interdit Windows avant usage.
-        slug = re.sub(r"[^a-z0-9_-]+", "_", slug.lower()).strip("_")
+        slug = _slug_entite(ent)
         if not slug:
             continue
         gpkg = str(detection_entity_dir(output_dir, slug) / f"{slug}.gpkg")

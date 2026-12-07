@@ -16,7 +16,6 @@ Modules délégués :
 """
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -25,6 +24,7 @@ from ..types import LogFn, CancelCheckFn
 from .external_runner import (
     ImageProgressFn,
     TileProgressFn,
+    chemin_binaire_cv,
     find_external_cv_runner,
     run_external_cv_runner,
 )
@@ -445,9 +445,7 @@ def run_cv_on_folder(
             return total_detections
 
     # 2) Fallback : inférence ONNX en Python (onnxruntime)
-    expected = (
-        "data/third_party/cv_runner_onnx/windows/cv_runner_onnx.exe" if os.name == "nt" else "data/third_party/cv_runner_onnx/linux/cv_runner_onnx"
-    )
+    expected = chemin_binaire_cv()
     log(f"Computer Vision: runner externe absent (attendu: {expected})")
     log("Computer Vision: fallback interne ONNX -> src.pipeline.cv.computer_vision_onnx")
 

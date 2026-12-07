@@ -28,22 +28,22 @@ Le plugin s'ouvre sur un assistant : un rail à gauche indique l'étape courante
 
 ## Étape 1 · Vos données
 
-Cliquez **Dalles IGN à télécharger** sur la frise : c'est le point de départ Téléchargement IGN. Puis :
+Cliquez **Dalles IGN à télécharger** sur la frise : c'est le point de départ. Puis :
 
-- **Choisir sur la carte** : la grille des dalles LiDAR HD s'affiche sur le canevas de QGIS. Zoomez jusqu'à ce que les dalles apparaissent, cliquez-en trois ou quatre contiguës, puis **Valider**. Vous pouvez aussi donner un fichier de zone d'étude (polygone ou points) : toutes les dalles qu'il touche sont retenues.
-- **Dossier de sortie** : un dossier vide.
+- **Choisir sur la carte** : la grille des dalles LiDAR HD s'affiche sur le canevas de QGIS. Zoomez jusqu'à ce que les dalles apparaissent, cliquez-en trois ou quatre contiguës, puis **Valider** : de retour dans l'assistant, l'aperçu les dessine et les compte. Vous pouvez aussi donner un fichier de zone (**Fichier de zone…**) : toutes les dalles qu'il touche sont retenues.
+- **Vos résultats** : un dossier vide ou nouveau, à part de vos données.
 
 Détail dans [Étape 1 · Vos données](etape-1-source.md).
 
 ## Étape 2 · Visualisation du relief
 
-Rien n'est coché d'avance : cochez ce que vous voulez calculer. Pour un premier regard, trois produits suffisent : le **MNT** (le relief nu), **SVF** (facteur de vue du ciel, qui révèle les creux) et **LD** (dominance locale, qui fait ressortir les reliefs). Chaque carte a une vignette et un bouton **ⓘ** qui explique ce que montre l'image et ce qu'elle ne montre pas ; le lien **Comparer les images** dit laquelle choisir pour quel type de vestige.
+Rien n'est coché d'avance : cochez ce que vous voulez calculer. Pour un premier regard, trois produits suffisent : le **MNT** (le relief nu), **SVF** (facteur de vue du ciel, qui révèle les creux) et **LD** (dominance locale, qui fait ressortir les reliefs). Chaque carte a une vignette et un bouton **ⓘ** qui explique ce que montre l'image et ce qu'elle ne montre pas ; le lien **Comparer les produits** dit laquelle choisir pour quel type de vestige.
 
 Laissez les réglages par défaut. Détail dans [Étape 2 · Visualisation du relief](etape-2-produits.md).
 
 ## Étape 3 · Structures à chercher
 
-Activez la détection, puis cochez une structure, par exemple **Parcellaire** ou **Cratères**. Vous ne choisissez pas de modèle : le plugin retient le modèle entraîné pour cette structure et vérifie que l'indice dont il a besoin est bien coché à l'étape 2 (sinon, un bouton **+ Cocher** l'ajoute). Le bouton **ⓘ** de chaque structure ouvre sa fiche dans une fenêtre à part, sans bloquer la page : à quoi ressemble la structure sur le relief et où le modèle l'a apprise.
+Activez la détection, puis cochez une structure, par exemple **Parcellaire ancien** ou **Cratères**. Vous ne choisissez pas de modèle : le plugin retient le modèle entraîné pour cette structure et vérifie que l'indice dont il a besoin est bien coché à l'étape 2 (sinon, le lien **l'ajouter** le coche). Le bouton **ⓘ** de chaque structure ouvre sa fiche dans une fenêtre à part, sans bloquer la page : à quoi ressemble la structure sur le relief et où le modèle l'a apprise.
 
 Détail dans [Étape 3 · Structures à chercher](etape-3-detection.md).
 

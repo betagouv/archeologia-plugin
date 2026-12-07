@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 from typing import Optional, Tuple
+from .executables import trouver_executable
 
 logger = logging.getLogger(__name__)
 
@@ -61,10 +62,9 @@ def extract_tif_geotransform(
     # 3. gdalinfo CLI
     try:
         import json
-        import shutil
         import subprocess
 
-        gdalinfo = shutil.which("gdalinfo")
+        gdalinfo = trouver_executable("gdalinfo")
         if gdalinfo:
             r = subprocess.run(
                 [gdalinfo, "-json", str(tif_path)],
@@ -107,6 +107,10 @@ def write_world_file(
 ) -> Optional[Path]:
     """
     Crée un fichier world (.jgw pour JPEG, .pgw pour PNG, .tfw pour TIFF).
+
+    Renvoie ``None`` si le fichier ne peut pas s'écrire (chemin de plus de 259 caractères sous Windows,
+    disque plein, droits) : l'échec est signalé au journal et ne lève jamais. Constat du 2026-12-02 :
+    le ``.pgw`` d'une image annotée, à 265 caractères, faisait jeter toutes les détections du modèle.
     """
     ext_map = {
         ".jpg": ".jgw",
@@ -127,13 +131,20 @@ def write_world_file(
         col_rotation = 0.0
 
     world_path = image_path.with_suffix(world_ext)
-    with open(world_path, "w", encoding="utf-8") as f:
-        f.write(f"{pixel_width:.10f}\n")
-        f.write(f"{row_rotation:.10f}\n")
-        f.write(f"{col_rotation:.10f}\n")
-        f.write(f"{pixel_height:.10f}\n")
-        f.write(f"{x_origin:.10f}\n")
-        f.write(f"{y_origin:.10f}\n")
+    try:
+        with open(world_path, "w", encoding="utf-8") as f:
+            f.write(f"{pixel_width:.10f}\n")
+            f.write(f"{row_rotation:.10f}\n")
+            f.write(f"{col_rotation:.10f}\n")
+            f.write(f"{pixel_height:.10f}\n")
+            f.write(f"{x_origin:.10f}\n")
+            f.write(f"{y_origin:.10f}\n")
+    except OSError as e:
+        logger.warning(
+            "Géoréférencement non écrit pour %s (chemin de %d caractères) : %s",
+            world_path.name, len(str(world_path)), e,
+        )
+        return None
     return world_path
 
 

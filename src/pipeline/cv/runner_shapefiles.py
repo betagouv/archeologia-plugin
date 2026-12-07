@@ -117,7 +117,7 @@ def deduplicate_cv_shapefiles_final(
     out_shp = shp_dir / f"detections_{target_rvt}.gpkg"
     entities = (cv_config or {}).get("entities") if isinstance(cv_config, dict) else None
     if output_dir is not None and entities:
-        from ..output_paths import build_entity_class_targets, purger_geopackages_du_run
+        from ..output_paths import build_entity_class_targets, dossiers_sans_sortie, purger_geopackages_du_run
         # Routage classe → [(gpkg d'entité, nom_de_couche)] (helper pur testé) :
         # gère les classes partagées et la déduplication source/dérivée (ex. la
         # classe 'cratere', quand « Regroupement de cratères » est sélectionné,
@@ -131,6 +131,13 @@ def deduplicate_cv_shapefiles_final(
         if _remplaces:
             log(f"Computer Vision: {len(_remplaces)} GeoPackage(s) d'une relance précédente remplacé(s) : "
                 + ", ".join(p.name for p in _remplaces))
+        # Entité dont toutes les classes vont à une dérivée (« Cratères » avec « Regroupement de cratères ») : son
+        # ancien dossier serait rechargé et compté à côté du nouveau (recette § 99, 2026-12-04).
+        import shutil
+        for _perime in dossiers_sans_sortie(output_dir, entities, class_targets):
+            shutil.rmtree(_perime, ignore_errors=True)
+            log(f"Computer Vision: dossier d'une relance précédente retiré (ses détections vont désormais dans un "
+                f"regroupement) : {_perime.name}/")
     elif output_dir is not None:
         from .runner_cache import get_model_slug
         from ..output_paths import detection_entity_dir, purger_geopackages_du_run

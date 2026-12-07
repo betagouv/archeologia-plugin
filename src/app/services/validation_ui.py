@@ -10,7 +10,7 @@ clé ``0`` : il reste listé à l'étape 4, sans pastille — le test
 from __future__ import annotations
 
 import re
-from typing import Dict, List, Mapping, Sequence, Tuple
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 ETAPE_DONNEES = 1
 ETAPE_IMAGES = 2
@@ -19,7 +19,7 @@ ETAPE_STRUCTURES = 3
 #: (motif, étape, champ) — la première règle qui reconnaît le message gagne.
 _REGLES: Tuple[Tuple[str, int, str], ...] = (
     (r"^Indiquez le dossier de sortie", ETAPE_DONNEES, "sortie"),
-    (r"^Le dossier de sortie est dans", ETAPE_DONNEES, "sortie"),
+    (r"^Le dossier de sortie est (dans|trop profond)", ETAPE_DONNEES, "sortie"),
     (r"^Choisissez un point de départ", ETAPE_DONNEES, "source"),
     (r"^Point de départ inconnu", ETAPE_DONNEES, "source"),
     (r"^Indiquez (la zone d'étude|le dossier)", ETAPE_DONNEES, "source"),
@@ -29,6 +29,8 @@ _REGLES: Tuple[Tuple[str, int, str], ...] = (
     (r"^(Image|Indice) [A-Z0-9-]+ / «", ETAPE_IMAGES, "images"),
     (r"^MSTP / «", ETAPE_IMAGES, "images"),
     (r"^Marge entre dalles", ETAPE_IMAGES, "images"),
+    # Une détection lit un indice non coché : se corrige d'abord en le cochant (le message propose aussi l'étape 3).
+    (r"^Les détections d(u|e) ", ETAPE_IMAGES, "images"),
     (r"^(Analyse|Modèle|Structure) ", ETAPE_STRUCTURES, "structures"),
 )
 
@@ -76,3 +78,21 @@ def bandeau_pret(avertissements_poste: Sequence[str], avertissements_config: Seq
     tous = [*avertissements_poste, *avertissements_config]
     titre = "un avertissement" if len(tous) == 1 else f"{len(tous)} avertissements"
     return "warn", f"<b>Prêt à lancer, avec {titre} :</b><br>" + "<br>".join(f"• {escape(m)}" for m in tous)
+
+
+def blocage_lancement(erreurs: Sequence[str], verifications_en_echec: Sequence[str]) -> Optional[Tuple[str, str]]:
+    """``(indice sous le bouton, infobulle)`` quand le lancement est impossible, sinon ``None``. Les points de
+    configuration sont rangés par étape ; un contrôle bloquant de l'environnement (outil manquant, données
+    refusées) compte aussi (2026-12-03 : il laissait le bouton actif, et le lancement s'arrêtait sans dire pourquoi)."""
+    if not erreurs and not verifications_en_echec:
+        return None
+    morceaux = []
+    if erreurs:
+        etapes = sorted(n for n in classer_erreurs(erreurs) if n)
+        ou = f" (étape{'s' if len(etapes) > 1 else ''} {', '.join(str(n) for n in etapes)})" if etapes else ""
+        morceaux.append(f"{len(erreurs)} point{'s' if len(erreurs) > 1 else ''} à corriger{ou}")
+    if verifications_en_echec:
+        n = len(verifications_en_echec)
+        morceaux.append(f"{n} vérification{'s' if n > 1 else ''} en échec (étape 4)")
+    infobulle = "Corrigez avant de lancer :\n• " + "\n• ".join(list(erreurs) + list(verifications_en_echec))
+    return "Lancement impossible : " + ", ".join(morceaux), infobulle

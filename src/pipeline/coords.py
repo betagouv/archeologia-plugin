@@ -4,12 +4,12 @@ import json
 from dataclasses import dataclass
 import math
 from pathlib import Path
-from shutil import which
 import subprocess
 from typing import Optional, Tuple
 
 from .ign.pdal_validation import run_pdal_command_cancellable
 from .types import CancelFn
+from .executables import trouver_executable
 
 
 @dataclass(frozen=True)
@@ -59,7 +59,7 @@ def _infer_xy_from_bounds(xmin: float, ymax: float) -> Optional[CoordsResult]:
 
 
 def infer_xy_from_pdal(path: Path, *, cancel: Optional[CancelFn] = None) -> Optional[CoordsResult]:
-    pdal = which("pdal")
+    pdal = trouver_executable("pdal")
     if not pdal:
         return None
 
@@ -99,7 +99,12 @@ def infer_xy_from_pdal(path: Path, *, cancel: Optional[CancelFn] = None) -> Opti
     if minx is None or maxy is None:
         return None
 
-    return _infer_xy_from_bounds(minx, maxy)
+    # Nuage : y = le kilomètre AU-DESSUS du point le plus haut (convention IGN, coin haut-gauche), même quand
+    # le dernier point est à plus de 5 m du bord (dalle clairsemée, bord en forêt) : sinon la dalle prendrait
+    # le kilomètre de sa voisine du sud.
+    from .laz_crs import carre_km
+    x_km, y_km = carre_km((minx, 0.0, 0.0, maxy))
+    return CoordsResult(x_km=x_km, y_km=y_km)
 
 
 def get_raster_bounds(path: Path) -> Optional[Tuple[float, float, float, float]]:
@@ -137,7 +142,7 @@ def get_raster_bounds(path: Path) -> Optional[Tuple[float, float, float, float]]
 
     # Fallback CLI: gdalinfo -json
     try:
-        gdalinfo = which("gdalinfo")
+        gdalinfo = trouver_executable("gdalinfo")
         if not gdalinfo:
             return None
 

@@ -44,6 +44,13 @@ class TestModeInfo:
             assert info.icon
             assert info.entry_stage in (1, 2, 3, 4)
 
+    def test_un_seul_nom_par_point_de_depart(self):
+        """Constat 8 de l'étude de l'étape 1 (2026-12-04) : « Dalles IGN à télécharger » sur la frise,
+        « Téléchargement IGN » au rail ; « Nuages LiDAR » et « Nuages locaux ». Le nom de la frise vaut partout."""
+        from app.services.source_modes import pipeline_stages
+        frise = {st.mode: st.label for st in pipeline_stages() if st.mode}
+        assert {m: mode_info(m).banner_label for m in ordered_modes()} == frise
+
     def test_ordered_modes_matches_frise(self):
         assert ordered_modes() == ["ign_laz", "local_laz", "existing_mnt", "existing_rvt"]
 
@@ -169,3 +176,15 @@ class TestPathIsValid:
 
     def test_missing_file_is_invalid(self, tmp_path):
         assert path_is_valid(str(tmp_path / "nope.shp"), expect_dir=False) is False
+
+
+def test_le_journal_nomme_le_point_de_depart_comme_la_frise():
+    """2026-12-04 : le journal gardait ses propres noms (« téléchargement IGN », « nuages LAZ locaux », « RVT
+    existant ») alors que la frise, le rail, le récapitulatif, le rapport et l'onglet 6 disent « Dalles IGN à
+    télécharger », « Nuages LiDAR »… Un seul nom par point de départ."""
+    from app.pipeline_controller import libelle_mode
+    from app.services.source_modes import mode_info
+    for mode in ("ign_laz", "local_laz", "existing_mnt", "existing_rvt"):
+        assert libelle_mode(mode) == mode_info(mode).banner_label
+    assert libelle_mode("ign_laz") == "Dalles IGN à télécharger"
+    assert libelle_mode("inconnu") == "inconnu"

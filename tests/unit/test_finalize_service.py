@@ -631,6 +631,8 @@ def test_collect_exclut_l_echafaudage_technique(tmp_path, monkeypatch):
     assert finalize_service._collect_shapefiles(det) == [f"{det / 'cratere' / 'cratere.gpkg'}|layername=Cratères"]
 
 
+@pytest.mark.skipif(__import__("os").name != "nt",
+                    reason="verrou SQLite POSIX propre au processus : le test ne peut pas se verrouiller lui-même")
 def test_collect_gpkg_verrouille_repli_sur_fiabilite_json(tmp_path, caplog):
     """D7 : GeoPackage verrouillé (QGIS en édition) → liste des couches illisible ; on ne retombe plus sur le
     chemin nu (couche nommée d'après le fichier, légende en tranches) mais sur les couches de ``fiabilite.json``,

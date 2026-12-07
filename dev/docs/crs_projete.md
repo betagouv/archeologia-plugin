@@ -15,8 +15,9 @@ reprojeter** en Lambert-93 (déformation d'échelle hors de France). Branche `fe
 | Sans CRS, rien de déclaré | ⚠ `EPSG:2154 supposé` (inchangé) | EPSG:2154 |
 | Sans CRS, `files.declared_crs` déclaré | ✓ | le CRS déclaré |
 
-`ign_laz` / `local_laz` (LiDAR HD IGN) : inchangés, toujours EPSG:2154 (le runner LiDAR ne calcule
-pas de CRS d'entrée ; tous les paramètres `crs` ont EPSG:2154 pour défaut).
+`ign_laz` (LiDAR HD IGN) : inchangé, toujours EPSG:2154. `local_laz` (2026-12-01) : même table pour les
+nuages (`pipeline/laz_crs.py`, lu par `pdal info --metadata`), plus un refus « Découpage des nuages » pour
+un nuage qui ne tient pas dans un carré de 1 km aligné ; `laz_crs.crs_des_laz` est la source unique du run.
 
 ## Source unique
 

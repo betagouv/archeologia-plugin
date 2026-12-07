@@ -15,8 +15,9 @@ CATALOGUE_PAR_ID = {f.id: f for f in CATALOGUE}
 
 
 def test_les_essais_sont_charges_marques_et_distincts_du_catalogue():
-    # 77 au départ ; 40 images puis les 12 vecteurs « Archéologie connue et patrimoine » validés le 2026-11-13.
-    assert len(ESSAIS) == 25 and len(PAR_ID) == 25
+    # 77 au départ ; 40 images puis les 12 vecteurs « Archéologie connue et patrimoine » validés le 2026-11-13 ;
+    # les talus de l'IGN passés au catalogue avec le contexte moderne (2026-12-03).
+    assert len(ESSAIS) == 24 and len(PAR_ID) == 24
     assert all(f.essai and f.id.startswith("essai_") and f.theme and f.source for f in ESSAIS)
     assert not {f.id for f in CATALOGUE} & set(PAR_ID)
     assert not any(f.essai for f in CATALOGUE)
@@ -50,11 +51,11 @@ def test_un_fond_wms_donne_une_adresse_wms_et_une_tuile_une_adresse_xyz():
 
 def test_un_vecteur_d_un_autre_producteur_est_lu_sur_son_service():
     assert "url='https://geobretagne.fr/geoserver/drac/ows'" in fp.uri_objets(CATALOGUE_PAR_ID["bretagne_sites"])
-    assert f"url='{fp.SERVICE_OBJETS}'" in fp.uri_objets(PAR_ID["essai_talus_levees"])
+    assert f"url='{fp.SERVICE_OBJETS}'" in fp.uri_objets(PAR_ID["essai_depressions_gouffres"])
 
 
 def test_couvre_un_fond_local_seulement_sur_sa_zone():
-    bretagne, national = CATALOGUE_PAR_ID["bretagne_sites"], PAR_ID["essai_talus_levees"]
+    bretagne, national = CATALOGUE_PAR_ID["bretagne_sites"], PAR_ID["essai_depressions_gouffres"]
     vosges, rennes = (6.9, 47.7, 7.1, 47.8), (-1.75, 48.05, -1.6, 48.15)
     assert bretagne.local and not national.local
     assert fp.couvre(bretagne, rennes) and not fp.couvre(bretagne, vosges)
@@ -92,7 +93,7 @@ def test_par_theme_les_images_d_abord_dans_l_ordre_des_themes():
         ("Cartes anciennes", False), ("Photos aériennes", False), ("Relief, sol et géologie", False),
         ("Archéologie connue et patrimoine", True), ("Bâti, routes et eau", True),
         ("Relief, sous-sol et mines", True), ("Aménagements modernes", True)]
-    assert sum(len(m) for _t, _o, m in sections) == len(TOUS) == 96   # 6 fonds de Strasbourg retirés le 2026-11-18
+    assert sum(len(m) for _t, _o, m in sections) == len(TOUS) == 120  # 6 fonds de Strasbourg retirés le 2026-11-18 ; contexte moderne le 2026-12-03
     for _t, objets, membres in sections:
         assert all(f.objets == objets for f in membres)
 

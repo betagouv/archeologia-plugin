@@ -48,6 +48,17 @@ Sous les fonds de carte, une seconde section, sur fond vert, rassemble les **don
 | Monuments historiques, notices (Bretagne, Hauts-de-France) | le titre de la notice, et en Bretagne le siècle et la protection |
 | Sites inscrits et classés | « Site classé » ou « Site inscrit », puis son nom |
 | Sites patrimoniaux remarquables | le nom du site |
+| Voies ferrées, équipements de transport, pistes d'aérodrome, transport par câble | la nature, et selon la couche l'état ou le nom : « Téléski · Téléski Combillon » |
+| Réservoirs, cimetières, constructions (surfaciques, linéaires, ponctuelles), terrains de sport | la nature et, s'il existe, le nom : « Croix », « Cimetière militaire »… |
+| Plans d'eau, détails hydrographiques | la nature et le nom : « Plan d'eau de gravière », « Lavoir »… |
+| Haies (BD Haie) | « Haie » et la façon dont elle a été relevée |
+| Talus, levées et fronts de carrière | la nature : « Talus », « Levée »… |
+| Lignes électriques, pylônes, postes de transformation, canalisations | la tension et le gestionnaire d'une ligne, la matière transportée par une canalisation |
+| Parcelles agricoles (RPG 2024) | le code de la culture déclarée |
+| Cavités souterraines, mouvements de terrain | le type et le nom de la cavité, le lieu-dit du mouvement |
+| Anciens sites industriels, secteurs d'information sur les sols | le nom de l'établissement et, pour un site industriel, son activité |
+
+Tout ce que le bouton **Ajouter le contexte moderne** d'un traitement pose dans le projet se trouve aussi ici, avec sa fiche : les haies, les réseaux, les cavités ou les parcelles agricoles se consultent sur n'importe quelle zone, sans traitement. Voir [le contexte moderne](resultats.md#le-contexte-moderne).
 
 Le clic se fait avec l'outil d'identification de QGIS ; le survol d'un objet donne la même phrase. QGIS ne charge que les objets de la zone affichée, et rien en vue large : zoomez à l'échelle d'une commune ou plus près pour les voir. Les monuments historiques ne sont pas en ligne pour toutes les communes : une absence de contour ne prouve pas l'absence de monument.
 
