@@ -9,7 +9,7 @@ name=Archéolog'IA
 qgisMinimumVersion=3.34
 qgisMaximumVersion=4.99
 description=Détection de sites archéologiques par réseaux de neurones
-version=0.21.0
+version=0.22.0
 author=Valentin VIEUX
 email=valentin.vieux.pro@outlook.com
 about=Plugin pour automatiser la production d'indices de visualisation (avec la bibliothèque Relief Visualization Toolbox du ZRC SAZU et de l'Université de Ljubljana, intégrée sous licence Apache 2.0) à partir de données LiDAR ou de MNT et pour détecter des sites archéologiques à l'aide de réseaux de neurones (YOLO, RF-DETR détection ou segmentation)
@@ -21,7 +21,19 @@ repository=https://github.com/betagouv/archeologia-plugin
 #
 
 hasProcessingProvider=no
-changelog=0.21.0 (2026-11-19)
+changelog=0.22.0 (2026-12-07)
+    * Étape 1 refaite en trois blocs : « Point de départ », « Votre zone d'étude », « Vos résultats ». La zone désignée se voit aussitôt : un carré par dalle ou par fichier, leur nombre, la surface, le volume à télécharger. Un « i » sur chaque étape de la frise dit ce qu'elle attend.
+    * Choix des dalles sur la carte : le Plan IGN s'affiche dans un projet vide, un aplat montre la couverture du LiDAR HD, la sélection repart de zéro avec « Reprendre la liste », et chaque configuration enregistrée garde sa propre sélection.
+    * Rendu des détections : « douteux » en pointillé dans la couleur de la structure ; contours lissés pour les linéaires, les enclos et les dépressions circulaires grandes ; sous chaque structure, une couche décochée des axes (linéaires) ou des centres (ponctuelles).
+    * Une aire minimale par défaut pour chaque structure, sauf les cratères et les tranchées (30 m² pour les enclos, 40 m² pour les enclos circulaires, 20 m² pour les linéaires) : ce qui est plus petit passe dans « Écartées », rien n'est supprimé. Les petits cratères ne sont plus perdus par le plancher du moteur de détection.
+    * Contexte moderne : les haies s'y ajoutent (un parcellaire dit quand il longe une haie) ; le bouton « Ajouter le contexte moderne » existe aussi à l'étape 6, pour un traitement ancien ; toutes ses données sont au Catalogue des flux. La structure « Parcellaire » s'appelle « Parcellaire ancien ».
+    * Nuages LiDAR locaux : le système de coordonnées est lu dans les nuages (Lambert zone, UTM…) et gardé pour toutes les sorties ; un mélange de systèmes ou un nuage à cheval sur plusieurs carrés d'un kilomètre est refusé avant le lancement.
+    * Vérifications avant lancement : une vérification bloquante grise « Lancer le traitement » et dit pourquoi ; sont refusés une détection dont l'indice n'est pas coché, un dossier de sortie trop profond pour Windows (avec le nombre de caractères à retirer) et un dossier de sortie inaccessible.
+    * macOS et Linux : les outils de QGIS (pdal, GDAL) sont cherchés dans les dossiers de l'application, le moteur de détection par système, et les bibliothèques manquantes s'installent dans un dossier du plugin.
+    * Relance dans le même dossier : « Cratères » relancé seul ne garde plus l'ancien regroupement, qui doublait les cratères ; plus de seconde couche « Cratères » quand le regroupement est coché ; les couches d'axes et de centres gardent leur style ; la couleur d'une structure tient après relecture.
+    * Corrigé : « Ajouter le contexte moderne » n'annonce plus « Indisponibles » des données qui n'ont simplement aucun objet dans la zone ; « Ajouter au projet QGIS courant » n'est plus rogné à l'étape 6 sous QGIS 3 ; la barre de sélection des dalles fermée par sa croix revient au clic suivant ; la fin d'un traitement sans détection possible ne s'affiche plus comme réussie.
+    * Manuel et captures mis à jour pour toute l'interface. Grille IGN LiDAR HD : 528 951 dalles (4 264 de plus).
+ 0.21.0 (2026-11-19)
     * Catalogue des flux ouvert : cartes anciennes, photos aériennes, relief et géologie, données vectorielles cliquables (bâti, routes, eau, patrimoine, risques) et sources à l'essai, à ajouter au projet en un clic. La page « Relief par zone » n'apparaît que sur un poste équipé d'un catalogue de flux.
     * Nouvelle catégorie « Écartées » dans la légende des détections, décochée à l'ouverture. Rien n'est supprimé : elle range les détections posées sur un objet moderne qui en recouvre au moins 10 % (bâtiments, plans d'eau aménagés, ronds-points, réservoirs, stations d'épuration et déchèteries, terrains de sport, parkings), et celles plus petites que l'aire minimale de leur structure (50 m² par défaut pour les enclos). L'infobulle dit pourquoi.
     * Contexte des détections : les talus, chemins creux et parcellaires disent ce qu'ils longent (route, voie ferrée, cours d'eau, talus recensé par l'IGN), et toute structure signale un site archéologique connu à proximité (monuments historiques, archéologie des plans d'urbanisme, zones de présomption). Seules les données autour des détections sont téléchargées.

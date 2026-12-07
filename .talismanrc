@@ -470,7 +470,7 @@ fileignoreconfig:
 - filename: tests/unit/test_opns.py
   checksum: c90bbdb89d9295a4e2854febfa8ee182435cf9389ada7067a5da2078b8d0707a
 - filename: metadata.txt
-  checksum: 220f58b3e92f6dd9b2130820f3a9db258dc042991ffdcbd77d18b30f115c4cda
+  checksum: 71ce51d4aa7af13f7e8a670d556aa2ffc524bb144c3b684db69bd1265f5bf43c
 - filename: tests/unit/test_mnt_chien_de_garde.py
   checksum: 4bf501abc588dc6a09fb493a1ad28ea88e03e38fb7c6f51632cfcbbf2edf0fce
 - filename: src/pipeline/ign/products/mnt.py
@@ -490,7 +490,7 @@ fileignoreconfig:
 - filename: CLAUDE.md
   checksum: c37b1180e67a556963dd25db7c50e2aa0e4e714d00e2e15fc650917b6c581ac7
 - filename: README.md
-  checksum: 7982ad084c68106917f996eb785effca39588804bff82b8f5d1798748e7bf6a1
+  checksum: bf272d1758fdb10ad25f4708e41c2b9c1a9eae4ad9f0084393b0ea6c0f54a824
 - filename: dev/docs/documentation_utilisateur_v1.docx
   checksum: 9984314b88553c8aa0de31f28403d664eba5a2426681c22a6b1c29e5c787cc5e
 - filename: dev/docs/specs/2026-06-11-produit-couverture-design.md
@@ -710,7 +710,7 @@ fileignoreconfig:
 - filename: aide/01-installer.md
   checksum: 551d46e5eb35d941031b11c755372b927c8ba4d1a75c29975efecfa9972aeafd
 - filename: .claude/commands/livraison.md
-  checksum: 8f711fc10ed444550f87c74263679db44be4d7c073c412f715c71ee12695a9ff
+  checksum: 8e2895dc312b845d8fceb72d35daae5272335eda2b197290589b1c6d74d30bd4
 - filename: aide/08-resultats.md
   checksum: e85309aa4a907954eae8adc98262d61beeb8e773188cf819ad54ce4aacd62860
 - filename: aide/04-etape-2-produits.md
@@ -760,7 +760,7 @@ fileignoreconfig:
 - filename: src/pipeline/ign/quadrillage_paths.py
   checksum: 0fd8b8538bdf7e6517d67ea484aaf266e98a4e32b717715ddd4186ce46d69b85
 - filename: data/quadrillage_france.zip
-  checksum: 48b48cb88081fecbba79898c14383e3b916a793641d0aa14e76c53303b5c56fb
+  checksum: 7c8315e0ab10082eb8b0de360f5bbd52769b7c5d741378ff267ea1ef421c82e5
 - filename: src/pipeline/ign/products/rvt_embarque/NOTICE
   checksum: 2093b71a8b36c33be1bba88e4435cb60afad13e0630502b376c08747d94d0b1c
 - filename: tests/unit/test_rvt_embarque.py
