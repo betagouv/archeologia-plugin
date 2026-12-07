@@ -15,9 +15,12 @@ dossier_de_sortie/
 │   │   │   └── index_MNT.vrt          la mosaïque, chargée dans QGIS
 │   │   └── SVF_R10_D16_V1_N0/tif/     un produit, avec ses réglages dans le nom
 │   │       └── index_SVF.vrt
-│   └── detections/
-│       ├── crateres/crateres.gpkg     un GeoPackage par structure
-│       └── crateres/fiabilite.json    les coupures de fiabilité de cette couche
+│   ├── detections/
+│   │   ├── crateres/crateres.gpkg     un GeoPackage par structure
+│   │   ├── crateres/fiabilite.json    les coupures de fiabilité de cette couche
+│   │   └── crateres/_axes_centres/    centres (ou axes des linéaires), chargés décochés
+│   └── contexte/
+│       └── contexte_moderne.gpkg      les données qui ont grisé ou informé les détections
 └── technique/                         ce que vous pouvez supprimer
     ├── sources/dalles/                dalles LiDAR, re-téléchargeables ; à côté :
     │                                  une note « .verifie.json » (lue en entier)
@@ -42,7 +45,7 @@ Dans chaque dossier `tif/`, la mosaïque `index_<PRODUIT>.vrt` assemble toutes l
 
 Les mêmes couches, dans le même groupe, sont chargées dans votre projet QGIS courant quand vous cliquez **Ajouter au projet QGIS courant** à la fin du traitement, une seule fois. Rien ne se charge sans ce clic ; le fichier `livrable/projet.qgs` s'ouvre comme tout projet QGIS, depuis le menu Projet ou l'explorateur de fichiers.
 
-Chaque traitement ajouté a son groupe, en haut du panneau des couches : deux analyses chargées côte à côte ne se mélangent pas. Ajouter de nouveau le même traitement, depuis l'étape **Résultats**, ne duplique rien : ses couches et son groupe sont repris, même si vous avez renommé le groupe. Au lancement d'un nouveau traitement dans le même dossier de sortie, les couches du précédent sont retirées du projet, et son groupe avec elles une fois vide ; vos propres groupes ne sont jamais touchés.
+Chaque traitement ajouté a son groupe, en haut du panneau des couches : deux analyses chargées côte à côte ne se mélangent pas. Ajouter de nouveau le même traitement, depuis l'étape **Résultats**, ne duplique rien : ses couches et son groupe sont repris, même si vous avez renommé le groupe. Au lancement d'un nouveau traitement dans le même dossier de sortie, les couches du précédent restent dans le projet : elles sont mises en attente le temps du calcul, puis rebranchées sur les nouveaux fichiers (voir [Relancer dans le même dossier](etape-5-traitement.md#relancer-dans-le-meme-dossier)) ; vos propres groupes ne sont jamais touchés.
 
 ## Revoir un résultat
 
@@ -72,7 +75,7 @@ Quand l'option « Signaler le contexte moderne » de l'étape 4 est cochée, cha
 
 Une catégorie grise s'ajoute aux niveaux de fiabilité : **Écartées**, contour gris en pointillés, **décochée** à l'ouverture comme possible et douteux. Rien n'y est supprimé : elle range les détections que le plugin vous propose de laisser de côté, pour deux raisons.
 
-**La taille.** Une détection plus petite que l'aire minimale de sa structure (étape 3, réglages de la structure) y va, avec sa raison au survol : « surface de 32 m², sous le minimum de 50 m² ». Par défaut, les enclos et les enclos circulaires écartent sous 50 m² : ce ne sont que des miettes, aucun enclos d'entraînement n'est aussi petit. Les autres structures n'ont pas de minimum par défaut.
+**La taille.** Une détection plus petite que l'aire minimale de sa structure (étape 3, réglages de la structure) y va, avec sa raison au survol : « surface de 22 m², sous le minimum de 30 m² ». Chaque structure a son aire minimale par défaut, sauf les cratères et les tranchées : 30 m² pour les enclos, 40 m² pour les enclos circulaires, par exemple ; ce ne sont que des miettes, aucun objet d'entraînement n'est aussi petit. Les valeurs sont données à l'étape 3 (voir [Réglages par structure](etape-3-detection.md#reglages-par-structure)).
 
 **Le contexte moderne.** Elle reçoit aussi les détections dont les bâtiments recouvrent ensemble au moins 10 % de la surface, celles dont un plan d'eau aménagé (retenue, réservoir, bassin, canal, plan d'eau de gravière) recouvre au moins 10 %, et, pour les structures ponctuelles, celles dont un rond-point, un réservoir ou un château d'eau, une station d'épuration ou une déchèterie, un terrain de sport ou un parking recouvre au moins 10 %. Ces objets dessinent des cercles, des cuvettes et des enclos parfaits : bassins de décantation, cuves, terrains bordés de talus, parkings. Cochez-la pour les revoir. Au survol d'une détection grisée, l'infobulle dit pourquoi (« plan d'eau de gravière recouvrant 35 % de la détection ») et d'après quelle donnée ; une simple information, sans effet sur la légende, y apparaît aussi, précédée de « À noter ».
 
@@ -83,7 +86,7 @@ La règle dépend de la structure détectée :
 | Enclos, enclos circulaires | des bâtiments qui recouvrent au moins 10 % de la détection, un plan d'eau aménagé qui en recouvre au moins 10 %, un rond-point qui en recouvre au moins 10 %, un réservoir, une station d'épuration ou une déchèterie, un terrain de sport, un parking qui en recouvre au moins 10 % |
 | Grandes dépressions | des bâtiments qui recouvrent au moins 10 % de la détection, un rond-point, un réservoir, une station d'épuration ou une déchèterie, un terrain de sport, un parking qui en recouvre au moins 10 %. Un étang ne fait qu'informer : la cuvette peut l'avoir précédé |
 | Charbonnières, fours, cratères | des bâtiments qui recouvrent au moins 10 % de la détection, un plan d'eau aménagé qui en recouvre au moins 10 %, un rond-point qui en recouvre au moins 10 %, un réservoir, une station d'épuration ou une déchèterie, un terrain de sport, un parking qui en recouvre au moins 10 % |
-| Talus, fossés, chemins creux, parcellaires, tranchées | **rien** : une structure linéaire longe et traverse le bâti, l'eau et les routes sans en être un leurre. Elles ne passent dans « Écartées » que par l'aire minimale, si vous en réglez une ; ce qu'elles longent se lit dans `contexte_info` |
+| Talus, fossés, chemins creux, parcellaires, tranchées | **rien** : une structure linéaire longe et traverse le bâti, l'eau et les routes sans en être un leurre. Elles ne passent dans « Écartées » que par l'aire minimale (20 m² par défaut, mesurée après la fusion des fragments ; aucune pour les tranchées) ; ce qu'elles longent se lit dans `contexte_info` |
 
 Leur niveau de fiabilité ne change pas : il reste dans le champ `fiabilite`, dans le bilan et dans le rapport.
 
@@ -111,7 +114,7 @@ L'information se lit dans les attributs de la détection, en une phrase : « mar
 
 Pour voir l'objet qui a grisé ou informé une détection, lisez son attribut `contexte_source` : il nomme la donnée telle qu'elle s'appelle dans le Catalogue des flux, section « Données vectorielles » (Bâtiments, Zones d'habitation, Surfaces en eau et mares, Cours d'eau, Ronds-points, Routes et chemins, Voies ferrées, Talus, levées et fronts de carrière, Canalisations, Haies…) : tout ce que pose le bouton **Ajouter le contexte moderne** y figure, avec sa fiche. Ajoutez-la au projet : ses contours se posent sur le relief. Plus direct : le bouton **Ajouter le contexte moderne** de la fin du traitement ajoute d'un coup ces données, telles qu'elles ont été lues pour le croisement. Elles sont enregistrées dans `livrable/contexte/contexte_moderne.gpkg` : le dossier transmis à un collègue montre les mêmes objets, sans connexion à internet.
 
-## Le contour des structures linéaires
+## Le lissage des contours
 
 Le contour d'une détection vient de l'image analysée, pixel par pixel : il suit des marches d'escalier. Pour les structures linéaires (talus, fossés, chemins creux, parcellaire ancien, tranchées), les enclos et les dépressions circulaires grandes, le plugin retire ces marches et arrondit le tracé, sans déplacer la forme (moins d'un mètre d'écart, surface inchangée à quelques pour cent près). Les autres structures gardent leur contour d'origine. Un traitement antérieur garde ses contours : relancez-le dans le même dossier pour les lisser (la détection déjà faite est réutilisée).
 
@@ -166,13 +169,13 @@ Pour une dalle, les détections de toutes les structures se superposent sans dou
 
 La fusion de chaque dalle avec ses voisines lit les points toujours dans le même ordre : deux traitements des mêmes dalles avec la même version de PDAL, celle que note `livrable/traitement.json`, donnent le même MNT au bit près. Un dossier calculé par une version précédente du plugin voit donc son MNT, et tout ce qui en découle (images, détections), recalculé une dernière fois à la relance : le journal le signale par « Méthode de calcul mise à jour ». L'écart avec l'ancien MNT est de l'ordre de celui qu'il y avait déjà entre deux traitements identiques.
 
-Dans les points de départ LiDAR (téléchargement IGN, LAZ local), la grille du MNT, de la densité et de la couverture est calée sur celle des dalles IGN (bords des pixels sur les multiples de la résolution) : chaque pixel publié est un pixel calculé, recadré sans rééchantillonnage, au même endroit d'un traitement à l'autre. Les MNT et densités calculés par une version précédente pouvaient être décalés d'un demi-pixel (25 cm pour un MNT à 0,5 m), dans un sens qui variait d'une dalle et d'une relance à l'autre ; la relance d'un tel dossier refait une fois sa fusion, ses MNT, sa densité et ses images (« Méthode de calcul mise à jour »). Le calage ne concerne pas un MNT fourni (point de départ MNT existant) : s'il n'est pas déjà sur les multiples de sa résolution, son recadrage au kilomètre le rééchantillonne.
+Dans les points de départ LiDAR (Dalles IGN à télécharger, Nuages LiDAR), la grille du MNT, de la densité et de la couverture est calée sur celle des dalles IGN (bords des pixels sur les multiples de la résolution) : chaque pixel publié est un pixel calculé, recadré sans rééchantillonnage, au même endroit d'un traitement à l'autre. Les MNT et densités calculés par une version précédente pouvaient être décalés d'un demi-pixel (25 cm pour un MNT à 0,5 m), dans un sens qui variait d'une dalle et d'une relance à l'autre ; la relance d'un tel dossier refait une fois sa fusion, ses MNT, sa densité et ses images (« Méthode de calcul mise à jour »). Le calage ne concerne pas un MNT fourni (point de départ MNT existant) : s'il n'est pas déjà sur les multiples de sa résolution, son recadrage au kilomètre le rééchantillonne.
 
 ## Faire de la place
 
 Une fois le traitement validé, supprimez `technique/` : rien du livrable n'en dépend. Si vous voulez garder les nuages de points téléchargés, déplacez d'abord `technique/sources/`. Un traitement relancé dans le même dossier re-télécharge ou recalcule ce qui manque.
 
-Sur Windows, un dossier de sortie très profond peut dépasser la limite de 260 caractères d'un chemin : choisissez un dossier de sortie court.
+Sur Windows, un dossier de sortie très profond ferait dépasser à certains fichiers la longueur de chemin admise : l'étape 4 le refuse avant de lancer et dit de combien de caractères raccourcir (voir [Impossible de lancer, corrigez](depannage.md#impossible-de-lancer-corrigez)).
 
 ## Un dossier d'une version précédente
 

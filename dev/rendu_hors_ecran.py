@@ -105,7 +105,7 @@ def _journal_en_cours(app, img: Path, log) -> None:
     v._cancel_btn.setEnabled(True)
     v._cancel_btn.setVisible(True)                   # à côté du chrono, pendant le traitement seulement
     v._open_log_btn.setEnabled(True)
-    for ligne in ("▶ Démarrage du traitement — Téléchargement IGN", "📍 Zone : 12 dalles à télécharger",
+    for ligne in ("▶ Démarrage du traitement — Dalles IGN à télécharger", "📍 Zone : 12 dalles à télécharger",
                   "      ↳ Dalle 12/12 : 174 Mo", "✓ 12 dalles téléchargées", "✓ MNT et indices : 12 dalles, 3 produits",
                   "🔍 « Modèle cratères LD v1 » sur LD : 43 images"):
         v._append_log("INFO", ligne)
@@ -152,12 +152,12 @@ def _journal_fin(app, img: Path, log) -> bool:
     v._running = True
     durees = (61, 1202, 590, 82)                     # 32min 15s au total
     v._run_started_at = time.monotonic() - sum(durees)
-    for ligne in ("▶ Démarrage du traitement — Téléchargement IGN", "✓ 12 dalles téléchargées",
+    for ligne in ("▶ Démarrage du traitement — Dalles IGN à télécharger", "✓ 12 dalles téléchargées",
                   "✓ MNT et indices : 12 dalles, 3 produits",
                   "✓ « Modèle cratères LD v1 » : 43 images analysées en 3min 12s (≈ 4s par image)",
                   "✓ « Structures linéaires 3 classes (LD) » : 43 images analysées en 3min 40s (≈ 5s par image)",
                   "✓ « Modèle ponctuelles LD v1 » : 43 images analysées en 2min 58s (≈ 4s par image)",
-                  "📂 Projet QGIS écrit : livrable/projet.qgs"):
+                  "📦 Assemblage des résultats finaux (mosaïque, projet QGIS)…"):
         v._append_log("INFO", ligne)
     for i, (sid, metrique) in enumerate((("download", (12, 12, "dalles")), ("products", (12, 12, "dalles")),
                                           ("detection", (43, 43, "images")), ("finalize", None))):
@@ -178,7 +178,7 @@ def _journal_fin(app, img: Path, log) -> bool:
                    niveaux((0.29, 0.35, 0.5, 0.65), (0.0, 0.35, 0.6, 0.85)),
                    {"quasi_certain": 412, "probable": 158, "possible": 61, "douteux": 97},
                    ecartes={"quasi_certain": 9, "probable": 14, "possible": 11, "douteux": 31}),   # grisés : contexte moderne
-        LigneBilan("parcellaire", "Parcellaire", "parcellaire", "parcellaire", "lineaires_seg_v3_1",
+        LigneBilan("parcellaire", "Parcellaire ancien", "parcellaire", "parcellaire", "lineaires_seg_v3_1",
                    niveaux((0.26, 0.3, 0.45, 0.6), (0.0, 0.35, 0.6, 0.85)),
                    {"quasi_certain": 18, "probable": 46, "possible": 39, "douteux": 22}),
         LigneBilan("talus_fosse", "Talus et fossés", "talus_fosse", "talus_fosse", "lineaires_seg_v3_1",
@@ -408,10 +408,10 @@ def _etape6(app, w, img: Path, log) -> bool:
 
     base = Path("C:/Temp/archeologia_demo")
     fictifs = [
-        Resultat(base / "foret_de_parroy", "2026-10-24T09:30:00", "Téléchargement IGN", ("MNT", "SVF", "LD"),
-                 ("Cratères", "Parcellaire", "Talus et fossés"), 952, base / "foret_de_parroy/livrable/projet.qgs",
+        Resultat(base / "foret_de_parroy", "2026-10-24T09:30:00", "Dalles IGN à télécharger", ("MNT", "SVF", "LD"),
+                 ("Cratères", "Parcellaire ancien", "Talus et fossés"), 952, base / "foret_de_parroy/livrable/projet.qgs",
                  base / "foret_de_parroy/livrable/rapport.html", base / "foret_de_parroy/technique/journaux/metadata_20261024_093000.json"),
-        Resultat(base / "verdun_nord", "2026-10-18T14:05:00", "Nuages LiDAR locaux", ("MNT", "LD"),
+        Resultat(base / "verdun_nord", "2026-10-18T14:05:00", "Nuages LiDAR", ("MNT", "LD"),
                  ("Cratères",), 4120, base / "verdun_nord/livrable/projet.qgs",
                  base / "verdun_nord/livrable/rapport.html", None),
     ]
@@ -840,7 +840,7 @@ def _axes_centres(app, sortie: Path, log) -> bool:
                               {"categorie": "probable", "seuil": 0.5, "garanti": 0.6, "mesure": 0.7, "n": 40}],
                "modele": "essai", "provenance": "", "effectifs": {}}
     for dossier, couche, classe, geoms in (
-            ("parcellaire", "Parcellaire", "parcellaire",
+            ("parcellaire", "Parcellaire ancien", "parcellaire",
              [LineString([(650000, 6860000), (650120, 6860040), (650200, 6860150)]).buffer(3),
               LineString([(650000, 6860100), (650080, 6860100)]).buffer(3)]),
             ("charbonnieres", "Charbonnières", "charbonniere",
@@ -856,7 +856,7 @@ def _axes_centres(app, sortie: Path, log) -> bool:
     racine = projet.layerTreeRoot()
     par_nom = {c.name(): c for c in projet.mapLayers().values()}
     controles = {}
-    for derive, source, genre in (("Parcellaire · axes", "Parcellaire", QgsLineSymbol),
+    for derive, source, genre in (("Parcellaire ancien · axes", "Parcellaire ancien", QgsLineSymbol),
                                   ("Charbonnières · centres", "Charbonnières", QgsMarkerSymbol)):
         d, src = par_nom.get(derive), par_nom.get(source)
         if d is None or src is None:
@@ -875,8 +875,8 @@ def _axes_centres(app, sortie: Path, log) -> bool:
                                 for k in cats_s if k in cats_d),
         }
         racine.findLayer(d.id()).setItemVisibilityChecked(True)   # pour le rendu
-    garde_p = list(par_nom["Parcellaire"].renderer().categories())
-    garde_a = list(par_nom["Parcellaire · axes"].renderer().categories())
+    garde_p = list(par_nom["Parcellaire ancien"].renderer().categories())
+    garde_a = list(par_nom["Parcellaire ancien · axes"].renderer().categories())
     douteux_poly = next(c for c in garde_p if c.value() == "Douteux").symbol()
     douteux_axe = next(c for c in garde_a if c.value() == "Douteux").symbol()
     controles["douteux en pointillé"] = (douteux_poly.symbolLayer(0).strokeStyle() == Qt.PenStyle.DashLine
@@ -888,7 +888,7 @@ def _axes_centres(app, sortie: Path, log) -> bool:
     ms.setLayers([n.layer() for n in racine.findLayers()])
     ms.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:2154"))
     ms.setOutputSize(QSize(900, 650))
-    ms.setExtent(par_nom["Parcellaire"].extent().buffered(30))
+    ms.setExtent(par_nom["Parcellaire ancien"].extent().buffered(30))
     job = QgsMapRendererSequentialJob(ms)
     job.start()
     job.waitForFinished()
@@ -910,6 +910,9 @@ def captures(app, sortie: Path, log) -> int:
     img.mkdir(exist_ok=True)
     _journal_en_cours(app, img, log)
     fin_ok = _journal_fin(app, img, log)
+    # Une capture du manuel ne montre pas la pastille « nouveautés non lues », qui dépend du poste.
+    import archeo.src.ui.wizard_dialog as _wd
+    _wd.nouveautes_non_lues = lambda: False
     w = WizardDialog()
     w.show()
     w.resize(980, 760)
@@ -1143,7 +1146,7 @@ def journal(app, sortie: Path, log) -> int:
     cats = (Categorie("douteux", 0.29, 0.0, 0.26, 100), Categorie("possible", 0.35, 0.35, 0.45, 100),
             Categorie("probable", 0.5, 0.6, 0.72, 100), Categorie("quasi_certain", 0.65, 0.85, 0.92, 100))
     v._bilan = [
-        LigneBilan("parcellaire", "Parcellaire", "parcellaire", "parcellaire", "m", cats,
+        LigneBilan("parcellaire", "Parcellaire ancien", "parcellaire", "parcellaire", "m", cats,
                    {"quasi_certain": 12, "probable": 30, "possible": 41, "douteux": 20}),
         LigneBilan("crateres", "Cratères", "cratere", "cratere", "m", cats,
                    {"quasi_certain": 240, "probable": 90, "possible": 35, "douteux": 60}),

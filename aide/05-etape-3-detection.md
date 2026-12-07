@@ -1,6 +1,6 @@
 # Étape 3 · Structures à chercher
 
-La détection est facultative : tant qu'elle est désactivée, le traitement s'arrête après les produits. Activez-la, puis cochez les **structures** à chercher. Vous ne choisissez pas de modèle : pour chaque structure, le plugin retient le modèle entraîné pour elle et l'produit sur laquelle il a appris.
+La détection est facultative : tant qu'elle est désactivée, le traitement s'arrête après les produits. Activez-la, puis cochez les **structures** à chercher. Vous ne choisissez pas de modèle : pour chaque structure, le plugin retient le modèle entraîné pour elle et l'indice sur lequel il a appris.
 
 Un clic n'importe où sur le bandeau du haut (le titre, la phrase ou l'interrupteur) active ou désactive la détection.
 
@@ -10,11 +10,11 @@ Une ligne par structure, rangée sous sa morphologie.
 
 | Morphologie | Structures |
 |---|---|
-| Circulaires et ponctuelles | Cratères · Charbonnières · Fours · Dépressions circulaires grandes · Enclos · Enclos circulaires |
+| Ponctuelles | Cratères · Charbonnières · Fours · Dépressions circulaires grandes · Enclos · Enclos circulaires |
 | Linéaires | Tranchées et boyaux · Chemins creux · Parcellaire ancien · Talus et fossés |
-| Zones | Regroupement de cratères |
+| Zones / surfaces | Regroupement de cratères |
 
-La liste dépend des modèles installés : une structure n'apparaît que si un modèle la couvre ; sans modèle, la ligne est grisée et le dit.
+La liste dépend des modèles installés : une structure qu'aucun modèle installé ne couvre reste dans la liste, grisée, et le dit (« ⚠ Aucun modèle installé »).
 
 [![Étape 3 : une ligne par structure sous sa morphologie, avec vignette, image lue par le modèle et bouton ⓘ](img/etape3-detection.png)](img/etape3-detection.png)
 

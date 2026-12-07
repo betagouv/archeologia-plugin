@@ -322,7 +322,7 @@ class LaunchPage(QWidget):
         note_ctx = QLabel(
             "À la fin du traitement, chaque détection est comparée aux bâtiments et aux surfaces en eau de "
             "l'IGN. Une détection posée sur un hangar ou un bassin passe dans la catégorie grise "
-            "« Contexte moderne », décochée ; rien n'est supprimé. Demande une connexion à internet."
+            "« Écartées », décochée ; rien n'est supprimé. Demande une connexion à internet."
         )
         note_ctx.setObjectName("WorkersNote")
         note_ctx.setWordWrap(True)

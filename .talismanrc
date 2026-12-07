@@ -128,7 +128,7 @@ fileignoreconfig:
 - filename: tests/unit/test_executables.py
   checksum: 4662c28c7bd56a330920b38c4ba1ddcf439c8ed85224b6ddade00392b0d1b689
 - filename: aide/img/run-fin.png
-  checksum: 7baa454e992a5c44f0431720f0eecd04f9a7bd271d935bbc2d173f2d98f88403
+  checksum: 17e736d1d5ee592e6499883ad78936cae4ee6b50fcd5d36a7844bee1e3088f29
 - filename: data/fonds_publics/legendes/carte_1950.png
   checksum: 91fc34f57c335917ae67de6703f9b4aaaac7916426a724626fd9ee2a6df0ff8e
 - filename: tests/unit/test_fonds_essais.py
@@ -470,7 +470,7 @@ fileignoreconfig:
 - filename: tests/unit/test_opns.py
   checksum: c90bbdb89d9295a4e2854febfa8ee182435cf9389ada7067a5da2078b8d0707a
 - filename: metadata.txt
-  checksum: 7e8d7e52997bfaea563c2e1ba5a99440db7d16eadcbe3cf1fb44de7e0499bf78
+  checksum: 220f58b3e92f6dd9b2130820f3a9db258dc042991ffdcbd77d18b30f115c4cda
 - filename: tests/unit/test_mnt_chien_de_garde.py
   checksum: 4bf501abc588dc6a09fb493a1ad28ea88e03e38fb7c6f51632cfcbbf2edf0fce
 - filename: src/pipeline/ign/products/mnt.py
@@ -582,7 +582,7 @@ fileignoreconfig:
 - filename: src/ui/steps/step_3_detection.py
   checksum: b939dc72c8516dde80558a88ec5706b2d896630bae1336f6935d51a295cce97f
 - filename: src/ui/steps/step_4_launch.py
-  checksum: 9d81b313854b4373ce28b94473ddb8695e45e5a1a93bfebac6720bbebc0b73d6
+  checksum: 355de48bd966340c3cf68a6e73177d0aaaadfadd3158aed4146214ded0865113
 - filename: src/ui/theme/v2.qss
   checksum: 22e5d633c95511ab6002ab79d6e6d69355ecaab9197b6d33c79b7f6003ab5a17
 - filename: src/ui/widgets/entity_card.py
@@ -708,15 +708,15 @@ fileignoreconfig:
 - filename: .gitignore
   checksum: 037e9d3bf3112889d8ab814faa4baba2025afcb6aa3082a85b03b80505d7f846
 - filename: aide/01-installer.md
-  checksum: 2c3d89de66164105e2e7540bcf122360cdce9ec907ea78ea84bf66214a9471c8
+  checksum: 551d46e5eb35d941031b11c755372b927c8ba4d1a75c29975efecfa9972aeafd
 - filename: .claude/commands/livraison.md
   checksum: 8f711fc10ed444550f87c74263679db44be4d7c073c412f715c71ee12695a9ff
 - filename: aide/08-resultats.md
-  checksum: 16bff9f27c33ced12af14b6d34614e229be0fde790c959011d8050911baa95ae
+  checksum: e85309aa4a907954eae8adc98262d61beeb8e773188cf819ad54ce4aacd62860
 - filename: aide/04-etape-2-produits.md
-  checksum: 389a6e18cffaad8c6d2a80460aa9c1995f1ffe88c5e97d4acb5cca42e4e5ff9a
+  checksum: 41ba52e39c0cebb20a59dc75f59894c8aa562b51ea94988f43d96083df076fc7
 - filename: aide/09-depannage.md
-  checksum: 98d01b39d6c47aa0daab4e6de220b250661e886809ba1cbb1e01b02903159ba8
+  checksum: bdb59a03f3cf8192a0857d2d0e4c2d8666f59a5f82134098818c25d4cf23f578
 - filename: src/ui/widgets/carte_zones.py
   checksum: acb325e398a8bb1c2e2480257b1bc967a563693f9c8c2f0a02f6204b5209f874
 - filename: tests/unit/test_aide.py
@@ -724,11 +724,11 @@ fileignoreconfig:
 - filename: aide/img/resultats-legende-fiabilite.jpg
   checksum: d27f3aeebfb1b815ba64ddd4ef2cfe5ffe845108f263e1310760f6d8c0d1246a
 - filename: aide/img/etape3-detection.png
-  checksum: c6c5779c5cf58fd91261e1933dc7b28f6395ca79b473b865127260b7eff9038c
+  checksum: d34e68544d49eca59d2d2f37d9a0ccb281d783de967c5484048c34b072326fbc
 - filename: aide/img/etape2-fiche-produit.png
   checksum: 2f23dd3b1784aca4cb50884cc0cf8eeab6d0dd107c762543f381a19e6e06d096
 - filename: aide/02-premier-traitement.md
-  checksum: c5a8c7dda76efaf2094f51a0e7fe1b8068b8867976f19c4992a6275e1761e499
+  checksum: 89bde6b84f44da73a94137e4a14cef756618eb1867968f3b3b862dc387a3077f
 - filename: src/ui/dialogs/aide_dialog.py
   checksum: cf3961f1ed97e4798dfd37a910ba03359f0d8423588776b9b09dca94e92037ac
 - filename: dev/build_quadrillage_from_wfs.py
@@ -752,9 +752,9 @@ fileignoreconfig:
 - filename: data/third_party/cv_runner_onnx/windows/build_info.json
   checksum: c8488454809fb4414dad890b94c80d9fb88a6099be2f14e5ee0a43a7cf94961b
 - filename: dev/rendu_hors_ecran.py
-  checksum: 1aca7fbe6cc9ed9793301ba78785d7b090e37a9391b19fb4e9e8a1ce32a0446a
+  checksum: d7ec96018fd67524f6be1ab6e12d6652cdb4127fd622a7a3d79b3d744f2dbd39
 - filename: aide/img/etape2-produits.png
-  checksum: 33dd6625c569d5ba7342b0c042468adf2fb5e91c133c9ce823ae7f40b87e5bfc
+  checksum: 6c97d807eae3352c67b2610a8138317b54f3f1beabfba31144e5c8f96fda7a1d
 - filename: aide/img/etape4-verifications.png
   checksum: b11b4417ffa393b0633609f36f93aa6ea4ef6c4809ec242c8344e8959f70343d
 - filename: src/pipeline/ign/quadrillage_paths.py
@@ -816,9 +816,9 @@ fileignoreconfig:
 - filename: tests/unit/test_telechargement_blocage.py
   checksum: 1509722d05865d932e5fbd347ec6e572a73a3d1b4e812c7839b0e26647217236
 - filename: aide/05-etape-3-detection.md
-  checksum: 434301a2bc1d612ae3e2875f34242fa47f8f6d2ae4767730701c5ed86791906b
+  checksum: 69adbeb126a57d051583ba77d8bc66db14f8cc884cdaf226a22154fc9ccf0759
 - filename: aide/06-etape-4-verifications.md
-  checksum: ae8d6557b652ec7e60dddc1338a7a4fd7ac9fee255466fe84c3cffbf731b29cf
+  checksum: 31f263473ed3e45703ae74975959082bffc26d5be4ea6f98da0d1a92a76973ff
 - filename: dev/hooks/stop_tests.py
   checksum: f22e43c204e6f391fb1353ab5103c3a14039639c92e7da73b0a9063e45b547aa
 - filename: docs/model_contract.md
@@ -850,13 +850,13 @@ fileignoreconfig:
 - filename: src/app/services/sorties_prevues.py
   checksum: 7e9315ff0eba1fe4ec7015d57e5b55fe730c3ae40be75bead0ae26b1a814eab2
 - filename: aide/07-etape-5-traitement.md
-  checksum: 54cbde072d5a0b99fe8b3133f4aef9b6d95a6173ad4474bc54c6e318cc0beaa1
+  checksum: 0f644186155aaf0cb15caa5d6ca0c83ff83ac44884f31edd6e09dc1e176249c6
 - filename: tests/unit/test_sorties_prevues.py
   checksum: b25f3282553a6d5fe6ecfee0eec124a5a73dc44fff637e14c7883d972ab976df
 - filename: src/app/services/vocabulaire.py
   checksum: f2eab8c0b8bc74b8a2b198694bbbfa3ea0929b7c9db918dc68ae35403463addb
 - filename: aide/03-etape-1-source.md
-  checksum: 32b36405c6f130def5c357ad80809df83ca8d98147aa89d1fa17f33a80023f04
+  checksum: 870002005dcc67efa32869d832715378537b5c98ab90d00789d16e4a1ea784e7
 - filename: tests/unit/test_vocabulaire.py
   checksum: 7bfd1efb4ad7c593333b671c8f917a2948a9d37cb50c02b999e06df869d9f5d1
 - filename: src/app/user_narrator.py
@@ -897,4 +897,8 @@ fileignoreconfig:
   checksum: 3aefbc922cc70f9e9ae29d0c2e2975ed6333c749e29a7c0dc076e1e548cc655c
 - filename: tests/unit/test_durees_une_source.py
   checksum: 8ee11f714b13423944e89e5d847350fee0019da10507aecb472535fd92d37b50
+- filename: tests/unit/test_ecartees.py
+  checksum: cc767fe7e19260887573a3a4ddc877edeb417ed11c689a1f497e3f235afe9203
+- filename: aide/img/objets-cliquables.png
+  checksum: 1007684e6198a709a3a55e60d7afad67659323b1a1ebbf08ab88bf65237c8967
 version: '1.0'
