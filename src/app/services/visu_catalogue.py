@@ -24,11 +24,11 @@ from typing import Dict, List, Optional, Sequence
 
 from .indices_model import ProductInfo, product
 
-#: L'onglet « Catalogue des flux » et son chapitre du manuel : faux tant que le catalogue public
-#: n'existe pas (0.18.1, décision de l'utilisateur du 2026-10-27 : « il ne faut pas l'inclure pour le
-#: moment »). Lu par ui/wizard_dialog (l'onglet), app/services/aide (le chapitre), dev/rendu_hors_ecran
-#: et dev/recette_auto ; dev/demo_comite/smoke_dialog le force à vrai.
-VISUALISATION_TAB_ENABLED = True  # feat/visu-flux-gpf : onglet montré ; faux sur dev et main (0.18.1)
+#: L'onglet « Catalogue des flux » et son chapitre du manuel : montrés à tous depuis le 2026-11-18
+#: (page « Fonds de carte » ; masqués de la 0.18.1 à cette date). La page « Relief par zone » reste
+#: réservée aux postes où un catalogue est installé (relief_par_zone_installe). Lu par ui/wizard_dialog
+#: (l'onglet), app/services/aide (le chapitre), dev/rendu_hors_ecran et dev/recette_auto.
+VISUALISATION_TAB_ENABLED = True
 CHAPITRE_ONGLET = "consulter-les-flux"
 
 #: Catalogues de flux de la page « Relief par zone », relatifs à la racine du plugin. Aucun n'est dans le

@@ -488,7 +488,7 @@ fileignoreconfig:
 - filename: .githooks/pre-push
   checksum: c3ba1eb42246b032f6a556dd8813efdeab7151044c6e9942a252822ca56905da
 - filename: CLAUDE.md
-  checksum: 9f7f3f0f51a4bd97ce9afbffad5242cca4b06d3bfb5b2eff1708f76fb7b8df0e
+  checksum: c37b1180e67a556963dd25db7c50e2aa0e4e714d00e2e15fc650917b6c581ac7
 - filename: README.md
   checksum: 7982ad084c68106917f996eb785effca39588804bff82b8f5d1798748e7bf6a1
 - filename: dev/docs/documentation_utilisateur_v1.docx
@@ -662,7 +662,7 @@ fileignoreconfig:
 - filename: src/ui/visualisation_tab.py
   checksum: c8c0b896a39478403566879c77ce15b2544c983d880dd07c847b8a3c63b88581
 - filename: src/app/services/visu_catalogue.py
-  checksum: afdad3e8df70af53706452621ad9a55827885ca89e64da1862e56b3d409a8227
+  checksum: e9147301fe42357f5e92cae07c5068c77e6cb1b73429a61ae5667734baccba6c
 - filename: src/ui/widgets/indice_card.py
   checksum: 06132cfabbad865873948a477ad1bf331a7460290d819a73134e7ecacd37d3c6
 - filename: data/demo_catalogue/thumbs/CVAT.png
@@ -722,7 +722,7 @@ fileignoreconfig:
 - filename: tests/unit/test_aide.py
   checksum: 0b941f2984885412dc60df64672a4e81238dc1a48c4a735645c34130538fe6a9
 - filename: aide/img/resultats-legende-fiabilite.jpg
-  checksum: d27f3aeebfb1b815ba64ddd4ef2cfe5ffe845108f263e1310760f6d8c0d1246a
+  checksum: 0b0d1ed5de075bc5f598d4ac83799566cf1e18d8a493b8576e827ab1e0ff9b45
 - filename: aide/img/etape3-detection.png
   checksum: d34e68544d49eca59d2d2f37d9a0ccb281d783de967c5484048c34b072326fbc
 - filename: aide/img/etape2-fiche-produit.png
@@ -901,4 +901,6 @@ fileignoreconfig:
   checksum: cc767fe7e19260887573a3a4ddc877edeb417ed11c689a1f497e3f235afe9203
 - filename: aide/img/objets-cliquables.png
   checksum: 1007684e6198a709a3a55e60d7afad67659323b1a1ebbf08ab88bf65237c8967
+- filename: aide/img/etape1-selection-dalles.jpg
+  checksum: de16f6654d63817bb3eddcf6fcfbcd431f24f9f3aa342956e1e73697c0354751
 version: '1.0'
