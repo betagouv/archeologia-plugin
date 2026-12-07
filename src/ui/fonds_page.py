@@ -554,9 +554,9 @@ class FondsPage(QWidget):
         voulus = fp.couches_contexte(self._fonds)
         locales = {}
         if gpkg is not None:
-            from ..app.services.contexte_gpkg import COUCHE_PAR_FOND
+            from ..app.services.contexte_gpkg import sources_du_fichier
 
-            locales = {ident: f"{gpkg}|layername={couche}" for ident, couche in COUCHE_PAR_FOND.items()}
+            locales = sources_du_fichier(gpkg)
             voulus = [(g, f, v) for g, f, v in voulus if f.id in locales]
         return self.ajouter_fonds([f for _g, f, _v in voulus], visibles={f.id for _g, f, v in voulus if v},
                                   familles={f.id: g for g, f, _v in voulus}, zone=zone, locales=locales,

@@ -150,9 +150,9 @@ fileignoreconfig:
 - filename: src/app/services/contexte_moderne.py
   checksum: 42f4c6ad0b80f2dc4d98cc14ae9ee0c02cd2cca12048eda5d2d778f32e85ea05
 - filename: tests/unit/test_fonds_publics.py
-  checksum: 8af709326a9b96f29641e9e6c2c50547213b2eb3c0eb056abdcb3807932c2270
+  checksum: 0f89d430a3b7bc00fa97c6bae5e793911e79c4d75b43d7fcaea0c6e19b05fe14
 - filename: src/app/services/contexte_gpkg.py
-  checksum: 3b8435a77ff5379261f4e6c2c928ca75a4b00df549fa837c136569f43dac18d3
+  checksum: 993f9f92f977484b33788ea1126571e665bfc65d490c07f4c3aed129be75bfc4
 - filename: src/app/services/contexte_croisement.py
   checksum: 0e49866a61a5e67e97dc624125315743e89250e5f14d5a04a86d6504da1559b8
 - filename: dev/fonds_couverture.py
@@ -160,7 +160,7 @@ fileignoreconfig:
 - filename: dev/controle_flux.py
   checksum: d1d083ac1f9762de4d6344fcecc00895953894514eee16941a034b8b3acff694
 - filename: src/ui/fonds_page.py
-  checksum: f8afec5cf76353e58e0abd3011176a743587a3a9f0f83a2775e00444f2bb5a3e
+  checksum: 6d4a8a9ccd7f7a511ff6896060d95e183ab1dfc4ac753b22abdf849c9253b01f
 - filename: aide/10-consulter-les-flux.md
   checksum: 005b33cae848c4a6ed582e2e7f3420b05f3e5a265ade5e99cef98e1193607784
 - filename: data/fonds_publics/apercus/zones_activite.jpg

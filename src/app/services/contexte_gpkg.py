@@ -175,6 +175,21 @@ def titres_catalogue() -> Dict[str, str]:
 COUCHE_PAR_FOND = {fond: source for source, fond in cc.ID_CATALOGUE.items()}
 
 
+def sources_du_fichier(gpkg: Path) -> Dict[str, str]:
+    """``fond → source QGIS`` des seules données que le fichier de contexte contient. Une donnée sans objet dans
+    la zone n'y a pas de couche : la tenter rendait une couche invalide, annoncée à tort « Indisponible (service
+    sans réponse) » (séance du 2026-12-07). Fichier absent ou illisible : rien."""
+    try:
+        base = sqlite3.connect(f"file:{Path(gpkg).as_posix()}?mode=ro", uri=True)
+        try:
+            presentes = {r[0] for r in base.execute("select table_name from gpkg_contents")}
+        finally:
+            base.close()
+    except sqlite3.Error:
+        return {}
+    return {fond: f"{gpkg}|layername={couche}" for fond, couche in COUCHE_PAR_FOND.items() if couche in presentes}
+
+
 def chemin_contexte(det_dir: Path) -> Path:
     """``livrable/contexte/contexte_moderne.gpkg`` : les objets qui ont servi au croisement."""
     return Path(det_dir).parent / "contexte" / "contexte_moderne.gpkg"

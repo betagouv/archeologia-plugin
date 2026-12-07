@@ -29,3 +29,25 @@ def test_une_seule_logique_pour_la_fin_de_traitement_et_l_etape_6():
     assert "def ajouter_contexte_du_traitement(" in page
     assert "ajouter_contexte_du_traitement(" in vue and "ajouter_contexte_du_traitement(" in etape6
     assert 'QPushButton("Ajouter le contexte moderne")' in etape6
+
+
+def test_seules_les_donnees_du_fichier_sont_proposees(tmp_path):
+    """Séance du 2026-12-07 : le fichier de contexte d'un traitement ne garde que les données qui ont un objet
+    dans la zone (7 couches sur 20 ici). Les 13 autres étaient tentées quand même, échouaient, et le message
+    les disait « Indisponibles (service sans réponse) » alors qu'aucun service n'est interrogé."""
+    import sqlite3
+
+    from src.app.services.contexte_gpkg import COUCHE_PAR_FOND, sources_du_fichier
+
+    gpkg = tmp_path / "contexte_moderne.gpkg"
+    base = sqlite3.connect(gpkg)
+    base.execute("create table gpkg_contents (table_name text)")
+    base.executemany("insert into gpkg_contents values (?)", [("batiment",), ("haie",), ("inconnue",)])
+    base.commit()
+    base.close()
+    sources = sources_du_fichier(gpkg)
+    assert sorted(v.rsplit("=", 1)[1] for v in sources.values()) == ["batiment", "haie"]
+    assert set(sources) < set(COUCHE_PAR_FOND) and all(v.startswith(f"{gpkg}|layername=") for v in sources.values())
+    assert sources_du_fichier(tmp_path / "absent.gpkg") == {}
+    page = (RACINE / "src" / "ui" / "fonds_page.py").read_text(encoding="utf-8")
+    assert "locales = sources_du_fichier(gpkg)" in page

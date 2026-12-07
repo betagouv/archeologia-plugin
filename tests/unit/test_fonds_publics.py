@@ -407,7 +407,7 @@ def test_le_contexte_moderne_se_lit_dans_le_dossier_du_traitement_quand_il_y_est
     ids = {f.id for _g, f, _v in fp.couches_contexte(list(PAR_ID.values()))}
     assert set(cg.COUCHE_PAR_FOND) <= ids                        # chaque couche locale est une donnée du bouton
     page = (RACINE / "src" / "ui" / "fonds_page.py").read_text(encoding="utf-8")
-    assert 'f"{gpkg}|layername={couche}"' in page and "if f.id in locales]" in page
+    assert "locales = sources_du_fichier(gpkg)" in page and "if f.id in locales]" in page
     assert 'QgsVectorLayer(locale, fond.nom_couche, "ogr")' in page
     ajout = page[page.index("def ajouter_fonds("):page.index("def _couche_objets(")]
     assert ajout.index("if fond.id in locales:") < ajout.index("self._presente(couche, fond, zone)")   # aucune question
