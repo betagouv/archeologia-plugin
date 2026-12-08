@@ -34,9 +34,19 @@ RACINE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RACINE / "src"))
 
 
+#: Mot d'un nom de fiche (sans accents) → dossier de pays des zones de training-models.
+PAYS_NOMS = {"irlande": "irlande", "angleterre": "angleterre", "royaume": "angleterre", "uni": "angleterre",
+             "allemagne": "allemagne"}
+
+
+def _mots_bruts(texte: str) -> set:
+    t = unicodedata.normalize("NFKD", texte).encode("ascii", "ignore").decode().lower()
+    return set(re.split(r"[^a-z0-9]+", t))
+
+
 def _mots(texte: str) -> set:
     t = unicodedata.normalize("NFKD", texte).encode("ascii", "ignore").decode().lower()
-    return {m for m in re.split(r"[^a-z0-9]+", t) if m and m not in {"de", "la", "le", "les", "et", "secteur", "foret", "forets", "irlande", "en", "d"}}
+    return {m for m in re.split(r"[^a-z0-9]+", t) if m and m not in {"de", "la", "le", "les", "et", "secteur", "foret", "forets", "irlande", "en", "d", *PAYS_NOMS}}
 
 
 def apparier(nom: str, ids: list) -> str | None:
@@ -45,8 +55,8 @@ def apparier(nom: str, ids: list) -> str | None:
     m = re.search(r"\((\d{2,3})\)", nom)
     if m:
         candidats = [z for z in ids if z.rsplit("/", 1)[-1].startswith(m.group(1) + "_")]
-    elif "irlande" in nom.lower():
-        candidats = [z for z in ids if z.startswith("irlande/")]
+    elif pays := next((p for mot, p in PAYS_NOMS.items() if mot in _mots_bruts(nom)), None):
+        candidats = [z for z in ids if z.startswith(pays + "/")]
     else:
         candidats = list(ids)
     if not candidats:
@@ -109,7 +119,7 @@ def emprises(training_models: Path) -> dict:
         if zone in out:
             a = out[zone]["emprise"]
             e = [min(a[0], e[0]), min(a[1], e[1]), max(a[2], e[2]), max(a[3], e[3])]
-        out[zone] = {"pays": "irlande" if zone.startswith("irlande/") else "france", "emprise": [round(v, 4) for v in e]}
+        out[zone] = {"pays": zone.split("/")[0] if zone.split("/")[0] in PAYS_NOMS.values() else "france", "emprise": [round(v, 4) for v in e]}
     return out
 
 
@@ -140,7 +150,7 @@ def contours(tolerance: float = 0.03) -> dict:
 
     ds = ogr.Open(str(world))          # garder le jeu de données : sinon la couche est invalide
     lyr = ds.GetLayerByName("countries")
-    res = {"france": [], "irlande": []}
+    res = {"france": [], "irlande": [], "angleterre": [], "allemagne": []}
     for feat in lyr:
         iso = str(feat.GetField("ISO_A3"))
         if iso == "FRA":
@@ -149,6 +159,9 @@ def contours(tolerance: float = 0.03) -> dict:
             res["irlande"] += anneaux(feat.GetGeometryRef())
         elif iso == "GBR":
             res["irlande"] += anneaux(feat.GetGeometryRef(), (-8.3, 53.9, -5.3, 55.4))   # Irlande du Nord : l'île entière
+            res["angleterre"] += anneaux(feat.GetGeometryRef(), (-6.5, 49.8, 2.0, 55.9))   # Angleterre et pays de Galles
+        elif iso == "DEU":
+            res["allemagne"] += anneaux(feat.GetGeometryRef())
     return res
 
 

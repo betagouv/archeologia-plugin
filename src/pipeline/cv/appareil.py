@@ -1,9 +1,10 @@
-"""Appareil d'inférence du moteur de détection : processeur, ou carte graphique par DirectML.
+"""Appareil d'inférence du moteur de détection : processeur, ou carte graphique — par DirectML
+sous Windows, par CUDA (cartes NVIDIA) sous Linux.
 
-Option de l'étape 4, décochée par défaut (0.15.0, vague 3 ; Windows seulement). Au premier
-usage d'un modèle sur un poste, le binaire **sonde** : la première image est inférée sur le
+Option de l'étape 4 (0.15.0, vague 3 ; Linux depuis le binaire CUDA de 2026-12). Au premier
+usage sur un poste, le binaire **sonde** : la première image est inférée sur le
 processeur (résultat gardé), puis rejouée sur chaque carte candidate. Une carte est retenue si
-ORT ouvre vraiment une session DirectML dessus (sinon il retente en silence sur le processeur :
+ORT ouvre vraiment une session sur elle (sinon il retente en silence sur le processeur :
 ``get_providers`` fait foi), si ses détections recoupent celles du processeur (mêmes objets à
 IoU ≥ 0,5 hors bascules au seuil, écart de confiance borné) et si elle est nettement plus rapide.
 La parité fine est prouvée au banc (13 546/13 546 objets finaux, écart de confiance ≤ 0,009), pas
@@ -14,12 +15,14 @@ sur une session processeur, annoncé. Aucun Qt, aucun QGIS : le binaire embarque
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 PROCESSEUR = "processeur"
 CARTE = "carte_graphique"
 FOURNISSEUR_DML = "DmlExecutionProvider"
+FOURNISSEUR_CUDA = "CUDAExecutionProvider"
 FOURNISSEUR_CPU = "CPUExecutionProvider"
 PREFIXE_LIGNE = "appareil="
 
@@ -43,11 +46,22 @@ def providers_dml(device_id: int) -> list:
     return [(FOURNISSEUR_DML, {"device_id": int(device_id)}), FOURNISSEUR_CPU]
 
 
+def providers_carte(device_id: int, plateforme: Optional[str] = None) -> list:
+    """Fournisseurs ORT d'une carte : DirectML sous Windows, CUDA ailleurs. TF32 coupé en CUDA :
+    actif par défaut sur les cartes Ampere et suivantes, il écarte les sorties de celles du
+    processeur (2 à 5 % sur lineaires_seg_v2_1, 57 détections contre 65 ; de l'arrondi float32
+    une fois coupé — cf. ``computer_vision_onnx._load_onnx_model``)."""
+    if (plateforme or sys.platform) == "win32":
+        return providers_dml(device_id)
+    return [(FOURNISSEUR_CUDA, {"device_id": int(device_id), "use_tf32": "0"}), FOURNISSEUR_CPU]
+
+
 def session_sur_carte(session: Any) -> bool:
-    """Vrai si la session tourne bien sur DirectML : ORT, quand l'ouverture échoue, la recrée
-    sur le processeur sans lever (il l'imprime seulement)."""
+    """Vrai si la session tourne bien sur la carte (DirectML ou CUDA) : ORT, quand l'ouverture
+    échoue — bibliothèques CUDA absentes, pilote —, la recrée sur le processeur sans lever (il
+    l'imprime seulement)."""
     try:
-        return FOURNISSEUR_DML in list(session.get_providers())
+        return bool({FOURNISSEUR_DML, FOURNISSEUR_CUDA} & set(session.get_providers()))
     except Exception:  # noqa: BLE001 — pas une session ORT
         return False
 
@@ -126,6 +140,47 @@ def _adaptateurs_dxgi() -> List[Dict[str, Any]]:
     finally:
         methode(factory, 2, w.ULONG)(factory)
     return out
+
+
+# ---------------------------------------------------------------------------
+# Cartes du poste (NVIDIA, Linux) — l'index de nvidia-smi est le device_id de CUDA
+# ---------------------------------------------------------------------------
+def lire_nvidia_smi(sortie: str) -> List[Dict[str, Any]]:
+    """Lignes « index, nom, pilote, mémoire en Mio » de ``nvidia-smi --format=csv,noheader,nounits``."""
+    out: List[Dict[str, Any]] = []
+    for ligne_ in sortie.splitlines():
+        champs = [c.strip() for c in ligne_.split(",")]
+        try:
+            out.append({"id": int(champs[0]), "nom": champs[1], "pilote": champs[2],
+                        "vram_go": round(float(champs[3]) / 1024, 1)})
+        except (IndexError, ValueError):
+            continue
+    return out
+
+
+def adaptateurs_nvidia() -> List[Dict[str, Any]]:
+    """Cartes NVIDIA du poste ; ``[]`` sans pilote NVIDIA (``nvidia-smi`` absent ou en échec).
+    ponytail: l'ordre de nvidia-smi (bus PCI) est celui de CUDA tant que CUDA_DEVICE_ORDER n'est
+    pas forcé ; sur un poste à plusieurs cartes différentes, ``carte_au_bon_index`` ne le verrait
+    pas — lire l'ordre de CUDA lui-même si le cas se présente."""
+    try:
+        r = subprocess.run(
+            ["nvidia-smi", "--query-gpu=index,name,driver_version,memory.total", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return lire_nvidia_smi(r.stdout) if r.returncode == 0 else []
+
+
+def adaptateurs_poste(plateforme: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Cartes que le moteur peut sonder sur ce système : DXGI sous Windows, NVIDIA sous Linux,
+    aucune sous macOS."""
+    plateforme = plateforme or sys.platform
+    if plateforme == "win32":
+        return adaptateurs_dxgi()
+    if plateforme == "darwin":
+        return []
+    return adaptateurs_nvidia()
 
 
 def carte_au_bon_index(adaptateurs: Sequence[Dict[str, Any]], device_id: Any, carte: str) -> bool:
@@ -249,7 +304,7 @@ def sonder(
             essais.append(essai)
             continue
         if session is None:
-            essai["motif"] = "DirectML indisponible sur cette carte (le moteur est retombé sur le processeur)"
+            essai["motif"] = motif_retombee()
             essais.append(essai)
             continue
         try:
@@ -285,6 +340,15 @@ def sonder(
     decision = {"appareil": PROCESSEUR, "motif": motif}
     decision["message"] = message(decision)
     return decision, None
+
+
+def motif_retombee(plateforme: Optional[str] = None) -> str:
+    """Pourquoi ORT a rouvert la session sur le processeur. Sous Linux la cause courante se
+    corrige : le binaire n'embarque pas CUDA (≈ 3 Go), il le cherche sur le poste."""
+    if (plateforme or sys.platform) == "win32":
+        return "carte inutilisable par le moteur (il est retombé sur le processeur)"
+    return ("bibliothèques CUDA 12 et cuDNN 9 introuvables sur ce poste, ou pilote NVIDIA trop ancien "
+            "(le moteur est retombé sur le processeur)")
 
 
 def court(e: BaseException) -> str:

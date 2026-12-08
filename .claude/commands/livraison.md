@@ -27,8 +27,8 @@ le dépôt est déposé par l'utilisateur (FTP), le runbook s'arrête au ZIP et 
 ## Étapes
 
 1. **État des branches.** `git fetch`, `git log --oneline origin/main..dev`, `git log --oneline dev..$2`.
-   Lister ce qui part dans la version ; signaler ce qui doit rester caché (ex. les modèles de tumulus, mis de côté
-   hors du dossier du plugin le 2026-12-07 tant qu'ils ne sont pas validés ; la page « Relief par zone » du Catalogue des flux, qui
+   Lister ce qui part dans la version ; signaler ce qui doit rester caché (ex. le modèle de tumulus en segmentation, mis de côté
+   hors du dossier du plugin le 2026-12-07 tant qu'il n'est pas validé — celui de détection est livré depuis la 0.23.0, expérimental ; la page « Relief par zone » du Catalogue des flux, qui
    ne doit apparaître que sur un poste équipé d'un catalogue : ni `demo_catalogue/` ni `local_catalogue/` dans le ZIP. L'onglet
    « Catalogue des flux » lui-même est montré depuis la 0.21.0, page « Fonds de carte »).
 2. **Fusionner `$2` dans dev** avec commit de fusion (`git merge --no-ff`), jamais de squash. Résoudre,

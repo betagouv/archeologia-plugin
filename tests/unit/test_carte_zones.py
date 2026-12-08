@@ -73,7 +73,8 @@ def test_fichier_livre_lisible():
     for zid, e in data["zones"].items():
         lon0, lat0, lon1, lat1 = e["emprise"]
         assert lon0 < lon1 and lat0 < lat1, zid
-        assert e["pays"] in ("france", "irlande"), zid
+        assert e["pays"] in ("france", "irlande", "angleterre", "allemagne"), zid
+        assert anneaux_du_pays(data, e["pays"]), f"{zid} : pays sans contour"
     assert set(data["noms"].values()) <= set(data["zones"]), "un nom pointe une zone sans emprise"
 
 

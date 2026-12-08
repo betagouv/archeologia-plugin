@@ -9,8 +9,8 @@ clé portait aussi le sha du binaire et l'empreinte du ``.onnx``, et chaque mod�
 recompilation re-sondait (sept sondes sur un traitement à sept modèles), ce que l'utilisateur a
 refusé (« à partir du moment où elle est détectée et cochée, on doit l'utiliser »). Un refus
 (plus lente, résultats différents, pilote) est réessayé après sept jours.
-Les cartes du poste viennent de DXGI (``pipeline.cv.appareil.adaptateurs_dxgi``, Windows) et ne
-servent ici qu'à la clé : l'ordre DXGI dépend du processus (QGIS voit NVIDIA puis AMD là où le
+Les cartes du poste viennent de ``pipeline.cv.appareil.adaptateurs_poste`` (DXGI sous Windows,
+``nvidia-smi`` sous Linux) et ne servent ici qu'à la clé : l'ordre DXGI dépend du processus (QGIS voit NVIDIA puis AMD là où le
 binaire voit AMD puis NVIDIA, vécu le 18/10), donc le moteur énumère lui-même pour les
 ``device_id`` et vérifie qu'une carte mémorisée est encore à son index. Pur : pas de Qt.
 """
@@ -19,7 +19,6 @@ from __future__ import annotations
 import datetime as dt
 import functools
 import json
-import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -34,17 +33,15 @@ PROCESSEUR = "processeur"
 # ---------------------------------------------------------------------------
 @functools.lru_cache(maxsize=1)
 def adaptateurs() -> List[Dict[str, Any]]:
-    """Cartes du poste vues depuis QGIS (``pipeline.cv.appareil.adaptateurs_dxgi``) : servent à la
+    """Cartes du poste vues depuis QGIS (``pipeline.cv.appareil.adaptateurs_poste``) : servent à la
     **clé** (noms et pilotes, triés) et à dire « aucune carte ». Leur ordre n'est pas celui du
     moteur (DXGI ordonne par processus) : le moteur énumère lui-même pour les ``device_id``."""
-    if sys.platform != "win32":
-        return []
     try:
         try:
-            from ...pipeline.cv.appareil import adaptateurs_dxgi
+            from ...pipeline.cv import appareil
         except ImportError:  # pragma: no cover
-            from pipeline.cv.appareil import adaptateurs_dxgi
-        return adaptateurs_dxgi()
+            from pipeline.cv import appareil
+        return appareil.adaptateurs_poste()
     except Exception:  # noqa: BLE001 — poste sans DXGI (session distante, pilote absent)
         return []
 
@@ -152,9 +149,12 @@ def oublier(path: Path) -> bool:
     return True
 
 
-def binaire_directml(binaire: Dict[str, Any]) -> bool:
+def binaire_carte(binaire: Dict[str, Any]) -> bool:
+    """Le binaire livré sait ouvrir une carte : ``onnxruntime-directml`` (Windows) ou
+    ``onnxruntime-gpu`` (CUDA, Linux), d'après son ``build_info.json``."""
     ort = binaire.get("onnxruntime") if isinstance(binaire.get("onnxruntime"), dict) else {}
-    return "directml" in str(ort.get("paquet") or "").lower()
+    paquet = str(ort.get("paquet") or "").lower()
+    return "directml" in paquet or paquet.endswith("-gpu")
 
 
 def bloc_run(demande: bool, adaptateurs_: Sequence[Dict[str, Any]], decision: Optional[Dict[str, Any]],
@@ -166,8 +166,8 @@ def bloc_run(demande: bool, adaptateurs_: Sequence[Dict[str, Any]], decision: Op
         return None
     if not adaptateurs_:
         return {"demande": False, "message": "carte graphique demandée, mais aucune carte graphique "
-                                             "utilisable sur ce poste (Windows seulement) ; détection sur le processeur"}
-    if not binaire_directml(binaire):
+                                             "utilisable sur ce poste ; détection sur le processeur"}
+    if not binaire_carte(binaire):
         return {"demande": False, "message": "carte graphique demandée, mais le moteur de détection livré ne la "
                                              "prend pas en charge ; détection sur le processeur"}
     if decision and decision.get("appareil") == PROCESSEUR:

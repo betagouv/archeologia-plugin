@@ -93,6 +93,13 @@ class TestBlocRun:
     def test_binaire_sans_directml(self):
         bloc = cg.bloc_run(True, ADS, None, {"sources_sha256": "abc"})
         assert bloc["demande"] is False and "moteur de détection" in bloc["message"]
+        cpu = {"onnxruntime": {"paquet": "onnxruntime", "version": "1.24.4"}}
+        assert cg.bloc_run(True, ADS, None, cpu)["demande"] is False
+
+    def test_binaire_linux_cuda_accepte(self):
+        cuda = {"onnxruntime": {"paquet": "onnxruntime-gpu", "version": "1.24.4"}}
+        assert cg.binaire_carte(cuda) and cg.binaire_carte(BIN)
+        assert cg.bloc_run(True, ADS, None, cuda) == {"demande": True}
 
 
 class TestEnregistrer:
@@ -154,17 +161,9 @@ class TestPreparer:
         assert "carte_graphique" not in cfg2 and ctx["cle"] is None
 
 
-def test_adaptateurs_hors_windows_vide(monkeypatch):
-    monkeypatch.setattr(cg.sys, "platform", "linux")
-    cg.adaptateurs.cache_clear()
-    assert cg.adaptateurs() == []
-    cg.adaptateurs.cache_clear()
-
-
 def test_adaptateurs_viennent_du_module_du_moteur(monkeypatch):
     from pipeline.cv import appareil as ap
-    monkeypatch.setattr(cg.sys, "platform", "win32")
-    monkeypatch.setattr(ap, "adaptateurs_dxgi", lambda: [{"id": 0, "nom": "X", "pilote": "1"}])
+    monkeypatch.setattr(ap, "adaptateurs_poste", lambda: [{"id": 0, "nom": "X", "pilote": "1"}])
     cg.adaptateurs.cache_clear()
     assert cg.adaptateurs() == [{"id": 0, "nom": "X", "pilote": "1"}]
     cg.adaptateurs.cache_clear()

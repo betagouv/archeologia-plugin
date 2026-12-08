@@ -7,8 +7,12 @@
 # Sans modèles, binaire ni grille (gitignorés) : les tests qui en dépendent sautent (-rs).
 name: tests
 
+# « push » seulement sur dev et main : une branche de travail est testée par sa PR. Lancer les deux doublait
+# chaque exécution, et le second poste macOS, jamais attribué, était annulé après un quart d'heure d'attente
+# (PR #94, #95, #96, 2026-12-07).
 on:
   push:
+    branches: [dev, main]
   pull_request:
 
 jobs:

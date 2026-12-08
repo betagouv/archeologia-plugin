@@ -17,6 +17,9 @@ from pathlib import Path
 
 import pytest
 
+# Un seul processus xdist construit le ZIP (fixture de module) : sinon un ZIP de 1,8 Go par processus.
+pytestmark = pytest.mark.xdist_group("zip_reel")
+
 _REPO = Path(__file__).resolve().parents[2]
 _PKG_SCRIPT = _REPO / "dev" / "package_plugin.py"
 

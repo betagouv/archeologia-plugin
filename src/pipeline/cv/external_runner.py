@@ -112,6 +112,28 @@ def find_external_cv_runner(log: Optional[LogFn] = None) -> Optional[Path]:
     return None
 
 
+def env_binaire(dossiers_cuda: Optional[list] = None, plateforme: Optional[str] = None) -> Optional[Dict[str, str]]:
+    """Environnement du binaire : sous Linux, les bibliothèques CUDA installées par pip dans le dossier du
+    plugin (``app.services.bibliotheques.dossiers_cuda``) passent en tête de ``LD_LIBRARY_PATH`` — le binaire
+    n'embarque pas CUDA et ne regarde pas ce dossier de lui-même. ``None`` = environnement hérité tel quel."""
+    if (plateforme or sys.platform) in ("win32", "darwin"):
+        return None
+    if dossiers_cuda is None:
+        try:
+            try:
+                from ...app.services.bibliotheques import dossiers_cuda as _dossiers
+            except ImportError:
+                from app.services.bibliotheques import dossiers_cuda as _dossiers
+            dossiers_cuda = _dossiers()
+        except Exception:  # noqa: BLE001 — jamais bloquant : sans eux, le moteur reste sur le processeur
+            dossiers_cuda = []
+    if not dossiers_cuda:
+        return None
+    env = dict(os.environ)
+    env["LD_LIBRARY_PATH"] = os.pathsep.join([*dossiers_cuda, *filter(None, [env.get("LD_LIBRARY_PATH")])])
+    return env
+
+
 def _parse_runner_stdout(
     line: str,
     log: LogFn,
@@ -333,6 +355,7 @@ def run_external_cv_runner(
             encoding="utf-8",
             errors="replace",
             bufsize=1,
+            env=env_binaire(),
             **subprocess_kwargs_no_window()
         )
 

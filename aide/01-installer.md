@@ -9,7 +9,7 @@ Le plugin se distribue par un dépôt d'extensions QGIS privé. Vous l'ajoutez u
 | QGIS | 3.34 ou plus récent, QGIS 4 compris | Installation OSGeo4W recommandée : elle apporte PDAL, utilisé pour lire les nuages de points |
 | Système | Windows ; macOS et Linux à l'essai | Voir [macOS et Linux](#macos-et-linux) |
 | Accès au dépôt | adresse et identifiants | Communiqués par l'équipe, jamais écrits dans cette aide |
-| Carte graphique | facultative, Windows | Accélère la détection une fois vérifiée contre le processeur, à l'étape 4 |
+| Carte graphique | facultative ; Windows, ou Linux avec une carte NVIDIA | Accélère la détection une fois vérifiée contre le processeur, à l'étape 4 |
 | Disque | de la place dans le dossier de sortie | L'étape 4 affiche les Go libres du disque de sortie |
 
 Une bonne connexion est utile : le plugin est volumineux, car il embarque les modèles de détection et la grille des dalles LiDAR HD de l'IGN.
@@ -71,12 +71,26 @@ Rien à faire de particulier : à l'étape 4 de l'assistant, le panneau **Enviro
 
 ## macOS et Linux
 
-Le plugin a été conçu sous Windows ; sous macOS et Linux il est à l'essai. Quatre différences :
+Le plugin a été conçu sous Windows ; sous macOS et Linux il est à l'essai. Cinq différences :
 
 - **Les bibliothèques Python.** QGIS a son propre Python : ce qui est installé sur le système ne lui sert pas. Quand une bibliothèque manque (scipy, geopandas, opencv, onnxruntime…), le bandeau de l'étape 4 affiche la commande toute prête qui l'installe dans un dossier réservé au plugin, dans votre profil QGIS ; copiez-la dans un terminal, lancez-la, puis redémarrez QGIS. Ni le Python du système ni celui de QGIS ne sont modifiés.
 - **PDAL** n'est pas une bibliothèque Python : il vient avec QGIS. Sans lui, seuls les points de départ « MNT existants » et « Indices existants » fonctionnent. Sous Ubuntu, le traitement des nuages de points demande un QGIS compilé avec PDAL : ajoutez d'abord le dépôt ubuntugis-unstable (https://trac.osgeo.org/ubuntugis/wiki/UbuntuGISRepository), puis installez la version LTR de QGIS selon le guide officiel (https://qgis.org/resources/installation-guide/) ; Ubuntu 24.04 est la dernière version pour laquelle ce QGIS existe tout compilé. L'installeur officiel de macOS inclut PDAL.
 - **Sous Ubuntu**, une bibliothèque présente dans les paquets du système s'installe aussi par `apt`, par exemple `sudo apt install python3-geopandas` : le Python de QGIS est celui du système.
-- **La détection** tourne dans le Python de QGIS, sur le processeur : elle demande onnxruntime et opencv, que la commande de l'étape 4 installe. La carte graphique n'est utilisée que sous Windows. À l'étape 4, « Moteur de détection » indique alors « par le Python de QGIS » : c'est normal.
+- **La détection.** Sous Linux, elle est faite par le moteur livré avec l'extension, comme sous Windows. Sous macOS, elle tourne dans le Python de QGIS, sur le processeur : elle demande onnxruntime et opencv, que la commande de l'étape 4 installe, et « Moteur de détection » indique alors « par le Python de QGIS » : c'est normal.
+- **La carte graphique sous Linux** (cartes NVIDIA seulement) : le moteur de détection a besoin des bibliothèques CUDA 12 et cuDNN 9, qu'il n'embarque pas (environ 3 Go). Si elles ne sont pas déjà installées sur le système, posez-les dans le dossier de bibliothèques du plugin, le même que celui de la commande de l'étape 4 (`archeologia/bibliotheques` dans le profil QGIS) : `python3 -m pip install --target <dossier> nvidia-cudnn-cu12 nvidia-cublas-cu12 nvidia-cuda-runtime-cu12 nvidia-cuda-nvrtc-cu12 nvidia-cufft-cu12 nvidia-curand-cu12 nvidia-nvjitlink-cu12`. Aucun droit d'administrateur n'est demandé. Sans elles, la détection se fait sur le processeur et le journal le dit ; après les avoir installées, cliquez **Oublier** à l'étape 4 pour que la carte soit vérifiée de nouveau. Voir [Dépannage](depannage.md#la-carte-graphique-n-est-pas-utilisee).
+
+### Installer sous Linux, pas à pas
+
+Par rapport à Windows, trois gestes s'ajoutent, une fois par poste : un QGIS qui contient PDAL, les bibliothèques Python, et, si vous voulez la carte graphique, ses bibliothèques.
+
+1. **Installez un QGIS avec PDAL.** Sous Ubuntu, ajoutez le dépôt ubuntugis-unstable puis installez la version LTR de QGIS, comme indiqué plus haut. Pour vérifier : dans QGIS, **Traitement → Boîte à outils**, cherchez `pdal` ; des outils doivent apparaître.
+2. **Ajoutez le dépôt et installez le plugin**, comme sous Windows : [Ajouter le dépôt](#ajouter-le-depot), puis [Installer le plugin](#installer-le-plugin).
+3. **Ouvrez l'assistant jusqu'à l'étape 4.** Si des bibliothèques Python manquent, un bandeau affiche la commande qui les installe. Copiez-la dans un terminal, lancez-la, puis redémarrez QGIS.
+4. **Revenez à l'étape 4** : le panneau **Environnement** doit être au vert, et « Moteur de détection » doit montrer le chemin du moteur livré avec l'extension.
+5. **Carte graphique NVIDIA (facultatif).** Dans un terminal, `nvidia-smi` doit afficher votre carte ; sinon, installez d'abord le pilote NVIDIA de votre distribution. Installez ensuite les bibliothèques CUDA 12 et cuDNN 9 avec la commande donnée plus haut, en remplaçant `<dossier>` par le dossier `archeologia/bibliotheques` du profil QGIS (**Préférences → Profils utilisateurs → Ouvrir le dossier du profil actif**).
+6. **Lancez un premier traitement** avec « Détection sur la carte graphique » cochée à l'étape 4. Le journal dit si la carte a été retenue, avec les durées mesurées sur la première image, ou pourquoi elle a été écartée.
+
+Sans le geste 5, tout fonctionne : la détection se fait sur le processeur. Une mise à jour du plugin ne demande de refaire aucun de ces gestes.
 
 ## Mettre à jour
 

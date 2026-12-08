@@ -1,0 +1,9 @@
+# Seuls src/, dev/runner_onnx/ et dev/requirements/build.txt entrent dans le contexte.
+*
+!src
+!dev/runner_onnx
+!dev/requirements/build.txt
+**/__pycache__
+dev/runner_onnx/.venv_onnx
+dev/runner_onnx/build
+dev/runner_onnx/dist

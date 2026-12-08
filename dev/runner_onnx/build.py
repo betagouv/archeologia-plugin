@@ -7,8 +7,11 @@ que onnxruntime au lieu de PyTorch + ultralytics/rfdetr.
 Usage:
     python build.py              # Compile le runner : DirectML sous Windows (processeur + carte graphique), CPU ailleurs
     python build.py --cpu        # Compile le runner processeur seul (onnxruntime)
-    python build.py --gpu        # Compile avec support CUDA (onnxruntime-gpu)
+    python build.py --gpu        # Compile avec support CUDA (onnxruntime-gpu, version figée ORT_CUDA)
     python build.py --clean      # Nettoie les builds
+
+Le binaire Linux livré se compile par ``Dockerfile.linux`` (glibc ancienne, ``--gpu``) : voir
+le README de ce dossier.
 
 Sous Windows, le binaire livré est compilé avec ``onnxruntime-directml`` (version figée
 ORT_DIRECTML) : sa partie processeur donne les mêmes détections que ``onnxruntime`` (banc
@@ -20,6 +23,7 @@ version ; le plugin refuse l'option si le binaire n'a pas DirectML.
 import argparse
 import hashlib
 import json
+import os
 import platform
 import shutil
 import subprocess
@@ -35,6 +39,10 @@ REQUIREMENTS_BUILD = DEV_DIR / "requirements" / "build.txt"
 #: Paquet ORT du binaire Windows : figé (DirectML est en maintenance chez ORT, une autre
 #: version peut changer les noyaux et donc les détections sur la carte).
 ORT_DIRECTML = "onnxruntime-directml==1.24.4"
+#: Paquet ORT du binaire Linux : même version que DirectML (même partie processeur, donc mêmes
+#: détections sur le processeur d'un système à l'autre) ; sa partie CUDA demande CUDA 12 et
+#: cuDNN 9 sur le poste — non embarqués (≈ 1,5 Go) : sans eux, le moteur reste sur le processeur.
+ORT_CUDA = "onnxruntime-gpu==1.24.4"
 #: Les trois paquets ORT s'installent dans le même dossier ``onnxruntime/`` : un seul à la fois.
 PAQUETS_ORT = ("onnxruntime", "onnxruntime-gpu", "onnxruntime-directml")
 
@@ -62,7 +70,7 @@ def hash_cv_sources(plugin_root: Path = PLUGIN_ROOT) -> str:
 
 def infos_onnxruntime(python_exe: Path) -> dict:
     """Paquet, version et fournisseurs ORT du venv de build, lus par le plugin
-    (``app/services/carte_graphique.binaire_directml``) pour savoir si l'option carte
+    (``app/services/carte_graphique.binaire_carte``) pour savoir si l'option carte
     graphique peut servir."""
     code = ("import json, onnxruntime as o; print(json.dumps({'version': o.__version__, "
             "'fournisseurs': o.get_available_providers()}))")
@@ -79,8 +87,10 @@ def infos_onnxruntime(python_exe: Path) -> dict:
 
 def write_build_info(dest_dir: Path, python_exe: Path = None) -> None:
     """build_info.json (commit, date, sha256 des sources, paquet ORT) à côté de l'exe."""
+    # ARCHEO_COMMIT : compilation en conteneur (Dockerfile.linux), où .git n'est pas copié.
+    commit = os.environ.get("ARCHEO_COMMIT", "").strip()
     try:
-        commit = subprocess.run(
+        commit = commit or subprocess.run(
             ["git", "rev-parse", "--short", "HEAD"], cwd=PLUGIN_ROOT,
             capture_output=True, text=True,
         ).stdout.strip() or "?"
@@ -101,8 +111,8 @@ def write_build_info(dest_dir: Path, python_exe: Path = None) -> None:
 def _read_deps(use_gpu: bool = False, use_directml: bool = False) -> list:
     """Lit les dépendances depuis requirements/build.txt.
 
-    Si *use_gpu* est True, remplace ``onnxruntime`` par ``onnxruntime-gpu`` ; si
-    *use_directml* est True, par :data:`ORT_DIRECTML` (version figée).
+    Si *use_gpu* est True, remplace ``onnxruntime`` par :data:`ORT_CUDA` ; si
+    *use_directml* est True, par :data:`ORT_DIRECTML` (versions figées).
     """
     if not REQUIREMENTS_BUILD.exists():
         print(f"[WARN] {REQUIREMENTS_BUILD} introuvable, utilisation des dépendances par défaut")
@@ -120,7 +130,7 @@ def _read_deps(use_gpu: bool = False, use_directml: bool = False) -> list:
     if use_directml:
         deps = [ORT_DIRECTML if d.startswith("onnxruntime") else d for d in deps]
     elif use_gpu:
-        deps = [d.replace("onnxruntime", "onnxruntime-gpu") if d.startswith("onnxruntime") else d for d in deps]
+        deps = [ORT_CUDA if d.startswith("onnxruntime") else d for d in deps]
     return deps
 
 
