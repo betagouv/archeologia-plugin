@@ -1,0 +1,19 @@
+# Binaire de détection Linux (CUDA) — à lancer depuis la racine du dépôt :
+#
+#   docker build -f dev/runner_onnx/Dockerfile.linux #     --build-arg ARCHEO_COMMIT=$(git rev-parse --short HEAD) #     --output data/third_party/cv_runner_onnx/linux .
+#
+# Debian 11 (glibc 2.31) : le binaire tourne sur toute distribution au moins aussi récente
+# (Ubuntu 20.04 et suivantes, Debian 11 et suivantes). Seuls le binaire et son build_info.json
+# sortent de l'image. Le contexte de build est réduit par Dockerfile.linux.dockerignore.
+FROM python:3.11-slim-bullseye AS build
+RUN apt-get update && apt-get install -y --no-install-recommends binutils && rm -rf /var/lib/apt/lists/*
+WORKDIR /plugin
+COPY dev/requirements/build.txt dev/requirements/build.txt
+COPY dev/runner_onnx dev/runner_onnx
+COPY src src
+ARG ARCHEO_COMMIT=?
+ENV ARCHEO_COMMIT=$ARCHEO_COMMIT
+RUN python dev/runner_onnx/build.py --gpu
+
+FROM scratch
+COPY --from=build /plugin/data/third_party/cv_runner_onnx/linux/ /

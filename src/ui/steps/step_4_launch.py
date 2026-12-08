@@ -286,7 +286,7 @@ class LaunchPage(QWidget):
         note.setWordWrap(True)
         h.addWidget(note, 1)
 
-        # Carte graphique (DirectML, Windows) : décochée par défaut ; la sonde par poste et
+        # Carte graphique (DirectML sous Windows, CUDA sous Linux) : la sonde par poste et
         # le repli sont faits par le moteur, le journal dit ce qui a été décidé et pourquoi.
         ligne = QHBoxLayout()
         ligne.setContentsMargins(0, 0, 0, 0)
@@ -306,9 +306,9 @@ class LaunchPage(QWidget):
         note_carte.setWordWrap(True)
         ligne.addWidget(note_carte, 1)
         colonne.addLayout(ligne)
-        if sys.platform != "win32":
+        if sys.platform == "darwin":
             self._carte_check.setEnabled(False)
-            self._carte_check.setToolTip("Windows seulement (DirectML).")
+            self._carte_check.setToolTip("Windows, et Linux avec une carte NVIDIA.")
 
         # Contexte moderne (2026-11-11) : croisement des détections avec la BD TOPO à la fin du traitement.
         ligne_ctx = QHBoxLayout()

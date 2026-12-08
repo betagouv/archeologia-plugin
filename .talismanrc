@@ -118,7 +118,7 @@ fileignoreconfig:
 - filename: src/app/services/axes_centres.py
   checksum: c3761197eac575ca33b0c093e215ca53d6dff4620219de7a5edb20aa3f74dff3
 - filename: tests/unit/test_binaire_cv_par_os.py
-  checksum: 8f49d762677c3cb20e7c00e928cfabc91ff1e10e449bc42b8fdc3b73b71b581f
+  checksum: 8ad14568504bd9de0e6992ed6618f7cdfa0107385849b4f9d0ddb4b9a4b685a0
 - filename: tests/unit/test_bibliotheques.py
   checksum: 0705a40d02b64ce7d8c85f39a0940c82c7f80d8194f303b96883d28f9b0fc0e3
 - filename: tests/unit/test_qgis_processing_erreur.py
@@ -488,7 +488,7 @@ fileignoreconfig:
 - filename: .githooks/pre-push
   checksum: c3ba1eb42246b032f6a556dd8813efdeab7151044c6e9942a252822ca56905da
 - filename: CLAUDE.md
-  checksum: c37b1180e67a556963dd25db7c50e2aa0e4e714d00e2e15fc650917b6c581ac7
+  checksum: acf1b3dcb646aa251b3c255cb53f7f87a1225807b9b53e29ec7958249425eaf2
 - filename: README.md
   checksum: bf272d1758fdb10ad25f4708e41c2b9c1a9eae4ad9f0084393b0ea6c0f54a824
 - filename: dev/docs/documentation_utilisateur_v1.docx
@@ -534,7 +534,7 @@ fileignoreconfig:
 - filename: src/pipeline/cv/clustering_bounds.py
   checksum: a53968cd2a888ddf1a432388d8fec82c1ec669c7e451499d43107ff0cdadb770
 - filename: src/pipeline/cv/computer_vision_onnx.py
-  checksum: c47a4f1adfe20371e86e69316170c80628caf55a9d4327319115280f851c403c
+  checksum: a05494874cbbecc87cdde09454817e0fc0b2e3217e80418d4d898421a1957611
 - filename: src/pipeline/cv/computer_vision_rfdetr.py
   checksum: 3c3de1d9bab52f155e9cc9f5f54a60f43c2ea784d485f8959603bbdc5e07d768
 - filename: src/pipeline/cv/conversion_shp.py
@@ -582,7 +582,7 @@ fileignoreconfig:
 - filename: src/ui/steps/step_3_detection.py
   checksum: b939dc72c8516dde80558a88ec5706b2d896630bae1336f6935d51a295cce97f
 - filename: src/ui/steps/step_4_launch.py
-  checksum: 355de48bd966340c3cf68a6e73177d0aaaadfadd3158aed4146214ded0865113
+  checksum: e6e42c13c5770e3f80d8e93ca956c904a9e67e1f02cdfedd3b6cb57ececae07e
 - filename: src/ui/theme/v2.qss
   checksum: 22e5d633c95511ab6002ab79d6e6d69355ecaab9197b6d33c79b7f6003ab5a17
 - filename: src/ui/widgets/entity_card.py
@@ -590,7 +590,7 @@ fileignoreconfig:
 - filename: src/ui/wizard_dialog.py
   checksum: 70cba3eec38f682a1c849096e6009054970d49f8264d0ef57192df463c8cdbaf
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: 602dd4a598e337ed027f46f4a12ad7ba8aa81754210939dd07930f0b009bd05d
+  checksum: 3297819b386c7107bc7db3ad726e0977448b86883d2859279ed831c14fe5b59b
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py
@@ -708,7 +708,7 @@ fileignoreconfig:
 - filename: .gitignore
   checksum: 037e9d3bf3112889d8ab814faa4baba2025afcb6aa3082a85b03b80505d7f846
 - filename: aide/01-installer.md
-  checksum: 551d46e5eb35d941031b11c755372b927c8ba4d1a75c29975efecfa9972aeafd
+  checksum: 578684030c772ffe05af86032a3970940c62e1e8d014b679ec4a4febce3b25af
 - filename: .claude/commands/livraison.md
   checksum: 8e2895dc312b845d8fceb72d35daae5272335eda2b197290589b1c6d74d30bd4
 - filename: aide/08-resultats.md
@@ -716,7 +716,7 @@ fileignoreconfig:
 - filename: aide/04-etape-2-produits.md
   checksum: 41ba52e39c0cebb20a59dc75f59894c8aa562b51ea94988f43d96083df076fc7
 - filename: aide/09-depannage.md
-  checksum: bdb59a03f3cf8192a0857d2d0e4c2d8666f59a5f82134098818c25d4cf23f578
+  checksum: df887c82a9dce3907aa494059b4f4d77148a802900511f9a1f2fb68edae4101e
 - filename: src/ui/widgets/carte_zones.py
   checksum: acb325e398a8bb1c2e2480257b1bc967a563693f9c8c2f0a02f6204b5209f874
 - filename: tests/unit/test_aide.py
@@ -734,7 +734,7 @@ fileignoreconfig:
 - filename: dev/build_quadrillage_from_wfs.py
   checksum: 5286a1495ce8a7a8bf350eb5bcff2c2827dca6e2c50454ef6b3210995610e3f6
 - filename: docs/contrats.md
-  checksum: 383a374be045b314b5694cb61fb374670ebee76ffee4af2936209675e04ec706
+  checksum: 5d1790c3566ce8e0b74a7ed5a4c58adcc70ee1347316a6849153bd8711d7f8ef
 - filename: src/app/services/arborescence.py
   checksum: c5e606980a36c45a1741ce2471bb8eae676f7dab2f222ab8cb75a360a074f91c
 - filename: src/app/services/carte_zones.py
@@ -772,7 +772,7 @@ fileignoreconfig:
 - filename: tests/unit/test_existing_mnt_resolution.py
   checksum: 7c6ed40e388e967aabe1f51d607d880227a1d47ea213bd5dd0b7ecfab46bd7f4
 - filename: tests/unit/test_session_partagee.py
-  checksum: 54953d36b29722938da6e886a1494325aa7db0b96fb8a70309c44157dbf25356
+  checksum: 96e119c65689ec9e5d39068a8194a3a61953fe8a1e9054d97d65e2bcbab3a301
 - filename: tests/unit/test_indices_version_calcul.py
   checksum: d21612134fe1c55cef67bd13fc1ffcba68285b59c7069c705ed1a7628f821a01
 - filename: tests/unit/test_mnt_densite_parametres.py
@@ -808,17 +808,17 @@ fileignoreconfig:
 - filename: tests/unit/test_mineurs_0150.py
   checksum: 6c2ce4f1e0cf414fa478c24a567c3c44f1e49e488ef5cc58ee35d974e02e4ba3
 - filename: src/pipeline/cv/appareil.py
-  checksum: 9bce7e02cfcb1b5855eb2c0188f63ffb8418e834d638c547016c343e4e8869fd
+  checksum: 4e0c55aba33fa29d134121cdad9f31aa6099ca71a99956c3d41d0f2468be0f94
 - filename: tests/unit/test_carte_graphique.py
-  checksum: 06980f7352d7e76eabcc96621819fc4bb4d6bdec985d2230f8b4a912efb918fe
+  checksum: 7c9250738110dd60fa844b9d9c59c0f746e292a25737be71ba47030590c24a52
 - filename: tests/unit/test_appareil.py
-  checksum: c0edbd691a10ccbcb88ef3b9ba5f212f7c84057891f40e86f746421a7243eed7
+  checksum: 992d0ac6dfe28c5049927e92a84aa2fabe9ab611ed7313fdd8eb986818806b07
 - filename: tests/unit/test_telechargement_blocage.py
   checksum: 1509722d05865d932e5fbd347ec6e572a73a3d1b4e812c7839b0e26647217236
 - filename: aide/05-etape-3-detection.md
   checksum: 69adbeb126a57d051583ba77d8bc66db14f8cc884cdaf226a22154fc9ccf0759
 - filename: aide/06-etape-4-verifications.md
-  checksum: 31f263473ed3e45703ae74975959082bffc26d5be4ea6f98da0d1a92a76973ff
+  checksum: ada38b0512feac624e9dda90549b2e1e59c25033cc6e852b0e9fd4c1fb421567
 - filename: dev/hooks/stop_tests.py
   checksum: f22e43c204e6f391fb1353ab5103c3a14039639c92e7da73b0a9063e45b547aa
 - filename: docs/model_contract.md
@@ -868,7 +868,7 @@ fileignoreconfig:
 - filename: tests/unit/test_lexique_ui.py
   checksum: 3b73c95fb67d91b39ddbce3e9b2c1430911a976a081fe124539d0232d6d7baf0
 - filename: aide/10-glossaire.md
-  checksum: 8fc3e874856bfd7872144088614e9c34c8a60194b62b3275b105b25e3f20f246
+  checksum: 5e846d18550aa456a50820501785c92ad1bb7f499ce17d5540d3e1a12f367c81
 - filename: dev/recette_auto.py
   checksum: eb91f605abbe8b79c0731a791d541074538374bf32e5285d3d658e307cae4f05
 - filename: aide/img/etape6-resultats.png
@@ -884,7 +884,7 @@ fileignoreconfig:
 - filename: dev/docs/crs_projete.md
   checksum: 11e54155fb7a1a9b7b5e6d75a85222764da91acde5af9db19cd3a17ce1196a6c
 - filename: dev/runner_onnx/cv_runner_onnx_cli.py
-  checksum: 9cefbb15220a613bdd1d71e50cab63a3341c1395d95f7f04b68061c118ad7de5
+  checksum: 6b5c0a299ff889cc686caa4007b5b4663bff35215f92d3c626655f9379331034
 - filename: tests/unit/test_echelle_metres.py
   checksum: 4957f145ccde1d29829ed89ef1b9395b2984ebfbbec513b453dd3c55be3ede8b
 - filename: src/pipeline/ingest_plan.py

@@ -14,17 +14,19 @@ def test_session_creee_une_fois(monkeypatch):
     sentinelle = ("session", "images", [1, 3, 648, 648], {"model_type": "yolo"})
     appels: list = []
 
-    def charger(p):
-        appels.append(p)
+    def charger(p, providers=None):
+        appels.append((p, providers))
         return sentinelle
 
     monkeypatch.setattr(cvo, "_load_onnx_model", charger)
     assert cvo.charger_session_partagee("m.onnx", lambda _m: None) is sentinelle
-    assert appels == ["m.onnx"]
+    # Le binaire demande le processeur (un binaire CUDA prendrait sinon la carte sans sonde, 2026-12-08).
+    assert cvo.charger_session_partagee("m.onnx", lambda _m: None, providers=["CPUExecutionProvider"]) is sentinelle
+    assert appels == [("m.onnx", None), ("m.onnx", ["CPUExecutionProvider"])]
 
 
 def test_echec_retombe_sur_une_session_par_image(monkeypatch):
-    def boom(_p):
+    def boom(_p, providers=None):
         raise RuntimeError("pilote cassé")
 
     monkeypatch.setattr(cvo, "_load_onnx_model", boom)

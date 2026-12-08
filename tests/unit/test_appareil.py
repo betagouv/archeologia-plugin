@@ -131,7 +131,7 @@ class TestSonder:
             return None   # ORT a retenté en CPU : pas une carte
         decision, _ = _sonde(self.ADS, ouvrir, lambda _s: (1.0, []))
         assert decision["appareil"] == ap.PROCESSEUR
-        assert "pilote absent" in decision["motif"] and "DirectML" in decision["motif"]
+        assert "pilote absent" in decision["motif"] and "retombé sur le processeur" in decision["motif"]
 
     def test_erreur_d_inference_ecartee(self):
         s = (_Fausse("gpu"), "x", [1, 3, 8, 8], {})
@@ -239,3 +239,42 @@ class TestCartesDuPoste:
 
     def test_providers_dml(self):
         assert ap.providers_dml(1) == [("DmlExecutionProvider", {"device_id": 1}), "CPUExecutionProvider"]
+
+    def test_providers_de_la_carte_selon_le_systeme(self):
+        """Linux : CUDA, TF32 coupé (sinon les sorties s'écartent du processeur de 2 à 5 %, mesuré
+        sur lineaires_seg_v2_1) ; Windows : DirectML, inchangé."""
+        assert ap.providers_carte(1, "win32") == ap.providers_dml(1)
+        assert ap.providers_carte(1, "linux") == [
+            ("CUDAExecutionProvider", {"device_id": 1, "use_tf32": "0"}), "CPUExecutionProvider"]
+
+    def test_session_cuda_est_une_session_sur_carte(self):
+        class Cuda:
+            def get_providers(self):
+                return ["CUDAExecutionProvider", "CPUExecutionProvider"]
+        assert ap.session_sur_carte(Cuda())
+
+    def test_cartes_nvidia_lues_de_nvidia_smi(self):
+        sortie = "0, NVIDIA GeForce RTX 4060 Laptop GPU, 621.47, 8188" + chr(10) + "1, Tesla T4, 550.54, 15360" + chr(10)
+        assert ap.lire_nvidia_smi(sortie) == [
+            {"id": 0, "nom": "NVIDIA GeForce RTX 4060 Laptop GPU", "pilote": "621.47", "vram_go": 8.0},
+            {"id": 1, "nom": "Tesla T4", "pilote": "550.54", "vram_go": 15.0}]
+        assert ap.lire_nvidia_smi("") == [] and ap.lire_nvidia_smi("NVIDIA-SMI has failed") == []
+
+    def test_cartes_du_poste_par_systeme(self, monkeypatch):
+        monkeypatch.setattr(ap, "adaptateurs_dxgi", lambda: [{"id": 0, "nom": "D"}])
+        monkeypatch.setattr(ap, "adaptateurs_nvidia", lambda: [{"id": 0, "nom": "N"}])
+        assert ap.adaptateurs_poste("win32") == [{"id": 0, "nom": "D"}]
+        assert ap.adaptateurs_poste("linux") == [{"id": 0, "nom": "N"}]
+        assert ap.adaptateurs_poste("darwin") == []
+
+    def test_sans_nvidia_smi_aucune_carte(self, monkeypatch):
+        def absent(*a, **k):
+            raise FileNotFoundError("nvidia-smi")
+        monkeypatch.setattr(ap.subprocess, "run", absent)
+        assert ap.adaptateurs_nvidia() == []
+
+
+def test_motif_de_la_carte_retombee_dit_quoi_installer_sous_linux():
+    assert "CUDA 12" in ap.motif_retombee("linux") and "cuDNN 9" in ap.motif_retombee("linux")
+    assert "CUDA" not in ap.motif_retombee("win32")
+    assert all("retombé sur le processeur" in ap.motif_retombee(p) for p in ("linux", "win32"))
