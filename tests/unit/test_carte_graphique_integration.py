@@ -46,8 +46,12 @@ class TestCli:
         # Carte déjà retenue : appliquée à la création de la session, sans sonde.
         assert boucle.index("charger_session_partagee(") < boucle.index("_carte_retenue(onnx_session)")
         assert cli.count("avec_repli(") == 2 and "decision_repli(" in cli
-        # Windows seulement, et jamais sans bloc posé par le plugin.
-        assert 'sys.platform == "win32"' in cli and 'cv_config.get("carte_graphique")' in cli
+        # Jamais sans bloc posé par le plugin ; cartes et fournisseur selon le système (DirectML, CUDA).
+        assert 'cv_config.get("carte_graphique")' in cli
+        assert "adaptateurs_poste()" in cli and "providers_carte(device_id)" in cli
+        # Référence de la sonde = processeur, dit explicitement : un binaire CUDA prendrait sinon la carte
+        # sans sonde, option cochée ou non.
+        assert "charger_session_partagee(str(model_path), _print, providers=[app_mod.FOURNISSEUR_CPU])" in cli
 
 
 class TestRapportEtTrace:
@@ -93,7 +97,7 @@ def test_le_cli_leve_sans_json_et_sonde_sans_detection():
     assert "sortie_cpu.exists()" in boucle and "decision_non_sondee(" in cli
     assert "seuil_sonde = float(effective_conf) if is_segmentation" in cli
     # 0.15.1 : le binaire énumère lui-même ses cartes et vérifie l'index d'une carte mémorisée.
-    assert "cartes_poste = app_mod.adaptateurs_dxgi()" in cli and "carte_au_bon_index(cartes_poste" in cli
+    assert "cartes_poste = app_mod.adaptateurs_poste()" in cli and "carte_au_bon_index(cartes_poste" in cli
     assert 'cg.get("adaptateurs")' not in cli
 
 

@@ -23,6 +23,11 @@ PAQUETS_PIP = {
     "osgeo": "GDAL",
 }
 
+#: Ce que le binaire de détection Linux (``onnxruntime-gpu``, CUDA 12 / cuDNN 9) cherche pour ouvrir une carte
+#: NVIDIA — la liste de l'extra ``onnxruntime-gpu[cuda,cudnn]``, relevée le 2026-12-08 (≈ 3 Go installés).
+PAQUETS_CUDA = ("nvidia-cudnn-cu12", "nvidia-cublas-cu12", "nvidia-cuda-runtime-cu12", "nvidia-cuda-nvrtc-cu12",
+                "nvidia-cufft-cu12", "nvidia-curand-cu12", "nvidia-nvjitlink-cu12")
+
 _MODULE_ABSENT = re.compile(r"No module named '([\w.]+)'")
 
 
@@ -103,3 +108,16 @@ def commande_pour(resultats: Iterable) -> str:
     except ImportError:
         version = None
     return commande_installation(mods, dossier_bibliotheques(), numpy_version=version)
+
+
+def dossiers_cuda(dossier: Optional[Path] = None) -> List[str]:
+    """Les ``nvidia/*/lib`` posés par pip dans le dossier des bibliothèques (``PAQUETS_CUDA``) : à mettre dans
+    ``LD_LIBRARY_PATH`` du binaire de détection, qui ne les trouve pas seul. Vide s'il n'y en a pas."""
+    racine = Path(dossier) if dossier is not None else dossier_bibliotheques()
+    return sorted(str(d) for d in racine.glob("nvidia/*/lib") if d.is_dir())
+
+
+def commande_cuda(dossier: Optional[Path] = None, python: Optional[str] = None) -> str:
+    """La commande pip qui pose CUDA 12 et cuDNN 9 dans le dossier des bibliothèques (manuel, Linux)."""
+    cible = dossier if dossier is not None else dossier_bibliotheques()
+    return f'"{python or python_de_qgis()}" -m pip install --target "{cible}" ' + " ".join(PAQUETS_CUDA)

@@ -47,6 +47,23 @@ def test_binaire_a_jour(exiger_ou_sauter):
     )
 
 
+def test_binaire_linux_a_jour():
+    """Binaire Linux (CUDA, Dockerfile.linux) : mêmes sources que le binaire Windows, donc même empreinte ;
+    ``onnxruntime-gpu`` à la version figée. Sauté sur un poste sans binaire Linux (il est gitignoré)."""
+    import pytest
+    info_path = BIN_DIR.parent / "linux" / "build_info.json"
+    if not (info_path.parent / "cv_runner_onnx").exists():
+        pytest.skip("binaire Linux absent")
+    info = json.loads(info_path.read_text(encoding="utf-8"))
+    build = _module_build()
+    assert info.get("sources_sha256") == build.hash_cv_sources(PLUGIN_ROOT), (
+        f"binaire Linux PÉRIMÉ (build {info.get('date')}, commit {info.get('commit')}). "
+        "Recompiler : docker build -f dev/runner_onnx/Dockerfile.linux … (dev/runner_onnx/README.md)"
+    )
+    ort = info.get("onnxruntime") or {}
+    assert ort.get("paquet") == "onnxruntime-gpu" and ort.get("version") == build.ORT_CUDA.split("==")[1]
+
+
 def test_binaire_windows_avec_directml(exiger_ou_sauter):
     """0.15.0 : l'option « Détection sur la carte graphique » exige un binaire compilé avec
     onnxruntime-directml (build.py le fait par défaut sous Windows) ; build_info.json le dit."""

@@ -327,12 +327,12 @@ def main() -> int:
 
     # Carte graphique (0.15.0, vague 3) : bloc posé par le plugin
     # (app/services/carte_graphique) — sonde sur la première image inférée, ou carte
-    # déjà retenue sur ce poste (device_id). Windows seulement (DirectML).
+    # déjà retenue sur ce poste (device_id). DirectML sous Windows, CUDA sous Linux.
     cg = cv_config.get("carte_graphique") if isinstance(cv_config.get("carte_graphique"), dict) else {}
-    cg_demande = bool(cg.get("demande")) and sys.platform == "win32"
-    # Les cartes sont énumérées ICI : leurs device_id sont ceux de DirectML dans ce processus
-    # (QGIS les voit dans un autre ordre). Une carte mémorisée doit être encore à son index.
-    cartes_poste = app_mod.adaptateurs_dxgi() if cg_demande else []
+    cg_demande = bool(cg.get("demande"))
+    # Les cartes sont énumérées ICI : leurs device_id sont ceux du moteur dans ce processus
+    # (QGIS voit celles de DXGI dans un autre ordre). Une carte mémorisée doit être encore à son index.
+    cartes_poste = app_mod.adaptateurs_poste() if cg_demande else []
     if cg_demande:
         _print("cartes_graphiques=" + json.dumps(cartes_poste, ensure_ascii=False))
     carte_memorisee = cg_demande and cg.get("device_id") is not None
@@ -343,7 +343,7 @@ def main() -> int:
     courant = {"idx": 0}
 
     def _ouvrir_carte(device_id: int):
-        s = cv_mod._load_onnx_model(str(model_path), providers=app_mod.providers_dml(device_id))
+        s = cv_mod._load_onnx_model(str(model_path), providers=app_mod.providers_carte(device_id))
         return s if app_mod.session_sur_carte(s[0]) else None
 
     def _ouvrir_processeur():
@@ -438,7 +438,9 @@ def main() -> int:
 
         if not session_tentee:
             session_tentee = True
-            onnx_session = cv_mod.charger_session_partagee(str(model_path), _print)
+            # Processeur, dit explicitement : sans cela un binaire CUDA ouvrirait la carte de lui-même,
+            # option cochée ou non, et la sonde comparerait la carte à elle-même.
+            onnx_session = cv_mod.charger_session_partagee(str(model_path), _print, providers=[app_mod.FOURNISSEUR_CPU])
             if carte_memorisee and onnx_session is not None:
                 onnx_session = _carte_retenue(onnx_session)
 

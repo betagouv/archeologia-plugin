@@ -4,7 +4,7 @@ Ce dossier contient le runner unifié pour l'inférence CV avec des modèles ONN
 
 ## Avantages
 
-- **Un seul binaire très léger** (~100-150 MB CPU, ~300 MB GPU)
+- **Un binaire par système** : ~210 Mo sous Windows (DirectML), ~415 Mo sous Linux (CUDA, sans les bibliothèques CUDA)
 - **Pas de dépendances lourdes** (pas de PyTorch, ultralytics, rfdetr, transformers, timm)
 - **sahi_lite intégré** : slicing numpy-only sans dépendance torch
 - **Runtime ONNX optimisé** pour l'inférence
@@ -65,7 +65,7 @@ python export_to_onnx.py --model best.pt --output model.onnx --imgsz 640 --simpl
 cd dev/runner_onnx
 python build.py              # Windows : DirectML (processeur + carte graphique) ; ailleurs : CPU
 python build.py --cpu        # Compile le runner processeur seul
-python build.py --gpu        # Compile le runner CUDA (~300 MB)
+python build.py --gpu        # Compile le runner CUDA (onnxruntime-gpu figé, ORT_CUDA)
 python build.py --clean      # Nettoie les builds
 ```
 
@@ -76,6 +76,29 @@ l'option « Détection sur la carte graphique » de l'étape 4, sondée par post
 `src/pipeline/cv/appareil.py`). `build_info.json` note le paquet et la version ;
 `test_binaire_windows_avec_directml` est rouge sans DirectML.
 Le binaire compilé est copié automatiquement dans `third_party/cv_runner_onnx/<os>/`.
+
+### Binaire Linux (CUDA)
+
+Il se compile dans un conteneur, depuis n'importe quel poste qui a Docker, **à la racine du dépôt** :
+
+```bash
+docker build -f dev/runner_onnx/Dockerfile.linux \
+  --build-arg ARCHEO_COMMIT=$(git rev-parse --short HEAD) \
+  --output data/third_party/cv_runner_onnx/linux .
+```
+
+- **Base Debian 11 (glibc 2.31)** : le binaire tourne sur Ubuntu 20.04 et suivantes, Debian 11 et suivantes.
+- **`onnxruntime-gpu` figé à la version de DirectML** (`ORT_CUDA`) : sur le processeur, les binaires Windows et
+  Linux écrivent les mêmes détections, à l'octet (9 fichiers sur 9, trois modèles, 2026-12-08).
+- **CUDA 12 et cuDNN 9 ne sont pas embarqués** (≈ 3 Go) : le binaire les cherche sur le poste, et dans
+  `<profil QGIS>/archeologia/bibliotheques/nvidia/*/lib` que le plugin ajoute à `LD_LIBRARY_PATH`
+  (`external_runner.env_binaire`, commande pip dans le manuel). Sans eux il reste sur le processeur et le dit.
+- **Même sonde que DirectML** (`src/pipeline/cv/appareil.py`) : cartes lues par `nvidia-smi`, TF32 coupé.
+  Mesuré sur une RTX 4060 (conteneur, 2026-12-08, linéaires, ponctuelles, enclos, 3 dalles) : 61 objets sur 61
+  retrouvés, écart de confiance ≤ 0,001 ; la sonde retient la carte (première image des linéaires en 7 à 17 s
+  contre 24 à 29 s selon l'essai, initialisation de CUDA comprise). Le gain sur un long traitement reste à mesurer.
+- `test_binaire_linux_a_jour` est rouge si `src/pipeline/cv` a changé depuis la compilation : relancer la
+  commande ci-dessus avant chaque livraison, comme `build.py` pour Windows.
 
 ## Dépendances du runner compilé
 
