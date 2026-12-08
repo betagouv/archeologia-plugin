@@ -8,7 +8,7 @@ données viennent de ``data/zones_corpus.json``, produit par
 
 - ``noms`` : nom de zone tel que l'écrit une fiche → identifiant de zone ;
 - ``zones`` : identifiant → ``{pays, emprise: [lon0, lat0, lon1, lat1]}`` (WGS84) ;
-- ``contours`` : ``{"france": [anneaux], "irlande": [anneaux]}``, chaque anneau une liste
+- ``contours`` : ``{"france": [anneaux], "irlande": [anneaux], …}`` (un pays par clé), chaque anneau une liste
   de ``[lon, lat]`` (Natural Earth, simplifié).
 
 Tout est tolérant : fichier absent ou zone inconnue → la zone n'est simplement pas
@@ -26,7 +26,7 @@ from typing import Any, Callable, Dict, List, Mapping, Sequence, Tuple
 
 FICHIER = Path("data") / "zones_corpus.json"
 #: Latitude de référence de la projection (équirectangulaire corrigée) par pays.
-_LAT_REF = {"france": 46.6, "irlande": 53.4}
+_LAT_REF = {"france": 46.6, "irlande": 53.4, "angleterre": 52.5, "allemagne": 51.2}
 
 
 def normaliser(nom: str) -> str:

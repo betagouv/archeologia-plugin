@@ -41,7 +41,9 @@ def arguments(argv: list, xdist: bool) -> list:
 
     n_donne = any(a == "-n" or a.startswith("-n") or a.startswith("--numprocesses") for a in args)
     if xdist and not serie and not n_donne:
-        args += ["-n", "auto"]
+        # loadgroup : comme « load », sauf les tests d'un même ``xdist_group`` gardés sur un seul processus
+        # (test_zip_reel : un ZIP de 1,8 Go par processus saturait le disque, 2026-12-08).
+        args += ["-n", "auto", "--dist", "loadgroup"]
     return args
 
 
