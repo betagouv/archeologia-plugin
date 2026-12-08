@@ -1,6 +1,6 @@
 fileignoreconfig:
 - filename: aide/img/etape1-source.png
-  checksum: cd78bb2eb216fd62e56d40eaad9580d63da98d3bd3794699065b640e4ce236c1
+  checksum: eaa279e0326e97ce92bc6c03d3f533f11f262cf762afb706cfa6942fbbfc14d7
 - filename: src/app/services/zone_etude.py
   checksum: 969142efdb393c1e0ad5cf0c19e8014cbc72957dcfdff9f337774ef5c539c3ae
 - filename: src/ui/widgets/zone_etude.py
@@ -470,7 +470,7 @@ fileignoreconfig:
 - filename: tests/unit/test_opns.py
   checksum: c90bbdb89d9295a4e2854febfa8ee182435cf9389ada7067a5da2078b8d0707a
 - filename: metadata.txt
-  checksum: 71ce51d4aa7af13f7e8a670d556aa2ffc524bb144c3b684db69bd1265f5bf43c
+  checksum: 4cf2dba87592badef15225ba88713808303fd6588680f520cac540f65f9cfe04
 - filename: tests/unit/test_mnt_chien_de_garde.py
   checksum: 4bf501abc588dc6a09fb493a1ad28ea88e03e38fb7c6f51632cfcbbf2edf0fce
 - filename: src/pipeline/ign/products/mnt.py
@@ -488,9 +488,9 @@ fileignoreconfig:
 - filename: .githooks/pre-push
   checksum: c3ba1eb42246b032f6a556dd8813efdeab7151044c6e9942a252822ca56905da
 - filename: CLAUDE.md
-  checksum: acf1b3dcb646aa251b3c255cb53f7f87a1225807b9b53e29ec7958249425eaf2
+  checksum: e1b15baca0e26c7d09e6fd17f74d0f9f090d1a61146189e948eeebcc8376c5ce
 - filename: README.md
-  checksum: bf272d1758fdb10ad25f4708e41c2b9c1a9eae4ad9f0084393b0ea6c0f54a824
+  checksum: 92e83a20e367a4ee023d30801f1a5290f4c7a06e84920681deb0602e5c2f9849
 - filename: dev/docs/documentation_utilisateur_v1.docx
   checksum: 9984314b88553c8aa0de31f28403d664eba5a2426681c22a6b1c29e5c787cc5e
 - filename: dev/docs/specs/2026-06-11-produit-couverture-design.md
@@ -708,9 +708,9 @@ fileignoreconfig:
 - filename: .gitignore
   checksum: 037e9d3bf3112889d8ab814faa4baba2025afcb6aa3082a85b03b80505d7f846
 - filename: aide/01-installer.md
-  checksum: 578684030c772ffe05af86032a3970940c62e1e8d014b679ec4a4febce3b25af
+  checksum: e05f6fcd50961793d8089220ce919db3bcd2a5e466e9cfc83eaca7c08bcfb1bd
 - filename: .claude/commands/livraison.md
-  checksum: 8e2895dc312b845d8fceb72d35daae5272335eda2b197290589b1c6d74d30bd4
+  checksum: 3ffb87527ea8bdae68ce69deb769d0ca1e9e9473e9e821277c882b1fdcc72667
 - filename: aide/08-resultats.md
   checksum: e85309aa4a907954eae8adc98262d61beeb8e773188cf819ad54ce4aacd62860
 - filename: aide/04-etape-2-produits.md
@@ -724,7 +724,7 @@ fileignoreconfig:
 - filename: aide/img/resultats-legende-fiabilite.jpg
   checksum: 0b0d1ed5de075bc5f598d4ac83799566cf1e18d8a493b8576e827ab1e0ff9b45
 - filename: aide/img/etape3-detection.png
-  checksum: d34e68544d49eca59d2d2f37d9a0ccb281d783de967c5484048c34b072326fbc
+  checksum: a1c02118b78fdc13291622a9e48969a6cb739a9ec33fca8b4dcfaf7ab5853ceb
 - filename: aide/img/etape2-fiche-produit.png
   checksum: 2f23dd3b1784aca4cb50884cc0cf8eeab6d0dd107c762543f381a19e6e06d096
 - filename: aide/02-premier-traitement.md
@@ -738,7 +738,7 @@ fileignoreconfig:
 - filename: src/app/services/arborescence.py
   checksum: c5e606980a36c45a1741ce2471bb8eae676f7dab2f222ab8cb75a360a074f91c
 - filename: src/app/services/carte_zones.py
-  checksum: 8eef4f2b5f14b3aab901e99121eb00098d2182f57b57fce62ffb357df45558cd
+  checksum: ae733b85dfabf2defa6786d5cd6f54075fa22c7071598027ca189e6773e6d4e3
 - filename: src/app/services/profil_scores.py
   checksum: fcdfd6cabb63abd3640493e81a04414dd646852020fde248e915bb5fa384efcb
 - filename: tests/unit/test_fiabilite_observee.py
@@ -748,9 +748,9 @@ fileignoreconfig:
 - filename: tests/unit/test_bilan_fiabilite.py
   checksum: ef9e6a0f0d45871ccefe99f45000c025ff90532bfbeb41dd84cc535dede294aa
 - filename: aide/img/etape3-fiche-classe.png
-  checksum: 9871007c2c0df9fc9876dc45e10a5205b504ffb2a3583898ae862f96c4c288d5
+  checksum: 30cd0c90254fc35149aca66b5b2cc2adb2f64328d4ed3c83b01f38da9db09a0e
 - filename: data/third_party/cv_runner_onnx/windows/build_info.json
-  checksum: c8488454809fb4414dad890b94c80d9fb88a6099be2f14e5ee0a43a7cf94961b
+  checksum: fc11b1821ad924476c921a789302af786df5ca51c07700209d2f31f1958052b0
 - filename: dev/rendu_hors_ecran.py
   checksum: 0d73efb019e5d521a9fe6cc671b2a1c80917c37fc11934b8bbe799221056cdee
 - filename: aide/img/etape2-produits.png
@@ -816,7 +816,7 @@ fileignoreconfig:
 - filename: tests/unit/test_telechargement_blocage.py
   checksum: 1509722d05865d932e5fbd347ec6e572a73a3d1b4e812c7839b0e26647217236
 - filename: aide/05-etape-3-detection.md
-  checksum: 69adbeb126a57d051583ba77d8bc66db14f8cc884cdaf226a22154fc9ccf0759
+  checksum: a664c94f6699ee7018be34d4cc605a8283bea92a6274a9ae79fd87c4ca64cd1e
 - filename: aide/06-etape-4-verifications.md
   checksum: ada38b0512feac624e9dda90549b2e1e59c25033cc6e852b0e9fd4c1fb421567
 - filename: dev/hooks/stop_tests.py
@@ -834,13 +834,13 @@ fileignoreconfig:
 - filename: tests/unit/test_model_config.py
   checksum: 82d0463bf90534eb61a47c625d2f98bf3369d8bc284b70d4acbd68eddcabd3fb
 - filename: run_tests.py
-  checksum: 7f7ca3d6cb9384a3cbdf6500aceffa51a433e30f0d3ac1e4b2a7da5eba86c1e6
+  checksum: 4e047bf0787e912963007bc46c6ab9a2a15894f9f9f70b757cb8b5a9aecf15aa
 - filename: tests/unit/test_conversion_shp_pures.py
   checksum: 8d41b95af99766bd746ebceb8ab03ea61f212dbc7b616573c0bc75916283d1f7
 - filename: tests/unit/test_donnees_poste.py
   checksum: a9079fbca3e513d3267c3c260741bc09527bcac96312bfa44bd909a63d142d04
 - filename: tests/unit/test_run_tests.py
-  checksum: 171d7f4e55f0aca916ac7d277f2f3fbe650490ab2e7110410dc00fde61897815
+  checksum: e1b4b00488aab4c00e64eadc838f1f47a6125cbe6b67bdf9f1ed52ffe133ede8
 - filename: tests/unit/test_tile_resolver.py
   checksum: 24a85612ebd028c939a59404dade02b0f927d75348b72dc87a1f757ce53af62e
 - filename: src/app/services/resultats_connus.py
@@ -900,7 +900,7 @@ fileignoreconfig:
 - filename: tests/unit/test_ecartees.py
   checksum: cc767fe7e19260887573a3a4ddc877edeb417ed11c689a1f497e3f235afe9203
 - filename: aide/img/objets-cliquables.png
-  checksum: 1007684e6198a709a3a55e60d7afad67659323b1a1ebbf08ab88bf65237c8967
+  checksum: 904cbcd84fce856253626217fb0cf178247e39b9fcc5ad9e46eaec83a6805677
 - filename: aide/img/etape1-selection-dalles.jpg
   checksum: de16f6654d63817bb3eddcf6fcfbcd431f24f9f3aa342956e1e73697c0354751
 version: '1.0'

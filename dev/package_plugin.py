@@ -77,7 +77,9 @@ EXCLUDE_FILES = {
 # faire ÉCHOUER le build plutôt que livrer l'artefact (AUDIT v2 PKG-05).
 # 2026-08-31 : relevée 800 → 1600 (décision utilisateur, monolithe conservé) —
 # 7 modèles ONNX ≈ 920 Mo + exe 190 Mo ; la garde reste un détecteur de fuite.
-MAX_ZIP_SIZE_MB = 1600
+# 2026-12-08 : relevée 1600 → 2200 (décision utilisateur : le binaire Linux CUDA, 413 Mo, part dans le ZIP
+# commun) — 8 modèles + deux binaires ≈ 1 800 Mo sans compression.
+MAX_ZIP_SIZE_MB = 2200
 
 EXCLUDE_EXTENSIONS = {
     ".pyc",

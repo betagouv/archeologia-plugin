@@ -85,6 +85,13 @@
       "display_order": 97,
       "morphology": "circulaire",
       "min_area_m2": 40
+    },
+    {
+      "id": "tumulus",
+      "label": "Tumulus",
+      "description": "Tertres funéraires circulaires (tumulus).",
+      "display_order": 98,
+      "morphology": "circulaire"
     }
   ]
 }

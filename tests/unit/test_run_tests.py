@@ -20,7 +20,7 @@ def lanceur():
 
 
 def test_parallele_par_defaut_quand_xdist_est_la(lanceur):
-    assert lanceur.arguments([], xdist=True) == ["tests/", "-v", "-n", "auto"]
+    assert lanceur.arguments([], xdist=True) == ["tests/", "-v", "-n", "auto", "--dist", "loadgroup"]
 
 
 def test_serie_sans_xdist_ou_sur_demande(lanceur):
