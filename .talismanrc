@@ -590,7 +590,7 @@ fileignoreconfig:
 - filename: src/ui/wizard_dialog.py
   checksum: 70cba3eec38f682a1c849096e6009054970d49f8264d0ef57192df463c8cdbaf
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: 3297819b386c7107bc7db3ad726e0977448b86883d2859279ed831c14fe5b59b
+  checksum: 072543fb12a0cdac44161ba9e4305b7c412e1078642c7622e2d96b8f5de73142
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py
@@ -708,7 +708,7 @@ fileignoreconfig:
 - filename: .gitignore
   checksum: 037e9d3bf3112889d8ab814faa4baba2025afcb6aa3082a85b03b80505d7f846
 - filename: aide/01-installer.md
-  checksum: e05f6fcd50961793d8089220ce919db3bcd2a5e466e9cfc83eaca7c08bcfb1bd
+  checksum: 0fe2d892e354551f8cc1367e68a7c4997998978636fb3cbf94a290ff179f86ce
 - filename: .claude/commands/livraison.md
   checksum: 3ffb87527ea8bdae68ce69deb769d0ca1e9e9473e9e821277c882b1fdcc72667
 - filename: aide/08-resultats.md
