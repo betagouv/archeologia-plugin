@@ -9,7 +9,7 @@ name=Archéolog'IA
 qgisMinimumVersion=3.34
 qgisMaximumVersion=4.99
 description=Détection de sites archéologiques par réseaux de neurones
-version=0.23.0
+version=0.23.1
 author=Valentin VIEUX
 email=valentin.vieux.pro@outlook.com
 about=Plugin pour automatiser la production d'indices de visualisation (avec la bibliothèque Relief Visualization Toolbox du ZRC SAZU et de l'Université de Ljubljana, intégrée sous licence Apache 2.0) à partir de données LiDAR ou de MNT et pour détecter des sites archéologiques à l'aide de réseaux de neurones (YOLO, RF-DETR détection ou segmentation)
@@ -21,7 +21,10 @@ repository=https://github.com/betagouv/archeologia-plugin
 #
 
 hasProcessingProvider=no
-changelog=0.23.0 (2026-12-08)
+changelog=0.23.1 (2026-12-09)
+    * Étape 3 : décocher une structure incluse dans un regroupement (« Cratères » avec « Regroupement de cratères ») décoche aussi le regroupement, et un message le dit. Avant, le clic ne faisait rien.
+    * Manuel : le chapitre « Installer » décrit l'installation sous macOS pas à pas, et dit pourquoi une commande est à lancer.
+ 0.23.0 (2026-12-08)
     * Linux : le moteur de détection est livré avec l'extension, comme sous Windows. Avec une carte graphique NVIDIA, la détection peut tourner sur la carte, une fois vérifiée contre le processeur ; les bibliothèques CUDA 12 et cuDNN 9 ne sont pas livrées, le manuel donne la commande qui les installe. Le chapitre « Installer » décrit l'installation sous Linux pas à pas.
     * Nouvelle structure « Tumulus », avec un modèle expérimental appris en Angleterre et dans le Schleswig-Holstein : sa fiche dit ce qu'il retrouve et ses limites, dont un premier essai en France où il retrouve peu de tumulus.
     * Fiche d'une structure : la carte « Appris sur » situe aussi les zones d'Angleterre et d'Allemagne.
