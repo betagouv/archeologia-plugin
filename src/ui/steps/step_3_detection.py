@@ -268,8 +268,14 @@ class DetectionPage(QWidget):
             self.changed.emit()
 
     def _on_entity_toggled(self, entity_id: str, selected: bool) -> None:
-        if entity_id in self._incluses():
-            return  # incluse par une cible dérivée cochée : c'est elle qu'on décoche
+        derivee = self._incluses().get(entity_id)
+        if derivee:
+            # Incluse par une cible dérivée cochée : aucun clic sans effet (retour du 2026-12-09),
+            # on décoche les deux et on le dit.
+            selected = False
+            self._selected[derivee] = False
+            show_toast(self, f"« {self._coverage[derivee].entity.label} » décoché aussi : "
+                             f"il s'appuie sur « {self._coverage[entity_id].entity.label} »")
         self._selected[entity_id] = selected
         self._refresh()
         if not self._loading:
