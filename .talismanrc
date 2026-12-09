@@ -580,7 +580,7 @@ fileignoreconfig:
 - filename: src/ui/steps/step_2_indices.py
   checksum: 04ec061aac81ca3cdc4c1c38b72db22223c8f770d1fc8da4197e0a08590561f4
 - filename: src/ui/steps/step_3_detection.py
-  checksum: b939dc72c8516dde80558a88ec5706b2d896630bae1336f6935d51a295cce97f
+  checksum: 2c5291883e771620b0d75e4ef65e3e94c7146272d81faf037fc1e4b1ac470611
 - filename: src/ui/steps/step_4_launch.py
   checksum: e6e42c13c5770e3f80d8e93ca956c904a9e67e1f02cdfedd3b6cb57ececae07e
 - filename: src/ui/theme/v2.qss
@@ -816,7 +816,7 @@ fileignoreconfig:
 - filename: tests/unit/test_telechargement_blocage.py
   checksum: 1509722d05865d932e5fbd347ec6e572a73a3d1b4e812c7839b0e26647217236
 - filename: aide/05-etape-3-detection.md
-  checksum: a664c94f6699ee7018be34d4cc605a8283bea92a6274a9ae79fd87c4ca64cd1e
+  checksum: 7f7c41d459933eb4053d01fff9e627032244c9a6b5da4d735f4e26fd462d4cb6
 - filename: aide/06-etape-4-verifications.md
   checksum: ada38b0512feac624e9dda90549b2e1e59c25033cc6e852b0e9fd4c1fb421567
 - filename: dev/hooks/stop_tests.py
@@ -874,7 +874,7 @@ fileignoreconfig:
 - filename: aide/img/etape6-resultats.png
   checksum: 5afe2a1b6f337b2c410e24f55a19f2a6c76b6d7d14b3568bee5aa6a3712f8032
 - filename: src/ui/widgets/entity_row.py
-  checksum: cdb77e6e1d5f72e6063359ff158de017796217a27a6a40b2bcf784f22faeb765
+  checksum: d21a7b23f4d2bbfe415548cd7e669ff71ed0a4951de168347170202b1830bf76
 - filename: tests/unit/test_export_rfdetr_loader.py
   checksum: dcabb1c509aaf66be572daadf2f6cd65ea2ae2c60a112a8743e655d09649d971
 - filename: tests/unit/test_crs_projete.py

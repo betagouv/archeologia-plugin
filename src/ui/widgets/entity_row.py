@@ -499,7 +499,7 @@ class EntityRow(QFrame):
             "réglages d'aire et de regroupement ; les autres structures ne bougent pas"
         )
         self.setToolTip(
-            f"Inclus dans « {implique_par} » — décochez cette ligne-là pour l'exclure"
+            f"Inclus dans « {implique_par} » — décocher cette ligne décoche aussi « {implique_par} »"
             if implique_par else ""
         )
         # ``rvt`` est un AFFICHAGE (peut joindre plusieurs images en comparaison,
