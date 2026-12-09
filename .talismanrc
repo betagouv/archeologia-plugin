@@ -470,7 +470,7 @@ fileignoreconfig:
 - filename: tests/unit/test_opns.py
   checksum: c90bbdb89d9295a4e2854febfa8ee182435cf9389ada7067a5da2078b8d0707a
 - filename: metadata.txt
-  checksum: 4cf2dba87592badef15225ba88713808303fd6588680f520cac540f65f9cfe04
+  checksum: 3f5519fe94d793e1555bcb26fba2b528d64ccdec19e882dd3a60d70d9818c6db
 - filename: tests/unit/test_mnt_chien_de_garde.py
   checksum: 4bf501abc588dc6a09fb493a1ad28ea88e03e38fb7c6f51632cfcbbf2edf0fce
 - filename: src/pipeline/ign/products/mnt.py
@@ -490,7 +490,7 @@ fileignoreconfig:
 - filename: CLAUDE.md
   checksum: e1b15baca0e26c7d09e6fd17f74d0f9f090d1a61146189e948eeebcc8376c5ce
 - filename: README.md
-  checksum: 92e83a20e367a4ee023d30801f1a5290f4c7a06e84920681deb0602e5c2f9849
+  checksum: 28fef7c8a418fbff7b50da15ff3989ae4e55f86bde5b297c440e7fb2dc0a9984
 - filename: dev/docs/documentation_utilisateur_v1.docx
   checksum: 9984314b88553c8aa0de31f28403d664eba5a2426681c22a6b1c29e5c787cc5e
 - filename: dev/docs/specs/2026-06-11-produit-couverture-design.md
@@ -580,7 +580,7 @@ fileignoreconfig:
 - filename: src/ui/steps/step_2_indices.py
   checksum: 04ec061aac81ca3cdc4c1c38b72db22223c8f770d1fc8da4197e0a08590561f4
 - filename: src/ui/steps/step_3_detection.py
-  checksum: b939dc72c8516dde80558a88ec5706b2d896630bae1336f6935d51a295cce97f
+  checksum: 2c5291883e771620b0d75e4ef65e3e94c7146272d81faf037fc1e4b1ac470611
 - filename: src/ui/steps/step_4_launch.py
   checksum: e6e42c13c5770e3f80d8e93ca956c904a9e67e1f02cdfedd3b6cb57ececae07e
 - filename: src/ui/theme/v2.qss
@@ -590,7 +590,7 @@ fileignoreconfig:
 - filename: src/ui/wizard_dialog.py
   checksum: 70cba3eec38f682a1c849096e6009054970d49f8264d0ef57192df463c8cdbaf
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: 3297819b386c7107bc7db3ad726e0977448b86883d2859279ed831c14fe5b59b
+  checksum: 072543fb12a0cdac44161ba9e4305b7c412e1078642c7622e2d96b8f5de73142
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py
@@ -708,7 +708,7 @@ fileignoreconfig:
 - filename: .gitignore
   checksum: 037e9d3bf3112889d8ab814faa4baba2025afcb6aa3082a85b03b80505d7f846
 - filename: aide/01-installer.md
-  checksum: e05f6fcd50961793d8089220ce919db3bcd2a5e466e9cfc83eaca7c08bcfb1bd
+  checksum: 0fe2d892e354551f8cc1367e68a7c4997998978636fb3cbf94a290ff179f86ce
 - filename: .claude/commands/livraison.md
   checksum: 3ffb87527ea8bdae68ce69deb769d0ca1e9e9473e9e821277c882b1fdcc72667
 - filename: aide/08-resultats.md
@@ -816,7 +816,7 @@ fileignoreconfig:
 - filename: tests/unit/test_telechargement_blocage.py
   checksum: 1509722d05865d932e5fbd347ec6e572a73a3d1b4e812c7839b0e26647217236
 - filename: aide/05-etape-3-detection.md
-  checksum: a664c94f6699ee7018be34d4cc605a8283bea92a6274a9ae79fd87c4ca64cd1e
+  checksum: 7f7c41d459933eb4053d01fff9e627032244c9a6b5da4d735f4e26fd462d4cb6
 - filename: aide/06-etape-4-verifications.md
   checksum: ada38b0512feac624e9dda90549b2e1e59c25033cc6e852b0e9fd4c1fb421567
 - filename: dev/hooks/stop_tests.py
@@ -874,7 +874,7 @@ fileignoreconfig:
 - filename: aide/img/etape6-resultats.png
   checksum: 5afe2a1b6f337b2c410e24f55a19f2a6c76b6d7d14b3568bee5aa6a3712f8032
 - filename: src/ui/widgets/entity_row.py
-  checksum: cdb77e6e1d5f72e6063359ff158de017796217a27a6a40b2bcf784f22faeb765
+  checksum: d21a7b23f4d2bbfe415548cd7e669ff71ed0a4951de168347170202b1830bf76
 - filename: tests/unit/test_export_rfdetr_loader.py
   checksum: dcabb1c509aaf66be572daadf2f6cd65ea2ae2c60a112a8743e655d09649d971
 - filename: tests/unit/test_crs_projete.py

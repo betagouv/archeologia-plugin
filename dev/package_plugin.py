@@ -49,6 +49,8 @@ EXCLUDE_DIRS = {
     # Catalogue de démo de l'onglet Visualisation (désactivé) : sorti du dépôt le 2026-10-20
     # (642 chemins de poste) ; ses restes gitignorés sur un poste (wms/, thumbs/) ne partent pas.
     "demo_catalogue",
+    # Modèles mis de côté sur le poste (non suivis) : jamais livrés.
+    "_models_de_cote",
 }
 
 EXCLUDE_FILES = {

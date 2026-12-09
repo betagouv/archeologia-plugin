@@ -375,3 +375,11 @@ def test_etape_1_la_source_se_lit_en_arriere_plan():
     assert "if jeton != self._jeton:\n        return" in ast.unparse(_fonction(step1, "_sur_lecture_finie"))
     # tapé au clavier : une lecture par pause, pas par touche
     assert "differe=self._source_edit.hasFocus()" in ast.unparse(_fonction(step1, "_on_source_text_changed"))
+
+
+def test_etape_3_structure_incluse_se_decoche_avec_sa_derivee():
+    """Retour du 2026-12-09 : « Cratères », incluse par « Regroupement de cratères », ne se décochait pas et le
+    clic ne disait rien. Aucun clic sans effet : il décoche aussi la dérivée, et le dit."""
+    fn = _fonctions(STEP3.read_text(encoding="utf-8"))["_on_entity_toggled"]
+    assert not [n for n in ast.walk(fn) if isinstance(n, ast.Return)], "clic ignoré sur une structure incluse"
+    assert "show_toast" in _appels(fn)
