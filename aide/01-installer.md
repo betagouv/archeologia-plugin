@@ -92,6 +92,26 @@ Par rapport à Windows, trois gestes s'ajoutent, une fois par poste : un QGIS qu
 
 Sans le geste 5, tout fonctionne : la détection se fait sur le processeur. Une mise à jour du plugin ne demande de refaire aucun de ces gestes.
 
+### Installer sous macOS, pas à pas
+
+Par rapport à Windows, un seul geste s'ajoute, une fois par poste : installer les bibliothèques Python que le QGIS de macOS n'apporte pas.
+
+Pourquoi ce geste, absent sous Windows :
+
+- **scipy et matplotlib** servent au calcul des indices de visualisation. Le QGIS de Windows les fournit ; celui de macOS ne les contient pas.
+- **onnxruntime et opencv** servent à la détection. Sous Windows et Linux, ils sont enfermés dans le moteur de détection livré avec l'extension. Il n'existe pas de moteur livré pour macOS : la détection tourne dans le Python de QGIS, qui doit donc les avoir lui-même. Ils ne sont demandés que si la détection est activée.
+
+Le plugin ne peut pas les livrer tout faits : ces bibliothèques sont compilées, et diffèrent selon le processeur du Mac (Intel ou Apple) et la version de QGIS. La commande de l'étape 4 choisit celles qui conviennent à votre poste.
+
+1. **Installez QGIS avec l'installeur officiel** de https://qgis.org : il contient PDAL, nécessaire pour partir d'un nuage de points. Pour vérifier : dans QGIS, **Traitement → Boîte à outils**, cherchez `pdal` ; des outils doivent apparaître.
+2. **Ajoutez le dépôt et installez le plugin**, comme sous Windows : [Ajouter le dépôt](#ajouter-le-depot), puis [Installer le plugin](#installer-le-plugin).
+3. **Ouvrez l'assistant jusqu'à l'étape 4.** Un bandeau affiche la commande qui installe les bibliothèques manquantes (scipy et matplotlib pour les indices ; onnxruntime et opencv pour la détection). Sélectionnez-la et copiez-la.
+4. **Lancez la commande dans le Terminal** (dossier **Applications → Utilitaires**), attendez qu'elle se termine, puis quittez et rouvrez QGIS. Elle utilise le Python de QGIS et n'écrit que dans un dossier réservé au plugin, dans votre profil QGIS : aucun mot de passe d'administrateur n'est demandé.
+5. **Revenez à l'étape 4** : le panneau **Environnement** doit être au vert. « Moteur de détection » indique « par le Python de QGIS » : c'est normal sous macOS.
+6. **Lancez un premier traitement.** La détection se fait sur le processeur ; la case « Détection sur la carte graphique » est grisée.
+
+Si le bandeau réapparaît après le redémarrage, relancez la commande qu'il affiche : elle ne nomme que ce qui manque encore. Une mise à jour du plugin ne demande pas de refaire ce geste.
+
 ## Mettre à jour
 
 Avec le dépôt, rien à réinstaller : quand une version est publiée, le gestionnaire d'extensions affiche une pastille. **Extensions → Installer/Gérer les extensions… → Mises à jour → Tout mettre à jour**. Le chapitre [Nouveautés](nouveautes.md) de cette aide dit ce qui a changé.
