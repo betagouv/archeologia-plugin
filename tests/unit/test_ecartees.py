@@ -68,7 +68,7 @@ def test_aires_par_defaut_lues_par_le_catalogue():
     (50 m² pour les seuls enclos avant)."""
     cat = {e.id: e for e in mo.load_entities_catalog(RACINE / "data" / "entities_catalog.json")}
     assert cat["enclos"].min_area_m2 == 30 and cat["enclos_circulaire"].min_area_m2 == 40
-    assert cat["parcellaire"].min_area_m2 == 20 and cat["cratere"].min_area_m2 is None
+    assert cat["parcellaire"].min_area_m2 == 70 and cat["cratere"].min_area_m2 is None
 
 
 

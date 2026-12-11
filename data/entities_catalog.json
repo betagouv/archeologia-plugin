@@ -29,7 +29,7 @@
       "description": "Limites de parcelles agricoles fossiles.",
       "display_order": 50,
       "morphology": "lineaire",
-      "min_area_m2": 20
+      "min_area_m2": 70
     },
     {
       "id": "talus_fosse",
