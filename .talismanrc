@@ -1,4 +1,6 @@
 fileignoreconfig:
+- filename: tests/unit/test_controle_flux_sans_catalogue.py
+  checksum: 2195fcaefa2657726218fe77f7881878bf79852aab6b641f7144b7282e0c4441
 - filename: aide/img/etape1-source.png
   checksum: eaa279e0326e97ce92bc6c03d3f533f11f262cf762afb706cfa6942fbbfc14d7
 - filename: src/app/services/zone_etude.py
@@ -158,7 +160,7 @@ fileignoreconfig:
 - filename: dev/fonds_couverture.py
   checksum: a8ef1170117fa0e8dbaeffe26164cbae56411c4fd400b142abd92261a5dd6c92
 - filename: dev/controle_flux.py
-  checksum: d1d083ac1f9762de4d6344fcecc00895953894514eee16941a034b8b3acff694
+  checksum: bd7ff9f2d22917977014d2156d39da5c8e19e13e2b05ef8c3e15665593b14856
 - filename: src/ui/fonds_page.py
   checksum: 6d4a8a9ccd7f7a511ff6896060d95e183ab1dfc4ac753b22abdf849c9253b01f
 - filename: aide/10-consulter-les-flux.md
