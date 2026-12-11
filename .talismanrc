@@ -6,7 +6,7 @@ fileignoreconfig:
 - filename: src/ui/widgets/zone_etude.py
   checksum: d9e27d9b480fbc9ae9d9f0b02c1864a903e58e422f29c23459101cc16b610c23
 - filename: tests/unit/test_aires_minimales.py
-  checksum: 7d08e5ddd487176fc1323b528f6e5d48b7371a609ec23c1dccc56e56f4c4cd06
+  checksum: 51978c4895bc78524cb5f04ecd860158c709d2e63fac17fb520250642e7b19bc
 - filename: data/fonds_publics/vignettes/ctx_mouvements_terrain.jpg
   checksum: 3fe96476410f9ec811cf695f69477e212a4dd6c4f963dd012f04530f8d78cf2e
 - filename: data/fonds_publics/apercus/ctx_equipements_transport.jpg
@@ -712,7 +712,7 @@ fileignoreconfig:
 - filename: .claude/commands/livraison.md
   checksum: 3ffb87527ea8bdae68ce69deb769d0ca1e9e9473e9e821277c882b1fdcc72667
 - filename: aide/08-resultats.md
-  checksum: e85309aa4a907954eae8adc98262d61beeb8e773188cf819ad54ce4aacd62860
+  checksum: 710b41fb8af7eaa2a8ace6a585eac3d0381e950b36129671862ed4ed1b1821b3
 - filename: aide/04-etape-2-produits.md
   checksum: 41ba52e39c0cebb20a59dc75f59894c8aa562b51ea94988f43d96083df076fc7
 - filename: aide/09-depannage.md
@@ -816,7 +816,7 @@ fileignoreconfig:
 - filename: tests/unit/test_telechargement_blocage.py
   checksum: 1509722d05865d932e5fbd347ec6e572a73a3d1b4e812c7839b0e26647217236
 - filename: aide/05-etape-3-detection.md
-  checksum: 7f7c41d459933eb4053d01fff9e627032244c9a6b5da4d735f4e26fd462d4cb6
+  checksum: 64694d807832b4252ba7f30c3429d66a17e51b6476f994ca4244b8e36a42d1e9
 - filename: aide/06-etape-4-verifications.md
   checksum: ada38b0512feac624e9dda90549b2e1e59c25033cc6e852b0e9fd4c1fb421567
 - filename: dev/hooks/stop_tests.py
@@ -898,7 +898,7 @@ fileignoreconfig:
 - filename: tests/unit/test_durees_une_source.py
   checksum: 8ee11f714b13423944e89e5d847350fee0019da10507aecb472535fd92d37b50
 - filename: tests/unit/test_ecartees.py
-  checksum: cc767fe7e19260887573a3a4ddc877edeb417ed11c689a1f497e3f235afe9203
+  checksum: fab247d58a7ee4abbad83349fc03ec548d8f7a4005b057f0268b59bd8d74c803
 - filename: aide/img/objets-cliquables.png
   checksum: 904cbcd84fce856253626217fb0cf178247e39b9fcc5ad9e46eaec83a6805677
 - filename: aide/img/etape1-selection-dalles.jpg
