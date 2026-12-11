@@ -1321,7 +1321,7 @@ def arbre(app, sortie: Path, log, fixture: str = "") -> int:
     avant = len(projet.mapLayers())
     load_result_layers(vrts, dets, None, lg, qa_paths=qas, titre_analyse=titre)
     rangee = na.ecarts_arbre(_arbre_vivant(projet.layerTreeRoot()), titre)
-    doublons = len(projet.mapLayers()) - avant - 1           # seule la détection est nouvelle
+    doublons = len(projet.mapLayers()) - avant - 2           # nouvelles : la détection et les courbes de niveau
     log("analyse déjà chargée, rechargée :", rangee or "conforme", "| couches en double :", doublons)
     log("arbre en direct :", [(n["nom"], [(e["nom"], e["coche"]) for e in n["enfants"]])
                              for n in _arbre_vivant(projet.layerTreeRoot())["enfants"][0]["enfants"]])

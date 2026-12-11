@@ -1581,4 +1581,4 @@ Prouvé hors écran sous les deux QGIS (`dev/controle_livrable.py` : élévation
 - [ ] **102.3** Projet courant quelconque → « Ajouter au projet QGIS courant » : le profil marche sur les couches ajoutées ; Projet ▸ Propriétés ▸ Terrain est **inchangé**.
 - [ ] **102.4** Traitement en Indices existants (sans MNT) : projet ouvert sans erreur, terrain plat.
 - [ ] **102.5** Relance dans le même dossier, couches chargées : après le traitement, le profil marche toujours sur le MNT rebranché.
-
+- [ ] **102.6** Cocher « Courbes de niveau (0,25 m) » : courbes brunes par-dessus l'indice affiché, une plus épaisse tous les mètres ; changer d'indice dans le groupe exclusif ne la décoche pas ; l'affichage reste fluide en se déplaçant sur une mosaïque de plusieurs dalles.

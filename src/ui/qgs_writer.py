@@ -31,6 +31,7 @@ from .layer_loader import (
     _parse_gpkg_source,
     _rvt_type_of,
     activer_elevation,
+    ajouter_courbes,
     apply_coverage_raster_symbology,
     build_detection_vector_layer,
     build_low_coverage_vector_layer,
@@ -96,6 +97,8 @@ def _add_rasters(
         else:
             groupe_indices(root).addLayer(layer)
     regler_indices(root)   # « Indices » exclusif, LD coché (jamais à la racine)
+    if mnt is not None:
+        ajouter_courbes(proj, root, mnt, logger)
     return mnt
 
 

@@ -117,8 +117,10 @@ def _relief(d: str, projet, couches, xml_qgs: str) -> None:
         QgsRasterLayer,
     )
 
+    # Les courbes de niveau lisent le même fichier : le MNT est la couche qui n'en porte pas le nom.
     mnt = next((c for c in couches if isinstance(c, QgsRasterLayer) and c.isValid()
-                and Path(c.source()).name == "index_MNT.vrt"), None)
+                and Path(c.source()).name == "index_MNT.vrt" and not c.name().startswith("Courbes de niveau")), None)
+    courbes = [c for c in couches if isinstance(c, QgsRasterLayer) and c.name().startswith("Courbes de niveau")]
     terrain = projet.elevationProperties().terrainProvider()
     active = bool(mnt is not None and mnt.elevationProperties().isEnabled())
     if mnt is None:
@@ -155,6 +157,12 @@ def _relief(d: str, projet, couches, xml_qgs: str) -> None:
     generateur = mnt.createProfileGenerator(demande)
     ok = generateur is not None and generateur.generateProfile()
     z = [v for v in (generateur.takeResults().distanceToHeightMap().values() if ok else []) if math.isfinite(v)]
+    if courbes:
+        c = courbes[0]
+        coche = projet.layerTreeRoot().findLayer(c.id()).itemVisibilityChecked()
+        ok = c.isValid() and c.renderer().type() == "contour" and not coche and c.source() == mnt.source()
+        verdict(d, "relief · courbes de niveau", ok,
+                f"« {c.name()} », rendu {c.renderer().type()}, {'cochée' if coche else 'décochée'}")
     verdict(d, "relief · profil", bool(z), f"{len(z)} altitudes de {min(z):.2f} à {max(z):.2f} m" if z else "profil vide")
 
 

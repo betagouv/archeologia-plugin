@@ -19,6 +19,9 @@ from ..app.services.nom_analyse import (
     groupe_qualite,
     groupe_structures,
     indice_coche,
+    nom_des_courbes,
+    pas_des_courbes,
+    ranger_courbes,
     retirer_groupes_vides,
 )
 from ..app.services.vocabulaire import titre_dossier_image
@@ -483,6 +486,7 @@ def load_result_layers(
                 _ranger(root, existante, cible, decochee=qualite)
                 if rvt_type == "MNT":
                     activer_elevation(existante)
+                    ajouter_courbes(project, parent, existante, logger)
                 logger.info(f"Couche raster déjà présente: {layer_name}")
                 continue
 
@@ -497,6 +501,8 @@ def load_result_layers(
                 noeud = cible.addLayer(layer)
                 if qualite and noeud is not None:
                     noeud.setItemVisibilityChecked(False)
+                if rvt_type == "MNT":
+                    ajouter_courbes(project, parent, layer, logger)
                 loaded_layers.append(layer)
                 combined_extent = _combine(combined_extent, layer.extent())
                 loaded_count += 1
@@ -631,6 +637,38 @@ def _ensure_layer_crs(layer, logger, fallback_authid: Optional[str] = None) -> N
             logger.warning(f"CRS absent/local sur « {layer.name()} » → affecté {fallback_authid}")
     except Exception as e:  # noqa: BLE001
         logger.warning(f"Impossible de fixer le CRS de « {layer.name()} »: {e}")
+
+
+def ajouter_courbes(projet, parent, mnt, logger: logging.Logger):
+    """Courbes de niveau tracées à la volée sur la mosaïque du MNT (aucune donnée produite), décochées,
+    juste au-dessus de « Indices » (2026-12-12). Une couche de même nom sur le même fichier est reprise.
+    Rend la couche, ``None`` en cas d'échec — jamais bloquant."""
+    try:
+        from qgis.core import QgsLineSymbol, QgsRasterContourRenderer, QgsRasterLayer
+
+        pas = pas_des_courbes(mnt.rasterUnitsPerPixelX())
+        nom = nom_des_courbes(pas)
+        for existante in projet.mapLayersByName(nom):
+            if existante.source() == mnt.source():
+                return existante
+        couche = QgsRasterLayer(mnt.source(), nom, "gdal")
+        if not couche.isValid():
+            return None
+        couche.setCrs(mnt.crs())
+        rendu = QgsRasterContourRenderer(couche.dataProvider())
+        rendu.setContourInterval(pas)
+        rendu.setContourIndexInterval(pas * 4)                # une courbe maîtresse sur quatre
+        rendu.setContourSymbol(QgsLineSymbol.createSimple({"color": "#8a5a2b", "width": "0.15"}))
+        rendu.setContourIndexSymbol(QgsLineSymbol.createSimple({"color": "#6b3f17", "width": "0.4"}))
+        couche.setRenderer(rendu)
+        projet.addMapLayer(couche, False)
+        noeud = ranger_courbes(parent, couche)
+        if noeud is not None:
+            noeud.setItemVisibilityChecked(False)
+        return couche
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"Courbes de niveau non ajoutées: {e}")
+        return None
 
 
 def activer_elevation(layer) -> None:
