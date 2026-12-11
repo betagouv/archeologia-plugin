@@ -349,7 +349,7 @@ def main() -> int:
     from qgis.core import Qgis, QgsNetworkAccessManager
 
     from archeo.src.app.services import fonds_publics as fp
-    from archeo.src.app.services.visu_catalogue import load_catalogue, merge_catalogues
+    from archeo.src.app.services.visu_catalogue import Catalogue, load_catalogue, merge_catalogues
     from archeo.src.ui.fonds_page import FondsPage
     from archeo.src.ui.visualisation_tab import DEFAULT_CATALOGUE, LOCAL_CATALOGUE
 
@@ -359,7 +359,8 @@ def main() -> int:
     garder = (lambda i: a.seulement in i) if a.seulement else (lambda i: True)
 
     # 1. Catalogue des indices : une source distincte par (clé, source, emprise), départements regroupés.
-    cat = load_catalogue(RACINE / DEFAULT_CATALOGUE)
+    defaut = RACINE / DEFAULT_CATALOGUE      # absent d'un clone neuf comme du ZIP : pas une panne
+    cat = load_catalogue(defaut) if defaut.is_file() else Catalogue()
     local = RACINE / LOCAL_CATALOGUE
     if local.is_file():
         cat = merge_catalogues(cat, load_catalogue(local), local.parent)
