@@ -1582,3 +1582,16 @@ Prouvé hors écran sous les deux QGIS (`dev/controle_livrable.py` : élévation
 - [ ] **102.4** Traitement en Indices existants (sans MNT) : projet ouvert sans erreur, terrain plat.
 - [ ] **102.5** Relance dans le même dossier, couches chargées : après le traitement, le profil marche toujours sur le MNT rebranché.
 - [ ] **102.6** Cocher « Courbes de niveau (0,25 m) » : courbes brunes par-dessus l'indice affiché, une plus épaisse tous les mètres ; changer d'indice dans le groupe exclusif ne la décoche pas ; l'affichage reste fluide en se déplaçant sur une mosaïque de plusieurs dalles.
+
+## 103. Relief mesuré de chaque détection (2026-12-12) ⭐ P1
+
+Prouvé par script : `tests/unit/test_relief_detections.py` (reliefs synthétiques), `dev/relief_detections.py` puis `dev/controle_livrable.py` sur deux livrables réels sous les deux QGIS (champs, formes admises, alias, infobulle). Reste à voir en séance :
+
+- [ ] **103.1** Traitement neuf avec détection (Dalles IGN) : le journal dit « ⛰ Relief mesuré : N détections… » ; `livrable/traitement.json` porte `relief` avec la méthode.
+- [ ] **103.2** Survol d'une détection : l'infobulle dit « Relief +0,71 m · bosse · diamètre 15 m · sol mesuré 100 % » ; rien pour une détection non mesurable.
+- [ ] **103.3** Formulaire d'une détection : les champs relief, forme, irrégularité, diamètre (ou largeur), sol mesuré, en lecture seule, entre la fiabilité et le contexte.
+- [ ] **103.4** Filtre `"forme" = 'bosse'` sur des dépressions : les objets affichés sont bien en relief à la coupe.
+- [ ] **103.5** Traitement en MNT existants : champs de relief présents, pas de `sol_mesure_pct`. En Indices existants : aucun champ, aucune erreur au journal.
+- [ ] **103.6** Relance dans le même dossier d'un traitement ancien : les champs apparaissent, la détection n'est pas refaite.
+- [ ] **103.7** L'avis de l'archéologue : sur vingt détections regardées à la coupe, la forme écrite est-elle la bonne, et une forme vide est-elle bien un relief douteux ?
+

@@ -668,6 +668,29 @@ def _contexte_moderne(det_dir, cv_cfg, cv_stats, outcome, crs, reporter, narrato
     return bilan
 
 
+def _relief_detections(output_dir, det_dir, outcome, reporter, narrator, cancel_check):
+    """Mesure le relief de chaque détection sur le MNT du traitement et l'écrit dans les GeoPackages
+    (2026-12-12) ; rend le bilan, ``None`` quand la mesure est sans objet (échec, annulation, pas de
+    détection, pas de MNT). Jamais bloquant : une erreur est dite au journal, les GeoPackages restent tels
+    quels. Fil de travail : GDAL et SQLite, ni QGIS ni Qt."""
+    if outcome != "success" or not Path(det_dir).is_dir():
+        return None
+    from . import relief_detections
+
+    try:
+        mnt, densite = relief_detections.rasters_du_traitement(output_dir)
+        if mnt is None:
+            reporter.info("Relief non mesuré : ce traitement n'a pas de modèle numérique de terrain.")
+            return None
+        bilan = relief_detections.ecrire(det_dir, mnt, densite, annule=cancel_check or (lambda: False))
+    except Exception as e:  # noqa: BLE001 — jamais bloquant : les détections sont là
+        reporter.info(f"Note: relief non mesuré ({type(e).__name__} : {e})")
+        return None
+    if bilan.phrase and not bilan.motif:
+        narrator.relief(bilan.phrase)
+    return bilan if (bilan.mesurees or bilan.non_mesurables) else None
+
+
 def _doublons_structures(det_dir, outcome, narrator):
     """Marque les objets détectés sous deux structures (champ ``aussi_vu_comme``) ; jamais bloquant."""
     if outcome != "success" or not Path(det_dir).is_dir():
@@ -804,6 +827,9 @@ def finalize_pipeline(
     contexte = _contexte_moderne(det_dir, cv_cfg, cv_stats, outcome, crs, reporter, narrator, cancel_check)
     # 2c. Un même objet sous deux structures (2026-11-12) : les deux sont gardés, chacun nomme l'autre.
     _doublons_structures(det_dir, outcome, narrator)
+    # 2c bis. Relief, forme et dimension de chaque détection (2026-12-12), mesurés sur le MNT : avant les
+    # axes et centres, qui recopient les attributs de leur polygone.
+    relief = _relief_detections(output_dir, det_dir, outcome, reporter, narrator, cancel_check)
     # 2d. Axes des linéaires et centres des ponctuelles (2026-12-01) : après le lissage, le croisement et les
     # doublons, pour en reprendre les attributs ; rangés à part (axes_centres.DOSSIER), jamais comptés.
     if outcome == "success" and Path(det_dir).is_dir():
@@ -934,6 +960,8 @@ def finalize_pipeline(
         }
         if contexte is not None:
             meta["contexte_moderne"] = contexte.en_dict()
+        if relief is not None:
+            meta["relief"] = relief.en_dict()
         # 4b. Rapport de traitement (2026-10-08) : HTML à la racine du dossier de
         # sortie, ouvert d'un clic depuis la vue d'exécution — tout vient du run
         # (journal, métadonnées, bilan, durées chronométrées) + une vignette GDAL.

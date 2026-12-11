@@ -51,11 +51,18 @@ _ALIASES = {
     "contexte_dist_m": "distance au contexte (m)",
     "contexte_part": "part recouverte (%)",
     "contexte_source": "source du contexte",
+    "relief_m": "relief (m)",
+    "forme": "forme du relief",
+    "relief_bruit_m": "irrégularité du terrain (m)",
+    "diametre_m": "diamètre équivalent (m)",
+    "largeur_m": "largeur (m)",
+    "sol_mesure_pct": "sol mesuré (%)",
 }
 # Champs en lecture seule dans le formulaire (les autres — validation, corr_pred — éditables).
 _READONLY = ("model_pred", "model_name", "confidence", "conf_bin", "conf_color",
              "fiabilite", "fiabilite_pct", "contexte_moderne", "contexte_info", "contexte_dist_m",
-             "contexte_part", "contexte_source")
+             "contexte_part", "contexte_source",
+             "relief_m", "forme", "relief_bruit_m", "diametre_m", "largeur_m", "sol_mesure_pct")
 
 
 def _add_rasters(
@@ -189,6 +196,7 @@ def _apply_validation_form(layer, all_classes: List[str], logger: logging.Logger
             corr_box.addChildElement(QgsAttributeEditorField("corr_pred", ci, corr_box))
             container.addChildElement(corr_box)
         for name in ("fiabilite", "fiabilite_pct", "confidence", "conf_bin", "conf_color",
+                     "relief_m", "forme", "relief_bruit_m", "diametre_m", "largeur_m", "sol_mesure_pct",
                      "contexte_moderne", "contexte_info", "contexte_dist_m", "contexte_part", "contexte_source"):
             _add(name)
         root_c.addChildElement(container)

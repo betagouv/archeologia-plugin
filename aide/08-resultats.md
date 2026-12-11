@@ -160,11 +160,43 @@ Elles ont la couleur, la légende de fiabilité et les attributs de leur polygon
 | `contexte_part` | la part de la détection que cet objet recouvre, en pour cent |
 | `contexte_source` | les données citées, sous leur nom dans le Catalogue des flux (« Bâtiments · Cours d'eau »), leur base et leur date de lecture ; remplie même quand rien n'a été trouvé, avec les données consultées |
 | `aussi_vu_comme` | l'autre structure sous laquelle le même objet a été détecté, avec son niveau de fiabilité : « Charbonnières (probable, 68 %) » ; vide quand l'objet n'est vu qu'une fois |
+| `relief_m` | l'écart le plus fort de la détection au terrain qui l'entoure, en mètres : positif au-dessus, négatif au-dessous ; vide quand il n'est pas mesurable |
+| `forme` | **bosse**, **creux**, ou **bosse et creux** quand les deux ressortent (un cratère et son bourrelet, un fossé et son talus) ; vide quand le relief est trop faible pour trancher |
+| `relief_bruit_m` | l'irrégularité du terrain autour de la détection, en mètres : ce en dessous de quoi un relief ne se distingue pas du sol voisin |
+| `diametre_m` | le diamètre du disque de même surface, en mètres ; structures ponctuelles |
+| `largeur_m` | la largeur médiane, en mètres, mesurée en travers du tracé ; structures linéaires |
+| `sol_mesure_pct` | la part de la détection où le laser a réellement touché le sol, en pour cent ; présent quand le traitement a calculé la densité de points |
 | `corr_pred`, `validation` | deux champs vides, à votre usage pour corriger la classe et noter votre verdict |
 
 Deux modèles peuvent détecter le même objet sous deux structures différentes : une charbonnière se retrouve aussi parmi les dépressions circulaires grandes. Les deux détections sont gardées, et chacune nomme l'autre dans `aussi_vu_comme`. Aucune n'est écartée d'office : la plus fiable des deux n'est pas toujours la bonne. Pour les revoir ensemble, filtrez la couche par l'expression `"aussi_vu_comme" IS NOT NULL`.
 
 Les zones issues d'un regroupement portent en plus le nombre de détections qu'elles contiennent, leur surface en mètres carrés, leur densité par hectare, le score que dépassent les 10 % de détections les mieux notées (`conf_p90`) et l'élongation médiane des détections (`elong_med`).
+
+## Le relief d'une détection
+
+Une image d'indice montre une forme, pas son sens : sur certains indices, une bosse et un creux se ressemblent. À la fin du traitement, le plugin mesure donc chaque détection sur le modèle de terrain et écrit le résultat dans ses attributs. L'infobulle d'une détection le résume : « Relief +0,71 m · bosse · diamètre 15 m · sol mesuré 100 % ».
+
+**Structures ponctuelles** (tumulus, charbonnières, fours, cratères, enclos, dépressions). Le plugin ajuste un plan sur une couronne de terrain autour de la détection, de 2 à 8 m de son bord : c'est le sol tel qu'il serait sans elle, pente comprise. Le relief est l'écart le plus fort de la détection à ce plan.
+
+**Structures linéaires** (talus, fossés, chemins creux, parcellaires, tranchées). Le plugin trace une coupe en travers tous les 5 m le long du tracé, compare chaque coupe au sol de part et d'autre, et garde la valeur médiane. Il faut au moins trois coupes : un tracé trop court pour les porter n'est pas mesuré.
+
+**La forme n'est écrite que si elle est nette** : le relief doit dépasser 10 cm et trois fois l'irrégularité du terrain voisin (`relief_bruit_m`) ; pour un linéaire, quatre coupes sur cinq doivent aller dans le même sens. En dessous, le champ `forme` reste vide. Une forme vide ne dit pas « pas de structure » : elle dit « relief trop faible pour trancher ». C'est le cas de la plupart des charbonnières, plateformes presque planes dont le relief tient en une vingtaine de centimètres.
+
+Ce que ces mesures ne sont pas :
+
+- **pas un tri** : aucune détection n'est écartée ni déclassée d'après son relief, et le niveau de fiabilité n'en dépend pas. Une dépression qui ressort en bosse mérite un coup d'œil, c'est tout ;
+- **pas une hauteur de fouille** : c'est le relief d'aujourd'hui, sur un modèle de terrain, d'une emprise dessinée par un modèle. Un tumulus arasé ou un fossé comblé mesurent peu ;
+- **pas une preuve** : une butte naturelle et un tumulus ont le même relief.
+
+Quand rien n'est écrit :
+
+- **le traitement n'a pas de modèle de terrain** (point de départ Indices de visualisation existants) : les champs n'existent pas ;
+- **la détection est au bord de la zone, ou sur une zone sans donnée** : le relief reste vide, les autres détections sont mesurées ;
+- **les zones de regroupement** ne sont pas mesurées : ce sont des ensembles, pas des objets.
+
+**Sol mesuré.** Sous un couvert dense, le laser n'atteint pas toujours le sol : le modèle de terrain y est alors calculé entre les points voisins, pas mesuré. `sol_mesure_pct` donne la part de la détection où le sol a vraiment été touché. En dessous de 50 %, l'infobulle ajoute « relief en partie interpolé » : la forme existe peut-être, mais le chiffre est fragile. Le champ n'existe que si le produit Densité a été calculé (points de départ Dalles IGN et Nuages LiDAR) ; sinon, la qualité n'est pas mesurée, et le plugin ne l'invente pas.
+
+Pour retrouver les détections qui contredisent leur structure, filtrez la couche : `"forme" = 'bosse'` sur des dépressions, `"forme" = 'creux'` sur des tumulus. Les axes et les centres portent les mêmes valeurs que leur polygone. Un traitement fait avant cette mesure ne la porte pas : relancez-le dans le même dossier (la détection déjà faite est réutilisée).
 
 ## Valider les détections
 
@@ -174,7 +206,7 @@ Pour une dalle, les détections de toutes les structures se superposent sans dou
 
 ## Les traces d'un traitement
 
-`livrable/traitement.json` résume le dernier traitement : version du plugin, date, nombre de dalles, système de coordonnées de toutes les couches (celui des données d'entrée, jamais reprojeté), version de PDAL qui a calculé le MNT et méthode de fusion des nuages, produits et leurs réglages, modèles lancés avec l'appareil qui a détecté (processeur ou carte graphique, et son nom), structures produites avec le chemin de leur GeoPackage, le bilan de fiabilité par structure, le moteur de détection employé ou, si la détection a été impossible, sa cause. Il ne porte aucun chemin de votre poste et se transmet avec le livrable.
+`livrable/traitement.json` résume le dernier traitement : version du plugin, date, nombre de dalles, système de coordonnées de toutes les couches (celui des données d'entrée, jamais reprojeté), version de PDAL qui a calculé le MNT et méthode de fusion des nuages, produits et leurs réglages, modèles lancés avec l'appareil qui a détecté (processeur ou carte graphique, et son nom), structures produites avec le chemin de leur GeoPackage, le bilan de fiabilité par structure, le nombre de détections dont le relief a été mesuré et la méthode de mesure, le moteur de détection employé ou, si la détection a été impossible, sa cause. Il ne porte aucun chemin de votre poste et se transmet avec le livrable.
 
 `technique/journaux/` garde, pour chaque lancement, le journal détaillé `pipeline_log_<date>.txt` et la trace complète `metadata_<date>.json`, avec la configuration entière de l'assistant, chemins de votre poste compris. C'est ce qu'il faut joindre à une demande d'aide.
 

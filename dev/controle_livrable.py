@@ -166,6 +166,40 @@ def _relief(d: str, projet, couches, xml_qgs: str) -> None:
     verdict(d, "relief · profil", bool(z), f"{len(z)} altitudes de {min(z):.2f} à {max(z):.2f} m" if z else "profil vide")
 
 
+def _mesures(d: str, couche, nom: str, mnt_livre: bool, trace: dict) -> None:
+    """Relief mesuré (2026-12-12) : champs présents quand le traitement les a écrits, formes admises, alias du
+    formulaire, et une infobulle qui dit le relief d'un objet mesuré (expression évaluée, sans erreur)."""
+    from qgis.core import QgsExpression, QgsExpressionContext, QgsExpressionContextUtils
+
+    from archeo.src.app.services import relief_detections as rd
+
+    champs = couche.fields()
+    presents = [n for n in rd.CHAMPS if champs.indexFromName(n) >= 0]
+    if "relief_m" not in presents:
+        attendu = bool(trace.get("relief")) and mnt_livre and champs.indexFromName("nb_detect") < 0
+        verdict(d, f"{nom} · relief mesuré", False if attendu else None,
+                "la trace annonce des mesures, la couche n'en a pas" if attendu else "couche sans mesure de relief")
+        return
+    formes = {str(f["forme"]) for f in couche.getFeatures() if f["forme"] not in (None, "") and str(f["forme"]) != "NULL"}
+    mesurees = sum(1 for f in couche.getFeatures() if isinstance(f["relief_m"], float))
+    sans_alias = [n for n in presents if not couche.attributeAlias(champs.indexFromName(n))]
+    ok = formes <= set(rd.FORMES) and not sans_alias
+    verdict(d, f"{nom} · relief mesuré", ok,
+            f"{mesurees}/{couche.featureCount()} mesurées, formes {sorted(formes) or '∅'}, champs {presents}"
+            + (f", sans alias : {sans_alias}" if sans_alias else ""))
+    objet = next((f for f in couche.getFeatures() if isinstance(f["relief_m"], float)), None)
+    gabarit = couche.mapTipTemplate() or ""
+    if objet is None or "'relief_m'" not in gabarit:
+        verdict(d, f"{nom} · infobulle dit le relief", None if objet is None else False,
+                "aucun objet mesuré" if objet is None else "le gabarit ne lit pas relief_m")
+        return
+    ctx = QgsExpressionContext(QgsExpressionContextUtils.globalProjectLayerScopes(couche))
+    ctx.setFeature(objet)
+    texte = QgsExpression.replaceExpressionText(gabarit, ctx)
+    extrait = texte[texte.find("<b>Relief</b>"):][:120].split("<br>")[0] if "<b>Relief</b>" in texte else ""
+    verdict(d, f"{nom} · infobulle dit le relief", bool(extrait) and " m" in extrait, extrait or "ligne de relief absente")
+
+
 def controler(dossier: Path) -> None:
     from qgis.core import QgsCategorizedSymbolRenderer, QgsProject, QgsRasterLayer, QgsVectorLayer
 
@@ -235,6 +269,7 @@ def controler(dossier: Path) -> None:
             (f"entités avec objets sans couche : {manquantes}" if manquantes else f"{len(bilan)} entités, toutes présentes"))
 
     # --- Détections, couche par couche.
+    mnt_livre = any(isinstance(c, QgsRasterLayer) and Path(c.source()).name == "index_MNT.vrt" for c in couches)
     couleurs = {}
     for c in detections:
         nom = c.name()
@@ -286,6 +321,8 @@ def controler(dossier: Path) -> None:
             verdict(d, f"{nom} · infobulle et résumé nomment la structure", ok,
                     f"résumé « {resume[0][:70] if resume else '<vide>'} », infobulle "
                     + ("par libellé" if f"<b>{nom}</b>" in tip else "par identifiant de classe"))
+
+        _mesures(d, c, nom, mnt_livre, trace)
 
         base = cats.get(fb.LABELS_FR["possible"]) or next(iter(cats.values()))
         couleurs.setdefault(base.symbol().symbolLayer(0).strokeColor().name(), []).append(nom)
