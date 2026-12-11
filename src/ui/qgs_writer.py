@@ -30,6 +30,7 @@ from .layer_loader import (
     _ensure_layer_crs,
     _parse_gpkg_source,
     _rvt_type_of,
+    activer_elevation,
     apply_coverage_raster_symbology,
     build_detection_vector_layer,
     build_low_coverage_vector_layer,
@@ -59,17 +60,19 @@ _READONLY = ("model_pred", "model_name", "confidence", "conf_bin", "conf_color",
 def _add_rasters(
     proj, root, vrt_paths: List[str], logger: logging.Logger,
     coverage_threshold_percent: float = 30.0,
-) -> None:
+):
     """Ajoute les VRT comme couches raster (groupe « Indices » de l'analyse, sous les vecteurs ;
     densité et couverture dans « Qualité de la donnée », décochées ; à plat sans titre d'analyse).
 
     Le MNT est placé **en dernier** → tout en bas de l'arbre (sous les indices),
     car ``root.addLayer`` ajoute en fin de liste = bas de l'arbre. Le MNT (modèle
     d'élévation brut) sert de fond ; les indices RVT (hillshade, SVF, LD…) s'affichent
-    par-dessus.
+    par-dessus. Rend la couche du MNT (``None`` sans MNT livré) : elle porte l'élévation et devient le
+    terrain du projet.
     """
     from qgis.core import QgsRasterLayer
 
+    mnt = None
     items = [v for v in (vrt_paths or []) if v]
     items.sort(key=lambda v: _rvt_type_of(v).upper() == "MNT")  # tri stable : MNT en dernier
     for vrt in items:
@@ -82,6 +85,9 @@ def _add_rasters(
         _ensure_layer_crs(layer, logger)
         if rvt_type == "COUVERTURE":
             apply_coverage_raster_symbology(layer, coverage_threshold_percent, logger)
+        elif rvt_type == "MNT":
+            activer_elevation(layer)
+            mnt = layer
         proj.addMapLayer(layer, False)
         if est_qualite(rvt_type):
             noeud = groupe_qualite(root).addLayer(layer)
@@ -90,6 +96,23 @@ def _add_rasters(
         else:
             groupe_indices(root).addLayer(layer)
     regler_indices(root)   # « Indices » exclusif, LD coché (jamais à la racine)
+    return mnt
+
+
+def _terrain_du_projet(proj, mnt, logger: logging.Logger) -> None:
+    """Le MNT livré devient le terrain du projet LIVRÉ : le profil d'élévation et une vue 3D ouverte à la main
+    ont le relief sans réglage (2026-12-12). Jamais dans le projet courant de l'utilisateur. Le chemin absolu
+    que QGIS écrit alors est retiré par ``anonymiser_projet_qgs``."""
+    if mnt is None:
+        return
+    try:
+        from qgis.core import QgsRasterDemTerrainProvider
+
+        terrain = QgsRasterDemTerrainProvider()
+        terrain.setLayer(mnt)
+        proj.elevationProperties().setTerrainProvider(terrain)   # propriété transférée au projet
+    except Exception as e:  # noqa: BLE001 — le projet reste valide, terrain plat
+        logger.warning(f"Terrain du projet non posé: {e}")
 
 
 def _apply_validation_form(layer, all_classes: List[str], logger: logging.Logger) -> None:
@@ -281,7 +304,7 @@ def write_validation_project(
                 extent.combineExtentWith(ext)
 
         # 2) Rasters VRT (en bas de l'arbre).
-        _add_rasters(proj, root, vrt_paths, logger, coverage_threshold_percent)
+        _terrain_du_projet(proj, _add_rasters(proj, root, vrt_paths, logger, coverage_threshold_percent), logger)
 
         # CRS du projet = celui des couches (toutes dans le CRS d'entrée du run), la trace
         # (crs_authid) en repli seulement — règle pure crs_du_projet.

@@ -47,6 +47,17 @@ Les mêmes couches, dans le même groupe, sont chargées dans votre projet QGIS 
 
 Chaque traitement ajouté a son groupe, en haut du panneau des couches : deux analyses chargées côte à côte ne se mélangent pas. Ajouter de nouveau le même traitement, depuis l'étape **Résultats**, ne duplique rien : ses couches et son groupe sont repris, même si vous avez renommé le groupe. Au lancement d'un nouveau traitement dans le même dossier de sortie, les couches du précédent restent dans le projet : elles sont mises en attente le temps du calcul, puis rebranchées sur les nouveaux fichiers (voir [Relancer dans le même dossier](etape-5-traitement.md#relancer-dans-le-meme-dossier)) ; vos propres groupes ne sont jamais touchés.
 
+## Coupes et relief
+
+Dans le projet livré, le modèle de terrain est déclaré comme relief : les outils de QGIS le lisent sans réglage.
+
+- **Une coupe** : menu Vue ▸ Profil d'élévation, puis tracez un trait sur la carte avec l'outil « Capturer une courbe ». Le profil du terrain s'affiche sous la carte ; le survol donne l'altitude, et l'outil de mesure du panneau la distance et le dénivelé entre deux points. Une coupe en travers d'une détection dit ce que l'image ne dit pas : si c'est une bosse ou un creux, et de combien.
+- **Une vue en relief** : menu Vue ▸ Vues cartographiques 3D ▸ Nouvelle vue cartographique 3D. Le terrain y prend la forme du modèle de terrain, et l'indice coché s'y drape. L'exagération verticale se règle dans la configuration de la vue.
+
+Ajoutées à votre projet courant par **Ajouter au projet QGIS courant**, les couches permettent la coupe de la même façon. Le terrain de votre projet, lui, n'est jamais modifié : c'est un réglage global qui vous appartient. Pour une vue 3D dans votre propre projet, choisissez le modèle de terrain de l'analyse dans Projet ▸ Propriétés ▸ Terrain.
+
+Un traitement sans modèle de terrain dans son livrable (point de départ Indices de visualisation existants, ou produit MNT décoché à l'étape 2) n'a ni coupe ni relief : son projet garde un terrain plat. Voir aussi [Le profil d'élévation est vide](depannage.md#le-profil-d-elevation-est-vide).
+
 ## Revoir un résultat
 
 La sixième étape de l'assistant, **Résultats**, liste les traitements lancés depuis ce poste, du plus récent au plus ancien : la date, le point de départ, le dossier, les produits, les structures et le nombre de détections. Pour chacun, **Ajouter au projet QGIS courant** charge ses couches, stylées, dans le projet ouvert ; **Ajouter le contexte moderne** y ajoute les données de l'IGN qui ont servi à griser ou informer les détections, rangées dans le groupe du traitement sous ses détections (pour un traitement ancien, sans ce fichier, elles sont lues en direct sur la zone traitée : ajoutez d'abord ses couches) ; **Rapport** ouvre son rapport ; **Relancer avec un seuil changé** recharge ses réglages dans l'assistant et l'ouvre à l'étape 3, pour modifier un seuil et relancer dans le même dossier ; des dalles choisies sur la carte reviennent telles que le traitement les a téléchargées, même si vous en avez sélectionné d'autres depuis. Un dossier déplacé ou supprimé disparaît de la liste ; un traitement d'une version précédente, sans trace complète, se consulte mais ne se relance pas d'ici.

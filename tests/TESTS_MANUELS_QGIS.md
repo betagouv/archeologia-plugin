@@ -1571,3 +1571,14 @@ Automatique : `tests/unit/test_appareil.py` (cartes de `nvidia-smi`, fournisseur
 - [ ] **101.3 Avec CUDA** : lancer la commande pip du manuel (chapitre Installer, « La carte graphique sous Linux »), cliquer « Oublier » à l'étape 4, relancer → le journal dit « détection sur la carte graphique « … » : première image en … contre … sur le processeur, N détection(s) retrouvée(s) » ; au traitement suivant « (vérifiée sur ce poste) ».
 - [ ] **101.4 Poste sans carte NVIDIA** : « carte graphique demandée, mais aucune carte graphique utilisable sur ce poste ; détection sur le processeur », traitement normal.
 - [ ] **101.5 macOS inchangé** : case grisée, détection par le Python de QGIS.
+
+## 102. Relief : le projet livré prêt pour la coupe et la vue 3D (2026-12-12) ⭐ P1
+
+Prouvé hors écran sous les deux QGIS (`dev/controle_livrable.py` : élévation du MNT, terrain du projet, aucun chemin de poste, profil non vide). Reste à voir en séance :
+
+- [ ] **102.1** Ouvrir `livrable/projet.qgs` d'un traitement neuf → Vue ▸ Profil d'élévation, tracer un trait en biais sur une détection : la courbe du terrain s'affiche, sans aucun réglage.
+- [ ] **102.2** Même projet → Vue ▸ Nouvelle vue cartographique 3D : le relief est celui du MNT, l'indice coché est drapé dessus.
+- [ ] **102.3** Projet courant quelconque → « Ajouter au projet QGIS courant » : le profil marche sur les couches ajoutées ; Projet ▸ Propriétés ▸ Terrain est **inchangé**.
+- [ ] **102.4** Traitement en Indices existants (sans MNT) : projet ouvert sans erreur, terrain plat.
+- [ ] **102.5** Relance dans le même dossier, couches chargées : après le traitement, le profil marche toujours sur le MNT rebranché.
+

@@ -12,6 +12,8 @@ données contiennent — ce que les tests unitaires ne voient pas sur un vrai tr
   par structure, une couche par entité ayant des objets ;
 * axes et centres (``_axes_centres/``) : décochés ; ils ne sont ni au bilan ni dans les contrôles de légende ;
 * indices : mosaïque valide, NoData posé, toutes ses dalles présentes ;
+* relief (2026-12-12) : élévation du MNT activée, terrain du projet = le MNT, aucun chemin de poste
+  dans ``projet.qgs``, et un profil oblique de 100 m au centre du MNT rend des altitudes ;
 * ``traitement.json`` sans chemin de poste.
 
 Les attentes viennent du code du plugin (pas de copie des règles). Écrit ``<sortie>/verdicts.json``
@@ -21,6 +23,8 @@ Les attentes viennent du code du plugin (pas de copie des règles). Écrit ``<so
     C:/OSGeo4W/bin/python-qgis.bat dev/controle_livrable.py D:/pipeline_results/test --sortie D:/brouillons/controle_q3
     "C:/Program Files/QGIS 4.0.3/bin/python-qgis.bat" dev/controle_livrable.py --connus --sortie D:/brouillons/controle_q4
 
+``--reecrire`` : récrit d'abord ``livrable/projet.qgs`` avec le code courant (comme « Ajouter au projet »
+relit le livrable) — **sur une copie du dossier seulement**, jamais sur un dossier de l'utilisateur.
 ``--connus`` : tous les dossiers de ``runs_connus.json`` du profil QGIS 3 qui ont un ``projet.qgs``.
 À lancer sous les deux QGIS.
 """
@@ -76,6 +80,84 @@ def _sources_vrt(vrt: Path):
         yield p if el.get("relativeToVRT") != "1" else vrt.parent / p
 
 
+def reecrire_projet(dossier: Path) -> None:
+    """``livrable/projet.qgs`` récrit par le code courant, avec les chemins et les seuils du livrable."""
+    import logging
+
+    from archeo.src.app.services import resultats_connus as rc
+    from archeo.src.app.services.finalize_service import (
+        build_entity_grouping,
+        build_min_confidence_by_slug,
+        crs_du_traitement,
+    )
+    from archeo.src.app.services.nom_analyse import titre_du_livrable
+    from archeo.src.ui.qgs_writer import write_validation_project
+
+    r = rc._resultat(dossier)
+    vrt, gpkg, qa = rc.chemins_du_livrable(r)
+    cv = ((rc.config_du_resultat(r) or {}) if r is not None else {}).get("computer_vision") or {}
+    entity_labels, derived_slugs = build_entity_grouping(cv.get("runs"))
+    write_validation_project(
+        dossier / "livrable" / "projet.qgs", vrt, gpkg,
+        all_classes=sorted({s.split("|layername=")[-1] for s in gpkg}),
+        entity_labels=entity_labels, derived_slugs=derived_slugs,
+        min_conf_by_slug=build_min_confidence_by_slug(cv.get("runs")), qa_paths=qa,
+        logger=logging.getLogger("controle"), crs_authid=crs_du_traitement(dossier),
+        titre_analyse=titre_du_livrable(dossier))
+
+
+def _relief(d: str, projet, couches, xml_qgs: str) -> None:
+    """Le projet livré est prêt pour le profil d'élévation et la vue 3D de QGIS (2026-12-12)."""
+    import math
+
+    from qgis.core import (
+        QgsGeometry,
+        QgsPointXY,
+        QgsProfileRequest,
+        QgsRasterLayer,
+    )
+
+    mnt = next((c for c in couches if isinstance(c, QgsRasterLayer) and c.isValid()
+                and Path(c.source()).name == "index_MNT.vrt"), None)
+    terrain = projet.elevationProperties().terrainProvider()
+    active = bool(mnt is not None and mnt.elevationProperties().isEnabled())
+    if mnt is None:
+        verdict(d, "relief · élévation du MNT", None, "pas de MNT dans le livrable : terrain plat")
+        return
+    if not active and terrain.type() != "raster":
+        verdict(d, "relief · élévation du MNT", None, "projet écrit avant la préparation du relief")
+        return
+    verdict(d, "relief · élévation du MNT", active, "activée" if active else "désactivée")
+    cible = terrain.layer() if terrain.type() == "raster" else None
+    verdict(d, "relief · terrain du projet = MNT", cible is not None and cible.id() == mnt.id(),
+            f"terrain « {terrain.type()} »" + (f" sur « {cible.name()} »" if cible is not None else " sans couche"))
+    poste = sorted({m[:60] for m in re.findall(r'layerSource="([^"]+)"', xml_qgs) if _CHEMIN_POSTE.search(m)})
+    verdict(d, "relief · aucun chemin de poste", not poste, f"chemins : {poste}" if poste else "terrain sans chemin")
+    # Profil oblique (jamais sur une limite de pixel : un trait horizontal ou vertical posé pile sur une
+    # limite rend zéro point) autour de la première cellule mesurée en partant du centre.
+    fournisseur, emprise = mnt.dataProvider(), mnt.extent()
+    centre, pas = emprise.center(), max(emprise.width(), emprise.height()) / 40
+    point = None
+    for i in range(0, 1600):
+        x = centre.x() + ((i % 40) - 20) * pas * (1 if i else 0)
+        y = centre.y() + ((i // 40) - 20) * pas * (1 if i else 0)
+        v, ok = fournisseur.sample(QgsPointXY(x, y), 1)
+        if ok and math.isfinite(v):
+            point = (x, y)
+            break
+    if point is None:
+        verdict(d, "relief · profil", False, "aucune cellule mesurée trouvée dans le MNT")
+        return
+    x, y = point
+    trait = QgsGeometry.fromPolylineXY([QgsPointXY(x - 40.13, y - 30.07), QgsPointXY(x + 40.13, y + 30.07)])
+    demande = QgsProfileRequest(trait.constGet().clone())
+    demande.setCrs(mnt.crs())
+    generateur = mnt.createProfileGenerator(demande)
+    ok = generateur is not None and generateur.generateProfile()
+    z = [v for v in (generateur.takeResults().distanceToHeightMap().values() if ok else []) if math.isfinite(v)]
+    verdict(d, "relief · profil", bool(z), f"{len(z)} altitudes de {min(z):.2f} à {max(z):.2f} m" if z else "profil vide")
+
+
 def controler(dossier: Path) -> None:
     from qgis.core import QgsCategorizedSymbolRenderer, QgsProject, QgsRasterLayer, QgsVectorLayer
 
@@ -114,6 +196,8 @@ def controler(dossier: Path) -> None:
     autres = [f"{c.name()}={c.crs().authid()}" for c in couches if c.isValid() and c.crs().authid() != crs]
     verdict(d, "crs", projet.crs().authid() == crs and not autres,
             f"projet {projet.crs().authid()}, attendu {crs}" + (f" ; couches : {autres}" if autres else ""))
+
+    _relief(d, projet, couches, xml_qgs)
 
     # --- Arborescence : détections sous « Structures » (recherche récursive du groupe).
     groupe = projet.layerTreeRoot().findGroup("Structures")
@@ -235,6 +319,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("dossiers", nargs="*", type=Path)
     ap.add_argument("--connus", action="store_true")
+    ap.add_argument("--reecrire", action="store_true", help="récrit projet.qgs avec le code courant (copies seulement)")
     ap.add_argument("--sortie", type=Path, required=True)
     a = ap.parse_args()
     a.sortie.mkdir(parents=True, exist_ok=True)
@@ -245,6 +330,8 @@ def main() -> int:
     dossiers = list(a.dossiers) + (_connus() if a.connus else [])
     for dossier in dossiers:
         try:
+            if a.reecrire:
+                reecrire_projet(dossier)
             controler(dossier)
         except Exception as e:  # noqa: BLE001 — un dossier cassé ne masque pas les autres
             verdict(str(dossier), "exception", False, f"{type(e).__name__} : {e} | {traceback.format_exc().splitlines()[-3]}")

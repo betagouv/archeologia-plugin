@@ -481,6 +481,8 @@ def load_result_layers(
             if existante:
                 # chargée avant cette version : rangée, jamais en double
                 _ranger(root, existante, cible, decochee=qualite)
+                if rvt_type == "MNT":
+                    activer_elevation(existante)
                 logger.info(f"Couche raster déjà présente: {layer_name}")
                 continue
 
@@ -489,6 +491,8 @@ def load_result_layers(
                 _ensure_layer_crs(layer, logger)
                 if rvt_type == "COUVERTURE":
                     apply_coverage_raster_symbology(layer, coverage_threshold_percent, logger)
+                elif rvt_type == "MNT":
+                    activer_elevation(layer)
                 project.addMapLayer(layer, False)
                 noeud = cible.addLayer(layer)
                 if qualite and noeud is not None:
@@ -627,6 +631,22 @@ def _ensure_layer_crs(layer, logger, fallback_authid: Optional[str] = None) -> N
             logger.warning(f"CRS absent/local sur « {layer.name()} » → affecté {fallback_authid}")
     except Exception as e:  # noqa: BLE001
         logger.warning(f"Impossible de fixer le CRS de « {layer.name()} »: {e}")
+
+
+def activer_elevation(layer) -> None:
+    """Le MNT « représente une surface d'élévation » : le profil d'élévation de QGIS le trace et une vue 3D
+    peut le prendre pour relief (2026-12-12). Réglage de la COUCHE seulement : le terrain du projet de
+    l'utilisateur n'est jamais touché (réglage global, posé dans le seul projet livré par ``qgs_writer``).
+    Jamais bloquant."""
+    try:
+        from qgis.core import Qgis
+
+        props = layer.elevationProperties()
+        props.setEnabled(True)
+        if hasattr(props, "setMode") and hasattr(Qgis, "RasterElevationMode"):   # QGIS 3.38+ ; « activé » suffit avant
+            props.setMode(Qgis.RasterElevationMode.RepresentsElevationSurface)
+    except Exception:  # noqa: BLE001 — la couche reste affichable
+        pass
 
 
 def regler_indices(parent) -> None:

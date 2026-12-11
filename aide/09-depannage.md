@@ -121,6 +121,16 @@ Quand aucun modèle n'a pu tourner, le journal écrit « Aucune détection n'a t
 
 Les couches ne se chargent plus d'elles-mêmes : à la fin du traitement, cliquez **Ajouter au projet QGIS courant** dans le cadre « Par où commencer » ; il n'agit qu'une fois. S'il est grisé, le traitement n'a pas abouti ou le bouton a déjà servi : tout est dans le dossier de sortie, ouvrez `livrable/projet.qgs`, ou ajoutez les mosaïques `index_<PRODUIT>.vrt` et les GeoPackages à la main.
 
+## Le profil d'élévation est vide
+
+Le profil d'élévation de QGIS (menu Vue ▸ Profil d'élévation) ne trace rien dans trois cas.
+
+- **Le traitement n'a pas de modèle de terrain** : en point de départ Indices de visualisation existants, ou quand le produit MNT était décoché à l'étape 2. Relancez avec le MNT coché.
+- **Le trait est hors du modèle de terrain**, ou dans une zone sans donnée : tracez-le sur la zone traitée.
+- **Le trait est exactement horizontal ou vertical et tombe pile sur la limite entre deux pixels** du modèle de terrain : QGIS ne rend alors aucun point. Tracez-le légèrement en biais, ou décalez-le de quelques centimètres.
+
+Pour un projet ouvert avant cette préparation du relief, cochez vous-même la case : propriétés de la couche du modèle de terrain ▸ Élévation ▸ « Représente une surface d'élévation ».
+
 ## Le traitement s'est interrompu
 
 Le dernier message du journal donne la cause. **Journal complet (fichier)** ouvre le journal détaillé du dossier de sortie, dans lequel les erreurs sont préfixées. Relancer dans le même dossier reprend ce qui est déjà calculé.
