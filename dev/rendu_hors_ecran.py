@@ -1362,6 +1362,12 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
     for c in couches:
         fids = panneau._fids_de(c)
         log(f"« {c.name()} » : {len(fids)} affichées sur {c.featureCount()}")
+        if not fids:                                 # tous les niveaux décochés dans la légende : rien à parcourir
+            panneau._couche = c
+            panneau._aller(1)
+            log("  suivante :", panneau._etat.text())
+            ko += 0 if panneau._etat.text() == cp.VIDE_RIEN_D_AFFICHE else 1
+            continue
         for k, fid in enumerate(fids[:: max(1, len(fids) // nombre)][:nombre]):
             panneau.montrer_entite(c, fid)
             for i in range(len(panneau._segments)):
@@ -1412,7 +1418,7 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
     c = QgsVectorLayer(f"{copie}{suffixe}", "Copie pour le verdict", "ogr")
     c.setRenderer(couches[0].renderer().clone())
     projet.addMapLayer(c)
-    fid = panneau._fids_de(c)[0]
+    fid = next(c.getFeatures()).id()
     panneau.montrer_entite(c, fid)
     app.processEvents()
 

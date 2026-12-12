@@ -28,6 +28,7 @@ VIDE_SANS_MNT = "Ce traitement n'a pas de modèle numérique de terrain : pas de
 VIDE_DERIVEE = "Les axes et les centres n'ont pas de coupe : sélectionnez le contour de la détection."
 VIDE_AUCUNE_COUCHE = ("Aucune couche de détections dans ce projet. Ajoutez un traitement depuis l'assistant "
                       "(« Ajouter au projet QGIS courant ») ou ouvrez son projet.qgs.")
+VIDE_RIEN_D_AFFICHE = "Aucune détection affichée dans cette couche : cochez un niveau dans sa légende."
 PARTIE_SANS_DONNEE = "Une partie du trait est sans donnée."
 DENSITE_ABSENTE = "Densité de points sol : non calculée pour ce traitement."
 NUAGE_ABSENT = ("Pas de nuage de points pour cette détection : il faut les dalles IGN du traitement, encore dans "

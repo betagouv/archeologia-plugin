@@ -764,6 +764,8 @@ class CoupePanel(QWidget):
         if not self._couche_vivante():
             return ""
         fids = self._fids_de(self._couche)
+        if not fids:
+            return "aucune détection affichée"
         if self._fid in fids:
             return f"{fids.index(self._fid) + 1} sur {len(fids)} affichées"
         return f"{len(fids)} détection{'s' if len(fids) > 1 else ''} affichée{'s' if len(fids) > 1 else ''}"
@@ -800,6 +802,9 @@ class CoupePanel(QWidget):
             return
         couche = self._couche
         fids = self._fids_de(couche)
+        if not fids:
+            self._etat.setText(cp.VIDE_RIEN_D_AFFICHE)
+            return
         idx = couche.fields().indexFromName("validation")
         courant = self._fid
         while True:
