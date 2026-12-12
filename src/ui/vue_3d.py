@@ -1,12 +1,18 @@
-"""Ouvre la vue 3D de QGIS autour d'une détection, sur le modèle de terrain de son traitement (2026-12-12).
+"""La vue 3D de QGIS pilotée depuis le panneau « Coupe » (2026-12-12).
 
-Trois règles : la vue est créée par QGIS (``iface.createNewMapCanvas3D``), jamais par l'extension — en
-détruire une depuis Python fait tomber QGIS 4 ; le terrain est celui **de la vue**, le terrain du projet de
-l'utilisateur n'est pas touché ; rien n'est ajouté au projet. Qt5/Qt6 : énumérés scopés.
+Une seule vue, créée par QGIS (``iface.createNewMapCanvas3D``) : elle suit la détection montrée par le
+panneau, sur le modèle de terrain de son traitement. Le panneau en règle l'exagération des hauteurs,
+l'habillage (couches affichées, relief ombré, qualité du sol), l'azimut du soleil du relief ombré, la
+présence des détections, et y reporte le trait de coupe.
+
+Règles : la vue n'est jamais créée ni détruite par l'extension (en détruire une depuis Python fait tomber
+QGIS 4) ; le terrain est celui **de la vue**, celui du projet n'est pas touché ; rien n'est ajouté au projet
+— le relief ombré et le trait de coupe sont des couches gardées ici, hors de l'arbre. Qt5/Qt6 : énumérés scopés.
 """
 from __future__ import annotations
 
 import logging
+import math
 from typing import Optional
 
 from ..app.services import coupe as cp
@@ -35,52 +41,206 @@ def _rasters_du_traitement(projet, dossier) -> dict:
     return trouves
 
 
-def ouvrir(iface, couche, entite=None, qualite: bool = False) -> Optional[str]:
-    """Ouvre la vue ; rend ``None``, ou la phrase qui dit pourquoi elle ne s'est pas ouverte. ``qualite`` :
-    draper la Densité (sinon la Couverture) du traitement plutôt que les couches affichées."""
-    from qgis._3d import QgsDemTerrainSettings
-    from qgis.core import QgsProject, QgsRectangle, QgsVector3D
+def _est_detection(couche) -> bool:
+    return cp.dossier_du_traitement(couche.source()) is not None
 
-    projet = QgsProject.instance()
-    dossier = cp.dossier_du_traitement(couche.source())
-    rasters = _rasters_du_traitement(projet, dossier) if dossier is not None else {}
-    mnt = rasters.get("MNT")
-    if mnt is None:
-        return v3.SANS_MNT
-    drape = next((rasters[p] for p in v3.PRODUITS_QUALITE if p in rasters), None)
-    if qualite and drape is None:
-        return v3.SANS_QUALITE
 
-    geometrie = entite.geometry() if entite is not None and entite.hasGeometry() else None
-    boite = geometrie.boundingBox() if geometrie is not None else iface.mapCanvas().extent()
-    centre = boite.center()
-    cote = v3.cote_de_scene(boite.width(), boite.height()) if geometrie is not None else max(boite.width(), boite.height())
-    nom = v3.nom_de_vue(couche.name(), entite.id() if entite is not None else None)
-    vue = None
-    for essai in range(1, 6):                       # QGIS veut des noms uniques : un nom déjà pris rend ``None``
-        vue = iface.createNewMapCanvas3D(nom if essai == 1 else f"{nom} ({essai})")
-        if vue is not None:
-            break
-    if vue is None:
-        return v3.ECHEC
-    try:
-        reglages = vue.mapSettings()
-        if not reglages.crs().isValid():           # projet sans système de coordonnées : la scène resterait blanche
-            reglages.setCrs(mnt.crs())
+class Vue3D:
+    """Le lien entre le panneau et la vue 3D. Les réglages (``exageration``, ``habillage``, ``azimut``,
+    ``detections``) se gardent d'une détection à l'autre."""
+
+    def __init__(self, iface):
+        self._iface = iface
+        self._vue = None
+        self._mnt = None
+        self._rasters: dict = {}
+        self._centre = None
+        self._ombre = None            # relief ombré du MNT, hors projet
+        self._trait = None            # trait de coupe et repère, hors projet
+        self._segment = None
+        self._repere = None
+        self.exageration = v3.EXAGERATION
+        self.habillage = "couches"
+        self.azimut = v3.AZIMUT
+        self.detections = True
+
+    # -- état
+    def ouverte(self) -> bool:
+        if self._vue is None:
+            return False
+        try:
+            if any(v is self._vue for v in self._iface.mapCanvases3D()):
+                return True
+        except Exception:  # noqa: BLE001 — vue détruite côté C++
+            pass
+        self._vue = None
+        return False
+
+    def produits(self) -> set:
+        return set(self._rasters)
+
+    # -- ouvrir, suivre
+    def montrer(self, couche, entite=None) -> Optional[str]:
+        """Ouvre la vue, ou la déplace si elle l'est déjà, sur ``entite`` (sans elle : sur l'étendue de la
+        carte). Rend ``None``, ou la phrase qui dit pourquoi rien ne s'est ouvert."""
+        from qgis.core import QgsProject, QgsRectangle
+
+        dossier = cp.dossier_du_traitement(couche.source())
+        rasters = _rasters_du_traitement(QgsProject.instance(), dossier) if dossier is not None else {}
+        if "MNT" not in rasters:
+            return v3.SANS_MNT
+        nouvelle = not self.ouverte()
+        if nouvelle:
+            for essai in range(1, 6):               # QGIS veut des noms uniques : un nom déjà pris rend ``None``
+                self._vue = self._iface.createNewMapCanvas3D(v3.NOM_DE_VUE if essai == 1 else f"{v3.NOM_DE_VUE} ({essai})")
+                if self._vue is not None:
+                    break
+            if self._vue is None:
+                return v3.ECHEC
+        if rasters["MNT"] is not self._mnt:
+            self._ombre = None                      # autre traitement : autre relief ombré
+        self._mnt, self._rasters = rasters["MNT"], rasters
+        if not v3.habillage_possible(self.habillage, rasters):
+            self.habillage = "couches"
+        geometrie = entite.geometry() if entite is not None and entite.hasGeometry() else None
+        boite = geometrie.boundingBox() if geometrie is not None else self._iface.mapCanvas().extent()
+        self._centre = boite.center()
+        cote = v3.cote_de_scene(boite.width(), boite.height()) if geometrie is not None else max(boite.width(), boite.height())
+        try:
+            reglages = self._vue.mapSettings()
+            if not reglages.crs().isValid():       # projet sans système de coordonnées : la scène resterait blanche
+                reglages.setCrs(self._mnt.crs())
+            reglages.setExtent(QgsRectangle(self._centre.x() - cote / 2, self._centre.y() - cote / 2,
+                                            self._centre.x() + cote / 2, self._centre.y() + cote / 2))
+            self._terrain()
+            self._couches()
+            camera = self._vue.cameraController()
+            # Vue déjà ouverte : on garde le point de vue choisi par l'utilisateur, recentré sur la détection.
+            self._viser(cote * 0.6 if nouvelle else camera.distance(), 40.0 if nouvelle else camera.pitch(),
+                        0.0 if nouvelle else camera.yaw())
+        except Exception as e:  # noqa: BLE001 — la vue reste ouverte, réglable à la main
+            logger.warning(f"Vue 3D ouverte sans ses réglages ({e})")
+            return v3.ECHEC
+        return None
+
+    def _viser(self, distance: float, inclinaison: float, cap: float) -> None:
+        from qgis.core import QgsVector3D
+
+        camera = self._vue.cameraController()
+        if self._centre is None or not hasattr(camera, "setLookingAtMapPoint"):
+            return
+        z, ok = self._mnt.dataProvider().sample(self._centre, 1)
+        z = z if ok and z == z else 0.0
+        camera.setLookingAtMapPoint(QgsVector3D(self._centre.x(), self._centre.y(), z * self.exageration),
+                                    distance, inclinaison, cap)
+
+    # -- réglages
+    def _terrain(self) -> None:
+        from qgis._3d import QgsDemTerrainSettings
+
         terrain = QgsDemTerrainSettings()
-        terrain.setLayer(mnt)
-        terrain.setVerticalScale(v3.EXAGERATION)
-        reglages.setTerrainSettings(terrain)
-        reglages.setExtent(QgsRectangle(centre.x() - cote / 2, centre.y() - cote / 2,
-                                        centre.x() + cote / 2, centre.y() + cote / 2))
-        if qualite:
-            reglages.setLayers([couche, drape])
-        camera = vue.cameraController()
-        if hasattr(camera, "setLookingAtMapPoint"):
-            z, ok = mnt.dataProvider().sample(centre, 1)
-            camera.setLookingAtMapPoint(QgsVector3D(centre.x(), centre.y(), (z if ok else 0.0) * v3.EXAGERATION),
-                                        cote * 0.6, 40.0, 0.0)
-    except Exception as e:  # noqa: BLE001 — la vue reste ouverte, réglable à la main
-        logger.warning(f"Vue 3D ouverte sans ses réglages ({e})")
-        return v3.ECHEC
-    return None
+        terrain.setLayer(self._mnt)
+        terrain.setVerticalScale(self.exageration)
+        self._vue.mapSettings().setTerrainSettings(terrain)
+
+    def regler_exageration(self, valeur: float) -> None:
+        self.exageration = v3.borne(valeur)
+        if self.ouverte():
+            camera = self._vue.cameraController()
+            self._terrain()
+            self._viser(camera.distance(), camera.pitch(), camera.yaw())
+
+    def regler_habillage(self, cle: str) -> None:
+        self.habillage = cle
+        if self.ouverte():
+            self._couches()
+
+    def regler_azimut(self, degres: float) -> None:
+        self.azimut = float(degres) % 360
+        if self._ombre is not None:
+            self._ombre.renderer().setAzimuth(self.azimut)
+            self._ombre.triggerRepaint()
+        if self.ouverte() and self.habillage == "ombre":
+            self._couches()
+
+    def montrer_detections(self, oui: bool) -> None:
+        self.detections = bool(oui)
+        if self.ouverte():
+            self._couches()
+
+    def _relief_ombre(self):
+        """Le MNT du traitement rendu en relief ombré, soleil à ``azimut`` : une couche hors du projet."""
+        from qgis.core import QgsHillshadeRenderer, QgsRasterLayer
+
+        if self._ombre is None:
+            self._ombre = QgsRasterLayer(self._mnt.source(), "Relief ombré", "gdal")
+            rendu = QgsHillshadeRenderer(self._ombre.dataProvider(), 1, self.azimut, v3.HAUTEUR_SOLEIL)
+            rendu.setZFactor(2.0)                   # un micro-relief de quelques décimètres doit accrocher la lumière
+            self._ombre.setRenderer(rendu)
+        return self._ombre
+
+    def _couches(self) -> None:
+        """Ce qui est posé sur le relief, du dessus au dessous : trait de coupe, détections, habillage."""
+        affichees = list(self._iface.mapCanvas().layers())
+        if self.habillage == "couches":
+            couches = [c for c in affichees if self.detections or not _est_detection(c)]
+        else:
+            fond = (self._relief_ombre() if self.habillage == "ombre"
+                    else next(self._rasters[p] for p in v3.PRODUITS_QUALITE if p in self._rasters))
+            couches = ([c for c in affichees if _est_detection(c)] if self.detections else []) + [fond]
+        if self._trait is not None:
+            couches.insert(0, self._trait)
+        self._vue.mapSettings().setLayers(couches)
+
+    # -- trait de coupe et repère sur le relief
+    def tracer(self, segment, repere=None) -> None:
+        """Reporte sur le relief le trait de coupe (``None`` l'efface) et le point survolé sur la coupe."""
+        if (segment, repere) == (self._segment, self._repere):
+            return
+        self._segment, self._repere = segment, repere
+        if not self.ouverte():
+            return
+        from qgis.core import QgsFeature, QgsGeometry, QgsPointXY, QgsVectorLayer
+
+        nouveau = self._trait is None
+        if nouveau:
+            self._trait = QgsVectorLayer(f"LineString?crs={self._mnt.crs().authid()}", "Trait de coupe", "memory")
+            self._styler_le_trait()
+        fournisseur = self._trait.dataProvider()
+        fournisseur.truncate()
+        entites = []
+        if segment is not None:
+            (x0, y0), (x1, y1) = segment
+            trait = QgsFeature()
+            trait.setGeometry(QgsGeometry.fromPolylineXY([QgsPointXY(x0, y0), QgsPointXY(x1, y1)]))
+            entites.append(trait)
+            if repere is not None:                  # un tiret en travers du trait : le point survolé
+                x, y = repere
+                n = math.hypot(x1 - x0, y1 - y0) or 1.0
+                r = max(n / 14, 1.5)
+                ux, uy = (x1 - x0) / n, (y1 - y0) / n
+                croix = QgsFeature()
+                croix.setGeometry(QgsGeometry.fromPolylineXY(
+                    [QgsPointXY(x + uy * r, y - ux * r), QgsPointXY(x - uy * r, y + ux * r)]))
+                entites.append(croix)
+        fournisseur.addFeatures(entites)
+        self._trait.updateExtents()
+        if nouveau:
+            self._couches()
+        else:
+            self._trait.triggerRepaint()
+
+    def _styler_le_trait(self) -> None:
+        from qgis.core import QgsSimpleLineSymbolLayer, QgsSingleSymbolRenderer, QgsSymbol, QgsWkbTypes
+        from qgis.PyQt.QtGui import QColor
+
+        symbole = QgsSymbol.defaultSymbol(QgsWkbTypes.GeometryType.LineGeometry)
+        symbole.deleteSymbolLayer(0)
+        for couleur, largeur in ((QColor(255, 255, 255), 1.4), (QColor(20, 20, 20), 0.6)):   # noir sur liseré blanc
+            symbole.appendSymbolLayer(QgsSimpleLineSymbolLayer(couleur, largeur))
+        self._trait.setRenderer(QgsSingleSymbolRenderer(symbole))
+
+    def oublier(self) -> None:
+        """Déchargement de l'extension : la vue reste à QGIS, les couches gardées ici sont lâchées."""
+        self._vue = self._mnt = self._ombre = self._trait = None
+        self._rasters = {}

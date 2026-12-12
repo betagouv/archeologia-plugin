@@ -236,6 +236,27 @@ def sol_en_partie_interpole(attributs: Mapping[str, object]) -> bool:
         return False
 
 
+#: Classes du nuage LiDAR montrées sur la coupe : code, libellé, couleur.
+CLASSES_NUAGE = ((2, "sol", "#2e7d32"), (3, "végétation basse", "#9ccc65"), (4, "végétation moyenne", "#fbc02d"),
+                 (5, "végétation haute", "#ef6c00"), (1, "non classé", "#9e9e9e"))
+NUAGES = (("", "Nuage : non"), ("sol", "Nuage : points sol"), ("tout", "Nuage : toutes les classes"))
+LONGUEURS_LIBRES = (10, 1000)     # mètres
+
+
+def classes_du_nuage(choix: str) -> tuple:
+    return () if not choix else CLASSES_NUAGE[:1] if choix == "sol" else CLASSES_NUAGE
+
+
+def coupe_libre(centre: Tuple[float, float], direction: float, longueur: float, resolution: float,
+                origine: Tuple[float, float] = (0.0, 0.0)) -> Segment:
+    """Un trait de ``longueur`` mètres centré sur ``centre``, dans la ``direction`` donnée en degrés depuis le
+    nord (90 = d'ouest en est), orienté pour se lire comme la carte et écarté des limites de pixel."""
+    a = math.radians(direction % 180.0)
+    dx, dy = math.sin(a) * longueur / 2, math.cos(a) * longueur / 2
+    segment = ((centre[0] - dx, centre[1] - dy), (centre[0] + dx, centre[1] + dy))
+    return de_gauche_a_droite(rd.hors_limite_de_pixel(segment, resolution, origine))
+
+
 def nom_de_coupe(i: int, n: int, lineaire: bool) -> str:
     """Le libellé d'un bouton de coupe : « Grand axe », « Petit axe » pour une structure ponctuelle ; « Au
     quart », « Au milieu », « Aux trois quarts » pour un linéaire."""

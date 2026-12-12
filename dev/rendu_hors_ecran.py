@@ -1394,13 +1394,77 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
         app.processEvents()
         panneau.grab().save(str(sortie / "coupe_survol.png"))
     # Points sol du nuage (dalles IGN encore dans le dossier technique) ; sinon la case dit pourquoi.
-    log("points sol du nuage :", "possible" if panneau._nuage.isEnabled() else f"non — {panneau._nuage.toolTip()}")
+    log("points du nuage :", "possible" if panneau._nuage.isEnabled() else f"non — {panneau._nuage.toolTip()}")
     if panneau._nuage.isEnabled():
-        panneau._nuage.setChecked(True)
+        for cle in ("sol", "tout"):
+            panneau._nuage.setCurrentIndex(panneau._nuage.findData(cle))
+            app.processEvents()
+            log(f"  nuage « {cle} » :", len(d._points), "points,", len({c for _d, _z, c in d._points}), "classe(s) |",
+                panneau._etat.text()[-150:])
+            panneau.grab().save(str(sortie / f"coupe_nuage_{cle}.png"))
+            ko += 0 if d._points else 1
+        panneau._nuage.setCurrentIndex(panneau._nuage.findData("sol"))
+    # Coupe libre : direction et longueur choisies, centrée sur la détection.
+    if panneau._segments:
+        panneau._choisir_coupe(-1)
+        panneau._direction.setValue(0)
+        panneau._longueur.setValue(60)
         app.processEvents()
-        log("  points lus :", len(d._points), "|", panneau._etat.text())
-        panneau.grab().save(str(sortie / "coupe_nuage.png"))
-        ko += 0 if d._points else 1
+        p = d.profil()
+        log("coupe libre 0° 60 m :", p is not None and round(p.longueur), "m |", p.orientation if p else "")
+        panneau.grab().save(str(sortie / "coupe_libre.png"))
+        ko += 0 if p is not None and p.mesure and round(p.longueur) == 60 and p.orientation == "nord → sud" else 1
+    # Barre de la vue 3D : pas d'affichage 3D hors écran, une doublure note ce que le panneau lui demande.
+    appels = []
+
+    class Doublure:
+        exageration, habillage, azimut, detections = 2.0, "couches", 315.0, True
+
+        def ouverte(self):
+            return True
+
+        def produits(self):
+            return {"MNT", "DENSITE"}
+
+        def montrer(self, couche, entite=None):
+            appels.append(("montrer", couche.name(), entite is not None))
+
+        def tracer(self, segment, repere=None):
+            appels.append(("tracer", segment is not None, repere is not None))
+
+        def regler_exageration(self, v):
+            self.exageration = v
+            appels.append(("exagération", v))
+
+        def regler_habillage(self, v):
+            self.habillage = v
+            appels.append(("habillage", v))
+
+        def regler_azimut(self, v):
+            self.azimut = v
+            appels.append(("azimut", v))
+
+        def montrer_detections(self, v):
+            self.detections = v
+            appels.append(("détections", v))
+
+    panneau.brancher_3d(Doublure())
+    panneau._bouton_3d.click()
+    panneau._exag.setValue(5)
+    panneau._habillage.setCurrentIndex(panneau._habillage.findData("ombre"))
+    panneau._soleil.setValue(9)
+    panneau._detections_3d.setChecked(False)
+    panneau._aller(1)
+    app.processEvents()
+    panneau.grab().save(str(sortie / "coupe_barre_3d.png"))
+    attendus = [("montrer", couches[-1].name(), True), ("exagération", 5), ("habillage", "ombre"), ("azimut", 135),
+                ("détections", False)]
+    log("barre 3D :", appels)
+    manque = [a for a in attendus if a not in appels]
+    suit = sum(1 for a in appels if a[0] == "montrer") >= 2 and ("tracer", True, False) in appels
+    log("  réglages transmis :", not manque, manque, "| la vue suit « Suivante » et reçoit le trait :", suit,
+        "| soleil actif :", panneau._soleil.isEnabled())
+    ko += 0 if (not manque and suit and panneau._soleil.isEnabled()) else 1
     panneau._pente.setChecked(False)
     app.processEvents()
     panneau.grab().save(str(sortie / "coupe_altitudes.png"))

@@ -18,7 +18,7 @@ def test_aucune_enumeration_plate():
 def test_le_nuage_n_entre_jamais_dans_le_projet():
     """Rien n'est chargé sans geste : le nuage sert à la coupe, il n'apparaît pas dans l'arbre des couches."""
     assert "addMapLayer" not in DOCK and "QgsPointCloudLayer(" in DOCK
-    assert 'setSubsetString("Classification = 2")' in DOCK
+    assert 'setSubsetString(f"Classification = {code}")' in DOCK
 
 
 def test_le_panneau_ne_touche_ni_au_terrain_ni_a_une_vue_3d():
@@ -44,10 +44,10 @@ def test_vue_3d_creee_par_qgis_et_terrain_du_projet_intact():
     """Détruire une vue créée depuis Python fait tomber QGIS 4 ; le terrain du projet appartient à l'utilisateur."""
     assert enums_plats(VUE) == []
     assert "createNewMapCanvas3D(" in VUE and "Qgs3DMapCanvas(" not in VUE
-    assert "setTerrainProvider" not in VUE and "addMapLayer" not in VUE
+    assert "setTerrainProvider" not in VUE and "addMapLayer" not in VUE and "deleteLater" not in VUE
     assert "setTerrainSettings(" in VUE
     # Projet sans système de coordonnées (vu : projet écrit par QGIS 4, ouvert dans QGIS 3) : scène blanche sinon.
-    assert "reglages.setCrs(mnt.crs())" in VUE
+    assert "reglages.setCrs(self._mnt.crs())" in VUE
 
 
 def test_vue_3d_disponibilite_et_produit_d_une_couche(tmp_path):
@@ -59,4 +59,14 @@ def test_vue_3d_disponibilite_et_produit_d_une_couche(tmp_path):
     assert vue_3d.produit_de(str(tmp_path / "livrable" / "indices" / "MNT" / "tif" / "index_MNT.vrt"), tmp_path) == "MNT"
     assert vue_3d.produit_de(str(tmp_path / "ailleurs" / "x.tif"), tmp_path) is None
     assert vue_3d.cote_de_scene(10, 20) == 400.0 and vue_3d.cote_de_scene(300, 100) == 1200.0
-    assert vue_3d.nom_de_vue("Tumulus", 12) == "Relief 3D — Tumulus n° 12"
+    assert vue_3d.borne(0) == 1.0 and vue_3d.borne(25) == 10.0 and vue_3d.borne(3) == 3.0
+    assert vue_3d.habillage_possible("ombre", {"MNT"}) and not vue_3d.habillage_possible("qualite", {"MNT", "SVF"})
+    assert vue_3d.habillage_possible("qualite", {"MNT", "COUVERTURE"})
+    assert [c for c, _l in vue_3d.HABILLAGES] == ["couches", "ombre", "qualite"]
+
+
+def test_le_panneau_pilote_une_seule_vue_3d():
+    """La vue suit la détection : une vue réutilisée, réglée depuis la barre du panneau."""
+    assert VUE.count("createNewMapCanvas3D(") == 1 and "def ouverte(" in VUE
+    for reglage in ("regler_exageration", "regler_habillage", "regler_azimut", "montrer_detections", "tracer"):
+        assert f"def {reglage}(" in VUE and f".{reglage}(" in DOCK

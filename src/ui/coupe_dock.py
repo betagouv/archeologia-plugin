@@ -21,7 +21,7 @@ import math
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from qgis.PyQt.QtCore import QPointF, QRectF, Qt, pyqtSignal
+from qgis.PyQt.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal
 from qgis.PyQt.QtGui import QColor, QFont, QFontMetrics, QKeySequence, QPainter, QPalette, QPen, QPolygonF
 from qgis.PyQt.QtWidgets import (
     QApplication,
@@ -31,16 +31,18 @@ from qgis.PyQt.QtWidgets import (
     QDockWidget,
     QHBoxLayout,
     QLabel,
-    QMenu,
     QPushButton,
     QShortcut,
     QSizePolicy,
+    QSlider,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
 
 from ..app.services import coupe as cp
 from ..app.services import relief_detections as rd
+from ..app.services import vue_3d as v3
 
 logger = logging.getLogger("archeologia_pipeline")
 
@@ -48,7 +50,6 @@ TITRE = "Coupe des détections"
 NOM_OBJET = "ArcheologiaCoupeDock"
 #: Sol absent → rouge ; puis du plus clair (peu de points) au plus foncé.
 COULEURS_DENSITE = ("#c62828", "#cfe3f3", "#9cc5e6", "#5f9fd3", "#2f78b7", "#124f86")
-COULEUR_POINTS_SOL = "#2e7d32"
 
 
 def _nombre(v: float, decimales: int = 1) -> str:
@@ -74,7 +75,7 @@ class ProfilWidget(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._profil: Optional[cp.Profil] = None
-        self._points: List[Tuple[float, float]] = []
+        self._points: List[Tuple[float, float, str]] = []       # (distance, altitude, couleur de sa classe)
         self._couleur = QColor("#b05a00")
         self._message = cp.VIDE_SELECTION
         self._bande_absente = ""
@@ -106,7 +107,7 @@ class ProfilWidget(QWidget):
         if not self.pente_retiree() or not pr.longueur:
             return self._points
         s0, s1 = pr.sol[0], pr.sol[-1]
-        return [(d, z - (s0 + (s1 - s0) * d / pr.longueur)) for d, z in self._points]
+        return [(d, z - (s0 + (s1 - s0) * d / pr.longueur), c) for d, z, c in self._points]
 
     def dire(self, message: str) -> None:
         """État vide : un message à la place de la coupe."""
@@ -126,8 +127,8 @@ class ProfilWidget(QWidget):
         zone = self._zone()
         bas, haut, exag = cp.exageration(self._affiche(), zone.width(), zone.height())
         points = self._points_affiches()
-        if points:                                        # les points sol du nuage restent dans le cadre
-            zs = [z for _d, z in points]
+        if points:                                        # les points du nuage restent dans le cadre
+            zs = [z for _d, z, _c in points]
             bas, haut = min(bas, min(zs) - 0.05), max(haut, max(zs) + 0.05)
             exag = (zone.height() / (haut - bas)) / (zone.width() / self._profil.longueur)
         longueur = self._profil.longueur or 1.0
@@ -187,14 +188,17 @@ class ProfilWidget(QWidget):
             p.setPen(QPen(discret, 1, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(X(pr.distances[0]), Y(pr.sol[0])), QPointF(X(pr.distances[-1]), Y(pr.sol[-1])))
 
-        # Points sol du nuage, sous la courbe.
+        # Points du nuage, sous la courbe, dans la couleur de leur classe.
         points = self._points_affiches()
         if points:
             p.setPen(Qt.PenStyle.NoPen)
-            vert = QColor(COULEUR_POINTS_SOL)
-            vert.setAlpha(150)
-            p.setBrush(vert)
-            for d, z in points:
+            courante = None
+            for d, z, c in points:
+                if c != courante:
+                    courante = c
+                    teinte = QColor(c)
+                    teinte.setAlpha(150)
+                    p.setBrush(teinte)
                 if 0 <= d <= pr.longueur and bas <= z <= haut:
                     p.drawEllipse(QPointF(X(d), Y(z)), 1.3, 1.3)
             p.setBrush(Qt.BrushStyle.NoBrush)
@@ -348,8 +352,6 @@ class CoupePanel(QWidget):
     sélection) ; ``None`` hors QGIS de bureau (rendu hors écran) : le panneau se pilote alors par
     :meth:`montrer_entite`."""
 
-    voir_en_3d = pyqtSignal(object, object, bool)  # (couche, entité, draper la qualité du sol) — branché par le dock
-
     def __init__(self, projet, canevas=None, parent=None):
         super().__init__(parent)
         self._projet, self._canevas = projet, canevas
@@ -364,7 +366,12 @@ class CoupePanel(QWidget):
         self._bande = None
         self._marqueur = None
         self._attributs: dict = {}
+        self._points_gardes: tuple = (None, [])
         self._plusieurs = False
+        self._entite = None
+        self._libre = False                         # coupe libre : direction et longueur choisies
+        self._vue3d = None                          # ``vue_3d.Vue3D``, branchée par le dock
+        self._repere_3d = None
         self._construire()
         if canevas is not None:
             canevas.selectionChanged.connect(self._selection_changee)
@@ -397,6 +404,23 @@ class CoupePanel(QWidget):
         self._groupe_coupes = QButtonGroup(self)
         self._groupe_coupes.setExclusive(True)
         haut.addLayout(self._ligne_coupes)
+        self._direction = QSpinBox()
+        self._direction.setRange(0, 175)
+        self._direction.setSingleStep(5)
+        self._direction.setWrapping(True)
+        self._direction.setSuffix(" °")
+        self._direction.setValue(90)
+        self._direction.setToolTip("Direction de la coupe libre, en degrés depuis le nord : 0 = du nord au sud, 90 = d'ouest en est")
+        self._longueur = QSpinBox()
+        self._longueur.setRange(*cp.LONGUEURS_LIBRES)
+        self._longueur.setSingleStep(10)
+        self._longueur.setSuffix(" m")
+        self._longueur.setValue(80)
+        self._longueur.setToolTip("Longueur de la coupe libre, centrée sur la détection")
+        for champ in (self._direction, self._longueur):
+            champ.setVisible(False)
+            champ.valueChanged.connect(lambda _v: self._tracer())
+            haut.addWidget(champ)
         racine.addLayout(haut)
 
         corps = QHBoxLayout()
@@ -458,22 +482,121 @@ class CoupePanel(QWidget):
         self._pente.toggled.connect(self._pente_changee)
         self._dessin.retirer_la_pente(True)
         bas.addWidget(self._pente)
-        self._nuage = QCheckBox("Points sol du nuage")
-        self._nuage.toggled.connect(lambda _c: self._tracer())
+        self._nuage = QComboBox()
+        for cle, libelle in cp.NUAGES:
+            self._nuage.addItem(libelle, cle)
+        self._nuage.currentIndexChanged.connect(lambda _i: self._tracer())
         bas.addWidget(self._nuage)
-        self._bouton_3d = QPushButton("Voir le relief en 3D")
-        self._bouton_3d.setVisible(False)           # montré par l'extension quand la vue 3D est disponible
-        menu = QMenu(self._bouton_3d)
-        menu.addAction("Avec les couches affichées", lambda: self._demander_3d(False))
-        menu.addAction("Avec la qualité du sol (densité de points)", lambda: self._demander_3d(True))
-        self._bouton_3d.setMenu(menu)
-        bas.addWidget(self._bouton_3d)
         self._etat = QLabel("")
         self._etat.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         couleur = self.palette().color(QPalette.ColorRole.Text)
         self._etat.setStyleSheet(f"color: rgba({couleur.red()}, {couleur.green()}, {couleur.blue()}, 170);")
         bas.addWidget(self._etat, 1)
         racine.addLayout(bas)
+        self._construire_barre_3d(racine)
+
+    def _construire_barre_3d(self, racine) -> None:
+        """Les réglages de la vue 3D, sous la coupe : cachés tant que le dock n'a pas branché de vue."""
+        self._barre_3d = QWidget()
+        ligne = QHBoxLayout(self._barre_3d)
+        ligne.setContentsMargins(0, 0, 0, 0)
+        ligne.setSpacing(8)
+        self._bouton_3d = QPushButton("Voir le relief en 3D")
+        self._bouton_3d.setToolTip("Ouvre une vue 3D de QGIS autour de la détection, sur le modèle de terrain du traitement ; "
+                                   "elle suit ensuite « Suivante ». Le terrain de votre projet n'est pas modifié.")
+        self._bouton_3d.clicked.connect(self._voir_3d)
+        ligne.addWidget(self._bouton_3d)
+        ligne.addWidget(QLabel("Hauteurs ×"))
+        self._exag = QSlider(Qt.Orientation.Horizontal)
+        self._exag.setRange(*v3.EXAGERATIONS)
+        self._exag.setPageStep(1)
+        self._exag.setFixedWidth(90)
+        self._exag.setToolTip("Exagération des hauteurs dans la vue 3D : 1 = le relief réel")
+        self._exag_valeur = QLabel("")
+        self._exag_valeur.setMinimumWidth(16)
+        ligne.addWidget(self._exag)
+        ligne.addWidget(self._exag_valeur)
+        self._habillage = QComboBox()
+        for cle, libelle in v3.HABILLAGES:
+            self._habillage.addItem(libelle, cle)
+        self._habillage.setToolTip("Ce qui est posé sur le relief : les couches cochées dans QGIS, le relief éclairé seul, "
+                                   "ou la densité de points sol")
+        ligne.addWidget(self._habillage)
+        self._soleil_titre = QLabel("Soleil")
+        ligne.addWidget(self._soleil_titre)
+        self._soleil = QSlider(Qt.Orientation.Horizontal)
+        self._soleil.setRange(0, 23)                # pas de 15°
+        self._soleil.setPageStep(1)
+        self._soleil.setFixedWidth(90)
+        self._soleil.setToolTip("Direction d'où vient la lumière du relief ombré, en degrés depuis le nord")
+        self._soleil_valeur = QLabel("")
+        self._soleil_valeur.setMinimumWidth(30)
+        ligne.addWidget(self._soleil)
+        ligne.addWidget(self._soleil_valeur)
+        self._detections_3d = QCheckBox("Détections")
+        self._detections_3d.setToolTip("Pose les contours des détections sur le relief")
+        ligne.addWidget(self._detections_3d)
+        ligne.addStretch(1)
+        self._barre_3d.setVisible(False)
+        racine.addWidget(self._barre_3d)
+
+    def brancher_3d(self, vue) -> None:
+        """Le dock donne la vue 3D à piloter : la barre de réglages apparaît, calée sur ses réglages."""
+        self._vue3d = vue
+        self._exag.setValue(int(round(vue.exageration)))
+        self._soleil.setValue(int(round(vue.azimut / 15)) % 24)
+        self._habillage.setCurrentIndex(max(self._habillage.findData(vue.habillage), 0))
+        self._detections_3d.setChecked(vue.detections)
+        self._exag.valueChanged.connect(self._regler_3d)
+        self._soleil.valueChanged.connect(self._regler_3d)
+        self._habillage.currentIndexChanged.connect(self._regler_3d)
+        self._detections_3d.toggled.connect(self._regler_3d)
+        self._minuteur_3d = QTimer(self)            # le repère du survol : pas plus d'un report toutes les 150 ms
+        self._minuteur_3d.setSingleShot(True)
+        self._minuteur_3d.setInterval(150)
+        self._minuteur_3d.timeout.connect(lambda: self._tracer_3d(self._repere_3d))
+        self._barre_3d.setVisible(True)
+        self._regler_3d()
+
+    def _regler_3d(self, *_a) -> None:
+        """Un réglage de la barre a bougé : libellés, puis la vue si elle est ouverte."""
+        vue = self._vue3d
+        if vue is None:
+            return
+        habillage = self._habillage.currentData()
+        if vue.ouverte() and not v3.habillage_possible(habillage, vue.produits()):
+            self._etat.setText(v3.SANS_QUALITE)
+            self._habillage.setCurrentIndex(self._habillage.findData("couches"))
+            return
+        azimut = self._soleil.value() * 15
+        self._exag_valeur.setText(str(self._exag.value()))
+        self._soleil_valeur.setText(f"{azimut}°")
+        for w in (self._soleil_titre, self._soleil, self._soleil_valeur):
+            w.setEnabled(habillage == "ombre")
+        if self._exag.value() != vue.exageration:
+            vue.regler_exageration(self._exag.value())
+        if azimut != vue.azimut:
+            vue.regler_azimut(azimut)
+        if habillage != vue.habillage:
+            vue.regler_habillage(habillage)
+        if self._detections_3d.isChecked() != vue.detections:
+            vue.montrer_detections(self._detections_3d.isChecked())
+
+    def _voir_3d(self) -> None:
+        if self._vue3d is None or not self._couche_vivante():
+            return
+        message = self._vue3d.montrer(self._couche, self._entite)
+        if message:
+            self._etat.setText(message)
+            self._etat.setToolTip(message)
+            return
+        self._regler_3d()
+        self._tracer_3d()
+
+    def _tracer_3d(self, repere=None) -> None:
+        """Le trait de coupe (et le point survolé) reporté sur le relief de la vue 3D, si elle est ouverte."""
+        if self._vue3d is not None and self._vue3d.ouverte():
+            self._vue3d.tracer(self._segment() if self._geometrie is not None else None, repere)
 
     def _pente_changee(self, oui: bool) -> None:
         self._dessin.retirer_la_pente(oui)
@@ -483,10 +606,6 @@ class CoupePanel(QWidget):
         raccourci = QShortcut(QKeySequence(touche), self)
         raccourci.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         raccourci.activated.connect(action)
-
-    def montrer_bouton_3d(self, visible: bool, infobulle: str = "") -> None:
-        self._bouton_3d.setVisible(visible)
-        self._bouton_3d.setToolTip(infobulle)
 
     # -- couches
     def _lister_couches(self) -> None:
@@ -551,7 +670,7 @@ class CoupePanel(QWidget):
             self._actualiser()
 
     def _vider(self, message: str) -> None:
-        self._fid, self._geometrie, self._segments, self._attributs = None, None, [], {}
+        self._fid, self._geometrie, self._segments, self._attributs, self._entite = None, None, [], {}, None
         self._titre.setText("")
         self._etat.setText("")
         self._dessin.dire(message)
@@ -585,6 +704,7 @@ class CoupePanel(QWidget):
         from shapely import wkb
 
         self._fid = ids[0]
+        self._entite = entite
         self._plusieurs = len(ids) > 1
         self._geometrie = wkb.loads(bytes(entite.geometry().asWkb()))
         lineaire = self._est_lineaire()
@@ -604,6 +724,8 @@ class CoupePanel(QWidget):
         self._titre.setText(cp.titre(self._couche.name(), self._attributs))
         self._titre.setToolTip(self._titre.text())
         self._activer_gestes()
+        if self._vue3d is not None and self._vue3d.ouverte():      # la vue 3D suit la détection
+            self._vue3d.montrer(self._couche, entite)
         self._tracer()
 
     def _est_lineaire(self) -> bool:
@@ -660,26 +782,62 @@ class CoupePanel(QWidget):
             b.clicked.connect(lambda _coche=False, k=i: self._choisir_coupe(k))
             self._groupe_coupes.addButton(b, i)
             self._ligne_coupes.addWidget(b)
+        if self._segments:
+            b = QPushButton("Libre")
+            b.setCheckable(True)
+            b.setToolTip("Une coupe centrée sur la détection, dans la direction et de la longueur de votre choix")
+            b.clicked.connect(lambda _coche=False: self._choisir_coupe(-1))
+            self._groupe_coupes.addButton(b, len(self._segments))
+            self._ligne_coupes.addWidget(b)
+            if self._libre:
+                b.setChecked(True)
+        for champ in (self._direction, self._longueur):
+            champ.setVisible(self._libre and bool(self._segments))
 
     def _choisir_coupe(self, i: int) -> None:
-        self._i_coupe = i
+        """``i`` : une des coupes proposées ; −1 : la coupe libre, qui part de la coupe affichée."""
+        if i < 0 and not self._libre:
+            (x0, y0), (x1, y1) = self._segments[self._i_coupe]
+            for champ, valeur in ((self._direction, round(math.degrees(math.atan2(x1 - x0, y1 - y0)) % 180 / 5) * 5 % 180),
+                                  (self._longueur, round(math.hypot(x1 - x0, y1 - y0) / 10) * 10)):
+                champ.blockSignals(True)
+                champ.setValue(int(valeur))
+                champ.blockSignals(False)
+        self._libre = i < 0
+        if i >= 0:
+            self._i_coupe = i
+        for champ in (self._direction, self._longueur):
+            champ.setVisible(self._libre)
         self._tracer()
+
+    def _segment(self):
+        """Le trait de coupe affiché : une des coupes proposées, ou la coupe libre."""
+        if not self._libre:
+            return self._segments[self._i_coupe]
+        mnt, _d = self._rasters_de(cp.dossier_du_traitement(self._couche.source()))
+        c = self._geometrie.centroid
+        if not self._geometrie.contains(c):
+            c = self._geometrie.representative_point()
+        return cp.coupe_libre((c.x, c.y), self._direction.value(), self._longueur.value(), mnt.resolution,
+                              (mnt.origine_x, mnt.origine_y))
 
     def _tracer(self) -> None:
         if self._geometrie is None or not self._segments or not self._couche_vivante():
             return
         dossier = cp.dossier_du_traitement(self._couche.source())
         mnt, densite = self._rasters_de(dossier)
-        segment = self._segments[self._i_coupe]
+        segment = self._segment()
         try:
             profil = cp.profil(mnt, segment, self._geometrie, densite)
         except Exception as e:  # noqa: BLE001
             logger.warning(f"Coupe non calculée ({e})")
             self._dessin.dire("La coupe n'a pas pu être calculée.")
             return
-        points = self._points_sol(dossier, segment) if self._nuage.isChecked() and self._nuage.isEnabled() else []
+        classes = cp.classes_du_nuage(self._nuage.currentData()) if self._nuage.isEnabled() else ()
+        points = self._points_du_nuage(dossier, segment, classes) if classes else []
         self._dessin.montrer(profil, _couleur_de(self._couche), points, "" if densite is not None else cp.DENSITE_ABSENTE)
         self._montrer_trait(segment)
+        self._tracer_3d()
         etat = []
         if self._plusieurs:
             etat.append(cp.VIDE_PLUSIEURS)
@@ -697,41 +855,52 @@ class CoupePanel(QWidget):
         if resume:
             etat.append(f"Bande « sol » : {resume}" + (" (en rouge)." if "sans point sol" in resume else "."))
         if points:
-            etat.append(f"{len(points)} points sol du nuage à moins d'un mètre du trait.")
+            etat.append(f"{len(points)} points du nuage à moins d'un mètre du trait : "
+                        + ", ".join(f"{nom} en {teinte}" for nom, teinte in zip(
+                            (c[1] for c in classes), ("vert", "vert clair", "jaune", "orange", "gris"))) + ".")
         self._etat.setText("  ·  ".join(etat))
         self._etat.setToolTip("\n".join(etat))
 
     # -- nuage de points
-    def _points_sol(self, dossier, segment) -> list:
-        """Les points « sol » du nuage à moins d'un mètre du trait : ``(distance depuis A, altitude)``. Le
-        nuage est ouvert hors du projet (jamais dans l'arbre des couches) et gardé pour la coupe suivante."""
+    def _points_du_nuage(self, dossier, segment, classes) -> list:
+        """Les points du nuage à moins d'un mètre du trait, pour chaque classe demandée : ``(distance depuis A,
+        altitude, couleur)``. Le nuage est ouvert hors du projet (jamais dans l'arbre des couches) et gardé
+        pour la coupe suivante ; le résultat aussi, tant que le trait ne change pas."""
         (x0, y0), (x1, y1) = segment
         dalle = cp.dalle_du_nuage(dossier, (x0 + x1) / 2, (y0 + y1) / 2)
         if dalle is None:
             return []
+        cle = (str(dalle), segment, tuple(c[0] for c in classes))
+        if self._points_gardes[0] == cle:
+            return self._points_gardes[1]
         from qgis.core import QgsLineString, QgsPoint, QgsPointCloudLayer, QgsProfileRequest
 
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        points: list = []
         try:
             nuage = self._nuages.get(str(dalle))
             if nuage is None:
                 nuage = QgsPointCloudLayer(str(dalle), "nuage", "copc")
                 if not nuage.isValid():
                     return []
-                nuage.setSubsetString("Classification = 2")
                 self._nuages[str(dalle)] = nuage
-            demande = QgsProfileRequest(QgsLineString([QgsPoint(x0, y0), QgsPoint(x1, y1)]))
-            demande.setCrs(nuage.crs())
-            demande.setTolerance(1.0)
-            generateur = nuage.createProfileGenerator(demande)
-            if generateur is None or not generateur.generateProfile():
-                return []
             longueur = math.hypot(x1 - x0, y1 - y0) or 1.0
             ux, uy = (x1 - x0) / longueur, (y1 - y0) / longueur
-            return [((pt.x() - x0) * ux + (pt.y() - y0) * uy, pt.z()) for pt in generateur.takeResults().sampledPoints()]
+            for code, _nom, couleur in reversed(classes):          # le sol en dernier : dessiné par-dessus
+                nuage.setSubsetString(f"Classification = {code}")
+                demande = QgsProfileRequest(QgsLineString([QgsPoint(x0, y0), QgsPoint(x1, y1)]))
+                demande.setCrs(nuage.crs())
+                demande.setTolerance(1.0)
+                generateur = nuage.createProfileGenerator(demande)
+                if generateur is None or not generateur.generateProfile():
+                    continue
+                points.extend(((pt.x() - x0) * ux + (pt.y() - y0) * uy, pt.z(), couleur)
+                              for pt in generateur.takeResults().sampledPoints())
+            self._points_gardes = (cle, points)
+            return points
         except Exception as e:  # noqa: BLE001 — la coupe reste, sans les points
-            logger.warning(f"Points sol du nuage non lus ({e})")
-            return []
+            logger.warning(f"Points du nuage non lus ({e})")
+            return points
         finally:
             QApplication.restoreOverrideCursor()
 
@@ -741,7 +910,8 @@ class CoupePanel(QWidget):
         dossier = cp.dossier_du_traitement(self._couche.source())
         c = self._geometrie.representative_point()
         if cp.dalle_du_nuage(dossier, c.x, c.y) is not None:
-            return True, "Montre sur la coupe les points classés « sol » du nuage LiDAR, à moins d'un mètre du trait"
+            return True, ("Montre sur la coupe les points du nuage LiDAR à moins d'un mètre du trait : ceux classés "
+                          "« sol », ou toutes les classes (végétation basse, moyenne, haute, non classé)")
         return False, cp.NUAGE_ABSENT
 
     # -- gestes
@@ -876,14 +1046,6 @@ class CoupePanel(QWidget):
             self._attributs["validation"] = valeur
         self._activer_gestes()
 
-    def _demander_3d(self, qualite: bool) -> None:
-        if not self._couche_vivante():
-            return
-        from qgis.core import QgsFeatureRequest
-
-        entite = next(self._couche.getFeatures(QgsFeatureRequest(self._fid)), None) if self._fid is not None else None
-        self.voir_en_3d.emit(self._couche, entite, qualite)
-
     # -- sur la carte : le trait de coupe et le point survolé
     def _vers_carte(self, x: float, y: float):
         from qgis.core import QgsCoordinateTransform, QgsPointXY, QgsProject
@@ -916,7 +1078,16 @@ class CoupePanel(QWidget):
         self._bande.setToGeometry(QgsGeometry.fromPolylineXY([self._vers_carte(x0, y0), self._vers_carte(x1, y1)]), None)
 
     def _survol(self, distance: float) -> None:
-        """Le point survolé sur la coupe se montre sur la carte."""
+        """Le point survolé sur la coupe se montre sur la carte, et sur le relief de la vue 3D."""
+        profil = self._dessin.profil()
+        point = None
+        if distance >= 0 and profil is not None and self._geometrie is not None and profil.longueur:
+            (x0, y0), (x1, y1) = self._segment()
+            t = distance / profil.longueur
+            point = (x0 + t * (x1 - x0), y0 + t * (y1 - y0))
+        if self._vue3d is not None and point != self._repere_3d:
+            self._repere_3d = point
+            self._minuteur_3d.start()
         if self._canevas is None:
             return
         from qgis.gui import QgsVertexMarker
@@ -928,13 +1099,10 @@ class CoupePanel(QWidget):
             self._marqueur.setFillColor(QColor(255, 255, 255))
             self._marqueur.setIconSize(11)
             self._marqueur.setPenWidth(2)
-        profil = self._dessin.profil()
-        if distance < 0 or profil is None or not self._segments or not profil.longueur:
+        if point is None:
             self._marqueur.hide()
             return
-        (x0, y0), (x1, y1) = self._segments[self._i_coupe]
-        t = distance / profil.longueur
-        self._marqueur.setCenter(self._vers_carte(x0 + t * (x1 - x0), y0 + t * (y1 - y0)))
+        self._marqueur.setCenter(self._vers_carte(*point))
         self._marqueur.show()
 
     def afficher(self) -> None:
@@ -955,6 +1123,7 @@ class CoupePanel(QWidget):
                 pass
         self._bande = self._marqueur = None
         self._nuages.clear()
+        self._points_gardes = (None, [])
         self._rasters.clear()
         self._fids_visibles.clear()
 
@@ -969,22 +1138,11 @@ class CoupeDock(QDockWidget):
         self.setObjectName(NOM_OBJET)
         self.panneau = CoupePanel(QgsProject.instance(), iface.mapCanvas(), self)
         self.setWidget(self.panneau)
-        self._iface = iface
         from . import vue_3d
 
         if vue_3d.disponible():
-            self.panneau.montrer_bouton_3d(True, "Ouvre une vue 3D de QGIS autour de la détection sélectionnée, sur le "
-                                                 "modèle de terrain du traitement, hauteurs doublées. Le terrain de "
-                                                 "votre projet n'est pas modifié.")
-            self.panneau.voir_en_3d.connect(self._voir_en_3d)
+            self.panneau.brancher_3d(vue_3d.Vue3D(iface))
         self.visibilityChanged.connect(self._visibilite)
-
-    def _voir_en_3d(self, couche, entite, qualite: bool) -> None:
-        from . import vue_3d
-
-        message = vue_3d.ouvrir(self._iface, couche, entite, qualite)
-        if message:
-            self._iface.messageBar().pushWarning(TITRE, message)
 
     def _visibilite(self, visible: bool) -> None:
         if visible:
@@ -1012,6 +1170,8 @@ def fermer(iface) -> None:
     global _dock
     if _dock is not None:
         _dock.panneau.ranger()
+        if _dock.panneau._vue3d is not None:
+            _dock.panneau._vue3d.oublier()
         iface.removeDockWidget(_dock)
         _dock.deleteLater()
         _dock = None

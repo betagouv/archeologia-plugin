@@ -63,7 +63,8 @@ Règles à ne pas défaire (2026-12-12) :
 - Le panneau vit dans la fenêtre de QGIS (ancré en bas), pas dans l'assistant : la validation se fait au canevas. Ses couleurs sont celles de la palette de QGIS, jamais celles du thème de l'assistant.
 - Tout calcul est dans les modules purs `app/services/coupe.py` et `relief_detections.py` ; `ui/coupe_dock.py` dessine et suit la sélection. Les mesures du titre sont les champs de la couche ; absentes (traitement ancien), elles sont calculées à l'affichage par la même fonction, **jamais écrites** par le panneau.
 - Le panneau n'écrit qu'une chose : le champ `validation`, avec les trois verdicts du formulaire (`coupe.VERDICTS`). Il ne ferme jamais une session d'édition ouverte par l'utilisateur.
-- Rien n'entre dans le projet : le nuage de points est lu hors de l'arbre des couches (points classés « sol », à un mètre du trait) ; le terrain du projet n'est pas touché.
+- Rien n'entre dans le projet : le nuage de points est lu hors de l'arbre des couches (à un mètre du trait, classe par classe) ; le relief ombré et le trait de coupe de la vue 3D sont des couches gardées par `ui/vue_3d.py`, hors de l'arbre ; le terrain du projet n'est pas touché.
+- Une seule vue 3D (`Vue3D`), créée par QGIS (`iface.createNewMapCanvas3D`), jamais créée ni détruite par l'extension ; elle suit la détection du panneau et se règle depuis sa barre (exagération, habillage, soleil, détections).
 - Rien d'inventé : sans Densité, pas de bande « sol » ; hors du MNT, la courbe s'interrompt ; sans terrain mesuré de part et d'autre, pas de ligne de sol, et c'est dit.
 - La coupe se lit comme la carte : de l'ouest (A, à gauche) vers l'est ; les traits de coupe sont ceux de la mesure (`coupes_d_une_emprise`), décalés d'un quart de pixel d'une limite de pixel.
 - Contrôle : `python-qgis.bat dev/rendu_hors_ecran.py coupe --dossier <dossier de sortie>` sous les deux QGIS (le dossier est lu, jamais écrit ; `GDAL_PAM_ENABLED=NO`).

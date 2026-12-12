@@ -1614,13 +1614,23 @@ Prouvé par script : `tests/unit/test_coupe.py`, `tests/unit/test_coupe_dock_ast
 - [ ] **104.13** L'avis de l'archéologue : la coupe aide-t-elle à trancher, et les deux ou trois coupes proposées sont-elles les bonnes ?
 
 
-## 105. « Voir le relief en 3D » depuis le panneau Coupe (2026-12-12) ⭐ P1
+## 105. Vue 3D pilotée depuis le panneau Coupe (2026-12-12) ⭐ P1
 
-Aucune preuve par script : il n'y a pas d'OpenGL hors écran. Seuls la disponibilité (QGIS 3.42 et suivants), le produit d'une couche et les interdits (jamais de vue créée par l'extension, terrain du projet intact) sont testés (`tests/unit/test_coupe_dock_ast.py`). **Tout est à voir en séance, sous QGIS 3 et QGIS 4.**
+Il n'y a pas d'affichage 3D hors écran : `dev/rendu_hors_ecran.py coupe` ne prouve que le câblage (une doublure note que la barre transmet exagération, habillage, azimut, détections, que la vue suit « Suivante » et reçoit le trait de coupe), `tests/unit/test_coupe_dock_ast.py` les interdits (jamais de vue créée ni détruite par l'extension, terrain du projet intact, rien ajouté au projet). Vu une fois en séance sous QGIS 3.44 (2026-12-12) : la vue s'ouvre, relief et indice drapé, détection au centre. **Tout le reste est à voir en séance, sous QGIS 3 et QGIS 4.**
 
-- [ ] **105.1** Détection sélectionnée, bouton « Voir le relief en 3D » ▸ « Avec les couches affichées » : une vue 3D de QGIS s'ouvre, cadrée sur la détection, le terrain en relief, hauteurs doublées, l'indice affiché drapé dessus.
-- [ ] **105.2** « Avec la qualité du sol » : la Densité (ou la Couverture) est drapée sur le relief avec le contour de la détection. Sans ces couches dans le projet : message, pas de vue.
-- [ ] **105.3** Projet ▸ Propriétés ▸ Terrain : le terrain du projet n'a pas changé.
-- [ ] **105.4** Fermer la vue 3D, en rouvrir une sur une autre détection, puis fermer QGIS : aucun plantage.
-- [ ] **105.5** Traitement sans MNT dans le projet : message qui demande d'ajouter les couches du traitement.
-- [ ] **105.6** QGIS 3.34 à 3.40 : le bouton n'apparaît pas.
+- [ ] **105.1** Détection sélectionnée, « Voir le relief en 3D » : une vue « Relief 3D — ArcheologIA » s'ouvre, cadrée sur la détection, les couches affichées drapées sur le relief.
+- [ ] **105.2** « Suivante » : la même vue se déplace sur la détection suivante, en gardant le point de vue choisi à la souris ; aucune seconde fenêtre.
+- [ ] **105.3** Curseur « Hauteurs × » de 1 à 10 : le relief s'aplatit ou se dresse, la vue reste centrée.
+- [ ] **105.4** Habillage « Relief ombré » : le relief éclairé seul, sans couche ajoutée à l'arbre ; le curseur « Soleil » fait tourner la lumière. « Qualité du sol » : la Densité (sinon la Couverture) ; sans elles dans le projet, le panneau le dit et revient aux couches affichées.
+- [ ] **105.5** Case « Détections » : les contours apparaissent et disparaissent du relief. La détection sélectionnée reste-t-elle lisible (remplissage jaune de la sélection) ?
+- [ ] **105.6** Le trait de coupe est dessiné sur le relief ; changer de coupe ou régler la coupe libre le déplace ; le survol de la coupe y pose un tiret. Le relief ne clignote-t-il pas à chaque survol ?
+- [ ] **105.7** Projet ▸ Propriétés ▸ Terrain : le terrain du projet n'a pas changé. Enregistrer puis rouvrir le projet avec la vue ouverte : pas d'erreur.
+- [ ] **105.8** Fermer la vue 3D à la main, recliquer « Voir le relief en 3D », puis fermer QGIS : aucun plantage. Recharger l'extension vue ouverte : aucun plantage.
+- [ ] **105.9** Traitement sans MNT dans le projet : message qui demande d'ajouter les couches du traitement. QGIS 3.34 à 3.40 : la barre 3D n'apparaît pas.
+
+## 106. Coupe libre et nuage par classes (2026-12-12) ⭐ P1
+
+Prouvé par script sous les deux QGIS : coupe libre nord-sud de 60 m mesurée, nuage lu en « points sol » (1 classe) puis « toutes les classes » (5 classes), sans fichier créé. Reste à voir en séance :
+
+- [ ] **106.1** Bouton « Libre » : les champs direction et longueur apparaissent, partent de la coupe affichée ; le trait suit sur la carte, centré sur la détection ; le réglage est gardé à la détection suivante.
+- [ ] **106.2** « Nuage : toutes les classes » sous forêt : la canopée en orange au-dessus du sol en vert ; « points sol » pour revenir au détail du sol.

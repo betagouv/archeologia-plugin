@@ -482,11 +482,11 @@ class RunView(QWidget):
         self._contexte_btn.setEnabled(False)
         self._contexte_btn.clicked.connect(self._ajouter_contexte_moderne)
         # Le panneau « Coupe » de la fenêtre de QGIS (2026-12-12) : la suite du chargement, pour valider.
-        self._coupe_btn = QPushButton("Coupe des détections")
+        self._coupe_btn = QPushButton("Coupe et vue 3D")
         self._coupe_btn.setObjectName("SecondButton")
         self._coupe_btn.setToolTip(
             "Ouvre dans la fenêtre de QGIS le panneau « Coupe » : la coupe du terrain sous la détection "
-            "sélectionnée, son relief, les points sol, et les verdicts Oui / Peut-être / Non")
+            "sélectionnée, son relief, les points du nuage, la vue 3D du relief, et les verdicts Oui / Peut-être / Non")
         self._coupe_btn.setEnabled(self._iface is not None)
         self._coupe_btn.clicked.connect(self._ouvrir_coupe)
         # Le dossier de sortie, à côté du projet (demande utilisateur 2026-10-08).

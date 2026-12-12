@@ -40,6 +40,19 @@ def cote_de_scene(largeur: float, hauteur: float) -> float:
     return max(4 * max(largeur, hauteur), COTE_MINIMAL_M)
 
 
-def nom_de_vue(structure: str, fid: Optional[int]) -> str:
-    """« Relief 3D — Tumulus n° 12 »."""
-    return f"Relief 3D — {structure}" + (f" n° {fid}" if fid is not None else "")
+NOM_DE_VUE = "Relief 3D — ArcheologIA"     # une seule vue, qui suit la détection montrée par le panneau Coupe
+
+#: Ce qui est posé sur le relief : clé, libellé du panneau.
+HABILLAGES = (("couches", "Couches affichées"), ("ombre", "Relief ombré"), ("qualite", "Qualité du sol"))
+EXAGERATIONS = (1, 10)            # bornes du curseur « Hauteurs × »
+AZIMUT = 315                      # soleil au nord-ouest, la convention des cartes
+HAUTEUR_SOLEIL = 35.0
+
+
+def borne(valeur: float, bornes=EXAGERATIONS) -> float:
+    return float(min(max(valeur, bornes[0]), bornes[1]))
+
+
+def habillage_possible(cle: str, produits) -> bool:
+    """« Qualité du sol » demande la Densité ou la Couverture du traitement dans le projet."""
+    return cle != "qualite" or any(p in produits for p in PRODUITS_QUALITE)

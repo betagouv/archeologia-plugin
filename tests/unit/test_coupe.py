@@ -144,3 +144,21 @@ def test_pente_retiree_le_sol_devient_zero_et_la_bosse_reste():
     assert r.emprise() == p.emprise()
     sans_sol = coupe.Profil(distances=[0, 1], altitudes=[1.0, 2.0], dedans=[False, False])
     assert coupe.redresse(sans_sol) is sans_sol
+
+
+def test_coupe_libre_direction_depuis_le_nord_et_longueur():
+    (x0, y0), (x1, y1) = coupe.coupe_libre((100.3, 200.3), 90, 80, 0.5)
+    assert (round(x0, 6), round(x1, 6)) == (60.3, 140.3) and y0 == y1 == pytest.approx(200.3)
+    (x0, y0), (x1, y1) = coupe.coupe_libre((100.3, 200.3), 0, 40, 0.5)        # nord-sud : le nord à gauche
+    assert x0 == x1 == pytest.approx(100.3) and (round(y0, 6), round(y1, 6)) == (220.3, 180.3)
+    assert coupe.orientation(coupe.coupe_libre((0.2, 0.2), 45, 10, 0.5)) == "sud-ouest → nord-est"
+    # Pile sur une limite de pixel, un trait horizontal est écarté d'un quart de pixel (profil vide sinon).
+    (_x0, y0), (_x1, y1) = coupe.coupe_libre((100.0, 200.0), 90, 80, 0.5)
+    assert y0 == y1 == pytest.approx(200.125)
+
+
+def test_classes_du_nuage_selon_le_choix():
+    assert coupe.classes_du_nuage("") == ()
+    assert [c[0] for c in coupe.classes_du_nuage("sol")] == [2]
+    assert [c[0] for c in coupe.classes_du_nuage("tout")] == [2, 3, 4, 5, 1]
+    assert [cle for cle, _l in coupe.NUAGES] == ["", "sol", "tout"]
