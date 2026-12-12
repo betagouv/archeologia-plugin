@@ -1,0 +1,70 @@
+diff --git a/aide/07-etape-5-traitement.md b/aide/07-etape-5-traitement.md
+index f894c9c..33530e2 100644
+--- a/aide/07-etape-5-traitement.md
++++ b/aide/07-etape-5-traitement.md
+@@ -40,6 +40,8 @@ Les couches **ne sont pas chargées dans QGIS automatiquement**. **Ajouter au pr
+ 
+ Quand ce fichier n'existe pas (traitement sans structure à détecter, sans détection, ou fait avec une version antérieure), le bouton reste disponible et lit les données en direct : elles arrivent alors rangées par famille (routes et transports, bâti et constructions, hydrographie, végétation, relief recensé par l'IGN, énergie et réseaux, parcellaire et toponymie, compléments de l'IGN, Géorisques (BRGM), patrimoine), les plus utiles cochées, et seules celles qui ont au moins un objet dans la zone du traitement sont ajoutées ; le journal nomme les autres.
+ 
++**Coupe des détections** ouvre, dans la fenêtre de QGIS, le panneau qui trace la coupe du terrain sous la détection sélectionnée et reçoit vos verdicts : voir [Le panneau Coupe](resultats.md#le-panneau-coupe).
++
+ Un **rapport** du traitement (`rapport.html`) est écrit dans `livrable/` et s'ouvre dans le navigateur avec le bouton **Rapport** du même cadre. Son titre est le nom de l'analyse choisi à l'[étape 1](etape-1-source.md#nom-de-l-analyse) ; on y trouve une mise en garde d'usage, le point de départ, la surface couverte, le nombre de dalles et le système de coordonnées des couches, les images avec leurs réglages en mots, chaque modèle sous son nom avec le seuil appliqué (un par classe quand le modèle en fixe un pour chacune, les linéaires par exemple),
+  le nombre d'images analysées et la durée mesurée, le bilan de fiabilité en barres dans les couleurs des couches comme dans QGIS, avec les mêmes libellés qu'à l'écran, ce que garantit chaque niveau et la densité de détections au km², les durées par étape, les avertissements du journal avec leur renvoi au manuel, les sources des données et des outils, et une vignette de la zone ; quand les sites traités sont dispersés (moins d'un quart de l'emprise couverte), la vignette est une planche des fenêtres les plus grandes, côte à côte, sans leur position relative. La surface couverte est celle des emprises réunies : deux fenêtres qui se recouvrent ne comptent qu'une fois. Il ne situe pas la zone : aucun nom de dalle, aucune coordonnée, aucun chemin de votre poste, et les avertissements sont débarrassés de leurs chemins ; seul son titre, le nom de l'analyse, dit ce que vous y avez écrit. Il se lit hors ligne et s'imprime : c'est le document à joindre au dossier de prospection.
+ 
+diff --git a/aide/08-resultats.md b/aide/08-resultats.md
+index 37bb80f..d99e253 100644
+--- a/aide/08-resultats.md
++++ b/aide/08-resultats.md
+@@ -51,7 +51,8 @@ Chaque traitement ajouté a son groupe, en haut du panneau des couches : deux an
+ 
+ Dans le projet livré, le modèle de terrain est déclaré comme relief : les outils de QGIS le lisent sans réglage.
+ 
+-- **Une coupe** : menu Vue ▸ Profil d'élévation, puis tracez un trait sur la carte avec l'outil « Capturer une courbe ». Le profil du terrain s'affiche sous la carte ; le survol donne l'altitude, et l'outil de mesure du panneau la distance et le dénivelé entre deux points. Une coupe en travers d'une détection dit ce que l'image ne dit pas : si c'est une bosse ou un creux, et de combien.
++- **La coupe d'une détection** : le [panneau Coupe](resultats.md#le-panneau-coupe) la trace seul, pour la détection sélectionnée.
++- **Une coupe libre** : menu Vue ▸ Profil d'élévation, puis tracez un trait sur la carte avec l'outil « Capturer une courbe ». Le profil du terrain s'affiche sous la carte ; le survol donne l'altitude, et l'outil de mesure du panneau la distance et le dénivelé entre deux points. Une coupe en travers d'une détection dit ce que l'image ne dit pas : si c'est une bosse ou un creux, et de combien.
+ - **Une vue en relief** : menu Vue ▸ Vues cartographiques 3D ▸ Nouvelle vue cartographique 3D. Le terrain y prend la forme du modèle de terrain, et l'indice coché s'y drape. L'exagération verticale se règle dans la configuration de la vue.
+ 
+ - **Des courbes de niveau** : la couche « Courbes de niveau (0,25 m) », décochée à l'ouverture, se trouve juste au-dessus du groupe **Indices**. Cochez-la : elle se superpose à l'indice affiché, une courbe tous les 25 cm et une plus épaisse tous les mètres. Elle est tracée à la volée sur le modèle de terrain, sans fichier de plus dans le livrable. Pour un modèle de terrain à 1 m, l'équidistance est de 50 cm : la moitié de la résolution quand elle dépasse 25 cm. Une bosse s'y lit en courbes fermées ; un talus, en courbes resserrées.
+@@ -200,7 +201,29 @@ Pour retrouver les détections qui contredisent leur structure, filtrez la couch
+ 
+ ## Valider les détections
+ 
+-Ouvrez le projet de validation, parcourez une couche de détections avec l'indice sur lequel le modèle a travaillé en dessous, et renseignez `validation` au fil de l'eau avec l'un des trois verdicts du formulaire : **oui** (vrai objet), **non** (fausse détection), **peut-être** (à revoir). Si la classe réelle est une autre, notez-la dans `corr_pred`. Ces verdicts servent ensuite : la fiche d'une classe (étape 3) affiche, à côté de la part de vrais objets mesurée au banc, la part observée **chez vous**, niveau par niveau, sur les traitements lancés depuis ce poste. Les détections **douteux** valent le coup d'œil mais rarement plus : en prospection, une fausse détection s'écarte en quelques secondes, une structure manquée ne se rattrape pas, c'est pourquoi le seuil par défaut laisse passer cette catégorie.
++Ouvrez le projet de validation, parcourez une couche de détections avec l'indice sur lequel le modèle a travaillé en dessous, et renseignez `validation` au fil de l'eau avec l'un des trois verdicts du formulaire : **oui** (vrai objet), **non** (fausse détection), **peut-être** (à revoir). Le [panneau Coupe](resultats.md#le-panneau-coupe) donne ces trois verdicts d'un clic, avec la coupe du terrain sous les yeux. Si la classe réelle est une autre, notez-la dans `corr_pred`. Ces verdicts servent ensuite : la fiche d'une classe (étape 3) affiche, à côté de la part de vrais objets mesurée au banc, la part observée **chez vous**, niveau par niveau, sur les traitements lancés depuis ce poste. Les détections **douteux** valent le coup d'œil mais rarement plus : en prospection, une fausse détection s'écarte en quelques secondes, une structure manquée ne se rattrape pas, c'est pourquoi le seuil par défaut laisse passer cette catégorie.
++
++## Le panneau Coupe
++
++Le panneau **Coupe des détections** montre ce que l'image d'un indice ne dit pas : le terrain en travers de la détection sélectionnée. Il s'ouvre par le menu Extensions ▸ Archéolog'IA ▸ Coupe des détections, ou par le bouton **Coupe des détections** du cadre « Par où commencer » à la fin d'un traitement, et se range en bas de la fenêtre de QGIS, sous la carte. Il suit la sélection : cliquez une détection avec l'outil de sélection de QGIS, ou avancez avec **Suivante**.
++
++[![Le panneau Coupe : le terrain en travers d'un talus de parcellaire, son emprise en couleur, la ligne de sol en tirets, les points sol du nuage en vert et la bande « sol » sous la coupe](img/coupe-panneau.png)](img/coupe-panneau.png)
++
++Ce qu'on y lit :
++
++- **Le titre** : la structure, son niveau de fiabilité et ses mesures (relief, forme, diamètre ou largeur, sol mesuré), les mêmes que dans [ses attributs](resultats.md#le-relief-d-une-detection). Pour un traitement fait avant cette mesure, elles sont calculées à l'affichage, sans rien écrire.
++- **La courbe** : le terrain le long du trait de coupe, dessiné en tirets noirs sur la carte, de A (à gauche) à B. La partie du trait qui traverse la détection est ombrée et tracée dans la couleur de sa couche.
++- **La ligne de sol**, en tirets : le terrain tel qu'il serait sans la structure, une droite ajustée de part et d'autre de la détection. Avec **Retirer la pente** (coché à l'ouverture), les hauteurs sont comptées à partir de cette ligne : sur un versant, un relief de quelques décimètres redevient lisible. Décochez la case pour lire les altitudes.
++- **Les hauteurs sont exagérées** pour remplir le cadre ; le facteur est écrit sous la coupe (« hauteurs × 4 »). Un terrain plat n'est jamais étiré au-delà de 50 cm de haut.
++- **La bande « sol »**, sous la coupe : le nombre de points sol par mètre carré le long du trait, du bleu clair (peu) au bleu foncé (beaucoup), en **rouge** là où aucun point n'a touché le sol. Sous du rouge, le terrain est interpolé : une bosse ou un creux qui n'existe que là ne prouve rien. Sans produit Densité dans le traitement, la bande est absente et le panneau le dit.
++- **Points sol du nuage** : pour un traitement en dalles IGN dont le dossier `technique/` est encore là, cette case ajoute en vert les points du nuage classés « sol » à moins d'un mètre du trait. On voit alors sur quoi repose le modèle de terrain : des points serrés autour de la courbe, ou trois points pour toute une bosse. Le nuage n'est pas ajouté au projet.
++- **Le survol** de la coupe montre le point sur la carte et donne sa distance depuis A, son altitude, son écart à la ligne de sol et le nombre de points sol.
++
++Les boutons en haut à droite changent de coupe : **Grand axe** et **Petit axe** pour une structure compacte ; **Au quart**, **Au milieu** et **Aux trois quarts** pour un linéaire, coupé en travers de son axe.
++
++À droite, **Oui**, **Peut-être** et **Non** écrivent votre verdict dans le champ `validation` de la détection, le même que celui du formulaire ; un second clic sur le verdict donné l'efface. Hors session d'édition, le verdict est enregistré aussitôt ; si vous avez ouvert une session d'édition sur la couche, il rejoint vos modifications en attente. **Précédente** et **Suivante** parcourent les détections que la légende affiche (un niveau décoché est sauté) et cadrent la carte sur chacune ; **Passer les détections déjà validées** saute celles qui ont un verdict. Le panneau ayant la main, les touches O, P, N et Espace font de même.
++
++Un traitement sans modèle de terrain dans son livrable n'a pas de coupe : le panneau le dit, et les verdicts restent disponibles. Les axes et les centres n'ont pas de coupe : sélectionnez le contour.
+ 
+ Pour une dalle, les détections de toutes les structures se superposent sans doublon aux bords : chaque dalle ne rapporte que les objets dont le centre est chez elle.
+ 
+diff --git a/aide/10-glossaire.md b/aide/10-glossaire.md
+index 10e215a..668e27f 100644
+--- a/aide/10-glossaire.md
++++ b/aide/10-glossaire.md
+@@ -19,6 +19,7 @@
+ | Lambert-93 | La projection de référence de la France métropolitaine (EPSG:2154), celle du LiDAR HD de l'IGN ; supposée pour un raster fourni sans système de coordonnées. Les nuages, MNT et indices fournis peuvent être dans tout autre système projeté en mètres, les anciennes zones Lambert comprises |
+ | LAZ, LAS | Formats de nuages de points LiDAR ; LAZ est la forme compressée |
+ | LiDAR HD | Programme de l'IGN de couverture de la France par télémétrie laser aéroportée à haute densité |
++| Ligne de sol | Sur une coupe, le terrain tel qu'il serait sans la structure : une droite ajustée sur le terrain de part et d'autre de la détection, tracée en tirets dans le panneau Coupe |
+ | Livrable, technique | Les deux racines du dossier de sortie : `livrable/` se garde et se transmet (projet, rapport, mosaïques, détections), `technique/` se supprime (sources, intermédiaires, images, journaux) |
+ | Marge | Bande ajoutée autour d'une dalle, prise sur ses voisines, pour que les images se raccordent et que les objets en bordure soient vus entiers |
+ | MNT | Modèle numérique de terrain : raster de l'altitude du sol nu ; « Relief nu » à l'étape 2 |
