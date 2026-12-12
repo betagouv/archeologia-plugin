@@ -102,6 +102,36 @@ def test_la_selection_ne_remplit_pas_la_detection_dans_la_vue_3d():
     assert "self._sans_selection(c)" in VUE and "setSelectionColor" not in VUE and "addMapLayer" not in VUE
 
 
+def test_la_selection_est_en_contour_seul_sur_la_carte_tant_que_le_panneau_est_ouvert():
+    """Le jaune plein de la sélection cache la détection qu'on valide (décision de l'utilisateur, 2026-12-12) :
+    panneau ouvert, la couleur de sélection de la carte est transparente ; panneau rangé, celle d'avant
+    revient. La couleur de sélection du projet n'est jamais touchée."""
+    assert "def _alleger_la_selection(" in DOCK and "def _rendre_la_selection(" in DOCK
+    assert "self._canevas.setSelectionColor(QColor(0, 0, 0, 0))" in DOCK
+    assert "self._canevas.setSelectionColor(self._couleur_selection)" in DOCK
+    assert "self._projet.setSelectionColor" not in DOCK and "instance().setSelectionColor" not in DOCK
+    ranger = DOCK[DOCK.index("    def ranger(self)"):]
+    assert "self._rendre_la_selection()" in ranger[:ranger.index("\nclass ")]
+
+
+def test_le_trait_de_coupe_se_masque_dans_la_vue_3d():
+    """Le trait de coupe peut gêner la lecture du relief : une case de la barre 3D le retire de la vue."""
+    assert "def montrer_trait(" in VUE and "self.trait" in VUE
+    assert "self._trait_3d = QCheckBox(" in DOCK and ".montrer_trait(" in DOCK
+
+
+def test_la_qualite_du_sol_montre_aussi_les_zones_mal_couvertes(tmp_path):
+    """« Qualité du sol » : la Densité (sinon la Couverture) et, par-dessus, les zones mal couvertes du
+    traitement si la couche est dans le projet (demande de l'utilisateur, 2026-12-12)."""
+    from src.app.services import vue_3d
+
+    zones = tmp_path / "livrable" / "indices" / "COUVERTURE" / "zones_mal_couvertes.gpkg"
+    assert vue_3d.est_zones_mal_couvertes(f"{zones}|layername=zones_mal_couvertes", tmp_path)
+    assert not vue_3d.est_zones_mal_couvertes(str(tmp_path / "livrable" / "detections" / "enclos" / "enclos.gpkg"), tmp_path)
+    assert not vue_3d.est_zones_mal_couvertes(str(tmp_path / "ailleurs" / "zones_mal_couvertes.gpkg"), tmp_path)
+    assert "v3.est_zones_mal_couvertes(" in VUE and "self._zones" in VUE
+
+
 def test_le_panneau_pilote_une_seule_vue_3d():
     """La vue suit la détection : une vue réutilisée, réglée depuis la barre du panneau."""
     assert VUE.count("createNewMapCanvas3D(") == 1 and "def ouverte(" in VUE

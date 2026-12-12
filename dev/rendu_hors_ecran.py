@@ -1418,7 +1418,7 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
     appels = []
 
     class Doublure:
-        exageration, habillage, azimut, detections = 2.0, "couches", 315.0, True
+        exageration, habillage, azimut, detections, trait = 2.0, "couches", 315.0, True, True
 
         def ouverte(self):
             return True
@@ -1448,17 +1448,22 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
             self.detections = v
             appels.append(("détections", v))
 
+        def montrer_trait(self, v):
+            self.trait = v
+            appels.append(("trait", v))
+
     panneau.brancher_3d(Doublure())
     panneau._bouton_3d.click()
     panneau._exag.setValue(5)
     panneau._habillage.setCurrentIndex(panneau._habillage.findData("ombre"))
     panneau._soleil.setValue(9)
     panneau._detections_3d.setChecked(False)
+    panneau._trait_3d.setChecked(False)
     panneau._aller(1)
     app.processEvents()
     panneau.grab().save(str(sortie / "coupe_barre_3d.png"))
     attendus = [("montrer", couches[-1].name(), True), ("exagération", 5), ("habillage", "ombre"), ("azimut", 135),
-                ("détections", False)]
+                ("détections", False), ("trait", False)]
     log("barre 3D :", appels)
     manque = [a for a in attendus if a not in appels]
     suit = sum(1 for a in appels if a[0] == "montrer") >= 2 and ("tracer", True, False) in appels

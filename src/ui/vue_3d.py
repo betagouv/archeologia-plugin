@@ -57,6 +57,7 @@ class Vue3D:
         self._centre = None
         self._ombre = None            # relief ombré du MNT, hors projet
         self._trait = None            # trait de coupe et repère, hors projet
+        self._zones = None            # « Zones mal couvertes » du traitement, si elle est dans le projet
         self._copies: dict = {}       # détections sans sélection, hors projet (id de la couche → copie)
         self._segment = None
         self._repere = None
@@ -64,6 +65,7 @@ class Vue3D:
         self.habillage = "couches"
         self.azimut = v3.AZIMUT
         self.detections = True
+        self.trait = True             # le trait de coupe reporté sur le relief
 
     # -- état
     def ouverte(self) -> bool:
@@ -104,6 +106,8 @@ class Vue3D:
             self._ombre = None                      # autre traitement : autre relief ombré
         self._mnt, self._rasters = rasters["MNT"], rasters
         self._copies = {}                       # autre détection : style, filtre et verdicts relus
+        self._zones = next((c for c in QgsProject.instance().mapLayers().values()
+                            if c.isValid() and v3.est_zones_mal_couvertes(c.source(), dossier)), None)
         if not v3.habillage_possible(self.habillage, rasters):
             self.habillage = "couches"
         geometrie = entite.geometry() if entite is not None and entite.hasGeometry() else None
@@ -174,6 +178,11 @@ class Vue3D:
         if self.ouverte():
             self._couches()
 
+    def montrer_trait(self, oui: bool) -> None:
+        self.trait = bool(oui)
+        if self.ouverte():
+            self._couches()
+
     def _relief_ombre(self):
         """Le MNT du traitement rendu en relief ombré, soleil à ``azimut`` : une couche hors du projet."""
         from qgis.core import QgsHillshadeRenderer, QgsRasterLayer
@@ -204,8 +213,11 @@ class Vue3D:
         else:
             fond = (self._relief_ombre() if self.habillage == "ombre"
                     else next(self._rasters[p] for p in v3.PRODUITS_QUALITE if p in self._rasters))
-            couches = ([self._sans_selection(c) for c in affichees if _est_detection(c)] if self.detections else []) + [fond]
-        if self._trait is not None:
+            couches = [self._sans_selection(c) for c in affichees if _est_detection(c)] if self.detections else []
+            if self.habillage == "qualite" and self._zones is not None:
+                couches.append(self._zones)        # les zones mal couvertes, par-dessus la densité
+            couches.append(fond)
+        if self._trait is not None and self.trait:
             couches.insert(0, self._trait)
         self._vue.mapSettings().setLayers(couches)
 
@@ -259,5 +271,5 @@ class Vue3D:
 
     def oublier(self) -> None:
         """Déchargement de l'extension : la vue reste à QGIS, les couches gardées ici sont lâchées."""
-        self._vue = self._mnt = self._ombre = self._trait = None
+        self._vue = self._mnt = self._ombre = self._trait = self._zones = None
         self._rasters, self._copies = {}, {}

@@ -37,6 +37,16 @@ def produit_de(source: str, dossier) -> Optional[str]:
     return rel.parts[0].split("_")[0].upper() if len(rel.parts) > 1 else None
 
 
+def est_zones_mal_couvertes(source: str, dossier) -> bool:
+    """La couche « Zones mal couvertes » du traitement ``dossier`` (``livrable/indices/COUVERTURE/``)."""
+    from .resultats_connus import QA_COUVERTURE
+
+    try:
+        return Path(str(source).split("|")[0]).resolve() == (Path(dossier) / "livrable" / QA_COUVERTURE).resolve()
+    except OSError:
+        return False
+
+
 def cote_de_scene(largeur: float, hauteur: float) -> float:
     """Côté du carré montré : quatre fois la détection, 400 m au moins."""
     return max(4 * max(largeur, hauteur), COTE_MINIMAL_M)

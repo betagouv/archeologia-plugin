@@ -1601,6 +1601,7 @@ Prouvé par script : `tests/unit/test_coupe.py`, `tests/unit/test_coupe_dock_ast
 
 - [ ] **104.1** Menu Extensions ▸ Archéolog'IA ▸ Coupe des détections : le panneau s'ancre en bas, sous la carte ; sans couche de détections il dit quoi faire. Même panneau par le bouton « Coupe des détections » de la fin d'un traitement.
 - [ ] **104.2** Clic sur une détection avec l'outil de sélection : la coupe apparaît, le trait de coupe en tirets noirs est sur la carte, l'emprise est dans la couleur de la couche.
+- [ ] **104.2 bis** Panneau ouvert : la détection sélectionnée est en contour seul sur la carte (pas de jaune plein) ; panneau fermé : la sélection de QGIS reprend sa couleur ; Projet ▸ Propriétés ▸ Général : la couleur de sélection du projet n'a pas changé.
 - [ ] **104.3** Survol de la coupe : un rond suit sur la carte ; la lecture (distance, altitude, écart au sol, points sol) remplace la légende de l'axe.
 - [ ] **104.4** « Grand axe » / « Petit axe » (ponctuelle), « Au quart » / « Au milieu » / « Aux trois quarts » (linéaire) : le trait change sur la carte et reste en travers du linéaire.
 - [ ] **104.5** « Retirer la pente » décochée : altitudes et ligne de sol inclinée ; cochée : hauteurs autour de 0.
@@ -1620,10 +1621,10 @@ Il n'y a pas d'affichage 3D hors écran : `dev/rendu_hors_ecran.py coupe` ne pro
 
 - [ ] **105.1** Détection sélectionnée, « Voir le relief en 3D » : une vue « Relief 3D — ArcheologIA » s'ouvre, cadrée sur la détection, les couches affichées drapées sur le relief.
 - [ ] **105.2** « Suivante » : la même vue se déplace sur la détection suivante, en gardant le point de vue choisi à la souris ; aucune seconde fenêtre.
-- [ ] **105.3** Curseur « Hauteurs × » de 1 à 10 : le relief s'aplatit ou se dresse, la vue reste centrée.
-- [ ] **105.4** Habillage « Relief ombré » : le relief éclairé seul, sans couche ajoutée à l'arbre ; le curseur « Soleil » fait tourner la lumière. « Qualité du sol » : la Densité (sinon la Couverture) ; sans elles dans le projet, le panneau le dit et revient aux couches affichées.
-- [ ] **105.5** Case « Détections » : les contours apparaissent et disparaissent du relief. La détection sélectionnée reste-t-elle lisible (remplissage jaune de la sélection) ?
-- [ ] **105.6** Le trait de coupe est dessiné sur le relief ; changer de coupe ou régler la coupe libre le déplace ; le survol de la coupe y pose un tiret. Le relief ne clignote-t-il pas à chaque survol ?
+- [ ] **105.3** Curseur « Hauteurs × » de 1 à 10 : le relief de la structure s'aplatit ou se dresse (et non le seul bloc de la scène), la vue reste centrée.
+- [ ] **105.4** Habillage « Relief ombré » : le relief éclairé seul, sans couche ajoutée à l'arbre ; le curseur « Soleil » fait tourner la lumière. « Qualité du sol » : la Densité (sinon la Couverture) et, par-dessus, les zones mal couvertes si la couche est dans le projet ; sans elles dans le projet, le panneau le dit et revient aux couches affichées.
+- [ ] **105.5** Case « Détections » : les contours apparaissent et disparaissent du relief. La détection montrée n'est jamais remplie du jaune de la sélection : contour seul, dans la couleur de la couche.
+- [ ] **105.6** Le trait de coupe est dessiné sur le relief ; changer de coupe ou régler la coupe libre le déplace ; le survol de la coupe y pose un tiret. Le relief ne clignote-t-il pas à chaque survol ? Case « Trait de coupe » décochée : le trait quitte le relief, la coupe et la carte ne changent pas.
 - [ ] **105.7** Projet ▸ Propriétés ▸ Terrain : le terrain du projet n'a pas changé. Enregistrer puis rouvrir le projet avec la vue ouverte : pas d'erreur.
 - [ ] **105.8** Fermer la vue 3D à la main, recliquer « Voir le relief en 3D », puis fermer QGIS : aucun plantage. Recharger l'extension vue ouverte : aucun plantage.
 - [ ] **105.9** Traitement sans MNT dans le projet : message qui demande d'ajouter les couches du traitement. QGIS 3.34 à 3.40 : la barre 3D n'apparaît pas.

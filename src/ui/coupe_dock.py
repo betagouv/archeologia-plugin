@@ -371,6 +371,7 @@ class CoupePanel(QWidget):
         self._entite = None
         self._libre = False                         # coupe libre : direction et longueur choisies
         self._vue3d = None                          # ``vue_3d.Vue3D``, branchée par le dock
+        self._couleur_selection = None              # couleur de sélection de la carte, rendue quand le panneau se range
         self._repere_3d = None
         self._construire()
         if canevas is not None:
@@ -536,6 +537,9 @@ class CoupePanel(QWidget):
         self._detections_3d = QCheckBox("Détections")
         self._detections_3d.setToolTip("Pose les contours des détections sur le relief")
         ligne.addWidget(self._detections_3d)
+        self._trait_3d = QCheckBox("Trait de coupe")
+        self._trait_3d.setToolTip("Reporte le trait de coupe sur le relief ; à décocher s'il gêne la lecture")
+        ligne.addWidget(self._trait_3d)
         ligne.addStretch(1)
         self._barre_3d.setVisible(False)
         racine.addWidget(self._barre_3d)
@@ -547,10 +551,12 @@ class CoupePanel(QWidget):
         self._soleil.setValue(int(round(vue.azimut / 15)) % 24)
         self._habillage.setCurrentIndex(max(self._habillage.findData(vue.habillage), 0))
         self._detections_3d.setChecked(vue.detections)
+        self._trait_3d.setChecked(vue.trait)
         self._exag.valueChanged.connect(self._regler_3d)
         self._soleil.valueChanged.connect(self._regler_3d)
         self._habillage.currentIndexChanged.connect(self._regler_3d)
         self._detections_3d.toggled.connect(self._regler_3d)
+        self._trait_3d.toggled.connect(self._regler_3d)
         self._minuteur_3d = QTimer(self)            # le repère du survol : pas plus d'un report toutes les 150 ms
         self._minuteur_3d.setSingleShot(True)
         self._minuteur_3d.setInterval(150)
@@ -581,6 +587,8 @@ class CoupePanel(QWidget):
             vue.regler_habillage(habillage)
         if self._detections_3d.isChecked() != vue.detections:
             vue.montrer_detections(self._detections_3d.isChecked())
+        if self._trait_3d.isChecked() != vue.trait:
+            vue.montrer_trait(self._trait_3d.isChecked())
 
     def _voir_3d(self) -> None:
         if self._vue3d is None or not self._couche_vivante():
@@ -1107,12 +1115,36 @@ class CoupePanel(QWidget):
 
     def afficher(self) -> None:
         """Le panneau redevient visible : il reprend la sélection en cours."""
+        self._alleger_la_selection()
         self._lister_couches()
         if self._couche_vivante():
             self._actualiser()
 
+    def _alleger_la_selection(self) -> None:
+        """Panneau ouvert, la sélection se dessine en contour seul sur la carte : le jaune plein de QGIS
+        cacherait la détection qu'on valide. La couleur de sélection du projet n'est pas touchée."""
+        if self._canevas is None:
+            return
+        actuelle = self._canevas.selectionColor()
+        if actuelle.alpha() == 0:
+            return
+        self._couleur_selection = QColor(actuelle)
+        self._canevas.setSelectionColor(QColor(0, 0, 0, 0))
+        self._canevas.refreshAllLayers()
+
+    def _rendre_la_selection(self) -> None:
+        if self._canevas is None or self._couleur_selection is None:
+            return
+        try:
+            self._canevas.setSelectionColor(self._couleur_selection)
+            self._canevas.refreshAllLayers()
+        except RuntimeError:                        # carte détruite côté C++ (fermeture de QGIS)
+            pass
+        self._couleur_selection = None
+
     def ranger(self) -> None:
         """Le panneau est masqué ou fermé : plus rien sur la carte, nuages et rasters libérés."""
+        self._rendre_la_selection()
         if self._canevas is not None:
             try:
                 scene = self._canevas.scene()
