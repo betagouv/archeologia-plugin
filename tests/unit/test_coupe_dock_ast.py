@@ -107,7 +107,9 @@ def test_la_selection_est_en_contour_seul_sur_la_carte_tant_que_le_panneau_est_o
     panneau ouvert, la couleur de sélection de la carte est transparente ; panneau rangé, celle d'avant
     revient. La couleur de sélection du projet n'est jamais touchée."""
     assert "def _alleger_la_selection(" in DOCK and "def _rendre_la_selection(" in DOCK
-    assert "self._canevas.setSelectionColor(QColor(0, 0, 0, 0))" in DOCK
+    # Même teinte, opacité nulle : un noir transparent égale le fond transparent des symboles en contour seul,
+    # et QGIS donne alors au contour la couleur de sélection — la détection disparaît (vu en séance).
+    assert "transparente.setAlpha(0)" in DOCK and "QColor(0, 0, 0, 0)" not in DOCK
     assert "self._canevas.setSelectionColor(self._couleur_selection)" in DOCK
     assert "self._projet.setSelectionColor" not in DOCK and "instance().setSelectionColor" not in DOCK
     ranger = DOCK[DOCK.index("    def ranger(self)"):]
@@ -115,9 +117,17 @@ def test_la_selection_est_en_contour_seul_sur_la_carte_tant_que_le_panneau_est_o
 
 
 def test_le_trait_de_coupe_se_masque_dans_la_vue_3d():
-    """Le trait de coupe peut gêner la lecture du relief : une case de la barre 3D le retire de la vue."""
+    """Le trait de coupe peut gêner la lecture de la détection : une case du panneau le retire de la carte
+    et du relief de la vue 3D ; la coupe dessinée ne change pas."""
     assert "def montrer_trait(" in VUE and "self.trait" in VUE
-    assert "self._trait_3d = QCheckBox(" in DOCK and ".montrer_trait(" in DOCK
+    assert "self._trait_case = QCheckBox(" in DOCK and ".montrer_trait(" in DOCK
+    assert "self._bande.setVisible(self._trait_case.isChecked())" in DOCK
+
+
+def test_la_courbe_n_est_coloree_que_dans_l_emprise():
+    """La couleur de la structure s'arrête aux bords de la bande « détection » : pas d'échantillon voisin
+    colorié au-delà (vu en séance le 2026-12-12)."""
+    assert "pr.dedans[i - 1]" not in DOCK and "pr.dedans[i + 1]" not in DOCK
 
 
 def test_la_qualite_du_sol_montre_aussi_les_zones_mal_couvertes(tmp_path):

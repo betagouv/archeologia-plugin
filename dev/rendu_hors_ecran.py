@@ -1458,7 +1458,7 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
     panneau._habillage.setCurrentIndex(panneau._habillage.findData("ombre"))
     panneau._soleil.setValue(9)
     panneau._detections_3d.setChecked(False)
-    panneau._trait_3d.setChecked(False)
+    panneau._trait_case.setChecked(False)
     panneau._aller(1)
     app.processEvents()
     panneau.grab().save(str(sortie / "coupe_barre_3d.png"))

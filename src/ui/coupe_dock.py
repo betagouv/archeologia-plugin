@@ -208,8 +208,7 @@ class ProfilWidget(QWidget):
             p.setPen(stylo)
             ligne = QPolygonF()
             for i, (d, z) in enumerate(zip(pr.distances, pr.altitudes)):
-                garde = z == z and (not dans_emprise or pr.dedans[i]
-                                    or (i > 0 and pr.dedans[i - 1]) or (i + 1 < len(pr.dedans) and pr.dedans[i + 1]))
+                garde = z == z and (not dans_emprise or pr.dedans[i])
                 if garde:
                     ligne.append(QPointF(X(d), Y(z)))
                 elif len(ligne):
@@ -483,6 +482,12 @@ class CoupePanel(QWidget):
         self._pente.toggled.connect(self._pente_changee)
         self._dessin.retirer_la_pente(True)
         bas.addWidget(self._pente)
+        self._trait_case = QCheckBox("Trait de coupe")
+        self._trait_case.setChecked(True)
+        self._trait_case.setToolTip("Montre le trait de coupe sur la carte et sur le relief de la vue 3D ; "
+                                    "à décocher s'il gêne la lecture de la détection")
+        self._trait_case.toggled.connect(self._trait_change)
+        bas.addWidget(self._trait_case)
         self._nuage = QComboBox()
         for cle, libelle in cp.NUAGES:
             self._nuage.addItem(libelle, cle)
@@ -537,9 +542,6 @@ class CoupePanel(QWidget):
         self._detections_3d = QCheckBox("Détections")
         self._detections_3d.setToolTip("Pose les contours des détections sur le relief")
         ligne.addWidget(self._detections_3d)
-        self._trait_3d = QCheckBox("Trait de coupe")
-        self._trait_3d.setToolTip("Reporte le trait de coupe sur le relief ; à décocher s'il gêne la lecture")
-        ligne.addWidget(self._trait_3d)
         ligne.addStretch(1)
         self._barre_3d.setVisible(False)
         racine.addWidget(self._barre_3d)
@@ -551,12 +553,11 @@ class CoupePanel(QWidget):
         self._soleil.setValue(int(round(vue.azimut / 15)) % 24)
         self._habillage.setCurrentIndex(max(self._habillage.findData(vue.habillage), 0))
         self._detections_3d.setChecked(vue.detections)
-        self._trait_3d.setChecked(vue.trait)
+        vue.trait = self._trait_case.isChecked()
         self._exag.valueChanged.connect(self._regler_3d)
         self._soleil.valueChanged.connect(self._regler_3d)
         self._habillage.currentIndexChanged.connect(self._regler_3d)
         self._detections_3d.toggled.connect(self._regler_3d)
-        self._trait_3d.toggled.connect(self._regler_3d)
         self._minuteur_3d = QTimer(self)            # le repère du survol : pas plus d'un report toutes les 150 ms
         self._minuteur_3d.setSingleShot(True)
         self._minuteur_3d.setInterval(150)
@@ -587,8 +588,8 @@ class CoupePanel(QWidget):
             vue.regler_habillage(habillage)
         if self._detections_3d.isChecked() != vue.detections:
             vue.montrer_detections(self._detections_3d.isChecked())
-        if self._trait_3d.isChecked() != vue.trait:
-            vue.montrer_trait(self._trait_3d.isChecked())
+        if self._trait_case.isChecked() != vue.trait:
+            vue.montrer_trait(self._trait_case.isChecked())
 
     def _voir_3d(self) -> None:
         if self._vue3d is None or not self._couche_vivante():
@@ -605,6 +606,12 @@ class CoupePanel(QWidget):
         """Le trait de coupe (et le point survolé) reporté sur le relief de la vue 3D, si elle est ouverte."""
         if self._vue3d is not None and self._vue3d.ouverte():
             self._vue3d.tracer(self._segment() if self._geometrie is not None else None, repere)
+
+    def _trait_change(self, _oui: bool) -> None:
+        """La case « Trait de coupe » : le trait quitte ou retrouve la carte et la vue 3D ; la coupe reste."""
+        if self._bande is not None:
+            self._bande.setVisible(self._trait_case.isChecked())
+        self._regler_3d()
 
     def _pente_changee(self, oui: bool) -> None:
         self._dessin.retirer_la_pente(oui)
@@ -1083,6 +1090,7 @@ class CoupePanel(QWidget):
             self._survol(-1.0)
             return
         (x0, y0), (x1, y1) = segment
+        self._bande.setVisible(self._trait_case.isChecked())
         self._bande.setToGeometry(QgsGeometry.fromPolylineXY([self._vers_carte(x0, y0), self._vers_carte(x1, y1)]), None)
 
     def _survol(self, distance: float) -> None:
@@ -1129,7 +1137,9 @@ class CoupePanel(QWidget):
         if actuelle.alpha() == 0:
             return
         self._couleur_selection = QColor(actuelle)
-        self._canevas.setSelectionColor(QColor(0, 0, 0, 0))
+        transparente = QColor(actuelle)             # même teinte : un noir transparent égalerait le fond des symboles
+        transparente.setAlpha(0)                    # en contour seul, et QGIS effacerait alors aussi le contour
+        self._canevas.setSelectionColor(transparente)
         self._canevas.refreshAllLayers()
 
     def _rendre_la_selection(self) -> None:
