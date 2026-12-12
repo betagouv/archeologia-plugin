@@ -65,6 +65,25 @@ def test_vue_3d_disponibilite_et_produit_d_une_couche(tmp_path):
     assert [c for c, _l in vue_3d.HABILLAGES] == ["couches", "ombre", "qualite"]
 
 
+def test_le_module_3d_est_importe_avant_toute_vue_3d_recue_de_qgis():
+    """Recevoir en Python un ``Qgs3DMapCanvas`` (``createNewMapCanvas3D``, ``mapCanvases3D``) avant que
+    ``qgis._3d`` soit importé fait tomber QGIS 3.44 (violation d'accès dans sip, vu en séance le 2026-12-12) :
+    chaque fonction qui en reçoit un importe le module avant l'appel."""
+    import ast
+
+    arbre = ast.parse(VUE)
+    appels = 0
+    for fonction in (n for n in ast.walk(arbre) if isinstance(n, ast.FunctionDef)):
+        lignes_import = [n.lineno for n in ast.walk(fonction)
+                         if isinstance(n, (ast.Import, ast.ImportFrom)) and "qgis._3d" in ast.unparse(n)]
+        for appel in (n for n in ast.walk(fonction) if isinstance(n, ast.Attribute)
+                      and n.attr in ("createNewMapCanvas3D", "mapCanvases3D")):
+            appels += 1
+            assert lignes_import and min(lignes_import) < appel.lineno, (
+                f"{fonction.name}() reçoit une vue 3D sans avoir importé qgis._3d")
+    assert appels >= 2
+
+
 def test_le_panneau_pilote_une_seule_vue_3d():
     """La vue suit la détection : une vue réutilisée, réglée depuis la barre du panneau."""
     assert VUE.count("createNewMapCanvas3D(") == 1 and "def ouverte(" in VUE

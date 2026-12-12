@@ -68,6 +68,7 @@ class Vue3D:
     def ouverte(self) -> bool:
         if self._vue is None:
             return False
+        import qgis._3d  # noqa: F401 — avant de recevoir une vue 3D : sans lui, sip fait tomber QGIS 3.44
         try:
             if any(v is self._vue for v in self._iface.mapCanvases3D()):
                 return True
@@ -83,6 +84,7 @@ class Vue3D:
     def montrer(self, couche, entite=None) -> Optional[str]:
         """Ouvre la vue, ou la déplace si elle l'est déjà, sur ``entite`` (sans elle : sur l'étendue de la
         carte). Rend ``None``, ou la phrase qui dit pourquoi rien ne s'est ouvert."""
+        import qgis._3d  # noqa: F401 — avant createNewMapCanvas3D : sans lui, sip fait tomber QGIS 3.44 (2026-12-12)
         from qgis.core import QgsProject, QgsRectangle
 
         dossier = cp.dossier_du_traitement(couche.source())
