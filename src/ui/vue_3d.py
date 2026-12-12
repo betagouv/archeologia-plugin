@@ -143,6 +143,8 @@ class Vue3D:
         terrain = QgsDemTerrainSettings()
         terrain.setLayer(self._mnt)
         terrain.setVerticalScale(self.exageration)
+        terrain.setResolution(v3.MAILLAGE_TERRAIN)   # sans lui le relief fin tombe entre les mailles
+        terrain.setSkirtHeight(v3.JUPE_M)
         self._vue.mapSettings().setTerrainSettings(terrain)
 
     def regler_exageration(self, valeur: float) -> None:

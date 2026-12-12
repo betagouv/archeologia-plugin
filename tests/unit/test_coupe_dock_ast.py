@@ -84,6 +84,16 @@ def test_le_module_3d_est_importe_avant_toute_vue_3d_recue_de_qgis():
     assert appels >= 2
 
 
+def test_le_terrain_de_la_vue_3d_a_un_maillage_fin():
+    """Créé depuis Python, le terrain d'une vue a 16 points par tuile : une structure de 30 m tombe entre
+    les mailles et l'exagération ne grossit que le bloc (vu en séance le 2026-12-12). Le maillage et la
+    hauteur des jupes sont posés à chaque réglage du terrain."""
+    from src.app.services import vue_3d
+
+    assert vue_3d.MAILLAGE_TERRAIN >= 128 and 0 < vue_3d.JUPE_M <= 1.0
+    assert "terrain.setResolution(v3.MAILLAGE_TERRAIN)" in VUE and "terrain.setSkirtHeight(v3.JUPE_M)" in VUE
+
+
 def test_le_panneau_pilote_une_seule_vue_3d():
     """La vue suit la détection : une vue réutilisée, réglée depuis la barre du panneau."""
     assert VUE.count("createNewMapCanvas3D(") == 1 and "def ouverte(" in VUE
