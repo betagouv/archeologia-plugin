@@ -481,6 +481,14 @@ class RunView(QWidget):
             "ancien), les données du contexte moderne sont lues en direct, rangées par famille")
         self._contexte_btn.setEnabled(False)
         self._contexte_btn.clicked.connect(self._ajouter_contexte_moderne)
+        # Le panneau « Coupe » de la fenêtre de QGIS (2026-12-12) : la suite du chargement, pour valider.
+        self._coupe_btn = QPushButton("Coupe des détections")
+        self._coupe_btn.setObjectName("SecondButton")
+        self._coupe_btn.setToolTip(
+            "Ouvre dans la fenêtre de QGIS le panneau « Coupe » : la coupe du terrain sous la détection "
+            "sélectionnée, son relief, les points sol, et les verdicts Oui / Peut-être / Non")
+        self._coupe_btn.setEnabled(self._iface is not None)
+        self._coupe_btn.clicked.connect(self._ouvrir_coupe)
         # Le dossier de sortie, à côté du projet (demande utilisateur 2026-10-08).
         # Icônes SVG du thème (teintées, nettes) plutôt que des émojis couleur au
         # rendu hétérogène ; iconSize = taille de rendu (14 px), sinon upscale
@@ -511,6 +519,7 @@ class RunView(QWidget):
         # disparu : l'en-tête du tableau du bilan en tient lieu.
         actions_fin.addWidget(self._open_project_btn)
         actions_fin.addWidget(self._contexte_btn)
+        actions_fin.addWidget(self._coupe_btn)
         actions_fin.addStretch(1)
         actions_fin.addWidget(self._open_dir_btn)
         actions_fin.addWidget(self._open_report_btn)
@@ -1189,6 +1198,11 @@ class RunView(QWidget):
                 entity_labels, derived_slugs, min_conf_by_slug, cov_thr,
             ),
         )
+
+    def _ouvrir_coupe(self) -> None:
+        from .coupe_dock import ouvrir
+
+        ouvrir(self._iface)
 
     def _ajouter_contexte_moderne(self) -> None:
         """Ajoute au projet les données vectorielles du contexte moderne de ce traitement : même logique que

@@ -1595,3 +1595,32 @@ Prouvé par script : `tests/unit/test_relief_detections.py` (reliefs synthétiqu
 - [ ] **103.6** Relance dans le même dossier d'un traitement ancien : les champs apparaissent, la détection n'est pas refaite.
 - [ ] **103.7** L'avis de l'archéologue : sur vingt détections regardées à la coupe, la forme écrite est-elle la bonne, et une forme vide est-elle bien un relief douteux ?
 
+## 104. Panneau « Coupe des détections » (2026-12-12) ⭐ P1
+
+Prouvé par script : `tests/unit/test_coupe.py`, `tests/unit/test_coupe_dock_ast.py`, et `dev/rendu_hors_ecran.py coupe --dossier <dossier de sortie>` sous les deux QGIS (une coupe mesurée par détection et par bouton de coupe, « Suivante », points sol du nuage lus sans fichier créé, verdict écrit, relu puis effacé sur une copie). Le canevas n'existe pas hors écran : reste à voir en séance.
+
+- [ ] **104.1** Menu Extensions ▸ Archéolog'IA ▸ Coupe des détections : le panneau s'ancre en bas, sous la carte ; sans couche de détections il dit quoi faire. Même panneau par le bouton « Coupe des détections » de la fin d'un traitement.
+- [ ] **104.2** Clic sur une détection avec l'outil de sélection : la coupe apparaît, le trait de coupe en tirets noirs est sur la carte, l'emprise est dans la couleur de la couche.
+- [ ] **104.3** Survol de la coupe : un rond suit sur la carte ; la lecture (distance, altitude, écart au sol, points sol) remplace la légende de l'axe.
+- [ ] **104.4** « Grand axe » / « Petit axe » (ponctuelle), « Au quart » / « Au milieu » / « Aux trois quarts » (linéaire) : le trait change sur la carte et reste en travers du linéaire.
+- [ ] **104.5** « Retirer la pente » décochée : altitudes et ligne de sol inclinée ; cochée : hauteurs autour de 0.
+- [ ] **104.6** Traitement en dalles IGN avec `technique/` : « Points sol du nuage » ajoute les points verts en une seconde environ, rien n'apparaît dans l'arbre des couches, aucun fichier n'est créé à côté du nuage. Sans `technique/` ou en MNT existants : case grisée, l'infobulle dit pourquoi.
+- [ ] **104.7** « Oui » : le champ `validation` de la détection vaut « oui » (table d'attributs), le bouton reste enfoncé ; second clic : champ vidé. Couche en session d'édition : le verdict attend l'enregistrement de la session, qui reste ouverte.
+- [ ] **104.8** « Suivante » (ou Espace, le panneau ayant la main) : la carte se cadre sur la détection suivante ; un niveau décoché dans la légende est sauté ; avec « Passer les détections déjà validées », celles qui ont un verdict aussi ; au bout de la couche, le panneau le dit.
+- [ ] **104.9** Sélection d'un axe ou d'un centre : le panneau demande de sélectionner le contour. Traitement en Indices existants : pas de coupe, verdicts disponibles.
+- [ ] **104.10** Fermer le panneau : le trait et le rond quittent la carte. Recharger l'extension : l'entrée de menu n'est pas en double, le panneau a disparu.
+- [ ] **104.11** Projet dans un autre système de coordonnées que les couches : le trait de coupe reste sur la détection.
+- [ ] **104.12** Thème sombre de QGIS (Préférences ▸ Options ▸ Général) : la coupe reste lisible.
+- [ ] **104.13** L'avis de l'archéologue : la coupe aide-t-elle à trancher, et les deux ou trois coupes proposées sont-elles les bonnes ?
+
+
+## 105. « Voir le relief en 3D » depuis le panneau Coupe (2026-12-12) ⭐ P1
+
+Aucune preuve par script : il n'y a pas d'OpenGL hors écran. Seuls la disponibilité (QGIS 3.42 et suivants), le produit d'une couche et les interdits (jamais de vue créée par l'extension, terrain du projet intact) sont testés (`tests/unit/test_coupe_dock_ast.py`). **Tout est à voir en séance, sous QGIS 3 et QGIS 4.**
+
+- [ ] **105.1** Détection sélectionnée, bouton « Voir le relief en 3D » ▸ « Avec les couches affichées » : une vue 3D de QGIS s'ouvre, cadrée sur la détection, le terrain en relief, hauteurs doublées, l'indice affiché drapé dessus.
+- [ ] **105.2** « Avec la qualité du sol » : la Densité (ou la Couverture) est drapée sur le relief avec le contour de la détection. Sans ces couches dans le projet : message, pas de vue.
+- [ ] **105.3** Projet ▸ Propriétés ▸ Terrain : le terrain du projet n'a pas changé.
+- [ ] **105.4** Fermer la vue 3D, en rouvrir une sur une autre détection, puis fermer QGIS : aucun plantage.
+- [ ] **105.5** Traitement sans MNT dans le projet : message qui demande d'ajouter les couches du traitement.
+- [ ] **105.6** QGIS 3.34 à 3.40 : le bouton n'apparaît pas.

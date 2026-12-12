@@ -1,0 +1,45 @@
+"""« Voir le relief en 3D » : ce qui se décide sans QGIS (2026-12-12).
+
+La vue 3D est celle de QGIS ; l'extension ne fait que l'ouvrir autour d'une détection, avec le modèle de
+terrain du traitement comme relief. Elle ne s'offre que là où QGIS sait régler le terrain d'une vue sans
+toucher à celui du projet (3.42 et suivantes) ; avant, la vue s'ouvre à la main (menu Vue).
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Optional
+
+VERSION_MINIMALE = 34200          # Qgs3DMapSettings.setTerrainSettings
+EXAGERATION = 2.0                 # hauteurs doublées : un relief de quelques décimètres se voit, sans caricature
+COTE_MINIMAL_M = 400.0            # la scène : un carré autour de la détection, léger à charger
+PRODUITS_QUALITE = ("DENSITE", "COUVERTURE")
+
+SANS_MNT = ("Ajoutez d'abord les couches de ce traitement au projet, modèle de terrain compris : "
+            "la vue 3D prend sa forme.")
+SANS_QUALITE = "Ni Densité ni Couverture de ce traitement dans le projet : rien à draper sur le relief."
+ECHEC = ("La vue 3D n'a pas pu s'ouvrir. Essayez par le menu Vue ▸ Vues cartographiques 3D : si elle reste "
+         "noire, la carte graphique de ce poste ne la permet pas.")
+
+
+def disponible(version_qgis: int) -> bool:
+    return version_qgis >= VERSION_MINIMALE
+
+
+def produit_de(source: str, dossier) -> Optional[str]:
+    """Le produit (« MNT », « DENSITE », « SVF »…) d'une couche raster du traitement ``dossier``, d'après son
+    chemin ``<dossier>/livrable/indices/<PRODUIT><réglages>/tif/…`` ; ``None`` pour toute autre couche."""
+    try:
+        rel = Path(str(source).split("|")[0]).resolve().relative_to(Path(dossier).resolve() / "livrable" / "indices")
+    except (ValueError, OSError):
+        return None
+    return rel.parts[0].split("_")[0].upper() if len(rel.parts) > 1 else None
+
+
+def cote_de_scene(largeur: float, hauteur: float) -> float:
+    """Côté du carré montré : quatre fois la détection, 400 m au moins."""
+    return max(4 * max(largeur, hauteur), COTE_MINIMAL_M)
+
+
+def nom_de_vue(structure: str, fid: Optional[int]) -> str:
+    """« Relief 3D — Tumulus n° 12 »."""
+    return f"Relief 3D — {structure}" + (f" n° {fid}" if fid is not None else "")

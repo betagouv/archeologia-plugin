@@ -1328,9 +1328,116 @@ def arbre(app, sortie: Path, log, fixture: str = "") -> int:
     return 0 if not (ecrit or direct or rangee or doublons) else 1
 
 
+def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
+    """Le panneau « Coupe » (2026-12-12) sur un dossier de sortie réel (lu, jamais écrit) : pour chaque couche
+    de détections, la coupe des premières détections, puis les états vides. Sans le thème de l'assistant :
+    le panneau vit dans la fenêtre de QGIS."""
+    from qgis.core import QgsProject
+
+    from archeo.src.app.services import coupe as cp
+    from archeo.src.ui import coupe_dock as cd
+
+    app.setStyleSheet("")
+    projet = QgsProject.instance()
+    projet.clear()
+    panneau = cd.CoupePanel(projet)
+    panneau.show()
+    panneau.resize(1100, 250)
+    app.processEvents()
+    panneau.grab().save(str(sortie / "coupe_vide_sans_couche.png"))
+    log("sans couche :", panneau._dessin._message == cp.VIDE_AUCUNE_COUCHE)
+    from archeo.src.ui import vue_3d
+
+    log("vue 3D proposée par ce QGIS :", vue_3d.disponible())
+    qgs = Path(dossier) / "livrable" / "projet.qgs"
+    if not projet.read(str(qgs)):
+        log("projet illisible :", qgs)
+        return 1
+    couches = cd.couches_de_detections(projet)
+    log("couches de détections :", [c.name() for c in couches])
+    panneau.afficher()
+    app.processEvents()
+    panneau.grab().save(str(sortie / "coupe_vide_sans_selection.png"))
+    ko = 0 if couches else 1
+    for c in couches:
+        fids = panneau._fids_de(c)
+        log(f"« {c.name()} » : {len(fids)} affichées sur {c.featureCount()}")
+        for k, fid in enumerate(fids[:: max(1, len(fids) // nombre)][:nombre]):
+            panneau.montrer_entite(c, fid)
+            for i in range(len(panneau._segments)):
+                panneau._choisir_coupe(i)
+                app.processEvents()
+                p = panneau._dessin.profil()
+                nom = "".join(ch if ch.isalnum() else "_" for ch in c.name())[:40]
+                panneau.grab().save(str(sortie / f"coupe_{nom}_{k}_{i}.png"))
+                log(f"  fid {fid} coupe {i} :", panneau._titre.text(), "|", panneau._etat.text(),
+                    "| mesurée" if p is not None and p.mesure else "| SANS PROFIL")
+                ko += 0 if p is not None and p.mesure else 1
+        # Navigation : « Suivante » avance d'une détection affichée.
+        panneau.montrer_entite(c, fids[0])
+        panneau._passer.setChecked(False)
+        panneau._aller(1)
+        attendu = fids[1] if len(fids) > 1 else fids[0]
+        log("  suivante :", panneau._fid == attendu, panneau._rang.text())
+        ko += 0 if panneau._fid == attendu else 1
+    # Survol : la lecture en clair au milieu de la coupe.
+    d = panneau._dessin
+    if d.profil() is not None:
+        d._i_survol = len(d.profil().distances) // 2
+        d.update()
+        app.processEvents()
+        panneau.grab().save(str(sortie / "coupe_survol.png"))
+    # Points sol du nuage (dalles IGN encore dans le dossier technique) ; sinon la case dit pourquoi.
+    log("points sol du nuage :", "possible" if panneau._nuage.isEnabled() else f"non — {panneau._nuage.toolTip()}")
+    if panneau._nuage.isEnabled():
+        panneau._nuage.setChecked(True)
+        app.processEvents()
+        log("  points lus :", len(d._points), "|", panneau._etat.text())
+        panneau.grab().save(str(sortie / "coupe_nuage.png"))
+        ko += 0 if d._points else 1
+    panneau._pente.setChecked(False)
+    app.processEvents()
+    panneau.grab().save(str(sortie / "coupe_altitudes.png"))
+    # Verdict : sur une copie d'un GeoPackage (jamais dans le dossier lu). Écrit, relu, puis effacé au second clic.
+    import shutil
+
+    from qgis.core import QgsVectorLayer
+
+    source = couches[0].source()
+    gpkg = Path(source.split("|")[0])
+    copie = sortie / "_verdict" / "livrable" / "detections" / gpkg.parent.name / gpkg.name
+    copie.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(gpkg, copie)
+    suffixe = source[len(source.split("|")[0]):]
+    c = QgsVectorLayer(f"{copie}{suffixe}", "Copie pour le verdict", "ogr")
+    c.setRenderer(couches[0].renderer().clone())
+    projet.addMapLayer(c)
+    fid = panneau._fids_de(c)[0]
+    panneau.montrer_entite(c, fid)
+    app.processEvents()
+
+    def relu() -> str:
+        return str(next(QgsVectorLayer(f"{copie}{suffixe}", "relu", "ogr").getFeatures(f"$id = {fid}"))["validation"])
+
+    log("copie sans MNT :", panneau._dessin._message == cp.VIDE_SANS_MNT, "| verdicts actifs :",
+        panneau._verdicts["oui"].isEnabled())
+    panneau._donner_verdict("peut-être")
+    ecrit = relu()
+    coche = panneau._verdicts["peut-être"].isChecked()
+    panneau.grab().save(str(sortie / "coupe_verdict_sans_mnt.png"))
+    panneau._donner_verdict("peut-être")
+    efface = relu()
+    log("verdict écrit :", ecrit, "| bouton coché :", coche, "| second clic :", efface, "| en édition :", c.isEditable())
+    ko += 0 if (ecrit == "peut-être" and coche and efface in ("NULL", "None", "") and not c.isEditable()) else 1
+    panneau.ranger()
+    projet.clear()
+    return 1 if ko else 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("commande", choices=("captures", "manuel", "profil", "journal", "arbre"))
+    parser.add_argument("commande", choices=("captures", "manuel", "profil", "journal", "arbre", "coupe"))
+    parser.add_argument("--dossier", default="", help="coupe : dossier de sortie d'un traitement (lu, jamais écrit)")
     parser.add_argument("--fixture", default="", help="arbre : copier le projet.qgs écrit vers ce chemin")
     parser.add_argument("--sortie", type=Path, default=RACINE / "dev" / "docs" / "_local" / "rendu",
                         help="dossier des PNG de contrôle (gitignoré par défaut)")
@@ -1355,6 +1462,8 @@ def main(argv=None) -> int:
             code = journal(app, args.sortie, log)
         elif args.commande == "arbre":
             code = arbre(app, args.sortie, log, args.fixture)
+        elif args.commande == "coupe":
+            code = coupe(app, args.sortie, log, args.dossier)
         else:
             code = profil(app, args.sortie, log, args.modele)
     except Exception as exc:  # noqa: BLE001 — le .bat n'affiche rien : tout va dans le journal

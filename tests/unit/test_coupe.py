@@ -1,0 +1,146 @@
+"""La coupe d'une détection (``app/services/coupe``, 2026-12-12) : profil, emprise, ligne de sol, bande de
+densité, textes. Module pur : ni QGIS ni GDAL."""
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+import numpy as np
+import pytest
+from shapely.geometry import Point
+
+from app.services import coupe
+from app.services import relief_detections as rd
+
+
+def _mnt(calotte=1.0, trou=False, resolution=0.5):
+    n = int(120 / resolution)
+    x = (np.arange(n) + 0.5) * resolution
+    X, Y = np.meshgrid(x, 120 - x)
+    d2 = ((X - 60) ** 2 + (Y - 60) ** 2) / 64
+    z = 100 + 0.10 * X + np.where(d2 < 1, calotte * (1 - d2), 0.0)
+    if trou:
+        z[:, X[0] > 75] = np.nan
+    return rd.Raster.depuis_tableau(z, 0.0, 120.0, resolution)
+
+
+EMPRISE = Point(60, 60).buffer(8)
+TRAIT = ((40.0, 60.2), (80.0, 60.2))
+
+
+def test_profil_d_une_bosse_sur_une_pente():
+    p = coupe.profil(_mnt(), TRAIT, EMPRISE)
+    assert p.longueur == pytest.approx(40.0) and len(p.distances) == 81 and p.mesure and not p.partie_sans_donnee
+    assert p.emprise() == pytest.approx((12.0, 28.0), abs=0.5)                  # l'emprise le long du trait
+    i = len(p.distances) // 2
+    assert p.ecart_au_sol(i) == pytest.approx(1.0, abs=0.05)                     # la calotte au-dessus de la ligne de sol
+    assert p.ecart_au_sol(2) == pytest.approx(0.0, abs=0.02)                     # hors emprise : sur la ligne de sol
+    assert p.sol[-1] - p.sol[0] == pytest.approx(4.0, abs=0.05)                  # la pente de 10 % est dans le sol
+    assert p.orientation == "ouest → est"
+
+
+def test_profil_interrompu_par_le_sans_donnee():
+    p = coupe.profil(_mnt(trou=True), TRAIT, EMPRISE)
+    assert p.partie_sans_donnee and math.isnan(p.altitudes[-1]) and p.altitudes[0] == p.altitudes[0]
+    assert p.ecart_au_sol(len(p.distances) - 1) is None
+    dehors = coupe.profil(_mnt(), ((500.0, 500.2), (540.0, 500.2)), EMPRISE)     # hors du MNT
+    assert not dehors.mesure and dehors.plage() is None and dehors.emprise() is None and dehors.sol is None
+
+
+def test_ligne_de_sol_absente_quand_le_trait_ne_sort_pas_de_l_emprise():
+    p = coupe.profil(_mnt(), ((56.0, 60.2), (64.0, 60.2)), EMPRISE)
+    assert p.sol is None and p.ecart_au_sol(3) is None
+
+
+def test_orientation_et_sens_de_lecture():
+    assert coupe.orientation(((0, 0), (10, 10))) == "sud-ouest → nord-est"
+    assert coupe.orientation(((0, 10), (0, 0))) == "nord → sud"
+    assert coupe.orientation(((0, 0), (0, 0))) == ""
+    assert coupe.de_gauche_a_droite(((10, 0), (0, 5))) == ((0, 5), (10, 0))      # toujours de l'ouest vers l'est
+    assert coupe.de_gauche_a_droite(((0, 0), (0, 9))) == ((0, 9), (0, 0))        # nord-sud : le nord à gauche
+    assert coupe.de_gauche_a_droite(((0, 5), (10, 0))) == ((0, 5), (10, 0))
+
+
+def test_bande_de_densite_par_metre_carre():
+    d = np.full((60, 60), 12.0)                                                  # cellules de 2 m : 12 points = 3 par m²
+    d[:, 30:] = 0
+    d[:, 35:] = np.nan
+    p = coupe.profil(_mnt(), TRAIT, EMPRISE, rd.Raster.depuis_tableau(d, 0.0, 120.0, 2.0))
+    assert [(round(de), round(a), v) for de, a, v in p.densite] == [(0, 20, 3.0), (20, 30, 0.0), (30, 40, None)]
+    assert coupe.resume_densite(p) == "10 m sur 30 sans point sol"
+    assert [coupe.classe_densite(v) for v in (None, 0.0, 0.5, 2.0, 3.9, 8.0, 40.0)] == [None, 0, 1, 2, 2, 4, 5]
+    plein = coupe.profil(_mnt(), TRAIT, EMPRISE, rd.Raster.depuis_tableau(np.full((60, 60), 8.0), 0.0, 120.0, 2.0))
+    assert coupe.resume_densite(plein) == "sol touché tout au long du trait"
+    assert coupe.resume_densite(coupe.profil(_mnt(), TRAIT, EMPRISE)) == ""       # sans Densité : rien
+
+
+def test_graduations_rondes():
+    assert coupe.graduations(170.34, 171.58) == [170.5, 171.0, 171.5]
+    assert coupe.graduations(0, 40) == [0, 10, 20, 30, 40]
+    assert coupe.graduations(5, 5) == [5]
+
+
+def test_exageration_jamais_une_montagne_d_un_terrain_plat():
+    plat = coupe.Profil([0.0, 40.0], [100.0, 100.02], [False, False])
+    bas, haut, ex = coupe.exageration(plat, 800, 120)
+    assert haut - bas == pytest.approx(0.65) and ex == pytest.approx((120 / 0.65) / (800 / 40))
+    assert coupe.exageration(coupe.Profil([], [], []), 800, 120) == (0.0, 1.0, 1.0)
+
+
+def test_titre_et_mention_d_interpolation():
+    a = {"fiabilite": "possible", "relief_m": 0.71, "forme": "bosse", "diametre_m": 15.2, "sol_mesure_pct": 100}
+    assert coupe.titre("Tumulus", a) == "Tumulus · possible · relief +0,71 m · bosse · diamètre 15 m · sol mesuré 100 %"
+    assert coupe.titre("Tumulus", {"fiabilite": None, "relief_m": None}) == "Tumulus"
+    assert coupe.sol_en_partie_interpole({"sol_mesure_pct": 40}) and not coupe.sol_en_partie_interpole({"sol_mesure_pct": 50})
+    assert not coupe.sol_en_partie_interpole({}) and not coupe.sol_en_partie_interpole({"sol_mesure_pct": None})
+
+
+def test_noms_des_coupes():
+    assert [coupe.nom_de_coupe(i, 2, False) for i in range(2)] == ["Grand axe", "Petit axe"]
+    assert [coupe.nom_de_coupe(i, 3, True) for i in range(3)] == ["Au quart", "Au milieu", "Aux trois quarts"]
+    assert coupe.nom_de_coupe(0, 1, True) == "Coupe 1"
+
+
+def test_dossier_du_traitement_et_couches_derivees(tmp_path):
+    s = "D:/zone/sortie/livrable/detections/tumulus/tumulus.gpkg|layername=Tumulus"
+    assert coupe.dossier_du_traitement(s) == Path("D:/zone/sortie")
+    assert coupe.dossier_du_traitement("D:/autre/couche.gpkg") is None
+    assert coupe.dossier_du_traitement("D:/x/detections/a.gpkg") is None          # pas un livrable du plugin
+    assert coupe.est_derivee("D:/z/livrable/detections/tumulus/_axes_centres/tumulus.gpkg|layername=Tumulus · centres")
+    assert not coupe.est_derivee(s)
+
+
+def test_dalle_du_nuage_par_ses_kilometres(tmp_path):
+    dalles = tmp_path / "technique" / "sources" / "dalles"
+    dalles.mkdir(parents=True)
+    (dalles / "LHD_FXX_0605_6843_PTS_LAMB93_IGN69.copc.laz").write_bytes(b"")
+    (dalles / "LHD_FXX_0606_6843_PTS_LAMB93_IGN69.copc.laz").write_bytes(b"")
+    (dalles / "nuage_local.laz").write_bytes(b"")
+    assert coupe.dalle_du_nuage(tmp_path, 605400.0, 6842300.0).name == "LHD_FXX_0605_6843_PTS_LAMB93_IGN69.copc.laz"
+    assert coupe.dalle_du_nuage(tmp_path, 606001.0, 6842999.0).name == "LHD_FXX_0606_6843_PTS_LAMB93_IGN69.copc.laz"
+    assert coupe.dalle_du_nuage(tmp_path, 700000.0, 6842300.0) is None
+    assert coupe.dalle_du_nuage(tmp_path / "ailleurs", 605400.0, 6842300.0) is None
+
+
+def test_suivante_et_precedente():
+    assert coupe.suivante([3, 5, 9], None) == 3 and coupe.suivante([3, 5, 9], None, -1) == 9
+    assert coupe.suivante([3, 5, 9], 5) == 9 and coupe.suivante([3, 5, 9], 5, -1) == 3
+    assert coupe.suivante([3, 5, 9], 9) is None and coupe.suivante([3, 5, 9], 3, -1) is None
+    assert coupe.suivante([3, 5, 9], 4) == 3 and coupe.suivante([], 1) is None
+
+
+def test_verdicts_du_formulaire():
+    """Les trois verdicts du panneau sont ceux du formulaire de validation (``qgs_writer``), à la lettre."""
+    code = (Path(__file__).resolve().parents[2] / "src" / "ui" / "qgs_writer.py").read_text(encoding="utf-8")
+    for v in coupe.VERDICTS:
+        assert f'{{"{v}": "{v}"}}' in code
+
+
+def test_pente_retiree_le_sol_devient_zero_et_la_bosse_reste():
+    p = coupe.Profil(distances=[0, 1, 2, 3], altitudes=[10.0, 11.5, float("nan"), 13.0], dedans=[False, True, True, False],
+                     sol=[10.0, 11.0, 12.0, 13.0])
+    r = coupe.redresse(p)
+    assert r.sol == [0.0] * 4 and r.altitudes[:2] == [0.0, 0.5] and r.altitudes[2] != r.altitudes[2] and r.altitudes[3] == 0.0
+    assert r.emprise() == p.emprise()
+    sans_sol = coupe.Profil(distances=[0, 1], altitudes=[1.0, 2.0], dedans=[False, False])
+    assert coupe.redresse(sans_sol) is sans_sol

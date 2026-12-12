@@ -1,0 +1,60 @@
+"""Le panneau « Coupe » (``ui/coupe_dock.py``) n'est pas importable sans QGIS : ses règles se lisent dans le
+source. Énumérations Qt scopées (Qt6), nuage jamais ajouté au projet, entrée de menu retirée au déchargement."""
+import sys
+from pathlib import Path
+
+RACINE = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(RACINE / "dev" / "hooks"))
+from enums_qt import enums_plats  # noqa: E402
+
+DOCK = (RACINE / "src" / "ui" / "coupe_dock.py").read_text(encoding="utf-8")
+MAIN = (RACINE / "main.py").read_text(encoding="utf-8")
+
+
+def test_aucune_enumeration_plate():
+    assert enums_plats(DOCK) == []
+
+
+def test_le_nuage_n_entre_jamais_dans_le_projet():
+    """Rien n'est chargé sans geste : le nuage sert à la coupe, il n'apparaît pas dans l'arbre des couches."""
+    assert "addMapLayer" not in DOCK and "QgsPointCloudLayer(" in DOCK
+    assert 'setSubsetString("Classification = 2")' in DOCK
+
+
+def test_le_panneau_ne_touche_ni_au_terrain_ni_a_une_vue_3d():
+    assert "setTerrainProvider" not in DOCK and "Qgs3DMapCanvas" not in DOCK
+
+
+def test_les_trois_verdicts_sont_ceux_du_formulaire():
+    from src.app.services import coupe
+
+    assert coupe.VERDICTS == ("oui", "peut-être", "non") and "cp.VERDICTS" in DOCK
+
+
+def test_l_entree_de_menu_est_retiree_au_dechargement():
+    assert MAIN.count("self.coupe_action") >= 5 and "removePluginMenu(self.tr(\"Archéolog'IA\"), self.coupe_action)" in MAIN
+    assert "fermer(self.iface)" in MAIN
+
+
+# ── « Voir le relief en 3D » ─────────────────────────────────────────────────────────────────────────
+VUE = (RACINE / "src" / "ui" / "vue_3d.py").read_text(encoding="utf-8")
+
+
+def test_vue_3d_creee_par_qgis_et_terrain_du_projet_intact():
+    """Détruire une vue créée depuis Python fait tomber QGIS 4 ; le terrain du projet appartient à l'utilisateur."""
+    assert enums_plats(VUE) == []
+    assert "createNewMapCanvas3D(" in VUE and "Qgs3DMapCanvas(" not in VUE
+    assert "setTerrainProvider" not in VUE and "addMapLayer" not in VUE
+    assert "setTerrainSettings(" in VUE
+
+
+def test_vue_3d_disponibilite_et_produit_d_une_couche(tmp_path):
+    from src.app.services import vue_3d
+
+    assert not vue_3d.disponible(34000) and vue_3d.disponible(34200) and vue_3d.disponible(40003)
+    tif = tmp_path / "livrable" / "indices" / "SVF_R10_D16_V1_N0" / "tif" / "index_SVF.vrt"
+    assert vue_3d.produit_de(str(tif), tmp_path) == "SVF"
+    assert vue_3d.produit_de(str(tmp_path / "livrable" / "indices" / "MNT" / "tif" / "index_MNT.vrt"), tmp_path) == "MNT"
+    assert vue_3d.produit_de(str(tmp_path / "ailleurs" / "x.tif"), tmp_path) is None
+    assert vue_3d.cote_de_scene(10, 20) == 400.0 and vue_3d.cote_de_scene(300, 100) == 1200.0
+    assert vue_3d.nom_de_vue("Tumulus", 12) == "Relief 3D — Tumulus n° 12"

@@ -10,6 +10,7 @@ class ArcheologiaPipelinePlugin:
         self.iface = iface
         self.action = None
         self.help_action = None
+        self.coupe_action = None
         self.dialog = None
         # Bibliothèques installées par l'utilisateur hors du Python de QGIS (macOS/Linux, voir l'aide › Dépannage).
         try:
@@ -29,6 +30,15 @@ class ArcheologiaPipelinePlugin:
         self.help_action = QAction(self.tr("Aide"), self.iface.mainWindow())
         self.help_action.triggered.connect(self.open_help)
         self.iface.addPluginToMenu(self.tr("Archéolog'IA"), self.help_action)
+        # Panneau « Coupe » : la coupe du terrain sous la détection sélectionnée, les verdicts, la suivante.
+        self.coupe_action = QAction(self.tr("Coupe des détections"), self.iface.mainWindow())
+        self.coupe_action.triggered.connect(self.open_coupe)
+        self.iface.addPluginToMenu(self.tr("Archéolog'IA"), self.coupe_action)
+
+    def open_coupe(self):
+        from .src.ui.coupe_dock import ouvrir
+
+        ouvrir(self.iface)
 
     def unload(self):
         if self.action is not None:
@@ -38,6 +48,15 @@ class ArcheologiaPipelinePlugin:
         if self.help_action is not None:
             self.iface.removePluginMenu(self.tr("Archéolog'IA"), self.help_action)
             self.help_action = None
+        if self.coupe_action is not None:
+            self.iface.removePluginMenu(self.tr("Archéolog'IA"), self.coupe_action)
+            self.coupe_action = None
+            try:
+                from .src.ui.coupe_dock import fermer
+
+                fermer(self.iface)
+            except Exception:  # noqa: BLE001 — ne jamais empêcher le déchargement
+                pass
         if self.dialog is not None:
             # Rechargement/désinstallation pendant un run : sans annulation,
             # le thread orphelin continuerait d'écrire avec l'ancien code
