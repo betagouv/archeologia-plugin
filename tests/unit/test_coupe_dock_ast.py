@@ -46,6 +46,8 @@ def test_vue_3d_creee_par_qgis_et_terrain_du_projet_intact():
     assert "createNewMapCanvas3D(" in VUE and "Qgs3DMapCanvas(" not in VUE
     assert "setTerrainProvider" not in VUE and "addMapLayer" not in VUE
     assert "setTerrainSettings(" in VUE
+    # Projet sans système de coordonnées (vu : projet écrit par QGIS 4, ouvert dans QGIS 3) : scène blanche sinon.
+    assert "reglages.setCrs(mnt.crs())" in VUE
 
 
 def test_vue_3d_disponibilite_et_produit_d_une_couche(tmp_path):

@@ -65,6 +65,8 @@ def ouvrir(iface, couche, entite=None, qualite: bool = False) -> Optional[str]:
         return v3.ECHEC
     try:
         reglages = vue.mapSettings()
+        if not reglages.crs().isValid():           # projet sans système de coordonnées : la scène resterait blanche
+            reglages.setCrs(mnt.crs())
         terrain = QgsDemTerrainSettings()
         terrain.setLayer(mnt)
         terrain.setVerticalScale(v3.EXAGERATION)
@@ -77,7 +79,7 @@ def ouvrir(iface, couche, entite=None, qualite: bool = False) -> Optional[str]:
         if hasattr(camera, "setLookingAtMapPoint"):
             z, ok = mnt.dataProvider().sample(centre, 1)
             camera.setLookingAtMapPoint(QgsVector3D(centre.x(), centre.y(), (z if ok else 0.0) * v3.EXAGERATION),
-                                        cote * 0.6, 55.0, 0.0)
+                                        cote * 0.6, 40.0, 0.0)
     except Exception as e:  # noqa: BLE001 — la vue reste ouverte, réglable à la main
         logger.warning(f"Vue 3D ouverte sans ses réglages ({e})")
         return v3.ECHEC
