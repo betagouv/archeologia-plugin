@@ -57,6 +57,7 @@ class Vue3D:
         self._centre = None
         self._ombre = None            # relief ombré du MNT, hors projet
         self._trait = None            # trait de coupe et repère, hors projet
+        self._copies: dict = {}       # détections sans sélection, hors projet (id de la couche → copie)
         self._segment = None
         self._repere = None
         self.exageration = v3.EXAGERATION
@@ -102,6 +103,7 @@ class Vue3D:
         if rasters["MNT"] is not self._mnt:
             self._ombre = None                      # autre traitement : autre relief ombré
         self._mnt, self._rasters = rasters["MNT"], rasters
+        self._copies = {}                       # autre détection : style, filtre et verdicts relus
         if not v3.habillage_possible(self.habillage, rasters):
             self.habillage = "couches"
         geometrie = entite.geometry() if entite is not None and entite.hasGeometry() else None
@@ -183,15 +185,26 @@ class Vue3D:
             self._ombre.setRenderer(rendu)
         return self._ombre
 
+    def _sans_selection(self, couche):
+        """Une copie de la couche de détections, sans sélection, gardée hors du projet : drapée, la sélection
+        de QGIS remplirait la détection montrée d'un jaune plein, par-dessus le relief qu'on veut voir."""
+        copie = self._copies.get(couche.id())
+        if copie is None:
+            copie = couche.clone()
+            copie.removeSelection()                 # ``clone`` reprend la sélection
+            self._copies[couche.id()] = copie
+        return copie
+
     def _couches(self) -> None:
         """Ce qui est posé sur le relief, du dessus au dessous : trait de coupe, détections, habillage."""
         affichees = list(self._iface.mapCanvas().layers())
         if self.habillage == "couches":
-            couches = [c for c in affichees if self.detections or not _est_detection(c)]
+            couches = [self._sans_selection(c) if _est_detection(c) else c
+                       for c in affichees if self.detections or not _est_detection(c)]
         else:
             fond = (self._relief_ombre() if self.habillage == "ombre"
                     else next(self._rasters[p] for p in v3.PRODUITS_QUALITE if p in self._rasters))
-            couches = ([c for c in affichees if _est_detection(c)] if self.detections else []) + [fond]
+            couches = ([self._sans_selection(c) for c in affichees if _est_detection(c)] if self.detections else []) + [fond]
         if self._trait is not None:
             couches.insert(0, self._trait)
         self._vue.mapSettings().setLayers(couches)
@@ -247,4 +260,4 @@ class Vue3D:
     def oublier(self) -> None:
         """Déchargement de l'extension : la vue reste à QGIS, les couches gardées ici sont lâchées."""
         self._vue = self._mnt = self._ombre = self._trait = None
-        self._rasters = {}
+        self._rasters, self._copies = {}, {}

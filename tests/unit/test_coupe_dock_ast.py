@@ -94,6 +94,14 @@ def test_le_terrain_de_la_vue_3d_a_un_maillage_fin():
     assert "terrain.setResolution(v3.MAILLAGE_TERRAIN)" in VUE and "terrain.setSkirtHeight(v3.JUPE_M)" in VUE
 
 
+def test_la_selection_ne_remplit_pas_la_detection_dans_la_vue_3d():
+    """Drapée, la détection sélectionnée est remplie du jaune de la sélection et cache le relief qu'on veut
+    voir ; ``Qgs3DMapSettings.setSelectionColor`` n'y change rien (vu en séance le 2026-12-12). La vue drape
+    des copies sans sélection, gardées hors du projet."""
+    assert "def _sans_selection(" in VUE and ".clone()" in VUE and ".removeSelection()" in VUE
+    assert "self._sans_selection(c)" in VUE and "setSelectionColor" not in VUE and "addMapLayer" not in VUE
+
+
 def test_le_panneau_pilote_une_seule_vue_3d():
     """La vue suit la détection : une vue réutilisée, réglée depuis la barre du panneau."""
     assert VUE.count("createNewMapCanvas3D(") == 1 and "def ouverte(" in VUE
