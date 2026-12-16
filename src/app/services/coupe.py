@@ -232,6 +232,20 @@ def titre(structure: str, attributs: Mapping[str, object], sol_d_abord: bool = F
     return texte_final if structure else texte_final[:1].upper() + texte_final[1:]
 
 
+CONTRASTE_MINIMAL = 3.0          # en dessous, la courbe coloriée reçoit un liseré de la couleur du fond
+
+
+def contraste(a: Sequence[int], b: Sequence[int]) -> float:
+    """Le rapport de contraste (WCAG, de 1 à 21) entre deux couleurs ``(rouge, vert, bleu)`` de 0 à 255."""
+    def luminance(c) -> float:
+        canaux = [v / 255 for v in c[:3]]
+        r, g, bl = (v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in canaux)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * bl
+
+    la, lb = luminance(a), luminance(b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
 AIDE_PENTE_RETIREE = "Hauteurs par rapport à la ligne de sol (tirets), le terrain tel qu'il serait sans la structure."
 AIDE_ALTITUDES = "Tirets : la ligne de sol, le terrain tel qu'il serait sans la structure."
 AIDE_BANDE = (f"Bande « sol » : points sol par m², du plus clair ({CLASSES_DENSITE[1][1]}) au plus foncé "

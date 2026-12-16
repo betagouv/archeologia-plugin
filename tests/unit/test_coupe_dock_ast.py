@@ -279,3 +279,13 @@ def test_p6_les_legendes_sont_dans_le_dessin():
     assert "if rang == 0:" in DOCK and "cp.AIDE_BANDE" in DOCK
     assert '"vert clair"' not in DOCK
     assert "moins de 2" in coupe.AIDE_BANDE and "16 et plus" in coupe.AIDE_BANDE and "aucun" in coupe.AIDE_BANDE
+
+
+def test_p12_contrastes_du_dessin_et_lisere_du_trait_sur_la_carte():
+    """Textes discrets plus opaques (≈ 4,6:1), « détection » dans la couleur du texte, liseré de la couleur
+    du fond sous la courbe quand la couleur de la couche contraste trop peu, trait de coupe de la carte noir
+    sur liseré blanc comme dans la vue 3D."""
+    assert "OPACITE_DISCRET = 165" in DOCK and "discret.setAlpha(OPACITE_DISCRET)" in DOCK
+    assert "cp.contraste(self._couleur.getRgb(), fond.getRgb()) < cp.CONTRASTE_MINIMAL" in DOCK
+    assert "self._lisere = QgsRubberBand(" in DOCK and "self._lisere.setVisible(self._trait_case.isChecked())" in DOCK
+    assert "for element in (self._bande, self._lisere, self._marqueur):" in DOCK

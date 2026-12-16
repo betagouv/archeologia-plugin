@@ -53,6 +53,7 @@ NOM_OBJET = "ArcheologiaCoupeDock"
 #: Sol absent → rouge ; puis du plus clair (peu de points) au plus foncé.
 CLE_ENCHAINER = "archeologia/coupe/enchainer"   # QgsSettings : « Passer à la suivante après le verdict »
 DELAI_ENCHAINER_MS = 250                        # le temps de voir le bouton du verdict s'enfoncer
+OPACITE_DISCRET = 165                           # graduations, légendes : ≈ 4,6:1 sur le fond (120 donnait 3,6:1)
 MARGE_AXE = 60                                  # à gauche du dessin : « +20,00 m » y tient sous les deux Qt
 LARGEUR_LEGENDE_NUAGE = 500                     # zone de dessin plus étroite : pas de légende des classes du nuage
 LARGEUR_GESTES = 270                            # la colonne des verdicts : « ✓ Peut-être » en gras y tient sous Qt6
@@ -162,7 +163,7 @@ class ProfilWidget(QWidget):
         pal = self.palette()
         texte, fond = pal.color(QPalette.ColorRole.Text), pal.color(QPalette.ColorRole.Base)
         discret = QColor(texte)
-        discret.setAlpha(120)
+        discret.setAlpha(OPACITE_DISCRET)
         p.fillRect(self.rect(), fond)
         if self._profil is None or not self._profil.mesure:
             p.setPen(discret)
@@ -182,7 +183,7 @@ class ProfilWidget(QWidget):
             voile = QColor(self._couleur)
             voile.setAlpha(38)
             p.fillRect(QRectF(X(emprise[0]), zone.top(), max(X(emprise[1]) - X(emprise[0]), 1.0), zone.height()), voile)
-            p.setPen(self._couleur)
+            p.setPen(texte)                          # dans la couleur du texte : celle de la couche, sur son voile, se lit mal
             if X(emprise[1]) - X(emprise[0]) > fm.horizontalAdvance("détection") + 8:
                 p.drawText(QRectF(X(emprise[0]), zone.top() + 1, X(emprise[1]) - X(emprise[0]), fm.height()),
                            int(Qt.AlignmentFlag.AlignHCenter), "détection")
@@ -238,6 +239,8 @@ class ProfilWidget(QWidget):
                 p.drawPolyline(ligne)
 
         tracer(QPen(texte, 1.4), False)
+        if cp.contraste(self._couleur.getRgb(), fond.getRgb()) < cp.CONTRASTE_MINIMAL:
+            tracer(QPen(fond, 6.4), True)           # couleur de couche trop proche du fond : un liseré dessous
         tracer(QPen(self._couleur, 2.4), True)
 
         # « tirets : ligne de sol » : le mode d'emploi est dans le dessin, plus dans la ligne d'état. Au bout
@@ -432,6 +435,7 @@ class CoupePanel(QWidget):
         self._verdicts_donnes: dict = {}            # id de couche → identifiants qui ont un verdict
         self._couches_suivies: set = set()          # couches dont le style et les verdicts sont écoutés
         self._bande = None
+        self._lisere = None                         # liseré blanc sous le trait de coupe de la carte
         self._marqueur = None
         self._attributs: dict = {}
         self._points_gardes: tuple = (None, [])
@@ -734,6 +738,7 @@ class CoupePanel(QWidget):
         """La case « Trait de coupe » : le trait quitte ou retrouve la carte et la vue 3D ; la coupe reste."""
         if self._bande is not None:
             self._bande.setVisible(self._trait_case.isChecked())
+            self._lisere.setVisible(self._trait_case.isChecked())
         self._regler_3d()
 
     def _dire(self, niveau: str, texte: str) -> None:
@@ -1314,17 +1319,24 @@ class CoupePanel(QWidget):
         from qgis.gui import QgsRubberBand
 
         if self._bande is None:
+            # Noir sur liseré blanc, comme sur le relief de la vue 3D : le trait reste lisible sur un indice sombre.
+            self._lisere = QgsRubberBand(self._canevas, QgsWkbTypes.GeometryType.LineGeometry)
+            self._lisere.setColor(QColor(255, 255, 255, 200))
+            self._lisere.setWidth(4)
             self._bande = QgsRubberBand(self._canevas, QgsWkbTypes.GeometryType.LineGeometry)
             self._bande.setColor(QColor(20, 20, 20, 220))
             self._bande.setWidth(2)
             self._bande.setLineStyle(Qt.PenStyle.DashLine)
         if segment is None:
-            self._bande.reset(QgsWkbTypes.GeometryType.LineGeometry)
+            for bande in (self._lisere, self._bande):
+                bande.reset(QgsWkbTypes.GeometryType.LineGeometry)
             self._survol(-1.0)
             return
         (x0, y0), (x1, y1) = segment
-        self._bande.setVisible(self._trait_case.isChecked())
-        self._bande.setToGeometry(QgsGeometry.fromPolylineXY([self._vers_carte(x0, y0), self._vers_carte(x1, y1)]), None)
+        trait = QgsGeometry.fromPolylineXY([self._vers_carte(x0, y0), self._vers_carte(x1, y1)])
+        for bande in (self._lisere, self._bande):
+            bande.setVisible(self._trait_case.isChecked())
+            bande.setToGeometry(trait, None)
 
     def _survol(self, distance: float) -> None:
         """Le point survolé sur la coupe se montre sur la carte, et sur le relief de la vue 3D."""
@@ -1406,12 +1418,12 @@ class CoupePanel(QWidget):
         if self._canevas is not None:
             try:
                 scene = self._canevas.scene()
-                for element in (self._bande, self._marqueur):
+                for element in (self._bande, self._lisere, self._marqueur):
                     if element is not None:
                         scene.removeItem(element)
             except Exception:  # noqa: BLE001
                 pass
-        self._bande = self._marqueur = None
+        self._bande = self._lisere = self._marqueur = None
         self._nuages.clear()
         self._points_gardes = (None, [])
         self._rasters.clear()

@@ -188,3 +188,12 @@ def test_ligne_d_etat_erreurs_alertes_puis_faits():
     assert coupe.ligne_d_etat(("info", "Plus de détection à valider dans cette couche."), [], []) == (
         "info", "Plus de détection à valider dans cette couche.")
     assert coupe.ligne_d_etat(("info", "m"), ["a"], []) == ("alerte", "m  ·  ⚠ a")
+
+
+def test_contraste_de_deux_couleurs():
+    """Le rapport de contraste WCAG décide du liseré sous la courbe coloriée (étude UI/UX du 2026-12-16, P12)."""
+    assert coupe.contraste((0, 0, 0), (255, 255, 255)) == pytest.approx(21.0)
+    assert coupe.contraste((255, 255, 255), (255, 255, 255)) == pytest.approx(1.0)
+    assert coupe.contraste((255, 255, 0), (255, 255, 255)) < coupe.CONTRASTE_MINIMAL     # jaune sur blanc : liseré
+    assert coupe.contraste((30, 60, 160), (255, 255, 255)) > coupe.CONTRASTE_MINIMAL     # bleu foncé : sans liseré
+    assert coupe.contraste((10, 20, 30), (200, 210, 220)) == pytest.approx(coupe.contraste((200, 210, 220), (10, 20, 30)))

@@ -1398,6 +1398,19 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
         d.update()
         app.processEvents()
         panneau.grab().save(str(sortie / "coupe_survol.png"))
+    # Thème sombre : le dessin suit la palette (aucune couleur de texte ou de fond écrite en dur).
+    from qgis.PyQt.QtGui import QColor, QPalette
+
+    claire, sombre = QPalette(panneau.palette()), QPalette(panneau.palette())
+    for role, teinte in ((QPalette.ColorRole.Base, "#1e1e1e"), (QPalette.ColorRole.Window, "#2b2b2b"),
+                         (QPalette.ColorRole.Text, "#e6e6e6"), (QPalette.ColorRole.WindowText, "#e6e6e6"),
+                         (QPalette.ColorRole.Button, "#3a3a3a"), (QPalette.ColorRole.ButtonText, "#e6e6e6")):
+        sombre.setColor(role, QColor(teinte))
+    panneau.setPalette(sombre)
+    app.processEvents()
+    panneau.grab().save(str(sortie / "coupe_theme_sombre.png"))
+    panneau.setPalette(claire)
+    app.processEvents()
     # Points sol du nuage (dalles IGN encore dans le dossier technique) ; sinon la case dit pourquoi.
     log("points du nuage :", "possible" if panneau._nuage.isEnabled() else f"non — {panneau._nuage.toolTip()}")
     if panneau._nuage.isEnabled():
