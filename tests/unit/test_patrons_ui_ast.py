@@ -152,7 +152,8 @@ def test_decocher_conserve_les_seuils():
 def test_lignes_sans_modele():
     src = CARD.read_text(encoding="utf-8")
     assert '"nomodel"' in src
-    assert "elidedText(" in src, "la description est élidée, texte complet en infobulle"
+    elide = (CARD.parent / "etiquette_elidee.py").read_text(encoding="utf-8")   # sortie d'entity_row le 2026-12-16
+    assert "_Elide(description)" in src and "elidedText(" in elide, "la description est élidée, texte complet en infobulle"
     assert "thresholds_changed = pyqtSignal(str, dict)" in src
 
 
