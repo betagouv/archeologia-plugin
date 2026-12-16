@@ -173,6 +173,23 @@ class Vue3D:
         rasters = _rasters_du_traitement(QgsProject.instance(), dossier) if dossier is not None else {}
         return None if "MNT" in rasters else v3.SANS_MNT
 
+    def _agrandir(self) -> None:
+        """Donne à la fenêtre de la vue qui vient de s'ouvrir une taille lisible. Seulement si QGIS l'a
+        ouverte en fenêtre à part (ancrée dans QGIS, elle a la place qu'on lui a faite) ; jamais d'erreur."""
+        try:
+            from qgis.PyQt.QtWidgets import QApplication
+
+            principale = self._iface.mainWindow()
+            for fenetre in QApplication.topLevelWidgets():
+                if fenetre is principale or not fenetre.windowTitle().startswith(v3.NOM_DE_VUE):
+                    continue
+                ecran = fenetre.screen().availableGeometry()
+                taille = v3.taille_de_fenetre(fenetre.width(), fenetre.height(), ecran.width(), ecran.height())
+                if taille is not None:
+                    fenetre.resize(*taille)
+        except Exception:  # noqa: BLE001 — une fenêtre restée petite ne doit jamais empêcher la vue
+            pass
+
     # -- ouvrir, suivre
     def montrer(self, couche, entite=None, recadrer: bool = False) -> Optional[str]:
         """Ouvre la vue, ou la déplace si elle l'est déjà, sur ``entite`` (sans elle : sur l'étendue de la
@@ -195,6 +212,7 @@ class Vue3D:
             if self._vue is None:
                 return v3.ECHEC
             self._filtre = None
+            self._agrandir()
         if rasters["MNT"] is not self._mnt:
             self._ombre = None                      # autre traitement : autre relief ombré
         self._mnt, self._rasters = rasters["MNT"], rasters

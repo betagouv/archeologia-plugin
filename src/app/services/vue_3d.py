@@ -55,6 +55,19 @@ def cote_de_scene(largeur: float, hauteur: float) -> float:
 
 
 NOM_DE_VUE = "Relief 3D — ArcheologIA"     # une seule vue, qui suit la détection montrée par le panneau Coupe
+TAILLE_FENETRE = (1000, 760)               # la fenêtre à l'ouverture (demande de l'utilisateur, 2026-12-16)
+PART_ECRAN = 0.9                           # jamais plus que cette part de l'écran
+
+
+def taille_de_fenetre(largeur: int, hauteur: int, ecran_l: int, ecran_h: int):
+    """Taille à donner à la fenêtre de la vue qui vient de s'ouvrir, ou ``None`` si elle est déjà assez
+    grande. On n'agrandit que ce qui est trop petit, sans dépasser l'écran : une fenêtre que QGIS a
+    rouverte plus grande reste comme elle est."""
+    cible_l = min(TAILLE_FENETRE[0], int(ecran_l * PART_ECRAN))
+    cible_h = min(TAILLE_FENETRE[1], int(ecran_h * PART_ECRAN))
+    if largeur >= cible_l and hauteur >= cible_h:
+        return None
+    return max(largeur, cible_l), max(hauteur, cible_h)
 
 #: Ce qui est posé sur le relief : clé, libellé du panneau.
 HABILLAGES = (("couches", "Couches affichées"), ("ombre", "Relief ombré"), ("qualite", "Qualité du sol"))
