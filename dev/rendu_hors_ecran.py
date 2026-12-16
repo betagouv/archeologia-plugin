@@ -64,6 +64,9 @@ _PALETTE_SOMBRE = {
 
 #: Mode sombre demandé par ``--sombre`` : "" (clair), "palette" ou "night".
 _SOMBRE = ""
+#: ``--theme-par-fenetre`` : en clair aussi, le thème est posé sur chaque fenêtre et non sur
+#: l'application — ce que fait QGIS (le bloc 2 de l'étape 1 y mesure 2 px de plus).
+_PAR_FENETRE = False
 
 
 def _qss_du_plugin() -> str:
@@ -88,7 +91,7 @@ def _palette_sombre():
 def _habiller(widget) -> None:
     """En sombre, le thème du plugin n'est pas posé sur l'application (QGIS ne le fait pas non plus) :
     une fenêtre que le script monte seule alors qu'elle vit dans l'assistant le reçoit comme lui."""
-    if not _SOMBRE or widget.styleSheet() or widget.parentWidget() is not None:
+    if not (_SOMBRE or _PAR_FENETRE) or widget.styleSheet() or widget.parentWidget() is not None:
         return
     try:
         from archeo.src.ui.theme import habiller
@@ -98,14 +101,14 @@ def _habiller(widget) -> None:
         habiller(widget)
 
 
-def _app(echelle: float, sombre: str = ""):
+def _app(echelle: float, sombre: str = "", par_fenetre: bool = False):
     """QgsApplication hors écran + police + thème QSS. ``echelle`` : facteur avant création.
 
     ``sombre`` : "palette" pose la palette sombre de Qt 6 sous Windows (style Fusion), "night" le
     thème « Night Mapping » de QGIS. Dans les deux cas le thème du plugin n'est **pas** posé sur
     l'application : chaque fenêtre le porte elle-même, comme dans QGIS."""
-    global _SOMBRE
-    _SOMBRE = sombre
+    global _SOMBRE, _PAR_FENETRE
+    _SOMBRE, _PAR_FENETRE = sombre, par_fenetre
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     if echelle and echelle != 1:
         os.environ["QT_SCALE_FACTOR"] = str(echelle)
@@ -133,7 +136,7 @@ def _app(echelle: float, sombre: str = ""):
         QgsApplication.setUITheme("Night Mapping")
         if not app.styleSheet():
             raise RuntimeError("thème « Night Mapping » introuvable dans cette installation de QGIS")
-    else:
+    elif not par_fenetre:
         app.setStyleSheet(_qss_du_plugin())
     return app
 
@@ -1419,14 +1422,17 @@ def main(argv=None) -> int:
                         help="facteur d'échelle Qt (défaut : 2 pour captures, 1 sinon)")
     parser.add_argument("--sombre", choices=("palette", "night"), default="",
                         help="rendre en mode sombre : palette sombre de Qt 6 sous Windows, ou thème « Night Mapping »")
+    parser.add_argument("--theme-par-fenetre", action="store_true",
+                        help="en clair aussi, poser le thème sur chaque fenêtre et non sur l'application, comme QGIS "
+                             "(référence pour comparer clair et sombre ; toujours le cas avec --sombre)")
     parser.add_argument("--images", type=Path, default=None,
                         help="captures : dossier des images (défaut aide/img ; <sortie>/img en sombre)")
     args = parser.parse_args(argv)
-    if args.sombre and args.images is None:
+    if (args.sombre or args.theme_par_fenetre) and args.images is None:
         args.images = args.sortie / "img"      # jamais de capture sombre dans le manuel
     echelle = args.echelle if args.echelle is not None else (2.0 if args.commande == "captures" else 1.0)
     log = _Journal(args.sortie)
-    app = _app(echelle, args.sombre)
+    app = _app(echelle, args.sombre, args.theme_par_fenetre)
     try:
         if args.commande == "captures":
             code = captures(app, args.sortie, log, args.images)
