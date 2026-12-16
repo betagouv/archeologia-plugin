@@ -464,3 +464,15 @@ def test_le_panneau_porte_la_raison_la_nature_et_la_note():
     assert "if valeur is None:" in champ and "self._ajouter_champ(" in champ      # rien à effacer : rien à créer
     assert "QMetaType.Type.QString" in DOCK and "QVariant.Type.String" in DOCK     # QGIS 4 et QGIS 3.34
     assert "for touche, valeur, exemples in cp.RAISONS" in DOCK and "_TOUCHES_RAISON" in DOCK
+
+
+def test_ouvrir_le_panneau_montre_une_detection_et_cadre_la_carte():
+    """Demande de l'utilisateur (2026-12-16) : le clic sur l'icône du panneau montre aussitôt une détection
+    (celle déjà sélectionnée, sinon la première à valider) et cadre la carte dessus. Seulement à ce clic :
+    un panneau que QGIS rouvre au démarrage ne déplace pas la carte."""
+    ouvrir_ = DOCK[DOCK.index("\ndef ouvrir("):DOCK.index("\ndef masquer(")]
+    assert "_dock.panneau.commencer()" in ouvrir_
+    afficher = DOCK[DOCK.index("    def afficher(self)"):DOCK.index("    def _ecouter_la_carte(")]
+    assert "commencer" not in afficher and "_structure_choisie" not in afficher
+    commencer = DOCK[DOCK.index("    def commencer(self)"):]
+    assert "self._structure_choisie(" in commencer[:commencer.index("\n    def ", 10)]

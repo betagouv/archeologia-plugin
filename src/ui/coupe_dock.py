@@ -921,6 +921,13 @@ class CoupePanel(QWidget):
         self._couche = couche
         self._actualiser()
 
+    def commencer(self) -> None:
+        """Le panneau vient d'être ouvert par son icône : il montre aussitôt une détection de la structure
+        courante (celle déjà sélectionnée, sinon la première à valider) et cadre la carte dessus."""
+        if not self._couche_vivante():
+            self._lister_couches()
+        self._structure_choisie(self._combo.currentIndex())
+
     def _structure_choisie(self, _i: int) -> None:
         """L'utilisateur a choisi une structure dans la liste : sa première détection à valider se montre
         d'elle-même, sans clic sur « Suivante ». Une détection déjà sélectionnée dans la couche reste montrée,
@@ -928,6 +935,8 @@ class CoupePanel(QWidget):
         if not self._couche_vivante():
             return
         if self._couche.selectedFeatureCount():
+            if self._fid is None:                   # panneau tout juste ouvert : la sélection n'est pas encore lue
+                self._actualiser()
             if self._fid is not None and self._canevas is not None:
                 self._cadrer(self._couche, self._fid)
             return
@@ -1751,6 +1760,7 @@ def ouvrir(iface) -> CoupeDock:
         iface.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, _dock)
     _dock.show()
     _dock.raise_()
+    _dock.panneau.commencer()                       # une détection montrée et la carte cadrée, dès le clic
     _dock.panneau._suivante.setFocus()              # Espace, O, P, N marchent dès l'ouverture
     return _dock
 
