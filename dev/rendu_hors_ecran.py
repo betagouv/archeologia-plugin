@@ -1511,7 +1511,7 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
 
     from archeo.src.app.services import vue_3d as v3
 
-    for bouton in panneau._barre_3d.findChildren(QPushButton):
+    for bouton in panneau._camera_3d.findChildren(QPushButton):
         bouton.click()
     gestes_vus = [a[1] for a in appels if a[0] == "caméra"]
     log("commandes de caméra :", gestes_vus, "| touches actives :", all(r.isEnabled() for r in panneau._raccourcis_3d),
@@ -1530,6 +1530,7 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
     panneau._aller(1)
     app.processEvents()
     panneau.grab().save(str(sortie / "coupe_barre_3d.png"))
+    log("  largeur minimale du panneau, relief ombré et soleil montrés :", panneau.minimumSizeHint().width())
     attendus = [("montrer", couches[-1].name(), True), ("exagération", 5), ("habillage", "ombre"), ("azimut", 135),
                 ("détections", False), ("trait", False)]
     log("barre 3D :", appels)

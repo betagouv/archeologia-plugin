@@ -603,6 +603,26 @@ class CoupePanel(QWidget):
         self._etat = EtiquetteElidee("")
         bas.addWidget(self._etat, 1)
         self._composer_etat()
+        # Tourner autour de la détection sans la souris de QGIS : boutons, et touches quand le panneau a la main.
+        # Au bout de cette rangée, dont la ligne d'état cède la place : la rangée de la vue 3D resterait trop large.
+        self._raccourcis_3d = []
+        self._camera_3d = QWidget()
+        groupe = QHBoxLayout(self._camera_3d)
+        groupe.setContentsMargins(0, 0, 0, 0)
+        groupe.setSpacing(2)
+        for geste, libelle, touche, infobulle in v3.COMMANDES_CAMERA:
+            b = QPushButton(libelle)
+            b.setToolTip("Vue 3D — " + infobulle)
+            if len(libelle) == 1:
+                b.setFixedWidth(26)
+            b.setAutoRepeat(geste != "dessus")
+            b.clicked.connect(lambda _c=False, g=geste: self._bouger_3d(g))
+            groupe.addWidget(b)
+            raccourci = self._raccourci(touche, lambda g=geste: self._bouger_3d(g), repete=geste != "dessus")
+            raccourci.setEnabled(False)             # vue fermée, les flèches restent aux listes et aux curseurs
+            self._raccourcis_3d.append(raccourci)
+        self._camera_3d.setVisible(False)
+        bas.addWidget(self._camera_3d)
         racine.addLayout(bas)
         self._construire_barre_3d(racine)
 
@@ -615,27 +635,11 @@ class CoupePanel(QWidget):
         ligne.setSpacing(8)
         self._ligne_3d = ligne
         ligne.addWidget(QLabel("Vue 3D :"))
-        # Tourner autour de la détection sans la souris de QGIS : boutons, et touches quand le panneau a la main.
-        self._raccourcis_3d = []
-        groupe = QHBoxLayout()
-        groupe.setSpacing(2)
-        for geste, libelle, touche, infobulle in v3.COMMANDES_CAMERA:
-            b = QPushButton(libelle)
-            b.setToolTip(infobulle)
-            if len(libelle) == 1:
-                b.setFixedWidth(26)
-            b.setAutoRepeat(geste != "dessus")
-            b.clicked.connect(lambda _c=False, g=geste: self._bouger_3d(g))
-            groupe.addWidget(b)
-            raccourci = self._raccourci(touche, lambda g=geste: self._bouger_3d(g), repete=geste != "dessus")
-            raccourci.setEnabled(False)             # vue fermée, les flèches restent aux listes et aux curseurs
-            self._raccourcis_3d.append(raccourci)
-        ligne.addLayout(groupe)
         ligne.addWidget(QLabel("Hauteurs ×"))
         self._exag = QSlider(Qt.Orientation.Horizontal)
         self._exag.setRange(*v3.EXAGERATIONS)
         self._exag.setPageStep(1)
-        self._exag.setFixedWidth(90)
+        self._exag.setFixedWidth(70)
         self._exag.setToolTip("Exagération des hauteurs dans la vue 3D : 1 = le relief réel")
         self._exag_valeur = QLabel("")
         self._exag_valeur.setMinimumWidth(16)
@@ -646,21 +650,11 @@ class CoupePanel(QWidget):
             self._habillage.addItem(libelle, cle)
         # Les noms des images sont longs : la liste fermée garde sa largeur, la liste ouverte montre tout.
         self._habillage.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self._habillage.setMinimumContentsLength(18)
+        self._habillage.setMinimumContentsLength(14)
         ligne.addWidget(QLabel("Sur le relief :"))
         self._habillage.setToolTip("Ce qui est posé sur le relief : les couches cochées dans QGIS, le relief éclairé seul, "
                                    "la densité de points sol, ou l'une des images calculées par le traitement")
         ligne.addWidget(self._habillage)
-        self._soleil_titre = QLabel("Soleil :")
-        ligne.addWidget(self._soleil_titre)
-        self._soleil = QSlider(Qt.Orientation.Horizontal)
-        self._soleil.setRange(0, 23)                # pas de 15°
-        self._soleil.setPageStep(1)
-        self._soleil.setFixedWidth(90)
-        self._soleil_valeur = QLabel("")            # « sud-est » : la direction en clair, l'angle en infobulle
-        self._soleil_valeur.setMinimumWidth(self.fontMetrics().horizontalAdvance("ouest-nord-ouest") + 4)
-        ligne.addWidget(self._soleil)
-        ligne.addWidget(self._soleil_valeur)
         self._detections_3d = QCheckBox("Détections")
         self._detections_3d.setToolTip("Pose les contours des détections sur le relief")
         ligne.addWidget(self._detections_3d)
@@ -669,6 +663,15 @@ class CoupePanel(QWidget):
         self._souris_3d.setChecked(self._reglage(CLE_SOURIS_3D, True))
         self._souris_3d.toggled.connect(lambda oui: self._garder(CLE_SOURIS_3D, oui))
         ligne.addWidget(self._souris_3d)
+        self._soleil_titre = QLabel("Soleil :")
+        ligne.addWidget(self._soleil_titre)
+        self._soleil = QSlider(Qt.Orientation.Horizontal)
+        self._soleil.setRange(0, 23)                # pas de 15°
+        self._soleil.setPageStep(1)
+        self._soleil.setFixedWidth(70)
+        self._soleil_valeur = QLabel("")            # « sud-est » : la direction en clair, l'angle en infobulle
+        ligne.addWidget(self._soleil)
+        ligne.addWidget(self._soleil_valeur)
         ligne.addStretch(1)
         self._barre_3d.setVisible(False)
         racine.addWidget(self._barre_3d)
@@ -710,6 +713,7 @@ class CoupePanel(QWidget):
             return
         self._vue_ouverte = ouverte
         self._barre_3d.setVisible(ouverte)
+        self._camera_3d.setVisible(ouverte)
         for raccourci in self._raccourcis_3d:
             raccourci.setEnabled(ouverte)
         self._bouton_3d.setText(v3.RECADRER if ouverte else v3.OUVRIR)
