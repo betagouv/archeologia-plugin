@@ -22,6 +22,63 @@ Segment = Tuple[Tuple[float, float], Tuple[float, float]]
 CLASSES_DENSITE = ((0.0, "aucun"), (1e-9, "moins de 2"), (2.0, "2 à 4"), (4.0, "4 à 8"), (8.0, "8 à 16"), (16.0, "16 et plus"))
 VERDICTS = ("oui", "peut-être", "non")       # les trois verdicts du formulaire de validation, dans cet ordre
 
+# Compléments du verdict, tous facultatifs (décision de l'utilisateur, 2026-12-16). Le vocabulaire des verdicts
+# ne change pas : la raison précise un « non », la nature corrigée est le champ ``corr_pred`` du formulaire
+# (lu par la fiabilité observée), la note est libre. Les deux colonnes nouvelles sont créées à la première
+# écriture : un dossier déjà traité ne les a pas.
+CHAMP_RAISON, CHAMP_NOTE, CHAMP_NATURE = "validation_raison", "validation_note", "corr_pred"
+ALIAS_CHAMPS = {CHAMP_RAISON: "raison du « non »", CHAMP_NOTE: "note de validation"}
+#: (touche, valeur écrite dans le champ, exemples montrés au survol). Les valeurs sont FIXES, comme les verdicts.
+RAISONS = (
+    ("M", "aménagement moderne", "chemin, fossé, talus, terrassement ou bâti récent"),
+    ("V", "végétation", "chablis, souche, haie, lisière"),
+    ("A", "artefact de l'image", "bord de dalle, sol interpolé, bruit du nuage"),
+    ("R", "relief naturel", "ravine, affleurement, doline, berge"),
+    ("X", "autre", "à préciser dans la note"),
+)
+SANS_RAISON = "Raison du « non » (facultatif)"
+SANS_NATURE = "Autre nature (facultatif)"
+NOTE_INDICATION = "Note (facultatif)"
+NOTE_MAX = 250
+AIDE_RAISON = ("Pourquoi ce n'est pas un vrai objet : écrit dans le champ « validation_raison ». Choisir une raison "
+               "donne aussi le verdict « non » (touches M, V, A, R, X).")
+AIDE_NATURE = ("Un vrai objet, mais d'une autre nature que celle détectée : écrit dans le champ « corr_pred », "
+               "celui du formulaire. La détection compte alors comme fausse pour la structure détectée.")
+AIDE_NOTE = "Une remarque libre sur cette détection : écrite dans le champ « validation_note » quand vous quittez la case."
+
+
+def libelle_raison(touche: str, valeur: str) -> str:
+    return f"{valeur} ({touche})"
+
+
+def classes_de_la_liste(config) -> List[str]:
+    """Les valeurs d'une liste de choix de QGIS (``ValueMap``), dans leur ordre : la configuration est une
+    liste de ``{libellé: valeur}`` ou, pour un projet ancien, un seul dictionnaire."""
+    carte = (config or {}).get("map") if isinstance(config, dict) else None
+    paires = carte if isinstance(carte, (list, tuple)) else [carte] if isinstance(carte, dict) else []
+    out: List[str] = []
+    for paire in paires:
+        for valeur in (paire or {}).values() if isinstance(paire, dict) else ():
+            if valeur not in (None, "") and str(valeur) not in out:
+                out.append(str(valeur))
+    return out
+
+
+def natures_proposees(liste: Sequence[str], vues: Sequence[str], actuelle=None) -> List[str]:
+    """Ce que propose « Autre nature » : la liste du formulaire, sinon les classes vues dans les couches du
+    projet (triées) ; la valeur déjà écrite y figure toujours, même hors liste."""
+    out = [str(c) for c in liste if c] or sorted({str(c) for c in vues if c and str(c) != "NULL"})
+    if actuelle and str(actuelle) not in out:
+        out.append(str(actuelle))
+    return out
+
+
+def note_propre(texte) -> Optional[str]:
+    """La note telle qu'elle s'écrit : sur une ligne, sans blanc autour, ``NOTE_MAX`` caractères au plus ;
+    ``None`` quand il ne reste rien (le champ est vidé)."""
+    propre = " ".join(str(texte or "").split())[:NOTE_MAX].strip()
+    return propre or None
+
 VIDE_SELECTION = "Sélectionnez une détection sur la carte, ou cliquez sur « Suivante » (touche Espace), pour voir sa coupe."
 VIDE_PLUSIEURS = "Plusieurs détections sont sélectionnées : la coupe montre la première."
 VIDE_SANS_MNT = "Ce traitement n'a pas de modèle numérique de terrain : pas de coupe possible."
@@ -249,13 +306,14 @@ def contraste(a: Sequence[int], b: Sequence[int]) -> float:
 #: Les raccourcis du panneau, montrés par son « ⓘ » : (touches, geste). Les mêmes qu'au manuel.
 RACCOURCIS = (
     ("O · P · N", "Oui, Peut-être, Non (une touche ne retire jamais un verdict)"),
+    ("M · V · A · R · X", "Non, avec sa raison : moderne, végétation, artefact de l'image, relief naturel, autre"),
     ("Suppr", "Efface le verdict"),
     ("Espace · Entrée", "Détection suivante"),
     ("Maj+Espace · Maj+Entrée", "Détection précédente"),
     ("1 · 2 · 3 · L", "Les coupes proposées, la coupe libre"),
     ("← → ↑ ↓ · − + · 0", "Vue 3D ouverte : tourner, incliner, éloigner ou approcher, vue de dessus"),
 )
-RACCOURCIS_NOTE = ("O, P, N et Entrée marchent aussi après un clic sur la carte ou dans la vue 3D ; "
+RACCOURCIS_NOTE = ("O, P, N, les raisons et Entrée marchent aussi après un clic sur la carte ou dans la vue 3D ; "
                    "sur la carte, Espace reste le déplacement de QGIS.")
 
 

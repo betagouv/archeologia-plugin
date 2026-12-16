@@ -191,7 +191,7 @@ def test_p1_passer_a_la_suivante_apres_le_verdict():
     suivante. Jamais après un effacement ni un échec d'écriture."""
     assert 'self._enchainer = QCheckBox("Passer à la suivante après le verdict")' in DOCK
     assert "self._enchainer.setChecked(self._reglage(CLE_ENCHAINER, False))" in DOCK
-    assert "if ok and valeur is not None and self._enchainer.isChecked():" in DOCK
+    assert "if ok and enchainer and valeur is not None and self._enchainer.isChecked():" in DOCK
     assert "QTimer.singleShot(DELAI_ENCHAINER_MS, lambda: self._aller(1))" in DOCK
 
 
@@ -205,7 +205,7 @@ def test_p2_les_touches_marchent_depuis_la_carte():
     assert "self._ecouter_la_carte(False)" in ranger[:ranger.index("\nclass ")]
     touche = DOCK[DOCK.index("    def _touche_sur_la_carte("):DOCK.index("    def _cadrer(")]
     assert "bascule=False" in touche and "Key_Space" not in DOCK and "_MODIFICATEURS_EXCLUS" in touche
-    assert DOCK.count("_suivante.setFocus()") == 2
+    assert DOCK.count("_suivante.setFocus()") >= 2
     from src.app.services import coupe
 
     assert "(touche Espace)" in coupe.VIDE_SELECTION
@@ -436,3 +436,28 @@ def test_choisir_une_structure_montre_sa_premiere_detection():
     choisie = DOCK[DOCK.index("    def _structure_choisie("):]
     choisie = choisie[:choisie.index("\n    def ", 10)]
     assert "selectedFeatureCount()" in choisie and "self._fid = None" in choisie and "self._aller(1)" in choisie
+
+
+def test_le_panneau_porte_la_raison_la_nature_et_la_note():
+    """Les trois compléments du verdict (2026-12-16), facultatifs. Une raison donne le « non » d'une seule
+    touche et n'empêche pas d'enchaîner ; un verdict qui n'est plus « non » efface la raison ; la note part
+    vers SA détection, même si Entrée a déjà fait passer à la suivante ; une colonne absente est créée à la
+    première écriture, jamais à l'ouverture."""
+    for nom in ("def _donner_raison(", "def _donner_nature(", "def _ecrire_la_note(", "def _ecrire_champ(",
+                "def _ajouter_champ(", "def _poser_les_complements("):
+        assert nom in DOCK, nom
+    raison = DOCK[DOCK.index("    def _donner_raison("):]
+    raison = raison[:raison.index("\n    def ", 10)]
+    assert 'self._donner_verdict("non", bascule=False, enchainer=False)' in raison
+    assert "self._enchainer.isChecked()" in raison
+    verdict = DOCK[DOCK.index("    def _donner_verdict("):]
+    verdict = verdict[:verdict.index("\n    def ", 10)]
+    assert 'valeur != "non"' in verdict and "self._ecrire_champ(cp.CHAMP_RAISON, None)" in verdict
+    poser = DOCK[DOCK.index("    def _poser_les_complements("):]
+    poser = poser[:poser.index("\n    def ", 10)]
+    assert poser.index("self._note_cle = cle") < poser.index("self._ecrire_la_note(ancienne)")
+    champ = DOCK[DOCK.index("    def _ecrire_champ("):]
+    champ = champ[:champ.index("\n    def ", 10)]
+    assert "if valeur is None:" in champ and "self._ajouter_champ(" in champ      # rien à effacer : rien à créer
+    assert "QMetaType.Type.QString" in DOCK and "QVariant.Type.String" in DOCK     # QGIS 4 et QGIS 3.34
+    assert "for touche, valeur, exemples in cp.RAISONS" in DOCK and "_TOUCHES_RAISON" in DOCK

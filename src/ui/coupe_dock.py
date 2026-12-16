@@ -32,6 +32,7 @@ from qgis.PyQt.QtWidgets import (
     QDockWidget,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QPushButton,
     QShortcut,
     QSizePolicy,
@@ -69,6 +70,8 @@ def _code(touche) -> int:
 
 
 _TOUCHES_VERDICT = dict(zip((_code(Qt.Key.Key_O), _code(Qt.Key.Key_P), _code(Qt.Key.Key_N)), cp.VERDICTS))
+_TOUCHES_RAISON = dict(zip((_code(Qt.Key.Key_M), _code(Qt.Key.Key_V), _code(Qt.Key.Key_A), _code(Qt.Key.Key_R),
+                             _code(Qt.Key.Key_X)), (v for _t, v, _e in cp.RAISONS)))
 _TOUCHES_ENTREE = (_code(Qt.Key.Key_Return), _code(Qt.Key.Key_Enter))
 _MODIFICATEURS_EXCLUS = (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier
                          | Qt.KeyboardModifier.MetaModifier)
@@ -548,6 +551,30 @@ class CoupePanel(QWidget):
             self._verdicts[verdict], self._libelles[verdict] = b, libelle
         self._raccourci("Delete", self._effacer_verdict)
         gestes.addLayout(ligne)
+        # Les compléments du verdict, tous facultatifs : la raison d'un « non », une autre nature, une note.
+        self._raison = QComboBox()
+        self._raison.addItem(cp.SANS_RAISON, None)
+        for touche, valeur, exemples in cp.RAISONS:
+            self._raison.addItem(cp.libelle_raison(touche, valeur), valeur)
+            self._raison.setItemData(self._raison.count() - 1, exemples, Qt.ItemDataRole.ToolTipRole)
+            self._raccourci(touche, lambda v=valeur: self._donner_raison(v))    # une touche : « non » et sa raison
+        self._raison.setToolTip(cp.AIDE_RAISON)
+        self._raison.activated.connect(lambda i: self._donner_raison(self._raison.itemData(i)))
+        self._nature = QComboBox()
+        self._nature.setToolTip(cp.AIDE_NATURE)
+        self._nature.activated.connect(lambda i: self._donner_nature(self._nature.itemData(i)))
+        for liste in (self._raison, self._nature):  # la colonne garde sa largeur, quel que soit le libellé
+            liste.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+            liste.setMinimumContentsLength(12)
+            gestes.addWidget(liste)
+        self._note = QLineEdit()
+        self._note.setPlaceholderText(cp.NOTE_INDICATION)
+        self._note.setMaxLength(cp.NOTE_MAX)
+        self._note.setToolTip(cp.AIDE_NOTE)
+        self._note.editingFinished.connect(self._ecrire_la_note)
+        gestes.addWidget(self._note)
+        self._note_cle, self._note_ecrite = None, None      # (couche, détection) de la note montrée, et son texte écrit
+        self._natures: dict = {}                    # ce que « Autre nature » propose, par couche
 
         ligne = QHBoxLayout()
         ligne.setSpacing(2)
@@ -1030,7 +1057,7 @@ class CoupePanel(QWidget):
         calculés à la volée par la même fonction (jamais écrits ici)."""
         champs = self._couche.fields()
         attributs = {}
-        for nom in ("fiabilite", "validation", *rd.CHAMPS):
+        for nom in ("fiabilite", "validation", cp.CHAMP_RAISON, cp.CHAMP_NATURE, cp.CHAMP_NOTE, *rd.CHAMPS):
             if champs.indexFromName(nom) >= 0:
                 v = entite[nom]
                 attributs[nom] = None if v is None or str(v) == "NULL" else v
@@ -1214,6 +1241,7 @@ class CoupePanel(QWidget):
             police = QFont(b.font())
             police.setBold(donne)
             b.setFont(police)
+        self._poser_les_complements(couche, a_un_champ and self._fid is not None, valeur)
         self._precedente.setEnabled(couche is not None)
         self._suivante.setEnabled(couche is not None)
         possible, infobulle = self._etat_du_nuage()
@@ -1227,6 +1255,48 @@ class CoupePanel(QWidget):
         self._bouton_3d.setEnabled(refus is None)
         self._bouton_3d.setToolTip(refus or self._infobulle_3d)
         self._rang.setText(self._texte_du_rang())
+
+    def _poser_les_complements(self, couche, actif: bool, verdict: str) -> None:
+        """Raison, nature et note de la détection montrée. Autre détection : la note en cours d'écriture part
+        d'abord vers la sienne (Entrée dans la case fait déjà passer à la suivante)."""
+        cle = (couche.id(), self._fid) if couche is not None and self._fid is not None else None
+        if cle != self._note_cle:
+            ancienne = self._note_cle
+            self._note_cle = cle                    # avant d'écrire : une écriture peut rappeler cette méthode
+            self._ecrire_la_note(ancienne)
+            self._note_ecrite = cp.note_propre(self._attributs.get(cp.CHAMP_NOTE))
+            self._note.setText(self._note_ecrite or "")
+        self._note.setEnabled(actif)
+        self._raison.setEnabled(actif)
+        raison = self._attributs.get(cp.CHAMP_RAISON) if verdict == "non" else None
+        self._raison.setCurrentIndex(max(0, self._raison.findData(str(raison)) if raison else 0))
+        corrigeable = actif and couche.fields().indexFromName(cp.CHAMP_NATURE) >= 0
+        self._nature.setEnabled(corrigeable)
+        actuelle = self._attributs.get(cp.CHAMP_NATURE) if corrigeable else None
+        self._nature.blockSignals(True)
+        self._nature.clear()
+        self._nature.addItem(cp.SANS_NATURE, None)
+        for nature in cp.natures_proposees(self._natures_de(couche) if corrigeable else [], [], actuelle):
+            self._nature.addItem(nature, nature)
+        self._nature.setCurrentIndex(max(0, self._nature.findData(str(actuelle)) if actuelle else 0))
+        self._nature.blockSignals(False)
+
+    def _natures_de(self, couche) -> list:
+        """Les natures proposées pour ``couche`` : la liste de choix de son formulaire, sinon les classes
+        présentes dans les couches de détections du projet. Lu une fois par couche."""
+        cle = couche.id()
+        if cle not in self._natures:
+            liste, vues = [], []
+            try:
+                liste = cp.classes_de_la_liste(couche.editorWidgetSetup(couche.fields().indexFromName(cp.CHAMP_NATURE)).config())
+                if not liste:
+                    for c in couches_de_detections(self._projet):
+                        i = c.fields().indexFromName("model_pred")
+                        vues.extend(str(v) for v in (c.uniqueValues(i) if i >= 0 else ()) if v is not None)
+            except Exception:  # noqa: BLE001 — une liste vide : la nature reste saisissable au formulaire
+                pass
+            self._natures[cle] = cp.natures_proposees(liste, vues)
+        return self._natures[cle]
 
     def _texte_du_rang(self) -> str:
         if not self._couche_vivante():
@@ -1331,6 +1401,8 @@ class CoupePanel(QWidget):
             touche = int(evenement.key())
             if touche in _TOUCHES_VERDICT:
                 self._donner_verdict(_TOUCHES_VERDICT[touche], bascule=False)
+            elif touche in _TOUCHES_RAISON:
+                self._donner_raison(_TOUCHES_RAISON[touche])
             elif touche in _TOUCHES_ENTREE:
                 self._aller(-1 if evenement.modifiers() & Qt.KeyboardModifier.ShiftModifier else 1)
         except Exception as e:  # noqa: BLE001 — une touche ne doit jamais faire tomber la carte
@@ -1363,7 +1435,104 @@ class CoupePanel(QWidget):
         if actuel:
             self._donner_verdict(actuel)
 
-    def _donner_verdict(self, verdict: str, bascule: bool = True) -> None:
+    def _donner_raison(self, raison) -> None:
+        """La raison d'un « non » (liste ou touche) : donne aussi le verdict « non », d'un seul geste, et
+        enchaîne si c'est demandé. « Facultatif » rechoisi dans la liste : la raison s'efface, le verdict reste."""
+        couche = self._couche if self._couche_vivante() else None
+        if couche is None or self._fid is None or couche.fields().indexFromName("validation") < 0:
+            return
+        if raison is None:
+            if self._attributs.get(cp.CHAMP_RAISON):
+                self._ecrire_champ(cp.CHAMP_RAISON, None)
+            self._activer_gestes()
+            self._suivante.setFocus()
+            return
+        self._donner_verdict("non", bascule=False, enchainer=False)
+        if str(self._attributs.get("validation") or "") != "non":      # le verdict n'a pas pu s'écrire
+            return
+        ok = self._ecrire_champ(cp.CHAMP_RAISON, raison)
+        self._activer_gestes()
+        self._suivante.setFocus()
+        if ok and self._enchainer.isChecked():
+            QTimer.singleShot(DELAI_ENCHAINER_MS, lambda: self._aller(1))
+
+    def _donner_nature(self, nature) -> None:
+        """« Autre nature » : écrit ``corr_pred``, le champ de correction du formulaire (jamais créé ici)."""
+        if self._couche_vivante() and self._fid is not None:
+            self._ecrire_champ(cp.CHAMP_NATURE, nature)
+            self._activer_gestes()
+            self._suivante.setFocus()
+
+    def _ecrire_la_note(self, cle=None) -> None:
+        """Écrit la note si elle a changé — pour la détection ``cle`` quand on vient d'en changer."""
+        courante = cle is None
+        cle = self._note_cle if courante else cle
+        couche = self._projet.mapLayer(cle[0]) if cle is not None else None
+        if couche is None:
+            return
+        texte = cp.note_propre(self._note.text())
+        if texte == self._note_ecrite:
+            return
+        if self._ecrire_champ(cp.CHAMP_NOTE, texte, couche, cle[1]) and courante:
+            self._note_ecrite = texte
+            self._note.setText(texte or "")
+
+    def _ecrire_champ(self, nom: str, valeur, couche=None, fid=None) -> bool:
+        """Écrit un complément du verdict, comme le verdict : aussitôt hors session d'édition, avec les
+        modifications en attente sinon. La colonne absente est créée à la première valeur à écrire."""
+        couche = self._couche if couche is None else couche
+        fid = self._fid if fid is None else fid
+        idx = couche.fields().indexFromName(nom)
+        if idx < 0:
+            if valeur is None:
+                return True                         # rien à effacer : rien à créer
+            if not self._ajouter_champ(couche, nom):
+                self._dire("erreur", f"Le champ « {nom} » n'a pas pu être ajouté à la couche (fichier en lecture seule ?).")
+                return False
+            idx = couche.fields().indexFromName(nom)
+        deja = couche.isEditable()
+        if not deja and not couche.startEditing():
+            self._dire("erreur", "Cette couche n'est pas modifiable (fichier en lecture seule ou ouvert ailleurs).")
+            return False
+        ok = couche.changeAttributeValue(fid, idx, valeur)
+        if not deja:
+            ok = couche.commitChanges() and ok
+            if not ok:
+                couche.rollBack()
+        if not ok:
+            self._dire("erreur", f"« {nom} » n'a pas pu être enregistré : " + "; ".join(couche.commitErrors()[:1]))
+        elif couche is self._couche and fid == self._fid:
+            self._attributs[nom] = valeur
+        return ok
+
+    @staticmethod
+    def _ajouter_champ(couche, nom: str) -> bool:
+        """Ajoute une colonne de texte à la couche (GeoPackage) ; rend ``False`` si elle n'y est pas ensuite."""
+        from qgis.core import QgsField
+
+        try:
+            try:                                    # QGIS 3.38 et suivants, QGIS 4
+                from qgis.PyQt.QtCore import QMetaType
+
+                champ = QgsField(nom, QMetaType.Type.QString)
+            except (TypeError, AttributeError, ImportError):    # QGIS 3.34
+                from qgis.PyQt.QtCore import QVariant
+
+                champ = QgsField(nom, QVariant.Type.String)
+            if couche.isEditable():
+                couche.addAttribute(champ)
+            else:
+                couche.dataProvider().addAttributes([champ])
+            couche.updateFields()
+            idx = couche.fields().indexFromName(nom)
+            if idx >= 0 and nom in cp.ALIAS_CHAMPS:
+                couche.setFieldAlias(idx, cp.ALIAS_CHAMPS[nom])
+            return idx >= 0
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"Coupe : champ « {nom} » non ajouté ({e})")
+            return False
+
+    def _donner_verdict(self, verdict: str, bascule: bool = True, enchainer: bool = True) -> None:
         """Écrit le verdict dans le champ ``validation`` (le même que le formulaire) ; un second clic sur le
         verdict déjà donné l'efface (``bascule``), une touche jamais. Hors session d'édition, la modification est enregistrée aussitôt ; dans
         une session ouverte par l'utilisateur, elle rejoint ses modifications en attente."""
@@ -1394,8 +1563,10 @@ class CoupePanel(QWidget):
         else:
             self._attributs["validation"] = valeur
             self._composer_etat()                   # le message d'un geste précédent s'efface
+            if valeur != "non" and self._attributs.get(cp.CHAMP_RAISON):
+                self._ecrire_champ(cp.CHAMP_RAISON, None)      # la raison ne vaut que pour un « non »
         self._activer_gestes()
-        if ok and valeur is not None and self._enchainer.isChecked():      # jamais après un effacement ni un échec
+        if ok and enchainer and valeur is not None and self._enchainer.isChecked():      # jamais après un effacement ni un échec
             QTimer.singleShot(DELAI_ENCHAINER_MS, lambda: self._aller(1))
 
     # -- sur la carte : le trait de coupe et le point survolé

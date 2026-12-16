@@ -212,3 +212,24 @@ def test_la_coupe_libre_depasse_la_detection():
     assert coupe.longueur_libre_minimale(box(0, 0, 6, 6), (3, 3), 45) == 30
     assert coupe.longueur_libre_minimale(box(0, 0, 5000, 10), (2500, 5), 90) == coupe.LONGUEURS_LIBRES[1]
     assert coupe.longueur_libre_minimale(box(0, 0, 5000, 10), (2500, 5), 0) == 30
+
+
+def test_complements_du_verdict_raison_nature_note():
+    """Décision de l'utilisateur (2026-12-16) : une raison pour un « non », une autre nature, une note — tous
+    facultatifs. Le vocabulaire des verdicts ne bouge pas, la nature corrigée reste ``corr_pred``."""
+    assert coupe.VERDICTS == ("oui", "peut-être", "non") and coupe.CHAMP_NATURE == "corr_pred"
+    touches = [t for t, _v, _e in coupe.RAISONS]
+    assert len(set(touches)) == len(touches) and not set(touches) & set("OPNL0123456789")   # touches libres
+    assert len({v for _t, v, _e in coupe.RAISONS}) == len(coupe.RAISONS)
+    assert coupe.libelle_raison("V", "végétation") == "végétation (V)"
+    assert coupe.classes_de_la_liste({"map": [{"talus": "talus"}, {"fosse": "fosse"}]}) == ["talus", "fosse"]
+    assert coupe.classes_de_la_liste({"map": {"talus": "talus"}}) == ["talus"]
+    assert coupe.classes_de_la_liste(None) == [] and coupe.classes_de_la_liste({}) == []
+    assert coupe.natures_proposees(["talus", "fosse"], ["x"]) == ["talus", "fosse"]
+    assert coupe.natures_proposees([], ["fosse", "talus", "fosse", None, "NULL"]) == ["fosse", "talus"]
+    assert coupe.natures_proposees(["talus"], [], "tumulus") == ["talus", "tumulus"]
+    assert coupe.note_propre("  vu sur\n la coupe  ") == "vu sur la coupe"
+    assert coupe.note_propre("   ") is None and coupe.note_propre(None) is None
+    assert len(coupe.note_propre("x" * 900)) == coupe.NOTE_MAX
+    assert any("M · V · A · R · X" == t for t, _g in coupe.RACCOURCIS)
+    assert [t for t, _v, _e in coupe.RAISONS] == ["M", "V", "A", "R", "X"]      # l'ordre des touches du panneau
