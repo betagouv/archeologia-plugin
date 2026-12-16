@@ -6,8 +6,9 @@ toucher à celui du projet (3.42 et suivantes) ; avant, la vue s'ouvre à la mai
 """
 from __future__ import annotations
 
+import math
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Tuple
 
 VERSION_MINIMALE = 34200          # Qgs3DMapSettings.setTerrainSettings
 EXAGERATION = 2.0                 # hauteurs doublées : un relief de quelques décimètres se voit, sans caricature
@@ -91,6 +92,35 @@ def pose(distance: float, inclinaison: float, cap: float, geste: str) -> tuple:
     elif geste == "dessus":
         inclinaison, cap = 0.0, 0.0
     return distance, inclinaison, cap
+
+
+# -- La souris dans la vue 3D : la navigation de la démonstration de l'étude (D:/brouillons/etude_3d/page), que
+#    l'utilisateur a demandé de reprendre le 2026-12-16 — glisser : tourner autour du point visé ; molette :
+#    approcher ; clic droit glissé : déplacer.
+DEGRES_PAR_PIXEL = 0.3
+INCLINAISON_SOURIS = (0.0, 88.0)           # jamais sous l'horizon (la démonstration : π/2 − 0,03)
+PAS_DE_MOLETTE = 0.9                       # un cran de molette : distance × 0,9
+CHAMP_DE_VUE = 45.0                        # degrés, celui de la caméra de QGIS
+AIDE_SOURIS = ("Dans la vue 3D : glisser tourne autour de la détection, la molette approche, le clic droit glissé "
+               "déplace la vue. Décochée : les commandes de souris de QGIS.")
+
+
+def orbite(inclinaison: float, cap: float, dx: float, dy: float) -> Tuple[float, float]:
+    """``(inclinaison, cap)`` après un glisser de ``(dx, dy)`` pixels : la vue tourne autour du point visé."""
+    return borne(inclinaison - dy * DEGRES_PAR_PIXEL, INCLINAISON_SOURIS), (cap - dx * DEGRES_PAR_PIXEL) % 360
+
+
+def glisse(x: float, y: float, distance: float, cap: float, dx: float, dy: float, hauteur_px: float) -> Tuple[float, float]:
+    """Le point visé ``(x, y)`` après un clic droit glissé : le relief suit la souris (un pixel d'écran vaut
+    la même longueur au sol quelle que soit la distance)."""
+    pas = 2 * distance * math.tan(math.radians(CHAMP_DE_VUE) / 2) / max(hauteur_px, 1.0)
+    h = math.radians(cap)
+    devant, droite = (-math.sin(h), math.cos(h)), (math.cos(h), math.sin(h))
+    return (x - droite[0] * dx * pas + devant[0] * dy * pas, y - droite[1] * dx * pas + devant[1] * dy * pas)
+
+
+def molette(distance: float, crans: float) -> float:
+    return max(distance * PAS_DE_MOLETTE ** crans, DISTANCE_MINIMALE_M)
 
 
 #: Les commandes de caméra de la barre : geste, libellé du bouton, touche (panneau ayant la main), infobulle.

@@ -15,10 +15,70 @@ import logging
 import math
 from typing import Optional
 
+from qgis.PyQt.QtCore import QEvent, QObject, Qt
+
 from ..app.services import coupe as cp
 from ..app.services import vue_3d as v3
 
 logger = logging.getLogger("archeologia_pipeline")
+
+
+class _Souris(QObject):
+    """La souris de la vue 3D, à la manière de la démonstration de l'étude : glisser tourne autour du point
+    visé, la molette approche, le clic droit (ou du milieu) glissé déplace. Un filtre d'événements posé sur
+    la vue de QGIS, dont les commandes sont coupées tant qu'il est là (``setInputHandlersEnabled``) ; les
+    touches tapées dans la vue sont montrées au panneau (verdicts, suivante).
+
+    Rien ne doit remonter d'ici : une exception dans un filtre d'événements peut faire tomber QGIS."""
+
+    def __init__(self, vue3d):
+        super().__init__()
+        self._vue3d = vue3d
+        self._bouton = None
+        self._x = self._y = 0.0
+        self._plainte = False
+
+    def eventFilter(self, _objet, evenement):  # noqa: N802 — Qt
+        try:
+            return bool(self._traiter(evenement))
+        except Exception as e:  # noqa: BLE001
+            if not self._plainte:
+                self._plainte = True
+                logger.warning(f"Vue 3D : souris ignorée ({e})")
+            return False
+
+    @staticmethod
+    def _position(evenement):
+        p = evenement.position() if hasattr(evenement, "position") else evenement.pos()    # Qt6 / Qt5
+        return float(p.x()), float(p.y())
+
+    def _traiter(self, evenement) -> bool:
+        genre = evenement.type()
+        if genre == QEvent.Type.KeyPress:
+            if self._vue3d.sur_touche is not None:
+                self._vue3d.sur_touche(evenement)
+            return False
+        if genre == QEvent.Type.Wheel:
+            self._vue3d.deplacer(crans=evenement.angleDelta().y() / 120.0)
+            return True
+        if genre == QEvent.Type.MouseButtonPress:
+            self._bouton = evenement.button()
+            self._x, self._y = self._position(evenement)
+            return True
+        if genre == QEvent.Type.MouseButtonRelease:
+            self._bouton = None
+            return True
+        if genre == QEvent.Type.MouseMove:
+            if self._bouton is None:
+                return False
+            x, y = self._position(evenement)
+            dx, dy, self._x, self._y = x - self._x, y - self._y, x, y
+            if self._bouton == Qt.MouseButton.LeftButton:
+                self._vue3d.deplacer(tourner=(dx, dy))
+            else:
+                self._vue3d.deplacer(glisser=(dx, dy))
+            return True
+        return genre == QEvent.Type.MouseButtonDblClick
 
 
 def disponible() -> bool:
@@ -76,6 +136,9 @@ class Vue3D:
         self.azimut = v3.AZIMUT
         self.detections = True
         self.trait = True             # le trait de coupe reporté sur le relief
+        self.souris = False           # la souris de la démonstration (``_Souris``) plutôt que celle de QGIS
+        self.sur_touche = None        # le panneau y branche ses touches : O, P, N, Entrée tapés dans la vue
+        self._filtre = None           # le filtre posé sur la vue ouverte, s'il y en a un
 
     # -- état
     def ouverte(self) -> bool:
@@ -87,7 +150,7 @@ class Vue3D:
                 return True
         except Exception:  # noqa: BLE001 — vue détruite côté C++
             pass
-        self._vue = None
+        self._vue = self._filtre = None             # fermée à la main : Qt a retiré le filtre avec elle
         return False
 
     def produits(self) -> set:
@@ -131,6 +194,7 @@ class Vue3D:
                     break
             if self._vue is None:
                 return v3.ECHEC
+            self._filtre = None
         if rasters["MNT"] is not self._mnt:
             self._ombre = None                      # autre traitement : autre relief ombré
         self._mnt, self._rasters = rasters["MNT"], rasters
@@ -157,6 +221,7 @@ class Vue3D:
             depart = nouvelle or recadrer
             self._viser(cote * 0.6 if depart else camera.distance(), v3.INCLINAISON if depart else camera.pitch(),
                         v3.CAP if depart else camera.yaw())
+            self._poser_la_souris()
         except Exception as e:  # noqa: BLE001 — la vue reste ouverte, réglable à la main
             logger.warning(f"Vue 3D ouverte sans ses réglages ({e})")
             return v3.ECHEC
@@ -183,6 +248,51 @@ class Vue3D:
             self._viser(*v3.pose(camera.distance(), camera.pitch(), camera.yaw(), geste))
         except Exception as e:  # noqa: BLE001 — la vue reste réglable à la souris
             logger.warning(f"Vue 3D : geste « {geste} » ignoré ({e})")
+
+    # -- la souris de la démonstration
+    def regler_souris(self, oui: bool) -> None:
+        self.souris = bool(oui)
+        self._poser_la_souris()
+
+    def _poser_la_souris(self) -> None:
+        """Pose ou retire le filtre de souris sur la vue ouverte, selon ``souris``."""
+        if not self.ouverte():
+            return
+        if not self.souris:
+            self._retirer_la_souris()
+            return
+        camera = self._vue.cameraController()
+        if self._filtre is None and hasattr(camera, "setInputHandlersEnabled") and hasattr(camera, "setLookingAtPoint"):
+            self._filtre = _Souris(self)
+            self._vue.installEventFilter(self._filtre)
+            camera.setInputHandlersEnabled(False)
+
+    def _retirer_la_souris(self) -> None:
+        """Rend la souris à QGIS. Toujours avant que l'extension lâche la vue (déchargement)."""
+        filtre, self._filtre = self._filtre, None
+        if filtre is None:
+            return
+        try:
+            if self.ouverte():
+                self._vue.removeEventFilter(filtre)
+                self._vue.cameraController().setInputHandlersEnabled(True)
+        except Exception as e:  # noqa: BLE001 — vue détruite entre-temps : plus rien à rendre
+            logger.warning(f"Vue 3D : souris non rendue à QGIS ({e})")
+
+    def deplacer(self, tourner=None, glisser=None, crans=None) -> None:
+        """Un geste de souris dans la vue : tourner autour du point visé, le déplacer, ou approcher."""
+        from qgis.core import QgsVector3D
+
+        camera = self._vue.cameraController()
+        centre, distance, inclinaison, cap = camera.lookingAtPoint(), camera.distance(), camera.pitch(), camera.yaw()
+        if tourner is not None:
+            inclinaison, cap = v3.orbite(inclinaison, cap, *tourner)
+        if glisser is not None:
+            x, y = v3.glisse(centre.x(), centre.y(), distance, cap, glisser[0], glisser[1], self._vue.height())
+            centre = QgsVector3D(x, y, centre.z())
+        if crans is not None:
+            distance = v3.molette(distance, crans)
+        camera.setLookingAtPoint(centre, distance, inclinaison, cap)
 
     # -- réglages
     def _terrain(self) -> None:
@@ -317,6 +427,9 @@ class Vue3D:
         self._trait.setRenderer(QgsSingleSymbolRenderer(symbole))
 
     def oublier(self) -> None:
-        """Déchargement de l'extension : la vue reste à QGIS, les couches gardées ici sont lâchées."""
+        """Déchargement de l'extension : la vue reste à QGIS (sa souris lui est rendue), les couches gardées
+        ici sont lâchées."""
+        self._retirer_la_souris()
+        self.sur_touche = None
         self._vue = self._mnt = self._ombre = self._trait = self._zones = None
         self._rasters, self._copies = {}, {}

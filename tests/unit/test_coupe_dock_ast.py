@@ -327,3 +327,29 @@ def test_p9_tourner_autour_de_la_detection_depuis_le_panneau():
     assert "def bouger(" in VUE and "self._viser(*v3.pose(" in VUE
     assert "for geste, libelle, touche, infobulle in v3.COMMANDES_CAMERA:" in DOCK
     assert "raccourci.setEnabled(ouverte)" in DOCK and "installEventFilter" not in DOCK
+
+
+def test_p16_la_souris_de_la_vue_3d_est_celle_de_la_demonstration():
+    """Demande de l'utilisateur (2026-12-16) : la navigation de la démonstration de l'étude — glisser tourne
+    autour du point visé, la molette approche, le clic droit glissé déplace. Un filtre d'événements sur la vue
+    de QGIS, retiré avant que l'extension la lâche ; aucune exception n'en sort (elle ferait tomber QGIS)."""
+    import pytest
+
+    from src.app.services import vue_3d
+
+    assert vue_3d.orbite(40, 0, 10, 0) == (40, 357) and vue_3d.orbite(40, 0, 0, 10) == (37, 0)
+    assert vue_3d.orbite(1, 0, 0, 100)[0] == 0 and vue_3d.orbite(80, 0, 0, -100)[0] == 88        # ni dessous, ni à l'horizon
+    # Cap au nord : glisser à droite amène le relief à droite (le point visé part à l'ouest) ; vers le bas, au nord.
+    x, y = vue_3d.glisse(0, 0, 100, 0, 10, 0, 500)
+    assert x < 0 and y == pytest.approx(0)
+    x, y = vue_3d.glisse(0, 0, 100, 0, 0, 10, 500)
+    assert x == pytest.approx(0) and y > 0
+    assert vue_3d.glisse(0, 0, 200, 0, 10, 0, 500)[0] == pytest.approx(2 * vue_3d.glisse(0, 0, 100, 0, 10, 0, 500)[0])
+    assert vue_3d.molette(100, 1) == pytest.approx(90) and vue_3d.molette(100, -1) > 100 and vue_3d.molette(5, 3) == 5
+    assert "class _Souris(QObject):" in VUE and "installEventFilter(self._filtre)" in VUE
+    assert "removeEventFilter(filtre)" in VUE and "setInputHandlersEnabled(True)" in VUE
+    oublier = VUE[VUE.index("    def oublier(self)"):]
+    assert "self._retirer_la_souris()" in oublier
+    filtre = VUE[VUE.index("    def eventFilter("):VUE.index("    def _position(")]
+    assert "except Exception" in filtre and "return False" in filtre
+    assert "vue.regler_souris(self._souris_3d.isChecked())" in DOCK and "vue.sur_touche = self._touche_sur_la_carte" in DOCK

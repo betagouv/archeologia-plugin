@@ -1341,8 +1341,11 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
     projet = QgsProject.instance()
     projet.clear()
     panneau = cd.CoupePanel(projet)
-    panneau._enchainer.blockSignals(True)            # les choix du script ne s'écrivent pas dans les réglages de QGIS
-    panneau._enchainer.setChecked(False)
+    for case, etat in ((panneau._enchainer, False), (panneau._souris_3d, True)):
+        case.blockSignals(True)                      # les choix du script ne s'écrivent pas dans les réglages de QGIS
+        case.setChecked(etat)
+        case.blockSignals(False)
+    cd.CoupePanel._garder = staticmethod(lambda cle, valeur: None)
     panneau.show()
     panneau.resize(1100, 250)
     app.processEvents()
@@ -1440,7 +1443,12 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
 
     class Doublure:
         exageration, habillage, azimut, detections, trait = 2.0, "couches", 315.0, True, True
+        souris, sur_touche = False, None
         _ouverte = False
+
+        def regler_souris(self, v):
+            self.souris = v
+            appels.append(("souris", v))
 
         def ouverte(self):
             return self._ouverte
@@ -1509,6 +1517,11 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
     log("commandes de caméra :", gestes_vus, "| touches actives :", all(r.isEnabled() for r in panneau._raccourcis_3d),
         "| largeur minimale de la barre :", panneau._barre_3d.minimumSizeHint().width())
     ko += 0 if gestes_vus == [c[0] for c in v3.COMMANDES_CAMERA] and all(r.isEnabled() for r in panneau._raccourcis_3d) else 1
+    panneau._souris_3d.setChecked(False)
+    panneau._souris_3d.setChecked(True)
+    log("souris de la vue 3D :", [a for a in appels if a[0] == "souris"], "| touches de la vue vers le panneau :",
+        panneau._vue3d.sur_touche is not None)
+    ko += 0 if [a for a in appels if a[0] == "souris"] == [("souris", False), ("souris", True)] else 1
     panneau._exag.setValue(5)
     panneau._habillage.setCurrentIndex(panneau._habillage.findData("ombre"))
     panneau._soleil.setValue(9)

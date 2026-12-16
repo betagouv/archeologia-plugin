@@ -51,6 +51,7 @@ logger = logging.getLogger("archeologia_pipeline")
 TITRE = "Coupe des détections"
 NOM_OBJET = "ArcheologiaCoupeDock"
 #: Sol absent → rouge ; puis du plus clair (peu de points) au plus foncé.
+CLE_SOURIS_3D = "archeologia/coupe/souris_3d"   # QgsSettings : la souris de la démonstration dans la vue 3D
 CLE_ENCHAINER = "archeologia/coupe/enchainer"   # QgsSettings : « Passer à la suivante après le verdict »
 DELAI_ENCHAINER_MS = 250                        # le temps de voir le bouton du verdict s'enfoncer
 OPACITE_DISCRET = 165                           # graduations, légendes : ≈ 4,6:1 sur le fond (120 donnait 3,6:1)
@@ -663,6 +664,11 @@ class CoupePanel(QWidget):
         self._detections_3d = QCheckBox("Détections")
         self._detections_3d.setToolTip("Pose les contours des détections sur le relief")
         ligne.addWidget(self._detections_3d)
+        self._souris_3d = QCheckBox("Glisser pour tourner")
+        self._souris_3d.setToolTip(v3.AIDE_SOURIS)
+        self._souris_3d.setChecked(self._reglage(CLE_SOURIS_3D, True))
+        self._souris_3d.toggled.connect(lambda oui: self._garder(CLE_SOURIS_3D, oui))
+        ligne.addWidget(self._souris_3d)
         ligne.addStretch(1)
         self._barre_3d.setVisible(False)
         racine.addWidget(self._barre_3d)
@@ -675,6 +681,9 @@ class CoupePanel(QWidget):
         self._habillage.setCurrentIndex(max(self._habillage.findData(vue.habillage), 0))
         self._detections_3d.setChecked(vue.detections)
         vue.trait = self._trait_case.isChecked()
+        vue.souris = self._souris_3d.isChecked()
+        vue.sur_touche = self._touche_sur_la_carte  # O, P, N, Entrée tapés dans la vue 3D : comme sur la carte
+        self._souris_3d.toggled.connect(self._regler_3d)
         self._exag.valueChanged.connect(self._regler_3d)
         self._soleil.valueChanged.connect(self._regler_3d)
         self._habillage.currentIndexChanged.connect(self._regler_3d)
@@ -733,6 +742,8 @@ class CoupePanel(QWidget):
             vue.montrer_detections(self._detections_3d.isChecked())
         if self._trait_case.isChecked() != vue.trait:
             vue.montrer_trait(self._trait_case.isChecked())
+        if self._souris_3d.isChecked() != vue.souris:
+            vue.regler_souris(self._souris_3d.isChecked())
 
     def _remplir_habillages(self) -> None:
         """La liste des habillages suit le traitement de la couche montrée : les trois fixes, puis chacune
