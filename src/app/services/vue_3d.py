@@ -18,6 +18,7 @@ PRODUITS_QUALITE = ("DENSITE", "COUVERTURE")
 
 SANS_MNT = ("Ajoutez d'abord les couches de ce traitement au projet, modèle de terrain compris : "
             "la vue 3D prend sa forme.")
+SANS_DETECTION = "Sélectionnez d'abord une détection : la vue 3D s'ouvre autour d'elle."
 SANS_QUALITE = "Ni Densité ni Couverture de ce traitement dans le projet : rien à draper sur le relief."
 ECHEC = ("La vue 3D n'a pas pu s'ouvrir. Essayez par le menu Vue ▸ Vues cartographiques 3D : si elle reste "
          "noire, la carte graphique de ce poste ne la permet pas.")

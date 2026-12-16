@@ -1360,7 +1360,10 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
     panneau.afficher()
     app.processEvents()
     panneau.grab().save(str(sortie / "coupe_vide_sans_selection.png"))
-    ko = 0 if couches else 1
+    grises = not (panneau._pente.isEnabled() or panneau._trait_case.isEnabled() or panneau._bouton_3d.isEnabled())
+    log("sans détection, cases et bouton 3D grisés :", grises, "|", panneau._bouton_3d.toolTip())
+    ko_vide = 0 if grises else 1
+    ko = ko_vide + (0 if couches else 1)
     for c in couches:
         fids = panneau._fids_de(c)
         log(f"« {c.name()} » : {len(fids)} affichées sur {c.featureCount()}")
@@ -1430,6 +1433,9 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
 
         def produits(self):
             return {"MNT", "DENSITE"}
+
+        def possible(self, couche):
+            return None
 
         def habillages(self, couche):
             from archeo.src.app.services import vue_3d as v3

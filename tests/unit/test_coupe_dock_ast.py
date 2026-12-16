@@ -228,3 +228,14 @@ def test_p10_verdict_donne_visible_et_compteur_de_ce_qui_reste():
     assert "avec verdict" in DOCK and "couche.attributeValueChanged.connect(" in DOCK
     assert "def _valeur_changee(" in DOCK and "self._verdicts_donnes.clear()" in DOCK
     assert "setStyleSheet" not in DOCK[DOCK.index("    def _activer_gestes("):DOCK.index("    def _texte_du_rang(")]
+
+
+def test_p11_ce_qui_ne_peut_rien_faire_est_grise():
+    """Sans coupe affichée, « Retirer la pente » et « Trait de coupe » sont grisées ; « Voir le relief en 3D »
+    ne s'active qu'avec une détection sélectionnée et le MNT du traitement dans le projet, et son infobulle
+    dit ce qui manque. La vue ne s'ouvre plus sur toute l'étendue de la carte."""
+    gestes = DOCK[DOCK.index("    def _activer_gestes("):DOCK.index("    def _texte_du_rang(")]
+    assert "self._pente.setEnabled(coupe_montree)" in gestes and "self._trait_case.setEnabled(coupe_montree)" in gestes
+    assert "self._bouton_3d.setEnabled(refus is None)" in gestes and "refus or self._infobulle_3d" in gestes
+    assert "def possible(" in VUE and "v3.SANS_DETECTION" in DOCK
+    assert "if self._vue3d is None or self._refus_3d() is not None:" in DOCK

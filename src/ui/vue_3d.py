@@ -101,6 +101,15 @@ class Vue3D:
         images = _images_du_traitement(QgsProject.instance(), dossier) if dossier is not None else []
         return v3.habillages([(c.id(), c.name()) for c in images])
 
+    def possible(self, couche) -> Optional[str]:
+        """``None`` si la vue peut s'ouvrir sur le traitement de ``couche`` ; sinon la phrase qui dit pourquoi
+        (son modèle de terrain n'est pas dans le projet)."""
+        from qgis.core import QgsProject
+
+        dossier = cp.dossier_du_traitement(couche.source()) if couche is not None else None
+        rasters = _rasters_du_traitement(QgsProject.instance(), dossier) if dossier is not None else {}
+        return None if "MNT" in rasters else v3.SANS_MNT
+
     # -- ouvrir, suivre
     def montrer(self, couche, entite=None) -> Optional[str]:
         """Ouvre la vue, ou la déplace si elle l'est déjà, sur ``entite`` (sans elle : sur l'étendue de la

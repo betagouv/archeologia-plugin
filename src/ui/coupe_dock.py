@@ -542,8 +542,9 @@ class CoupePanel(QWidget):
         ligne.setContentsMargins(0, 0, 0, 0)
         ligne.setSpacing(8)
         self._bouton_3d = QPushButton("Voir le relief en 3D")
-        self._bouton_3d.setToolTip("Ouvre une vue 3D de QGIS autour de la détection, sur le modèle de terrain du traitement ; "
-                                   "elle suit ensuite « Suivante ». Le terrain de votre projet n'est pas modifié.")
+        self._infobulle_3d = ("Ouvre une vue 3D de QGIS autour de la détection, sur le modèle de terrain du traitement ; "
+                              "elle suit ensuite « Suivante ». Le terrain de votre projet n'est pas modifié.")
+        self._bouton_3d.setToolTip(self._infobulle_3d)
         self._bouton_3d.clicked.connect(self._voir_3d)
         ligne.addWidget(self._bouton_3d)
         ligne.addWidget(QLabel("Hauteurs ×"))
@@ -648,8 +649,14 @@ class CoupePanel(QWidget):
         if self._habillage.currentData() != courant:
             self._regler_3d()
 
+    def _refus_3d(self) -> Optional[str]:
+        """Pourquoi « Voir le relief en 3D » ne peut rien faire ; ``None`` s'il le peut."""
+        if not self._couche_vivante() or self._fid is None or self._entite is None:
+            return v3.SANS_DETECTION
+        return self._vue3d.possible(self._couche) if self._vue3d is not None else None
+
     def _voir_3d(self) -> None:
-        if self._vue3d is None or not self._couche_vivante():
+        if self._vue3d is None or self._refus_3d() is not None:
             return
         self._remplir_habillages()
         message = self._vue3d.montrer(self._couche, self._entite)
@@ -785,7 +792,7 @@ class CoupePanel(QWidget):
         mnt, _densite = self._rasters_de(dossier)
         if mnt is None:
             self._vider(cp.VIDE_SANS_MNT)                # pas de coupe, mais le verdict et la navigation restent
-            self._fid = ids[0]
+            self._fid, self._entite = ids[0], entite
             self._attributs = self._attributs_de(entite, False, None)
             self._activer_gestes()
             return
@@ -1028,7 +1035,13 @@ class CoupePanel(QWidget):
         possible, infobulle = self._etat_du_nuage()
         self._nuage.setEnabled(possible)
         self._nuage.setToolTip(infobulle)
-        self._bouton_3d.setEnabled(couche is not None)
+        # Ce qui ne peut rien faire est grisé : les deux cases sans coupe, la vue 3D sans détection ou sans MNT.
+        coupe_montree = self._geometrie is not None and bool(self._segments)
+        self._pente.setEnabled(coupe_montree)
+        self._trait_case.setEnabled(coupe_montree)
+        refus = self._refus_3d()
+        self._bouton_3d.setEnabled(refus is None)
+        self._bouton_3d.setToolTip(refus or self._infobulle_3d)
         self._rang.setText(self._texte_du_rang())
 
     def _texte_du_rang(self) -> str:
