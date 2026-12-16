@@ -1371,7 +1371,7 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
             panneau._couche = c
             panneau._aller(1)
             log("  suivante :", panneau._etat.texte())
-            ko += 0 if panneau._etat.texte() == cp.VIDE_RIEN_D_AFFICHE else 1
+            ko += 0 if panneau._etat.texte().startswith("⚠ " + cp.VIDE_RIEN_D_AFFICHE) else 1
             continue
         for k, fid in enumerate(fids[:: max(1, len(fids) // nombre)][:nombre]):
             panneau.montrer_entite(c, fid)

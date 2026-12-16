@@ -21,7 +21,7 @@ import math
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from qgis.PyQt.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal
+from qgis.PyQt.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, pyqtSignal
 from qgis.PyQt.QtGui import QColor, QFont, QFontMetrics, QKeySequence, QPainter, QPalette, QPen, QPolygonF
 from qgis.PyQt.QtWidgets import (
     QApplication,
@@ -36,6 +36,7 @@ from qgis.PyQt.QtWidgets import (
     QSizePolicy,
     QSlider,
     QSpinBox,
+    QToolTip,
     QVBoxLayout,
     QWidget,
 )
@@ -202,6 +203,13 @@ class ProfilWidget(QWidget):
         if pr.sol is not None:
             p.setPen(QPen(discret, 1, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(X(pr.distances[0]), Y(pr.sol[0])), QPointF(X(pr.distances[-1]), Y(pr.sol[-1])))
+            largeur = fm.horizontalAdvance(cp.LEGENDE_SOL)
+            if zone.width() > 3 * largeur:          # le mode d'emploi est dans le dessin, plus dans la ligne d'état
+                y = Y(pr.sol[-1]) - fm.height() - 1
+                if y < zone.top():
+                    y = Y(pr.sol[-1]) + 1
+                p.drawText(QRectF(zone.right() - largeur - 4, y, largeur, fm.height()),
+                           int(Qt.AlignmentFlag.AlignRight), cp.LEGENDE_SOL)
 
         # Points du nuage, sous la courbe, dans la couleur de leur classe.
         points = self._points_affiches()
@@ -297,6 +305,15 @@ class ProfilWidget(QWidget):
                         f" · {_nombre(v, 0 if v >= 10 else 1)} point{'s' if v >= 2 else ''} sol par m²")
         return lecture
 
+    def event(self, evenement):
+        """L'infobulle (comment lire la coupe) ne s'ouvre que hors du tracé : dessus, c'est le survol qui lit."""
+        if evenement.type() == QEvent.Type.ToolTip and self._profil is not None and self._zone().contains(
+                QPointF(evenement.pos())):
+            QToolTip.hideText()
+            evenement.ignore()
+            return True
+        return super().event(evenement)
+
     # -- survol
     def mouseMoveEvent(self, event):  # noqa: N802 — Qt
         if self._profil is None or not self._profil.mesure:
@@ -390,6 +407,9 @@ class CoupePanel(QWidget):
         self._couleur_selection = None              # couleur de sélection de la carte, rendue quand le panneau se range
         self._repere_3d = None
         self._ecoute = False                        # les touches de la carte sont-elles branchées ?
+        self._message = None                        # (niveau, texte) du dernier geste : erreur, alerte ou info
+        self._alertes: list = []                    # propres à la détection montrée
+        self._faits: list = []
         self._construire()
         if canevas is not None:
             canevas.selectionChanged.connect(self._selection_changee)
@@ -533,9 +553,8 @@ class CoupePanel(QWidget):
         self._nuage.currentIndexChanged.connect(lambda _i: self._tracer())
         bas.addWidget(self._nuage)
         self._etat = EtiquetteElidee("")
-        couleur = self.palette().color(QPalette.ColorRole.Text)
-        self._etat.setStyleSheet(f"color: rgba({couleur.red()}, {couleur.green()}, {couleur.blue()}, 170);")
         bas.addWidget(self._etat, 1)
+        self._composer_etat()
         racine.addLayout(bas)
         self._construire_barre_3d(racine)
 
@@ -614,7 +633,7 @@ class CoupePanel(QWidget):
             return
         habillage = self._habillage.currentData()
         if vue.ouverte() and v3.couche_de(habillage) is None and not v3.habillage_possible(habillage, vue.produits()):
-            self._etat.set_texte(v3.SANS_QUALITE)
+            self._dire("alerte", v3.SANS_QUALITE)
             self._habillage.setCurrentIndex(self._habillage.findData("couches"))
             return
         azimut = self._soleil.value() * 15
@@ -662,10 +681,11 @@ class CoupePanel(QWidget):
     def _voir_3d(self) -> None:
         if self._vue3d is None or self._refus_3d() is not None:
             return
+        self._message = None
         self._remplir_habillages()
         message = self._vue3d.montrer(self._couche, self._entite)
         if message:
-            self._etat.set_texte(message)
+            self._dire("erreur" if message == v3.ECHEC else "alerte", message)
             return
         self._regler_3d()
         self._tracer_3d()
@@ -680,6 +700,23 @@ class CoupePanel(QWidget):
         if self._bande is not None:
             self._bande.setVisible(self._trait_case.isChecked())
         self._regler_3d()
+
+    def _dire(self, niveau: str, texte: str) -> None:
+        """Le message d'un geste (``erreur``, ``alerte`` ou ``info``) : en tête de la ligne d'état, jusqu'au
+        geste suivant de l'utilisateur."""
+        self._message = (niveau, texte)
+        self._composer_etat()
+
+    def _composer_etat(self) -> None:
+        """La ligne d'état : message du dernier geste, alertes de la détection, puis ses faits. Une alerte
+        s'écrit dans la couleur pleine du texte, une erreur en gras ; le reste en gris. La couleur est relue
+        à chaque fois : elle suit un changement de thème."""
+        niveau, texte = cp.ligne_d_etat(self._message, self._alertes, self._faits)
+        couleur = self.palette().color(QPalette.ColorRole.Text)
+        self._etat.setStyleSheet(
+            f"color: rgba({couleur.red()}, {couleur.green()}, {couleur.blue()}, {170 if niveau == 'info' else 255});"
+            + (" font-weight: bold;" if niveau == "erreur" else ""))
+        self._etat.set_texte(texte)
 
     def _pente_changee(self, oui: bool) -> None:
         self._dessin.retirer_la_pente(oui)
@@ -769,7 +806,9 @@ class CoupePanel(QWidget):
     def _vider(self, message: str) -> None:
         self._fid, self._geometrie, self._segments, self._attributs, self._entite = None, None, [], {}, None
         self._titre.set_texte("")
-        self._etat.set_texte("")
+        self._alertes, self._faits = [], []
+        self._composer_etat()
+        self._dessin.setToolTip("")
         self._dessin.dire(message)
         self._poser_boutons_de_coupe(False)
         self._activer_gestes()
@@ -907,6 +946,7 @@ class CoupePanel(QWidget):
                 champ.setValue(int(valeur))
                 champ.blockSignals(False)
         self._libre = i < 0
+        self._message = None
         if i >= 0:
             self._i_coupe = i
         bouton = self._groupe_coupes.button(len(self._segments) if i < 0 else i)
@@ -945,27 +985,29 @@ class CoupePanel(QWidget):
         self._montrer_trait(segment)
         self._sens_libre.setText(profil.orientation)
         self._tracer_3d()
-        etat = []
-        if self._plusieurs:
-            etat.append(cp.VIDE_PLUSIEURS)
-        if profil.partie_sans_donnee:
-            etat.append(cp.PARTIE_SANS_DONNEE)
+        # La ligne d'état : les alertes de cette détection, puis ses faits. Le mode d'emploi (« tirets : ligne
+        # de sol ») est dans le dessin et dans son infobulle.
+        alertes, faits, aide = [], [], []
         if cp.sol_en_partie_interpole(self._attributs):
-            etat.append("Relief en partie interpolé : le sol n'a été touché que sur une part de la détection.")
+            alertes.append("Relief en partie interpolé : le sol n'a été touché que sur une part de la détection.")
+        if profil.partie_sans_donnee:
+            alertes.append(cp.PARTIE_SANS_DONNEE)
+        if self._plusieurs:
+            alertes.append(cp.VIDE_PLUSIEURS)
         if profil.sol is None:
-            etat.append("Pas de ligne de sol : trop peu de terrain mesuré de part et d'autre de la détection.")
-        elif self._dessin.pente_retiree():
-            etat.append("Hauteurs par rapport à la ligne de sol (tirets).")
+            alertes.append("Pas de ligne de sol : trop peu de terrain mesuré de part et d'autre de la détection.")
         else:
-            etat.append("Tirets : la ligne de sol, le terrain tel qu'il serait sans la structure.")
+            aide.append(cp.AIDE_PENTE_RETIREE if self._dessin.pente_retiree() else cp.AIDE_ALTITUDES)
         resume = cp.resume_densite(profil)
         if resume:
-            etat.append(f"Bande « sol » : {resume}" + (" (en rouge)." if "sans point sol" in resume else "."))
+            faits.append(resume[:1].upper() + resume[1:])
         if points:
-            etat.append(f"{len(points)} points du nuage à moins d'un mètre du trait : "
-                        + ", ".join(f"{nom} en {teinte}" for nom, teinte in zip(
-                            (c[1] for c in classes), ("vert", "vert clair", "jaune", "orange", "gris"))) + ".")
-        self._etat.set_texte("  ·  ".join(etat))
+            faits.append(f"{len(points)} points du nuage à moins d'un mètre du trait : "
+                         + ", ".join(f"{nom} en {teinte}" for nom, teinte in zip(
+                             (c[1] for c in classes), ("vert", "vert clair", "jaune", "orange", "gris"))))
+        self._alertes, self._faits = alertes, faits
+        self._composer_etat()
+        self._dessin.setToolTip("\n".join(aide))
 
     # -- nuage de points
     def _points_du_nuage(self, dossier, segment, classes) -> list:
@@ -1113,16 +1155,17 @@ class CoupePanel(QWidget):
         if not self._couche_vivante():
             return
         couche = self._couche
+        self._message = None                        # un nouveau geste : le message du précédent s'en va
         fids = self._fids_de(couche)
         if not fids:
-            self._etat.set_texte(cp.VIDE_RIEN_D_AFFICHE)
+            self._dire("alerte", cp.VIDE_RIEN_D_AFFICHE)
             return
         idx = couche.fields().indexFromName("validation")
         courant = self._fid
         for _tour in range(len(fids) + 1):          # au bout de la couche, on reprend au début (ou à la fin)
             courant = cp.suivante(fids, courant, sens, boucle=True)
             if _tour == len(fids):                  # un tour complet : toutes ont déjà un verdict
-                self._etat.set_texte("Plus de détection à valider dans cette couche.")
+                self._dire("info", "Plus de détection à valider dans cette couche.")
                 return
             if not (self._passer.isChecked() and idx >= 0):
                 break
@@ -1196,9 +1239,10 @@ class CoupePanel(QWidget):
             self._activer_gestes()                  # le bouton reste coché, rien n'est réécrit
             return
         valeur = None if actuel == verdict else verdict
+        self._message = None
         deja = couche.isEditable()
         if not deja and not couche.startEditing():
-            self._etat.set_texte("Cette couche n'est pas modifiable (fichier en lecture seule ou ouvert ailleurs).")
+            self._dire("erreur", "Cette couche n'est pas modifiable (fichier en lecture seule ou ouvert ailleurs).")
             self._activer_gestes()
             return
         ok = couche.changeAttributeValue(self._fid, idx, valeur)
@@ -1207,9 +1251,10 @@ class CoupePanel(QWidget):
             if not ok:
                 couche.rollBack()
         if not ok:
-            self._etat.set_texte("Le verdict n'a pas pu être enregistré : " + "; ".join(couche.commitErrors()[:1]))
+            self._dire("erreur", "Le verdict n'a pas pu être enregistré : " + "; ".join(couche.commitErrors()[:1]))
         else:
             self._attributs["validation"] = valeur
+            self._composer_etat()                   # le message d'un geste précédent s'efface
         self._activer_gestes()
         if ok and valeur is not None and self._enchainer.isChecked():      # jamais après un effacement ni un échec
             QTimer.singleShot(DELAI_ENCHAINER_MS, lambda: self._aller(1))

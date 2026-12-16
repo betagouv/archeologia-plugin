@@ -255,3 +255,14 @@ def test_p5_titre_et_etat_elides_et_structure_ecrite_une_fois():
     assert 'cp.titre("", self._attributs, sol_d_abord=True)' in DOCK
     elide = (RACINE / "src" / "ui" / "widgets" / "etiquette_elidee.py").read_text(encoding="utf-8")
     assert enums_plats(elide) == [] and "ElideRight" in elide and "def texte(" in elide
+
+
+def test_p4_le_mode_d_emploi_quitte_la_ligne_d_etat():
+    """La ligne d'état ne reçoit plus que le message du dernier geste, les alertes et les faits de la détection
+    (``coupe.ligne_d_etat``) ; « tirets : ligne de sol » s'écrit dans le dessin, la phrase entière dans son
+    infobulle, qui ne s'ouvre pas sur le tracé (le survol y lit les valeurs)."""
+    assert "self._etat.set_texte(" in DOCK and DOCK.count("self._etat.set_texte(") == 1
+    assert "cp.ligne_d_etat(self._message, self._alertes, self._faits)" in DOCK
+    assert "cp.LEGENDE_SOL" in DOCK and "cp.AIDE_PENTE_RETIREE" in DOCK and "QEvent.Type.ToolTip" in DOCK
+    assert 'self._dire("erreur", "Le verdict n' in DOCK
+    assert "Hauteurs par rapport à la ligne de sol (tirets).\"" not in DOCK

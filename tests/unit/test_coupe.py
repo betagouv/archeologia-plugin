@@ -174,3 +174,17 @@ def test_classes_du_nuage_selon_le_choix():
     assert [c[0] for c in coupe.classes_du_nuage("sol")] == [2]
     assert [c[0] for c in coupe.classes_du_nuage("tout")] == [2, 3, 4, 5, 1]
     assert [cle for cle, _l in coupe.NUAGES] == ["", "sol", "tout"]
+
+
+def test_ligne_d_etat_erreurs_alertes_puis_faits():
+    """La ligne d'état ne mélange plus le mode d'emploi et ce qui compte (étude UI/UX du 2026-12-16, P4) :
+    le message du dernier geste, les alertes de la détection, ses faits — le niveau est le plus grave présent."""
+    assert coupe.ligne_d_etat(None, [], []) == ("info", "")
+    assert coupe.ligne_d_etat(None, [], ["Sol touché tout au long du trait"]) == ("info", "Sol touché tout au long du trait")
+    assert coupe.ligne_d_etat(None, [coupe.PARTIE_SANS_DONNEE], ["3 m sur 42 sans point sol"]) == (
+        "alerte", "⚠ Une partie du trait est sans donnée.  ·  3 m sur 42 sans point sol")
+    assert coupe.ligne_d_etat(("erreur", "Le verdict n'a pas pu être enregistré"), ["a"], ["f"]) == (
+        "erreur", "⚠ Le verdict n'a pas pu être enregistré  ·  ⚠ a  ·  f")
+    assert coupe.ligne_d_etat(("info", "Plus de détection à valider dans cette couche."), [], []) == (
+        "info", "Plus de détection à valider dans cette couche.")
+    assert coupe.ligne_d_etat(("info", "m"), ["a"], []) == ("alerte", "m  ·  ⚠ a")

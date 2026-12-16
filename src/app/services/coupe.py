@@ -232,6 +232,30 @@ def titre(structure: str, attributs: Mapping[str, object], sol_d_abord: bool = F
     return texte_final if structure else texte_final[:1].upper() + texte_final[1:]
 
 
+AIDE_PENTE_RETIREE = "Hauteurs par rapport à la ligne de sol (tirets), le terrain tel qu'il serait sans la structure."
+AIDE_ALTITUDES = "Tirets : la ligne de sol, le terrain tel qu'il serait sans la structure."
+LEGENDE_SOL = "tirets : ligne de sol"            # écrit dans le dessin, au bout de la ligne de sol
+
+
+def ligne_d_etat(message, alertes: Sequence[str], faits: Sequence[str]) -> Tuple[str, str]:
+    """La ligne d'état du panneau : ``(niveau, texte)``. Dans l'ordre : le ``message`` du dernier geste
+    (``(niveau, texte)`` ou ``None`` — une erreur d'écriture, un refus, « plus de détection à valider »), les
+    alertes propres à la détection, puis ses faits. Une erreur et une alerte portent « ⚠ » ; le niveau rendu
+    est le plus grave présent : ``erreur``, ``alerte`` ou ``info``. Le mode d'emploi n'y entre pas."""
+    morceaux, niveau = [], "info"
+    if message and message[1]:
+        if message[0] in ("erreur", "alerte"):
+            niveau = message[0]
+            morceaux.append("⚠ " + message[1])
+        else:
+            morceaux.append(message[1])
+    if alertes and niveau != "erreur":
+        niveau = "alerte"
+    morceaux.extend("⚠ " + a for a in alertes)
+    morceaux.extend(faits)
+    return niveau, "  ·  ".join(morceaux)
+
+
 def sol_en_partie_interpole(attributs: Mapping[str, object]) -> bool:
     from .fiabilite import SOL_MESURE_FAIBLE
 
