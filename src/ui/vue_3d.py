@@ -111,9 +111,11 @@ class Vue3D:
         return None if "MNT" in rasters else v3.SANS_MNT
 
     # -- ouvrir, suivre
-    def montrer(self, couche, entite=None) -> Optional[str]:
+    def montrer(self, couche, entite=None, recadrer: bool = False) -> Optional[str]:
         """Ouvre la vue, ou la déplace si elle l'est déjà, sur ``entite`` (sans elle : sur l'étendue de la
-        carte). Rend ``None``, ou la phrase qui dit pourquoi rien ne s'est ouvert."""
+        carte). ``recadrer`` : vue ouverte, revenir au point de vue de départ (trois quarts, nord en haut)
+        au lieu de garder celui de l'utilisateur. Rend ``None``, ou la phrase qui dit pourquoi rien ne
+        s'est ouvert."""
         import qgis._3d  # noqa: F401 — avant createNewMapCanvas3D : sans lui, sip fait tomber QGIS 3.44 (2026-12-12)
         from qgis.core import QgsProject, QgsRectangle
 
@@ -152,8 +154,9 @@ class Vue3D:
             self._couches()
             camera = self._vue.cameraController()
             # Vue déjà ouverte : on garde le point de vue choisi par l'utilisateur, recentré sur la détection.
-            self._viser(cote * 0.6 if nouvelle else camera.distance(), 40.0 if nouvelle else camera.pitch(),
-                        0.0 if nouvelle else camera.yaw())
+            depart = nouvelle or recadrer
+            self._viser(cote * 0.6 if depart else camera.distance(), v3.INCLINAISON if depart else camera.pitch(),
+                        v3.CAP if depart else camera.yaw())
         except Exception as e:  # noqa: BLE001 — la vue reste ouverte, réglable à la main
             logger.warning(f"Vue 3D ouverte sans ses réglages ({e})")
             return v3.ECHEC

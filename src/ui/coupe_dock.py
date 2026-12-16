@@ -446,6 +446,7 @@ class CoupePanel(QWidget):
         self._couleur_selection = None              # couleur de sélection de la carte, rendue quand le panneau se range
         self._repere_3d = None
         self._ecoute = False                        # les touches de la carte sont-elles branchées ?
+        self._vue_ouverte = False                   # la rangée de réglages 3D est-elle montrée ?
         self._message = None                        # (niveau, texte) du dernier geste : erreur, alerte ou info
         self._alertes: list = []                    # propres à la détection montrée
         self._faits: list = []
@@ -563,6 +564,13 @@ class CoupePanel(QWidget):
         self._enchainer.setChecked(self._reglage(CLE_ENCHAINER, False))
         self._enchainer.toggled.connect(lambda oui: self._garder(CLE_ENCHAINER, oui))
         gestes.addWidget(self._enchainer)
+        # « Voir le relief en 3D » : dans la colonne ; ses réglages n'apparaissent sous la coupe que vue ouverte.
+        self._bouton_3d = QPushButton(v3.OUVRIR)
+        self._infobulle_3d = v3.AIDE_OUVRIR
+        self._bouton_3d.setToolTip(self._infobulle_3d)
+        self._bouton_3d.clicked.connect(self._voir_3d)
+        self._bouton_3d.setVisible(False)           # jusqu'à ce que le dock branche une vue (QGIS 3.42 et suivants)
+        gestes.addWidget(self._bouton_3d)
         gestes.addStretch(1)
         conteneur = QWidget()
         conteneur.setLayout(gestes)
@@ -598,17 +606,14 @@ class CoupePanel(QWidget):
         self._construire_barre_3d(racine)
 
     def _construire_barre_3d(self, racine) -> None:
-        """Les réglages de la vue 3D, sous la coupe : cachés tant que le dock n'a pas branché de vue."""
+        """Les réglages de la vue 3D, sous la coupe : une rangée montrée seulement tant que la vue est ouverte
+        (fermée, elle prendrait sa hauteur au dessin pour des réglages sans effet)."""
         self._barre_3d = QWidget()
         ligne = QHBoxLayout(self._barre_3d)
         ligne.setContentsMargins(0, 0, 0, 0)
         ligne.setSpacing(8)
-        self._bouton_3d = QPushButton("Voir le relief en 3D")
-        self._infobulle_3d = ("Ouvre une vue 3D de QGIS autour de la détection, sur le modèle de terrain du traitement ; "
-                              "elle suit ensuite « Suivante ». Le terrain de votre projet n'est pas modifié.")
-        self._bouton_3d.setToolTip(self._infobulle_3d)
-        self._bouton_3d.clicked.connect(self._voir_3d)
-        ligne.addWidget(self._bouton_3d)
+        self._ligne_3d = ligne
+        ligne.addWidget(QLabel("Vue 3D :"))
         ligne.addWidget(QLabel("Hauteurs ×"))
         self._exag = QSlider(Qt.Orientation.Horizontal)
         self._exag.setRange(*v3.EXAGERATIONS)
@@ -625,18 +630,18 @@ class CoupePanel(QWidget):
         # Les noms des images sont longs : la liste fermée garde sa largeur, la liste ouverte montre tout.
         self._habillage.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self._habillage.setMinimumContentsLength(18)
+        ligne.addWidget(QLabel("Sur le relief :"))
         self._habillage.setToolTip("Ce qui est posé sur le relief : les couches cochées dans QGIS, le relief éclairé seul, "
                                    "la densité de points sol, ou l'une des images calculées par le traitement")
         ligne.addWidget(self._habillage)
-        self._soleil_titre = QLabel("Soleil")
+        self._soleil_titre = QLabel("Soleil :")
         ligne.addWidget(self._soleil_titre)
         self._soleil = QSlider(Qt.Orientation.Horizontal)
         self._soleil.setRange(0, 23)                # pas de 15°
         self._soleil.setPageStep(1)
         self._soleil.setFixedWidth(90)
-        self._soleil.setToolTip("Direction d'où vient la lumière du relief ombré, en degrés depuis le nord")
-        self._soleil_valeur = QLabel("")
-        self._soleil_valeur.setMinimumWidth(30)
+        self._soleil_valeur = QLabel("")            # « sud-est » : la direction en clair, l'angle en infobulle
+        self._soleil_valeur.setMinimumWidth(self.fontMetrics().horizontalAdvance("ouest-nord-ouest") + 4)
         ligne.addWidget(self._soleil)
         ligne.addWidget(self._soleil_valeur)
         self._detections_3d = QCheckBox("Détections")
@@ -662,8 +667,23 @@ class CoupePanel(QWidget):
         self._minuteur_3d.setSingleShot(True)
         self._minuteur_3d.setInterval(150)
         self._minuteur_3d.timeout.connect(lambda: self._tracer_3d(self._repere_3d))
-        self._barre_3d.setVisible(True)
+        self._veille_3d = QTimer(self)              # la vue se ferme à la main : la rangée de réglages se replie
+        self._veille_3d.setInterval(1000)
+        self._veille_3d.timeout.connect(self._suivre_la_vue)
+        self._bouton_3d.setVisible(True)
         self._regler_3d()
+        self._suivre_la_vue()
+
+    def _suivre_la_vue(self) -> None:
+        """La rangée de réglages et le libellé du bouton suivent l'état de la vue : ouverte ou non."""
+        ouverte = self._vue3d is not None and self._vue3d.ouverte()
+        if ouverte == self._vue_ouverte:
+            return
+        self._vue_ouverte = ouverte
+        self._barre_3d.setVisible(ouverte)
+        self._bouton_3d.setText(v3.RECADRER if ouverte else v3.OUVRIR)
+        self._infobulle_3d = v3.AIDE_RECADRER if ouverte else v3.AIDE_OUVRIR
+        self._activer_gestes()
 
     def _regler_3d(self, *_a) -> None:
         """Un réglage de la barre a bougé : libellés, puis la vue si elle est ouverte."""
@@ -677,9 +697,10 @@ class CoupePanel(QWidget):
             return
         azimut = self._soleil.value() * 15
         self._exag_valeur.setText(str(self._exag.value()))
-        self._soleil_valeur.setText(f"{azimut}°")
+        self._soleil_valeur.setText(v3.direction(azimut))
+        self._soleil.setToolTip(f"Direction d'où vient la lumière du relief ombré : {azimut}° depuis le nord")
         for w in (self._soleil_titre, self._soleil, self._soleil_valeur):
-            w.setEnabled(habillage == "ombre")
+            w.setVisible(habillage == "ombre")      # le soleil ne règle que le relief ombré
         if self._exag.value() != vue.exageration:
             vue.regler_exageration(self._exag.value())
         if azimut != vue.azimut:
@@ -722,10 +743,12 @@ class CoupePanel(QWidget):
             return
         self._message = None
         self._remplir_habillages()
-        message = self._vue3d.montrer(self._couche, self._entite)
+        # Vue déjà ouverte : le même bouton recadre (détection au centre, trois quarts, nord en haut).
+        message = self._vue3d.montrer(self._couche, self._entite, recadrer=self._vue3d.ouverte())
         if message:
             self._dire("erreur" if message == v3.ECHEC else "alerte", message)
             return
+        self._suivre_la_vue()
         self._regler_3d()
         self._tracer_3d()
 
@@ -1370,6 +1393,9 @@ class CoupePanel(QWidget):
         """Le panneau redevient visible : il reprend la sélection en cours."""
         self._alleger_la_selection()
         self._ecouter_la_carte(True)
+        if self._vue3d is not None:
+            self._veille_3d.start()
+            self._suivre_la_vue()
         self._lister_couches()
         if self._couche_vivante():
             self._actualiser()
@@ -1415,6 +1441,8 @@ class CoupePanel(QWidget):
         """Le panneau est masqué ou fermé : plus rien sur la carte, nuages et rasters libérés."""
         self._rendre_la_selection()
         self._ecouter_la_carte(False)
+        if self._vue3d is not None:
+            self._veille_3d.stop()
         if self._canevas is not None:
             try:
                 scene = self._canevas.scene()

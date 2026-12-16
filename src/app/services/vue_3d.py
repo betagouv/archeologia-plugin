@@ -62,6 +62,23 @@ AZIMUT = 315                      # soleil au nord-ouest, la convention des cart
 HAUTEUR_SOLEIL = 35.0
 
 
+_SEIZE_DIRECTIONS = ("nord", "nord-nord-est", "nord-est", "est-nord-est", "est", "est-sud-est", "sud-est",
+                     "sud-sud-est", "sud", "sud-sud-ouest", "sud-ouest", "ouest-sud-ouest", "ouest",
+                     "ouest-nord-ouest", "nord-ouest", "nord-nord-ouest")
+OUVRIR = "Voir le relief en 3D"
+RECADRER = "Recadrer la vue 3D"            # le même bouton, vue ouverte
+AIDE_OUVRIR = ("Ouvre une vue 3D de QGIS autour de la détection, sur le modèle de terrain du traitement ; "
+               "elle suit ensuite « Suivante ». Le terrain de votre projet n'est pas modifié.")
+AIDE_RECADRER = "Remet la détection au centre, vue de trois quarts, nord en haut."
+INCLINAISON, CAP = 40.0, 0.0               # le point de vue de départ, et celui de « Recadrer »
+
+
+def direction(azimut: float) -> str:
+    """« sud-est » : la direction d'un azimut en degrés depuis le nord, parmi seize (comme la coupe écrit
+    « nord », « sud-ouest » en toutes lettres plutôt qu'un angle)."""
+    return _SEIZE_DIRECTIONS[int(round((float(azimut) % 360) / 22.5)) % 16]
+
+
 def borne(valeur: float, bornes=EXAGERATIONS) -> float:
     return float(min(max(valeur, bornes[0]), bornes[1]))
 

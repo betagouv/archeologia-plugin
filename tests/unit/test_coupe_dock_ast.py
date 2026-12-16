@@ -289,3 +289,20 @@ def test_p12_contrastes_du_dessin_et_lisere_du_trait_sur_la_carte():
     assert "cp.contraste(self._couleur.getRgb(), fond.getRgb()) < cp.CONTRASTE_MINIMAL" in DOCK
     assert "self._lisere = QgsRubberBand(" in DOCK and "self._lisere.setVisible(self._trait_case.isChecked())" in DOCK
     assert "for element in (self._bande, self._lisere, self._marqueur):" in DOCK
+
+
+def test_p8_la_barre_3d_est_repliee_tant_que_la_vue_est_fermee():
+    """Vue fermée, la rangée de réglages 3D prenait sa hauteur au dessin pour des réglages sans effet : seule
+    reste « Voir le relief en 3D », dans la colonne des gestes. Vue ouverte, la rangée apparaît (« Vue 3D : »,
+    « Sur le relief : », « Soleil : sud-est » pour le seul relief ombré) et le bouton recadre. Une veille d'une
+    seconde, panneau visible, replie la rangée quand la vue est fermée à la main."""
+    from src.app.services import vue_3d
+
+    assert "self._barre_3d.setVisible(ouverte)" in DOCK and "self._barre_3d.setVisible(True)" not in DOCK
+    assert "self._veille_3d.timeout.connect(self._suivre_la_vue)" in DOCK
+    assert "self._veille_3d.start()" in DOCK and "self._veille_3d.stop()" in DOCK
+    assert 'QLabel("Vue 3D :")' in DOCK and 'QLabel("Sur le relief :")' in DOCK
+    assert "recadrer=self._vue3d.ouverte()" in DOCK and "recadrer: bool = False" in VUE
+    assert vue_3d.direction(135) == "sud-est" and vue_3d.direction(0) == "nord" and vue_3d.direction(359) == "nord"
+    assert vue_3d.direction(315) == "nord-ouest" and vue_3d.direction(15) == "nord-nord-est"
+    assert (vue_3d.OUVRIR, vue_3d.RECADRER) == ("Voir le relief en 3D", "Recadrer la vue 3D")

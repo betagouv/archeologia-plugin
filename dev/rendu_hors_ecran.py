@@ -1440,9 +1440,10 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
 
     class Doublure:
         exageration, habillage, azimut, detections, trait = 2.0, "couches", 315.0, True, True
+        _ouverte = False
 
         def ouverte(self):
-            return True
+            return self._ouverte
 
         def produits(self):
             return {"MNT", "DENSITE"}
@@ -1455,8 +1456,11 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
 
             return v3.habillages([("id_ld", "LD · Structures en relief · A15_Rmin10_Rmax20_H1p7_V1")])
 
-        def montrer(self, couche, entite=None):
+        def montrer(self, couche, entite=None, recadrer=False):
+            self._ouverte = True
             appels.append(("montrer", couche.name(), entite is not None))
+            if recadrer:
+                appels.append(("recadrer",))
 
         def tracer(self, segment, repere=None):
             appels.append(("tracer", segment is not None, repere is not None))
@@ -1482,7 +1486,16 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
             appels.append(("trait", v))
 
     panneau.brancher_3d(Doublure())
+    app.processEvents()
+    fermee = (panneau._barre_3d.isHidden(), panneau._bouton_3d.text(), panneau.minimumSizeHint().height())
+    panneau.grab().save(str(sortie / "coupe_barre_3d_fermee.png"))
     panneau._bouton_3d.click()
+    app.processEvents()
+    ouverte = (not panneau._barre_3d.isHidden(), panneau._bouton_3d.text(), panneau.minimumSizeHint().height())
+    log("barre 3D repliée vue fermée :", fermee, "| vue ouverte :", ouverte)
+    ko += 0 if (fermee[:2] == (True, "Voir le relief en 3D") and ouverte[:2] == (True, "Recadrer la vue 3D")) else 1
+    panneau._bouton_3d.click()                       # vue ouverte : le même bouton recadre
+    ko += 0 if ("recadrer",) in appels else 1
     panneau._exag.setValue(5)
     panneau._habillage.setCurrentIndex(panneau._habillage.findData("ombre"))
     panneau._soleil.setValue(9)
@@ -1497,8 +1510,8 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
     manque = [a for a in attendus if a not in appels]
     suit = sum(1 for a in appels if a[0] == "montrer") >= 2 and ("tracer", True, False) in appels
     log("  réglages transmis :", not manque, manque, "| la vue suit « Suivante » et reçoit le trait :", suit,
-        "| soleil actif :", panneau._soleil.isEnabled())
-    ko += 0 if (not manque and suit and panneau._soleil.isEnabled()) else 1
+        "| soleil montré :", not panneau._soleil.isHidden(), panneau._soleil_valeur.text())
+    ko += 0 if (not manque and suit and not panneau._soleil.isHidden() and panneau._soleil_valeur.text() == "sud-est") else 1
     panneau._pente.setChecked(False)
     app.processEvents()
     panneau.grab().save(str(sortie / "coupe_altitudes.png"))
