@@ -139,6 +139,7 @@ class Vue3D:
         self.souris = False           # la souris de la démonstration (``_Souris``) plutôt que celle de QGIS
         self.sur_touche = None        # le panneau y branche ses touches : O, P, N, Entrée tapés dans la vue
         self._filtre = None           # le filtre posé sur la vue ouverte, s'il y en a un
+        self._ecoute = False          # branchée sur les changements de couches de la carte
 
     # -- état
     def ouverte(self) -> bool:
@@ -173,6 +174,49 @@ class Vue3D:
         rasters = _rasters_du_traitement(QgsProject.instance(), dossier) if dossier is not None else {}
         return None if "MNT" in rasters else v3.SANS_MNT
 
+    def _ecouter_la_carte(self, oui: bool) -> None:
+        """QGIS redonne à la vue 3D les couches du projet à chaque changement des couches de la carte (vu
+        sous QGIS 4) : la détection sélectionnée reviendrait remplie de jaune, le trait de coupe partirait."""
+        if oui == self._ecoute:
+            return
+        try:
+            signal = self._iface.mapCanvas().layersChanged
+            (signal.connect if oui else signal.disconnect)(self._carte_changee)
+        except (TypeError, RuntimeError):           # déjà débranché, ou carte détruite
+            pass
+        self._ecoute = oui
+
+    def _carte_changee(self) -> None:
+        from qgis.PyQt.QtCore import QTimer
+
+        QTimer.singleShot(0, self._reposer_les_couches)     # après la remise de QGIS, quel que soit l'ordre
+
+    def _reposer_les_couches(self) -> None:
+        try:
+            if self.ouverte():
+                self._couches()
+            else:
+                self._ecouter_la_carte(False)
+        except Exception:  # noqa: BLE001 — appelé par un signal de QGIS : rien ne doit en sortir
+            pass
+
+    def _agrandir(self) -> None:
+        """Donne à la fenêtre de la vue qui vient de s'ouvrir une taille lisible. Seulement si QGIS l'a
+        ouverte en fenêtre à part (ancrée dans QGIS, elle a la place qu'on lui a faite) ; jamais d'erreur."""
+        try:
+            from qgis.PyQt.QtWidgets import QApplication
+
+            principale = self._iface.mainWindow()
+            for fenetre in QApplication.topLevelWidgets():
+                if fenetre is principale or not fenetre.windowTitle().startswith(v3.NOM_DE_VUE):
+                    continue
+                ecran = fenetre.screen().availableGeometry()
+                taille = v3.taille_de_fenetre(fenetre.width(), fenetre.height(), ecran.width(), ecran.height())
+                if taille is not None:
+                    fenetre.resize(*taille)
+        except Exception:  # noqa: BLE001 — une fenêtre restée petite ne doit jamais empêcher la vue
+            pass
+
     # -- ouvrir, suivre
     def montrer(self, couche, entite=None, recadrer: bool = False) -> Optional[str]:
         """Ouvre la vue, ou la déplace si elle l'est déjà, sur ``entite`` (sans elle : sur l'étendue de la
@@ -195,6 +239,8 @@ class Vue3D:
             if self._vue is None:
                 return v3.ECHEC
             self._filtre = None
+            self._agrandir()
+            self._ecouter_la_carte(True)
         if rasters["MNT"] is not self._mnt:
             self._ombre = None                      # autre traitement : autre relief ombré
         self._mnt, self._rasters = rasters["MNT"], rasters
@@ -430,6 +476,7 @@ class Vue3D:
         """Déchargement de l'extension : la vue reste à QGIS (sa souris lui est rendue), les couches gardées
         ici sont lâchées."""
         self._retirer_la_souris()
+        self._ecouter_la_carte(False)
         self.sur_touche = None
         self._vue = self._mnt = self._ombre = self._trait = self._zones = None
         self._rasters, self._copies = {}, {}
