@@ -426,3 +426,13 @@ def test_la_vue_3d_reprend_ses_couches_quand_la_carte_change_les_siennes():
     oublier = VUE[VUE.index("    def oublier("):]
     assert "self._ecouter_la_carte(False)" in oublier[:oublier.index("\n    def ", 10) if "\n    def " in oublier[10:] else len(oublier)]
     assert "self._ecouter_la_carte(True)" in VUE
+
+
+def test_choisir_une_structure_montre_sa_premiere_detection():
+    """Demande de l'utilisateur (2026-12-16) : changer de structure dans la liste laissait le panneau vide
+    jusqu'au clic sur « Suivante ». Le choix fait à la main (``activated``, jamais le remplissage de la liste)
+    montre la première détection à valider, sauf si la couche en a déjà une de sélectionnée."""
+    assert "self._combo.activated.connect(self._structure_choisie)" in DOCK
+    choisie = DOCK[DOCK.index("    def _structure_choisie("):]
+    choisie = choisie[:choisie.index("\n    def ", 10)]
+    assert "selectedFeatureCount()" in choisie and "self._fid = None" in choisie and "self._aller(1)" in choisie

@@ -471,6 +471,7 @@ class CoupePanel(QWidget):
         self._combo.setToolTip("La couche de détections parcourue par « Précédente » et « Suivante »")
         self._combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self._combo.currentIndexChanged.connect(self._couche_choisie)
+        self._combo.activated.connect(self._structure_choisie)
         haut.addWidget(self._combo)
         self._titre = EtiquetteElidee("")           # points de suspension, texte entier en infobulle
         police = QFont(self.font())
@@ -892,6 +893,14 @@ class CoupePanel(QWidget):
             return
         self._couche = couche
         self._actualiser()
+
+    def _structure_choisie(self, _i: int) -> None:
+        """L'utilisateur a choisi une structure dans la liste : sa première détection à valider se montre
+        d'elle-même, sans clic sur « Suivante ». Une détection déjà sélectionnée dans la couche reste montrée."""
+        if not self._couche_vivante() or self._couche.selectedFeatureCount():
+            return
+        self._fid = None
+        self._aller(1)
 
     def _selection_changee(self, couche) -> None:
         """La sélection a changé sur la carte : la coupe la suit (une couche de détections seulement)."""
