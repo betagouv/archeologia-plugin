@@ -24,6 +24,7 @@ from typing import List, Optional, Tuple
 from qgis.PyQt.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, pyqtSignal
 from qgis.PyQt.QtGui import QColor, QFont, QFontMetrics, QKeySequence, QPainter, QPalette, QPen, QPolygonF
 from qgis.PyQt.QtWidgets import (
+    QAction,
     QApplication,
     QButtonGroup,
     QCheckBox,
@@ -50,6 +51,7 @@ logger = logging.getLogger("archeologia_pipeline")
 
 TITRE = "Coupe des détections"
 NOM_OBJET = "ArcheologiaCoupeDock"
+NOM_ACTION = "ArcheologiaCoupeAction"           # l'action de ``main.py`` (menu et barre d'outils), cochée panneau visible
 #: Sol absent → rouge ; puis du plus clair (peu de points) au plus foncé.
 CLE_SOURIS_3D = "archeologia/coupe/souris_3d"   # QgsSettings : la souris de la démonstration dans la vue 3D
 CLE_ENCHAINER = "archeologia/coupe/enchainer"   # QgsSettings : « Passer à la suivante après le verdict »
@@ -1517,6 +1519,7 @@ class CoupeDock(QDockWidget):
 
         if vue_3d.disponible():
             self.panneau.brancher_3d(vue_3d.Vue3D(iface))
+        self._action = iface.mainWindow().findChild(QAction, NOM_ACTION)
         self.visibilityChanged.connect(self._visibilite)
 
     def _visibilite(self, visible: bool) -> None:
@@ -1524,6 +1527,11 @@ class CoupeDock(QDockWidget):
             self.panneau.afficher()
         else:
             self.panneau.ranger()
+        try:
+            if self._action is not None:            # la case de la barre d'outils suit le panneau (fermé par sa croix)
+                self._action.setChecked(not self.isHidden())
+        except RuntimeError:                        # action détruite (déchargement de l'extension)
+            self._action = None
 
 
 _dock: Optional[CoupeDock] = None
@@ -1539,6 +1547,12 @@ def ouvrir(iface) -> CoupeDock:
     _dock.raise_()
     _dock.panneau._suivante.setFocus()              # Espace, O, P, N marchent dès l'ouverture
     return _dock
+
+
+def masquer() -> None:
+    """La case de la barre d'outils est décochée : le panneau se cache, sans être détruit."""
+    if _dock is not None:
+        _dock.hide()
 
 
 def fermer(iface) -> None:

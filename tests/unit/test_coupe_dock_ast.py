@@ -353,3 +353,13 @@ def test_p16_la_souris_de_la_vue_3d_est_celle_de_la_demonstration():
     filtre = VUE[VUE.index("    def eventFilter("):VUE.index("    def _position(")]
     assert "except Exception" in filtre and "return False" in filtre
     assert "vue.regler_souris(self._souris_3d.isChecked())" in DOCK and "vue.sur_touche = self._touche_sur_la_carte" in DOCK
+
+
+def test_p17_le_panneau_s_ouvre_depuis_la_barre_d_outils():
+    """Une icône à côté de celle de l'assistant : une case qui suit la visibilité du panneau, retirée de la
+    barre d'outils au déchargement."""
+    assert "self.iface.addToolBarIcon(self.coupe_action)" in MAIN and "self.iface.removeToolBarIcon(self.coupe_action)" in MAIN
+    assert "self.coupe_action.setCheckable(True)" in MAIN and "icon_coupe.svg" in MAIN
+    assert (RACINE / "data" / "icon_coupe.svg").is_file()
+    assert 'NOM_ACTION = "ArcheologiaCoupeAction"' in DOCK and 'setObjectName("ArcheologiaCoupeAction")' in MAIN
+    assert "self._action.setChecked(not self.isHidden())" in DOCK and "def masquer(" in DOCK
