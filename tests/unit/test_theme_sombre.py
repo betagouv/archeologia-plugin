@@ -49,6 +49,9 @@ SANS_FOND_PROPRE = {
     "QStyleOptionButton", "QStylePainter", "QGraphicsOpacityEffect", "QGraphicsDropShadowEffect",
     "QAbstractButton", "QAbstractItemView", "QWidgetAction", "QCompleter", "QActionGroup",
     "QLayoutItem", "QStyleOptionFrame", "QStyleOptionViewItem", "QStyledItemDelegate",
+    # Panneau « Coupe des détections » : ancré dans QGIS, il suit la palette de QGIS (clair ou
+    # sombre) et ne reçoit pas le thème de l'assistant.
+    "QDockWidget", "QSlider",
 }
 
 
