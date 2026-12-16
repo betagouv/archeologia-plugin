@@ -671,7 +671,7 @@ class CoupePanel(QWidget):
         self._detections_3d = QCheckBox("Détections")
         self._detections_3d.setToolTip("Pose les contours des détections sur le relief")
         ligne.addWidget(self._detections_3d)
-        self._souris_3d = QCheckBox("Glisser pour tourner")
+        self._souris_3d = QCheckBox("Souris : tourner autour de la détection")
         self._souris_3d.setToolTip(v3.AIDE_SOURIS)
         self._souris_3d.setChecked(self._reglage(CLE_SOURIS_3D, True))
         self._souris_3d.toggled.connect(lambda oui: self._garder(CLE_SOURIS_3D, oui))

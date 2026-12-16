@@ -371,7 +371,7 @@ def test_p7_le_manuel_decrit_le_panneau():
     chapitre = (RACINE / "aide" / "08-resultats.md").read_text(encoding="utf-8")
     assert "## Valider avec la coupe" in chapitre and "img/coupe-detections.png" in chapitre
     assert (RACINE / "aide" / "img" / "coupe-detections.png").is_file()
-    for mot in ("Passer à la suivante après le verdict", "Glisser pour tourner", "Suppr", "Maj+Espace", "Recadre"):
+    for mot in ("Passer à la suivante après le verdict", "Souris : tourner autour de la détection", "Suppr", "Maj+Espace", "Recadre"):
         assert mot.lower() in chapitre.lower(), mot
 
 
