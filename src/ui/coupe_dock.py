@@ -53,6 +53,7 @@ NOM_OBJET = "ArcheologiaCoupeDock"
 #: Sol absent → rouge ; puis du plus clair (peu de points) au plus foncé.
 CLE_ENCHAINER = "archeologia/coupe/enchainer"   # QgsSettings : « Passer à la suivante après le verdict »
 DELAI_ENCHAINER_MS = 250                        # le temps de voir le bouton du verdict s'enfoncer
+MARGE_AXE = 60                                  # à gauche du dessin : « +20,00 m » y tient sous les deux Qt
 LARGEUR_LEGENDE_NUAGE = 500                     # zone de dessin plus étroite : pas de légende des classes du nuage
 LARGEUR_GESTES = 270                            # la colonne des verdicts : « ✓ Peut-être » en gras y tient sous Qt6
 COULEURS_DENSITE = ("#c62828", "#cfe3f3", "#9cc5e6", "#5f9fd3", "#2f78b7", "#124f86")
@@ -138,7 +139,8 @@ class ProfilWidget(QWidget):
     def _zone(self) -> QRectF:
         fm = QFontMetrics(self.font())
         bande = 16 if (self._profil is not None and (self._profil.densite or self._bande_absente)) else 0
-        return QRectF(52, 8, max(self.width() - 52 - 14, 10), max(self.height() - 8 - fm.height() - 8 - bande, 10))
+        return QRectF(MARGE_AXE, 8, max(self.width() - MARGE_AXE - 14, 10),
+                      max(self.height() - 8 - fm.height() - 8 - bande, 10))
 
     def _echelle(self):
         zone = self._zone()
@@ -205,13 +207,6 @@ class ProfilWidget(QWidget):
         if pr.sol is not None:
             p.setPen(QPen(discret, 1, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(X(pr.distances[0]), Y(pr.sol[0])), QPointF(X(pr.distances[-1]), Y(pr.sol[-1])))
-            largeur = fm.horizontalAdvance(cp.LEGENDE_SOL)
-            if zone.width() > 3 * largeur:          # le mode d'emploi est dans le dessin, plus dans la ligne d'état
-                y = Y(pr.sol[-1]) - fm.height() - 1
-                if y < zone.top():
-                    y = Y(pr.sol[-1]) + 1
-                p.drawText(QRectF(zone.right() - largeur - 4, y, largeur, fm.height()),
-                           int(Qt.AlignmentFlag.AlignRight), cp.LEGENDE_SOL)
 
         # Points du nuage, sous la courbe, dans la couleur de leur classe.
         points = self._points_affiches()
@@ -244,6 +239,20 @@ class ProfilWidget(QWidget):
 
         tracer(QPen(texte, 1.4), False)
         tracer(QPen(self._couleur, 2.4), True)
+
+        # « tirets : ligne de sol » : le mode d'emploi est dans le dessin, plus dans la ligne d'état. Au bout
+        # droit de la ligne, sur un fond : la courbe passe souvent là.
+        largeur = fm.horizontalAdvance(cp.LEGENDE_SOL)
+        if pr.sol is not None and zone.width() > 3 * largeur:
+            y = Y(pr.sol[-1]) - fm.height() - 3
+            if y < zone.top() + fm.height() + 6:    # sous la ligne, plutôt que dans la légende du haut
+                y = Y(pr.sol[-1]) + 3
+            cadre_sol = QRectF(zone.right() - largeur - 8, y, largeur + 6, fm.height())
+            fond_sol = QColor(fond)
+            fond_sol.setAlpha(204)
+            p.fillRect(cadre_sol, fond_sol)
+            p.setPen(discret)
+            p.drawText(cadre_sol, int(Qt.AlignmentFlag.AlignCenter), cp.LEGENDE_SOL)
 
         # Légende des classes du nuage présentes : en haut à droite, sur un fond qui laisse deviner la courbe.
         if points and zone.width() >= LARGEUR_LEGENDE_NUAGE:
