@@ -193,3 +193,19 @@ def test_p1_passer_a_la_suivante_apres_le_verdict():
     assert "self._enchainer.setChecked(self._reglage(CLE_ENCHAINER, False))" in DOCK
     assert "if ok and valeur is not None and self._enchainer.isChecked():" in DOCK
     assert "QTimer.singleShot(DELAI_ENCHAINER_MS, lambda: self._aller(1))" in DOCK
+
+
+def test_p2_les_touches_marchent_depuis_la_carte():
+    """Les raccourcis du panneau meurent dès qu'on clique sur la carte : panneau visible, O, P, N et Entrée
+    tapés sur la carte sont lus (signal ``keyPressed`` du canevas, débranché quand le panneau se range).
+    Espace reste à QGIS. Le panneau prend la main à l'ouverture et après « Suivante »."""
+    assert "self._canevas.keyPressed.connect(self._touche_sur_la_carte)" in DOCK
+    assert "self._canevas.keyPressed.disconnect(self._touche_sur_la_carte)" in DOCK
+    ranger = DOCK[DOCK.index("    def ranger(self)"):]
+    assert "self._ecouter_la_carte(False)" in ranger[:ranger.index("\nclass ")]
+    touche = DOCK[DOCK.index("    def _touche_sur_la_carte("):DOCK.index("    def _cadrer(")]
+    assert "bascule=False" in touche and "Key_Space" not in DOCK and "_MODIFICATEURS_EXCLUS" in touche
+    assert DOCK.count("_suivante.setFocus()") == 2
+    from src.app.services import coupe
+
+    assert "(touche Espace)" in coupe.VIDE_SELECTION

@@ -54,6 +54,17 @@ DELAI_ENCHAINER_MS = 250                        # le temps de voir le bouton du 
 COULEURS_DENSITE = ("#c62828", "#cfe3f3", "#9cc5e6", "#5f9fd3", "#2f78b7", "#124f86")
 
 
+def _code(touche) -> int:
+    """Le code d'une touche : ``Qt.Key`` est un entier sous Qt5, un énuméré sous Qt6."""
+    return int(getattr(touche, "value", touche))
+
+
+_TOUCHES_VERDICT = dict(zip((_code(Qt.Key.Key_O), _code(Qt.Key.Key_P), _code(Qt.Key.Key_N)), cp.VERDICTS))
+_TOUCHES_ENTREE = (_code(Qt.Key.Key_Return), _code(Qt.Key.Key_Enter))
+_MODIFICATEURS_EXCLUS = (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier
+                         | Qt.KeyboardModifier.MetaModifier)
+
+
 def _nombre(v: float, decimales: int = 1) -> str:
     return f"{v:.{decimales}f}".replace(".", ",")
 
@@ -374,6 +385,7 @@ class CoupePanel(QWidget):
         self._vue3d = None                          # ``vue_3d.Vue3D``, branchée par le dock
         self._couleur_selection = None              # couleur de sélection de la carte, rendue quand le panneau se range
         self._repere_3d = None
+        self._ecoute = False                        # les touches de la carte sont-elles branchées ?
         self._construire()
         if canevas is not None:
             canevas.selectionChanged.connect(self._selection_changee)
@@ -456,9 +468,13 @@ class CoupePanel(QWidget):
         self._precedente = QPushButton("◀ Précédente")
         self._precedente.clicked.connect(lambda: self._aller(-1))
         self._suivante = QPushButton("Suivante ▶")
-        self._suivante.setToolTip("Sélectionne la détection suivante de la couche et cadre la carte sur elle (touche Espace)")
+        self._suivante.setToolTip("Sélectionne la détection suivante de la couche et cadre la carte sur elle "
+                                  "(touche Espace ; Entrée, aussi depuis la carte)")
         self._suivante.clicked.connect(lambda: self._aller(1))
         self._raccourci("Space", self._suivante.click)
+        for touche in ("Return", "Enter"):          # les mêmes touches que depuis la carte
+            self._raccourci(touche, self._suivante.click)
+            self._raccourci(f"Shift+{touche}", self._precedente.click)
         ligne.addWidget(self._precedente)
         ligne.addWidget(self._suivante)
         gestes.addLayout(ligne)
@@ -1062,6 +1078,22 @@ class CoupePanel(QWidget):
             self._cadrer(couche, courant)
         else:
             self._actualiser()
+        if self.isVisible():                        # le panneau prend la main : Espace enchaîne
+            self._suivante.setFocus()
+
+    def _touche_sur_la_carte(self, evenement) -> None:
+        """Une touche tapée sur la carte, panneau ouvert : O, P, N donnent le verdict, Entrée passe à la
+        suivante, Maj+Entrée à la précédente. Espace reste à QGIS (déplacement de la carte)."""
+        try:
+            if not self.isVisible() or evenement.modifiers() & _MODIFICATEURS_EXCLUS:
+                return
+            touche = int(evenement.key())
+            if touche in _TOUCHES_VERDICT:
+                self._donner_verdict(_TOUCHES_VERDICT[touche], bascule=False)
+            elif touche in _TOUCHES_ENTREE:
+                self._aller(-1 if evenement.modifiers() & Qt.KeyboardModifier.ShiftModifier else 1)
+        except Exception as e:  # noqa: BLE001 — une touche ne doit jamais faire tomber la carte
+            logger.warning(f"Coupe : touche de la carte ignorée ({e})")
 
     def _cadrer(self, couche, fid: int) -> None:
         """Cadre la carte sur la détection : son emprise au centre, quatre fois sa taille (120 m au moins)."""
@@ -1186,9 +1218,23 @@ class CoupePanel(QWidget):
     def afficher(self) -> None:
         """Le panneau redevient visible : il reprend la sélection en cours."""
         self._alleger_la_selection()
+        self._ecouter_la_carte(True)
         self._lister_couches()
         if self._couche_vivante():
             self._actualiser()
+
+    def _ecouter_la_carte(self, oui: bool) -> None:
+        """Les touches tapées sur la carte ne sont lues que tant que le panneau est visible."""
+        if self._canevas is None or oui == self._ecoute:
+            return
+        try:
+            if oui:
+                self._canevas.keyPressed.connect(self._touche_sur_la_carte)
+            else:
+                self._canevas.keyPressed.disconnect(self._touche_sur_la_carte)
+        except (RuntimeError, TypeError):          # carte détruite, ou signal déjà débranché
+            pass
+        self._ecoute = oui
 
     def _alleger_la_selection(self) -> None:
         """Panneau ouvert, la sélection se dessine en contour seul sur la carte : le jaune plein de QGIS
@@ -1217,6 +1263,7 @@ class CoupePanel(QWidget):
     def ranger(self) -> None:
         """Le panneau est masqué ou fermé : plus rien sur la carte, nuages et rasters libérés."""
         self._rendre_la_selection()
+        self._ecouter_la_carte(False)
         if self._canevas is not None:
             try:
                 scene = self._canevas.scene()
@@ -1266,6 +1313,7 @@ def ouvrir(iface) -> CoupeDock:
         iface.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, _dock)
     _dock.show()
     _dock.raise_()
+    _dock.panneau._suivante.setFocus()              # Espace, O, P, N marchent dès l'ouverture
     return _dock
 
 

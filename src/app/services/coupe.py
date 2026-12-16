@@ -22,7 +22,7 @@ Segment = Tuple[Tuple[float, float], Tuple[float, float]]
 CLASSES_DENSITE = ((0.0, "aucun"), (1e-9, "moins de 2"), (2.0, "2 à 4"), (4.0, "4 à 8"), (8.0, "8 à 16"), (16.0, "16 et plus"))
 VERDICTS = ("oui", "peut-être", "non")       # les trois verdicts du formulaire de validation, dans cet ordre
 
-VIDE_SELECTION = "Sélectionnez une détection sur la carte, ou cliquez sur « Suivante », pour voir sa coupe."
+VIDE_SELECTION = "Sélectionnez une détection sur la carte, ou cliquez sur « Suivante » (touche Espace), pour voir sa coupe."
 VIDE_PLUSIEURS = "Plusieurs détections sont sélectionnées : la coupe montre la première."
 VIDE_SANS_MNT = "Ce traitement n'a pas de modèle numérique de terrain : pas de coupe possible."
 VIDE_DERIVEE = "Les axes et les centres n'ont pas de coupe : sélectionnez le contour de la détection."
