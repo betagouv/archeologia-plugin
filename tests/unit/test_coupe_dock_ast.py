@@ -184,3 +184,12 @@ def test_p15_choisir_une_coupe_coche_son_bouton():
     captures de recette montraient « Au milieu » sous une coupe libre."""
     corps = DOCK[DOCK.index("    def _choisir_coupe("):DOCK.index("    def _segment(")]
     assert "self._groupe_coupes.button(len(self._segments) if i < 0 else i)" in corps and "bouton.setChecked(True)" in corps
+
+
+def test_p1_passer_a_la_suivante_apres_le_verdict():
+    """Une case, décochée par défaut et gardée d'une session à l'autre : le verdict écrit amène la détection
+    suivante. Jamais après un effacement ni un échec d'écriture."""
+    assert 'self._enchainer = QCheckBox("Passer à la suivante après le verdict")' in DOCK
+    assert "self._enchainer.setChecked(self._reglage(CLE_ENCHAINER, False))" in DOCK
+    assert "if ok and valeur is not None and self._enchainer.isChecked():" in DOCK
+    assert "QTimer.singleShot(DELAI_ENCHAINER_MS, lambda: self._aller(1))" in DOCK

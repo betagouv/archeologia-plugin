@@ -1341,6 +1341,8 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
     projet = QgsProject.instance()
     projet.clear()
     panneau = cd.CoupePanel(projet)
+    panneau._enchainer.blockSignals(True)            # les choix du script ne s'écrivent pas dans les réglages de QGIS
+    panneau._enchainer.setChecked(False)
     panneau.show()
     panneau.resize(1100, 250)
     app.processEvents()
@@ -1512,6 +1514,19 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
     efface = relu()
     log("verdict écrit :", ecrit, "| bouton coché :", coche, "| second clic :", efface, "| en édition :", c.isEditable())
     ko += 0 if (ecrit == "peut-être" and coche and efface in ("NULL", "None", "") and not c.isEditable()) else 1
+    # « Passer à la suivante après le verdict » : cochée, le verdict écrit amène la détection suivante.
+    from qgis.PyQt.QtCore import QEventLoop, QTimer
+
+    panneau._passer.setChecked(False)
+    panneau._enchainer.setChecked(True)
+    panneau._donner_verdict("non")
+    attente = QEventLoop()
+    QTimer.singleShot(cd.DELAI_ENCHAINER_MS + 250, attente.quit)
+    attente.exec()
+    suivant = cp.suivante(panneau._fids_de(c), fid, 1, boucle=True)
+    log("verdict puis suivante :", relu(), "|", panneau._fid == suivant, f"({fid} → {panneau._fid})")
+    ko += 0 if (relu() == "non" and panneau._fid == suivant) else 1
+    panneau._enchainer.setChecked(False)
     panneau.ranger()
     projet.clear()
     return 1 if ko else 0

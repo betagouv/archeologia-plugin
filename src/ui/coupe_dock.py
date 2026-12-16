@@ -49,6 +49,8 @@ logger = logging.getLogger("archeologia_pipeline")
 TITRE = "Coupe des détections"
 NOM_OBJET = "ArcheologiaCoupeDock"
 #: Sol absent → rouge ; puis du plus clair (peu de points) au plus foncé.
+CLE_ENCHAINER = "archeologia/coupe/enchainer"   # QgsSettings : « Passer à la suivante après le verdict »
+DELAI_ENCHAINER_MS = 250                        # le temps de voir le bouton du verdict s'enfoncer
 COULEURS_DENSITE = ("#c62828", "#cfe3f3", "#9cc5e6", "#5f9fd3", "#2f78b7", "#124f86")
 
 
@@ -467,6 +469,12 @@ class CoupePanel(QWidget):
         self._passer.setChecked(True)
         self._passer.setToolTip("« Précédente » et « Suivante » sautent les détections qui ont déjà un verdict")
         gestes.addWidget(self._passer)
+        self._enchainer = QCheckBox("Passer à la suivante après le verdict")
+        self._enchainer.setToolTip("Après Oui, Peut-être ou Non, la détection suivante s'affiche d'elle-même ; "
+                                   "« Précédente » permet de revenir sur un verdict")
+        self._enchainer.setChecked(self._reglage(CLE_ENCHAINER, False))
+        self._enchainer.toggled.connect(lambda oui: self._garder(CLE_ENCHAINER, oui))
+        gestes.addWidget(self._enchainer)
         gestes.addStretch(1)
         conteneur = QWidget()
         conteneur.setLayout(gestes)
@@ -642,6 +650,19 @@ class CoupePanel(QWidget):
     def _pente_changee(self, oui: bool) -> None:
         self._dessin.retirer_la_pente(oui)
         self._tracer()
+
+    @staticmethod
+    def _reglage(cle: str, defaut: bool) -> bool:
+        """Un choix du panneau gardé d'une session de QGIS à l'autre."""
+        from qgis.core import QgsSettings
+
+        return bool(QgsSettings().value(cle, defaut, type=bool))
+
+    @staticmethod
+    def _garder(cle: str, valeur: bool) -> None:
+        from qgis.core import QgsSettings
+
+        QgsSettings().setValue(cle, bool(valeur))
 
     def _raccourci(self, touche: str, action) -> None:
         raccourci = QShortcut(QKeySequence(touche), self)
@@ -1099,6 +1120,8 @@ class CoupePanel(QWidget):
         else:
             self._attributs["validation"] = valeur
         self._activer_gestes()
+        if ok and valeur is not None and self._enchainer.isChecked():      # jamais après un effacement ni un échec
+            QTimer.singleShot(DELAI_ENCHAINER_MS, lambda: self._aller(1))
 
     # -- sur la carte : le trait de coupe et le point survolé
     def _vers_carte(self, x: float, y: float):
