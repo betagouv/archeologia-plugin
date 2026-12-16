@@ -209,3 +209,12 @@ def test_p2_les_touches_marchent_depuis_la_carte():
     from src.app.services import coupe
 
     assert "(touche Espace)" in coupe.VIDE_SELECTION
+
+
+def test_p14_raccourcis_des_coupes_et_de_precedente():
+    """Touches 1, 2, 3 pour les coupes proposées, L pour la coupe libre, Maj+Espace pour « Précédente » ;
+    chaque touche est écrite dans l'infobulle de son bouton."""
+    assert "self._raccourci(str(k + 1), lambda k=k: self._coupe_au_clavier(k))" in DOCK
+    assert 'self._raccourci("L", lambda: self._coupe_au_clavier(-1))' in DOCK
+    assert 'self._raccourci("Shift+Space", self._precedente.click)' in DOCK
+    assert "touche Maj+Espace" in DOCK and 'b.setToolTip(f"Touche {i + 1}")' in DOCK and "(touche L)" in DOCK

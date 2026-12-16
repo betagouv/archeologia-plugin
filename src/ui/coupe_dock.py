@@ -435,6 +435,9 @@ class CoupePanel(QWidget):
             champ.setVisible(False)
             champ.valueChanged.connect(lambda _v: self._tracer())
             haut.addWidget(champ)
+        for k in range(3):                          # touches 1, 2, 3 : les coupes proposées ; L : la coupe libre
+            self._raccourci(str(k + 1), lambda k=k: self._coupe_au_clavier(k))
+        self._raccourci("L", lambda: self._coupe_au_clavier(-1))
         racine.addLayout(haut)
 
         corps = QHBoxLayout()
@@ -466,7 +469,9 @@ class CoupePanel(QWidget):
         ligne = QHBoxLayout()
         ligne.setSpacing(2)
         self._precedente = QPushButton("◀ Précédente")
+        self._precedente.setToolTip("Revient à la détection précédente de la couche (touche Maj+Espace, ou Maj+Entrée)")
         self._precedente.clicked.connect(lambda: self._aller(-1))
+        self._raccourci("Shift+Space", self._precedente.click)
         self._suivante = QPushButton("Suivante ▶")
         self._suivante.setToolTip("Sélectionne la détection suivante de la couche et cadre la carte sur elle "
                                   "(touche Espace ; Entrée, aussi depuis la carte)")
@@ -857,6 +862,7 @@ class CoupePanel(QWidget):
             b.deleteLater()
         for i in range(len(self._segments)):
             b = QPushButton(cp.nom_de_coupe(i, len(self._segments), lineaire))
+            b.setToolTip(f"Touche {i + 1}")
             b.setCheckable(True)
             b.setChecked(i == self._i_coupe)
             b.clicked.connect(lambda _coche=False, k=i: self._choisir_coupe(k))
@@ -865,7 +871,7 @@ class CoupePanel(QWidget):
         if self._segments:
             b = QPushButton("Libre")
             b.setCheckable(True)
-            b.setToolTip("Une coupe centrée sur la détection, dans la direction et de la longueur de votre choix")
+            b.setToolTip("Une coupe centrée sur la détection, dans la direction et de la longueur de votre choix (touche L)")
             b.clicked.connect(lambda _coche=False: self._choisir_coupe(-1))
             self._groupe_coupes.addButton(b, len(self._segments))
             self._ligne_coupes.addWidget(b)
@@ -873,6 +879,10 @@ class CoupePanel(QWidget):
                 b.setChecked(True)
         for champ in (self._direction, self._longueur):
             champ.setVisible(self._libre and bool(self._segments))
+
+    def _coupe_au_clavier(self, i: int) -> None:
+        if self._segments and i < len(self._segments):
+            self._choisir_coupe(i)
 
     def _choisir_coupe(self, i: int) -> None:
         """``i`` : une des coupes proposées ; −1 : la coupe libre, qui part de la coupe affichée."""
