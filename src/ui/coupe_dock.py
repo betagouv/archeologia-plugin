@@ -977,6 +977,16 @@ class CoupePanel(QWidget):
             self._geometrie, mnt.resolution, (mnt.origine_x, mnt.origine_y), axe=axe)]
         self._i_coupe = min(self._i_coupe, max(len(self._segments) - 1, 0)) if not lineaire else min(1, len(self._segments) - 1)
         self._attributs = self._attributs_de(entite, lineaire, axe)
+        if self._libre and self._segments:
+            # La longueur de la coupe libre est gardée d'une détection à l'autre : devant une détection plus
+            # grande, elle s'allonge pour la dépasser des deux côtés (sinon ni terrain autour, ni ligne de sol).
+            c = self._geometrie.centroid if self._geometrie.contains(self._geometrie.centroid) \
+                else self._geometrie.representative_point()
+            besoin = cp.longueur_libre_minimale(self._geometrie, (c.x, c.y), self._direction.value())
+            if self._longueur.value() < besoin:
+                self._longueur.blockSignals(True)
+                self._longueur.setValue(besoin)
+                self._longueur.blockSignals(False)
         self._poser_boutons_de_coupe(lineaire)
         # Le nom de la structure est dans la liste, juste à gauche : le titre ne le répète pas.
         self._titre.set_texte(cp.titre("", self._attributs, sol_d_abord=True))

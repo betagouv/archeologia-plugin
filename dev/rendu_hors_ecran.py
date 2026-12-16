@@ -1582,8 +1582,12 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3, image_manuel: b
     log("verdict écrit :", ecrit, "| bouton coché :", coche, "| second clic :", efface, "| en édition :", c.isEditable())
     ko += 0 if (ecrit == "peut-être" and coche and efface in ("NULL", "None", "") and not c.isEditable()) else 1
     log("  bouton du verdict donné :", libelle_donne, "| compteur :", compteur, "→", panneau._rang.text())
-    ko += 0 if (libelle_donne == "✓ Peut-être" and "· 1 avec verdict" in compteur
-                and "· 0 avec verdict" in panneau._rang.text()) else 1
+    def avec_verdict(texte: str) -> int:             # « 1 sur 58 affichées · 14 avec verdict » → 14
+        return int(texte.split("·")[-1].split()[0]) if "avec verdict" in texte else -1
+
+    # Le dossier lu peut déjà porter des verdicts (séance de recette) : le compte baisse d'un à l'effacement.
+    ko += 0 if (libelle_donne == "✓ Peut-être" and avec_verdict(compteur) >= 1
+                and avec_verdict(panneau._rang.text()) == avec_verdict(compteur) - 1) else 1
     # « Passer à la suivante après le verdict » : cochée, le verdict écrit amène la détection suivante.
     from qgis.PyQt.QtCore import QEventLoop, QTimer
 

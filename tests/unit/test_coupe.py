@@ -197,3 +197,18 @@ def test_contraste_de_deux_couleurs():
     assert coupe.contraste((255, 255, 0), (255, 255, 255)) < coupe.CONTRASTE_MINIMAL     # jaune sur blanc : liseré
     assert coupe.contraste((30, 60, 160), (255, 255, 255)) > coupe.CONTRASTE_MINIMAL     # bleu foncé : sans liseré
     assert coupe.contraste((10, 20, 30), (200, 210, 220)) == pytest.approx(coupe.contraste((200, 210, 220), (10, 20, 30)))
+
+
+def test_la_coupe_libre_depasse_la_detection():
+    """Vu en séance le 2026-12-16 : une coupe libre de 50 m, gardée de la détection précédente, tombait tout
+    entière dans un enclos de 75 m — ni terrain autour, ni ligne de sol. Devant une nouvelle détection, sa
+    longueur est au moins l'étendue de la détection dans la direction choisie, plus 10 m de chaque côté."""
+    from shapely.geometry import box
+
+    enclos = box(0, 0, 75, 40)                                    # 75 m d'ouest en est, 40 m du nord au sud
+    centre = (37.5, 20.0)
+    assert coupe.longueur_libre_minimale(enclos, centre, 90) == 100      # 75 + 2 × 10, à la dizaine au-dessus
+    assert coupe.longueur_libre_minimale(enclos, centre, 0) == 60        # 40 + 2 × 10
+    assert coupe.longueur_libre_minimale(box(0, 0, 6, 6), (3, 3), 45) == 30
+    assert coupe.longueur_libre_minimale(box(0, 0, 5000, 10), (2500, 5), 90) == coupe.LONGUEURS_LIBRES[1]
+    assert coupe.longueur_libre_minimale(box(0, 0, 5000, 10), (2500, 5), 0) == 30

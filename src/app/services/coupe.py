@@ -322,6 +322,30 @@ def coupe_libre(centre: Tuple[float, float], direction: float, longueur: float, 
     return de_gauche_a_droite(rd.hors_limite_de_pixel(segment, resolution, origine))
 
 
+MARGE_LIBRE_M = 10.0              # ce que la coupe libre dépasse de la détection, de chaque côté (comme les coupes proposées)
+
+
+def longueur_libre_minimale(emprise, centre: Tuple[float, float], direction: float) -> int:
+    """La longueur, en mètres ronds à la dizaine, qu'il faut à une coupe libre passant par ``centre`` dans
+    ``direction`` (degrés depuis le nord) pour dépasser ``emprise`` de :data:`MARGE_LIBRE_M` de chaque côté :
+    une coupe tout entière dans la détection n'a ni terrain autour ni ligne de sol. Bornée par
+    :data:`LONGUEURS_LIBRES`."""
+    from shapely.geometry import LineString
+
+    a = math.radians(direction % 180.0)
+    ux, uy = math.sin(a), math.cos(a)
+    x0, y0, x1, y1 = emprise.bounds
+    portee = math.hypot(x1 - x0, y1 - y0) + 1.0
+    dedans = LineString([(centre[0] - ux * portee, centre[1] - uy * portee),
+                         (centre[0] + ux * portee, centre[1] + uy * portee)]).intersection(emprise)
+    demi = 0.0
+    if not dedans.is_empty:
+        bx0, by0, bx1, by1 = dedans.bounds
+        demi = max(abs((x - centre[0]) * ux + (y - centre[1]) * uy) for x, y in ((bx0, by0), (bx0, by1), (bx1, by0), (bx1, by1)))
+    besoin = math.ceil((2 * (demi + MARGE_LIBRE_M)) / 10.0 - 1e-9) * 10
+    return int(min(max(besoin, LONGUEURS_LIBRES[0]), LONGUEURS_LIBRES[1]))
+
+
 def nom_de_coupe(i: int, n: int, lineaire: bool) -> str:
     """Le libellé d'un bouton de coupe : « Grand axe », « Petit axe » pour une structure ponctuelle ; « Au
     quart », « Au milieu », « Aux trois quarts » pour un linéaire."""

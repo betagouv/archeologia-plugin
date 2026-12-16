@@ -386,3 +386,8 @@ def test_un_i_montre_les_raccourcis_du_panneau():
     assert 'QPushButton("ⓘ")' in DOCK and "cp.raccourcis_html()" in DOCK and "Qt.FocusPolicy.NoFocus" in DOCK
     manuel = (RACINE / "aide" / "08-resultats.md").read_text(encoding="utf-8")
     assert "ⓘ" in manuel[manuel.index("## Valider avec la coupe"):manuel.index("## Les traces d'un traitement")]
+
+
+def test_la_coupe_libre_s_allonge_devant_une_detection_plus_grande():
+    assert "cp.longueur_libre_minimale(self._geometrie, (c.x, c.y), self._direction.value())" in DOCK
+    assert "if self._longueur.value() < besoin:" in DOCK
