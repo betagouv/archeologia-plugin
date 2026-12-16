@@ -1653,6 +1653,9 @@ Prouvé par script sous les deux QGIS : bouton de coupe enfoncé (P15), verdict 
 - [ ] **107.10** (P7) Manuel ▸ Vos résultats dans QGIS ▸ « Valider avec la coupe » : l'image s'affiche, le tableau des touches tient dans la largeur.
 - [ ] **107.11** Choisir une autre structure dans la liste du panneau → sa première détection à valider s'affiche et la carte s'y cadre, sans clic sur « Suivante » ; une couche qui a déjà une détection sélectionnée garde la sienne.
 - [ ] **107.12** QGIS 4, vue 3D ouverte : cocher et décocher une couche du panneau Couches → la détection montrée reste en contour seul (pas de jaune plein), le trait de coupe reste. La vue 3D ouverte pour la première fois fait au moins 1000 × 760 px.
+- [ ] **107.13** Compléments du verdict : touche `V` sur une détection sans verdict → « ✓ Non » et la liste montre « végétation (V) » ; la table d'attributs porte une colonne `validation_raison` (créée à ce moment) ; touche `O` ensuite → la raison est vidée, la liste revient à « Raison du « non » (facultatif) ». Avec « Passer à la suivante après le verdict », `V` enchaîne comme `N`.
+- [ ] **107.14** « Autre nature » : choisir une structure → `corr_pred` la porte dans la table d'attributs et dans le formulaire ; « Autre nature (facultatif) » rechoisi → champ vidé.
+- [ ] **107.15** Note : taper un texte, puis Entrée → la détection suivante s'affiche avec une case vide, et la note est dans `validation_note` de la détection **précédente** ; y revenir par « Précédente » la remontre. Taper O, P, N ou Espace dans la case écrit des lettres, sans donner de verdict.
 
 ## 108. QGIS sombre : l'assistant reste clair (2026-12-16) ⭐ P1
 

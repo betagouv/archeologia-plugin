@@ -169,6 +169,7 @@ Elles ont la couleur, la légende de fiabilité et les attributs de leur polygon
 | `largeur_m` | la largeur médiane, en mètres, mesurée en travers du tracé ; structures linéaires |
 | `sol_mesure_pct` | la part de la détection où le laser a réellement touché le sol, en pour cent ; présent quand le traitement a calculé la densité de points |
 | `corr_pred`, `validation` | deux champs vides, à votre usage pour corriger la classe et noter votre verdict |
+| `validation_raison`, `validation_note` | la raison d'un « non » et votre note ; ces deux champs n'existent qu'une fois remplis depuis le panneau de coupe (voir [Valider avec la coupe](resultats.md#valider-avec-la-coupe)) |
 
 Deux modèles peuvent détecter le même objet sous deux structures différentes : une charbonnière se retrouve aussi parmi les dépressions circulaires grandes. Les deux détections sont gardées, et chacune nomme l'autre dans `aussi_vu_comme`. Aucune n'est écartée d'office : la plus fiable des deux n'est pas toujours la bonne. Pour les revoir ensemble, filtrez la couche par l'expression `"aussi_vu_comme" IS NOT NULL`.
 
@@ -220,19 +221,28 @@ Le titre reprend le niveau de fiabilité et les mesures de la détection (voir [
 
 **Choisir la coupe.** Deux coupes sont proposées pour une structure compacte (grand axe, petit axe), trois pour un linéaire (au quart, au milieu, aux trois quarts) ; « Libre » en trace une dans la direction et de la longueur de votre choix, centrée sur la détection. « Trait de coupe » retire le trait de la carte quand il gêne la lecture. Si les dalles du nuage sont encore dans le dossier technique, la liste « Nuage » pose sur la coupe les points situés à moins d'un mètre du trait.
 
-**Donner un verdict.** Les boutons **Oui**, **Peut-être** et **Non** écrivent le champ `validation` de la détection, le même que le formulaire ; le verdict donné est coché et en gras, un second clic l'efface. C'est la seule chose que le panneau écrit. « Suivante » et « Précédente » parcourent les détections affichées par la légende, cadrent la carte sur chacune et rebouclent au bout de la couche ; choisir une autre structure dans la liste du panneau montre aussitôt sa première détection ; le compteur dit où vous en êtes et combien ont déjà un verdict. « Passer les détections déjà validées » saute celles qui en ont un ; « Passer à la suivante après le verdict » enchaîne d'elle-même.
+**Donner un verdict.** Les boutons **Oui**, **Peut-être** et **Non** écrivent le champ `validation` de la détection, le même que le formulaire ; le verdict donné est coché et en gras, un second clic l'efface. Le panneau n'écrit que ce verdict et ses trois compléments ci-dessous. « Suivante » et « Précédente » parcourent les détections affichées par la légende, cadrent la carte sur chacune et rebouclent au bout de la couche ; choisir une autre structure dans la liste du panneau montre aussitôt sa première détection ; le compteur dit où vous en êtes et combien ont déjà un verdict. « Passer les détections déjà validées » saute celles qui en ont un ; « Passer à la suivante après le verdict » enchaîne d'elle-même.
 
 Au clavier (le « ⓘ » à côté des verdicts rappelle ces touches) :
 
 | Touche | Geste |
 |---|---|
 | O, P, N | Oui, Peut-être, Non (une touche ne retire jamais un verdict) |
+| M, V, A, R, X | Non, avec sa raison : aménagement moderne, végétation, artefact de l'image, relief naturel, autre |
 | Suppr | Efface le verdict |
 | Espace, Entrée | Détection suivante |
 | Maj+Espace, Maj+Entrée | Détection précédente |
 | 1, 2, 3, L | Les coupes proposées, la coupe libre |
 
 O, P, N et Entrée marchent aussi quand vous venez de cliquer sur la carte ou dans la vue 3D ; sur la carte, Espace reste le déplacement de QGIS.
+
+**Préciser le verdict.** Trois compléments, tous facultatifs, sous les trois boutons :
+
+- **La raison d'un « non »** : aménagement moderne (chemin, fossé, terrassement ou bâti récent), végétation (chablis, souche, haie), artefact de l'image (bord de dalle, sol interpolé), relief naturel, autre. Choisir une raison donne aussi le verdict « non » ; au clavier, une seule touche fait les deux. Un verdict qui n'est plus « non » efface la raison. Elle s'écrit dans le champ `validation_raison`.
+- **Autre nature** : c'est un vrai objet, mais pas celui que la couche annonce. La liste propose les structures du traitement et écrit le champ `corr_pred`, celui du formulaire. La détection compte alors comme fausse pour la structure détectée, y compris avec le verdict « oui ».
+- **Une note** libre, sur une ligne, écrite dans le champ `validation_note` quand vous quittez la case ou passez à la détection suivante.
+
+Les champs `validation_raison` et `validation_note` sont ajoutés à la couche la première fois que vous en remplissez un : un traitement plus ancien les reçoit de la même façon.
 
 **Voir le relief en 3D.** Le bouton ouvre une vue 3D de QGIS autour de la détection, sur le modèle de terrain du traitement ; elle suit ensuite « Suivante », et le même bouton la recadre. Une rangée de réglages apparaît alors sous la coupe : l'exagération des hauteurs, ce qui est posé sur le relief (les couches affichées, le relief ombré et la direction de son soleil, la qualité du sol, ou l'une des images calculées), les contours des détections. Dans la vue, glisser tourne autour de la détection, la molette approche et le clic droit glissé déplace ; les boutons ↺ ↻ ▲ ▼ − + et « Dessus », au bout de la ligne sous la coupe, font de même depuis le panneau (touches ← → ↑ ↓ − + et 0). Décochez « Souris : tourner autour de la détection » pour retrouver les commandes de souris de QGIS. Le terrain de votre projet n'est pas modifié, et rien n'est ajouté à vos couches.
 

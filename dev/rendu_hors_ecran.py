@@ -1679,6 +1679,38 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3, image_manuel: b
     log("verdict puis suivante :", relu(), "|", panneau._fid == suivant, f"({fid} → {panneau._fid})")
     ko += 0 if (relu() == "non" and panneau._fid == suivant) else 1
     panneau._enchainer.setChecked(False)
+    # Compléments du verdict (facultatifs) : la raison donne le « non » et crée sa colonne, la nature écrit
+    # ``corr_pred``, la note part au champ ``validation_note`` ; un autre verdict efface la raison.
+    panneau.montrer_entite(c, fid)
+    app.processEvents()
+
+    def relu_champ(nom: str) -> str:
+        couche_relue = QgsVectorLayer(f"{copie}{suffixe}", "relu", "ogr")
+        if couche_relue.fields().indexFromName(nom) < 0:
+            return "(absent)"
+        return str(next(couche_relue.getFeatures(f"$id = {fid}"))[nom])
+
+    colonnes_avant = (relu_champ(cp.CHAMP_RAISON), relu_champ(cp.CHAMP_NOTE))
+    panneau._donner_verdict("oui")
+    panneau._donner_raison("végétation")
+    panneau._note.setText("  vu sur   la coupe ")
+    panneau._ecrire_la_note()
+    natures = [panneau._nature.itemData(i) for i in range(1, panneau._nature.count())]
+    if natures:
+        panneau._donner_nature(natures[-1])
+    app.processEvents()
+    panneau.grab().save(str(sortie / "coupe_complements.png"))
+    etat = (relu(), relu_champ(cp.CHAMP_RAISON), relu_champ(cp.CHAMP_NOTE), relu_champ(cp.CHAMP_NATURE))
+    montre = (panneau._raison.currentData(), panneau._note.text(), panneau._nature.currentData())
+    log("compléments — colonnes avant :", colonnes_avant, "| écrit :", etat, "| montré :", montre,
+        "| natures proposées :", natures, "| en édition :", c.isEditable())
+    ko += 0 if (etat[:3] == ("non", "végétation", "vu sur la coupe") and montre[:2] == ("végétation", "vu sur la coupe")
+                and (not natures or (etat[3] == natures[-1] == montre[2])) and not c.isEditable()) else 1
+    panneau._donner_verdict("oui")                  # plus un « non » : la raison s'efface, la note reste
+    log("  verdict « oui » ensuite :", relu(), "| raison :", relu_champ(cp.CHAMP_RAISON), "| note :", relu_champ(cp.CHAMP_NOTE),
+        "| liste :", panneau._raison.currentIndex())
+    ko += 0 if (relu() == "oui" and relu_champ(cp.CHAMP_RAISON) in ("NULL", "None", "")
+                and relu_champ(cp.CHAMP_NOTE) == "vu sur la coupe" and panneau._raison.currentIndex() == 0) else 1
     panneau.ranger()
     projet.clear()
     return 1 if ko else 0
