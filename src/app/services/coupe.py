@@ -246,6 +246,25 @@ def contraste(a: Sequence[int], b: Sequence[int]) -> float:
     return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 
 
+#: Les raccourcis du panneau, montrés par son « ⓘ » : (touches, geste). Les mêmes qu'au manuel.
+RACCOURCIS = (
+    ("O · P · N", "Oui, Peut-être, Non (une touche ne retire jamais un verdict)"),
+    ("Suppr", "Efface le verdict"),
+    ("Espace · Entrée", "Détection suivante"),
+    ("Maj+Espace · Maj+Entrée", "Détection précédente"),
+    ("1 · 2 · 3 · L", "Les coupes proposées, la coupe libre"),
+    ("← → ↑ ↓ · − + · 0", "Vue 3D ouverte : tourner, incliner, éloigner ou approcher, vue de dessus"),
+)
+RACCOURCIS_NOTE = ("O, P, N et Entrée marchent aussi après un clic sur la carte ou dans la vue 3D ; "
+                   "sur la carte, Espace reste le déplacement de QGIS.")
+
+
+def raccourcis_html() -> str:
+    """Le tableau des raccourcis, pour l'infobulle du « ⓘ » du panneau."""
+    lignes = "".join(f"<tr><td><b>{touches}</b>&nbsp;&nbsp;</td><td>{geste}</td></tr>" for touches, geste in RACCOURCIS)
+    return f"<p><b>Raccourcis du panneau</b></p><table>{lignes}</table><p>{RACCOURCIS_NOTE}</p>"
+
+
 AIDE_PENTE_RETIREE = "Hauteurs par rapport à la ligne de sol (tirets), le terrain tel qu'il serait sans la structure."
 AIDE_ALTITUDES = "Tirets : la ligne de sol, le terrain tel qu'il serait sans la structure."
 AIDE_BANDE = (f"Bande « sol » : points sol par m², du plus clair ({CLASSES_DENSITE[1][1]}) au plus foncé "

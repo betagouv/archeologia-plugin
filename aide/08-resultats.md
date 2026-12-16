@@ -222,7 +222,7 @@ Le titre reprend le niveau de fiabilité et les mesures de la détection (voir [
 
 **Donner un verdict.** Les boutons **Oui**, **Peut-être** et **Non** écrivent le champ `validation` de la détection, le même que le formulaire ; le verdict donné est coché et en gras, un second clic l'efface. C'est la seule chose que le panneau écrit. « Suivante » et « Précédente » parcourent les détections affichées par la légende, cadrent la carte sur chacune et rebouclent au bout de la couche ; le compteur dit où vous en êtes et combien ont déjà un verdict. « Passer les détections déjà validées » saute celles qui en ont un ; « Passer à la suivante après le verdict » enchaîne d'elle-même.
 
-Au clavier :
+Au clavier (le « ⓘ » à côté des verdicts rappelle ces touches) :
 
 | Touche | Geste |
 |---|---|

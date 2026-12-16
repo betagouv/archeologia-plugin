@@ -373,3 +373,16 @@ def test_p7_le_manuel_decrit_le_panneau():
     assert (RACINE / "aide" / "img" / "coupe-detections.png").is_file()
     for mot in ("Passer à la suivante après le verdict", "Glisser pour tourner", "Suppr", "Maj+Espace", "Recadre"):
         assert mot.lower() in chapitre.lower(), mot
+
+
+def test_un_i_montre_les_raccourcis_du_panneau():
+    """Demande de l'utilisateur (2026-12-16) : un petit « ⓘ » à côté des verdicts liste les raccourcis, au
+    survol et au clic. Chaque raccourci branché dans le panneau y figure, et le manuel dit les mêmes."""
+    from src.app.services import coupe
+
+    html = coupe.raccourcis_html()
+    for touche in ("O · P · N", "Suppr", "Maj+Espace", "1 · 2 · 3 · L", "←"):
+        assert touche in html
+    assert 'QPushButton("ⓘ")' in DOCK and "cp.raccourcis_html()" in DOCK and "Qt.FocusPolicy.NoFocus" in DOCK
+    manuel = (RACINE / "aide" / "08-resultats.md").read_text(encoding="utf-8")
+    assert "ⓘ" in manuel[manuel.index("## Valider avec la coupe"):manuel.index("## Les traces d'un traitement")]

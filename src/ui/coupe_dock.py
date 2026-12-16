@@ -520,7 +520,18 @@ class CoupePanel(QWidget):
         gestes = QVBoxLayout()
         gestes.setContentsMargins(0, 0, 0, 0)
         gestes.setSpacing(4)
-        gestes.addWidget(QLabel("Votre verdict : est-ce un vrai objet ?"))
+        entete = QHBoxLayout()
+        entete.addWidget(QLabel("Votre verdict : est-ce un vrai objet ?"), 1)
+        self._aide_touches = QPushButton("ⓘ")       # les raccourcis : au survol, et au clic
+        self._aide_touches.setFlat(True)
+        self._aide_touches.setFixedWidth(24)
+        self._aide_touches.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._aide_touches.setFocusPolicy(Qt.FocusPolicy.NoFocus)   # ne prend pas la main aux touches
+        self._aide_touches.setToolTip(cp.raccourcis_html())
+        self._aide_touches.clicked.connect(lambda: QToolTip.showText(
+            self._aide_touches.mapToGlobal(self._aide_touches.rect().bottomLeft()), cp.raccourcis_html(), self._aide_touches))
+        entete.addWidget(self._aide_touches)
+        gestes.addLayout(entete)
         ligne = QHBoxLayout()
         ligne.setSpacing(2)
         self._verdicts, self._libelles = {}, {}
