@@ -306,3 +306,8 @@ def test_p8_la_barre_3d_est_repliee_tant_que_la_vue_est_fermee():
     assert vue_3d.direction(135) == "sud-est" and vue_3d.direction(0) == "nord" and vue_3d.direction(359) == "nord"
     assert vue_3d.direction(315) == "nord-ouest" and vue_3d.direction(15) == "nord-nord-est"
     assert (vue_3d.OUVRIR, vue_3d.RECADRER) == ("Voir le relief en 3D", "Recadrer la vue 3D")
+
+
+def test_la_ligne_d_etat_suit_un_changement_de_theme():
+    """Vu au rendu en palette sombre (2026-12-16) : la ligne d'état gardait le gris du thème clair."""
+    assert "evenement.type() == QEvent.Type.PaletteChange" in DOCK

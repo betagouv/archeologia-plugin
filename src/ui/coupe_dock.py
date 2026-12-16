@@ -764,6 +764,12 @@ class CoupePanel(QWidget):
             self._lisere.setVisible(self._trait_case.isChecked())
         self._regler_3d()
 
+    def changeEvent(self, evenement):  # noqa: N802 — Qt
+        """Changement de thème en cours de session : la ligne d'état reprend la couleur du texte."""
+        super().changeEvent(evenement)
+        if evenement.type() == QEvent.Type.PaletteChange and hasattr(self, "_etat"):
+            self._composer_etat()
+
     def _dire(self, niveau: str, texte: str) -> None:
         """Le message d'un geste (``erreur``, ``alerte`` ou ``info``) : en tête de la ligne d'état, jusqu'au
         geste suivant de l'utilisateur."""
