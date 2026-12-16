@@ -923,8 +923,13 @@ class CoupePanel(QWidget):
 
     def _structure_choisie(self, _i: int) -> None:
         """L'utilisateur a choisi une structure dans la liste : sa première détection à valider se montre
-        d'elle-même, sans clic sur « Suivante ». Une détection déjà sélectionnée dans la couche reste montrée."""
-        if not self._couche_vivante() or self._couche.selectedFeatureCount():
+        d'elle-même, sans clic sur « Suivante ». Une détection déjà sélectionnée dans la couche reste montrée,
+        et la carte s'y cadre de la même façon."""
+        if not self._couche_vivante():
+            return
+        if self._couche.selectedFeatureCount():
+            if self._fid is not None and self._canevas is not None:
+                self._cadrer(self._couche, self._fid)
             return
         self._fid = None
         self._aller(1)

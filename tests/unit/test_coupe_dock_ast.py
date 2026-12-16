@@ -436,6 +436,9 @@ def test_choisir_une_structure_montre_sa_premiere_detection():
     choisie = DOCK[DOCK.index("    def _structure_choisie("):]
     choisie = choisie[:choisie.index("\n    def ", 10)]
     assert "selectedFeatureCount()" in choisie and "self._fid = None" in choisie and "self._aller(1)" in choisie
+    # La couche garde sa détection déjà sélectionnée, mais la carte s'y cadre aussi (vu en séance : la coupe
+    # changeait, la carte restait sur l'ancienne structure).
+    assert "self._cadrer(self._couche, self._fid)" in choisie
 
 
 def test_le_panneau_porte_la_raison_la_nature_et_la_note():
