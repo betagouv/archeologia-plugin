@@ -164,3 +164,16 @@ def test_le_panneau_pilote_une_seule_vue_3d():
     assert VUE.count("createNewMapCanvas3D(") == 1 and "def ouverte(" in VUE
     for reglage in ("regler_exageration", "regler_habillage", "regler_azimut", "montrer_detections", "tracer"):
         assert f"def {reglage}(" in VUE and f".{reglage}(" in DOCK
+
+
+# ── Étude UI/UX du 2026-12-16 (D:/brouillons/etude_3d/ui_ux) : une proposition, un test ──────────────
+
+
+def test_p3_une_touche_donne_un_verdict_et_ne_l_efface_jamais():
+    """La touche d'un verdict déjà donné l'effaçait (bascule du bouton), et une touche maintenue écrivait et
+    effaçait en boucle. Les touches passent ``bascule=False`` ; Suppr et le second clic effacent."""
+    assert "self._raccourci(touche, b.click)" not in DOCK
+    assert "self._raccourci(touche, lambda v=verdict: self._donner_verdict(v, bascule=False))" in DOCK
+    assert "raccourci.setAutoRepeat(False)" in DOCK
+    assert 'self._raccourci("Delete", self._effacer_verdict)' in DOCK
+    assert "if actuel == verdict and not bascule:" in DOCK

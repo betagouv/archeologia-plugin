@@ -440,11 +440,13 @@ class CoupePanel(QWidget):
             b = QPushButton(libelle)
             b.setCheckable(True)
             b.setToolTip(f"Écrit « {verdict} » dans le champ « validation » de la détection (touche {touche}) ; "
-                         "un second clic l'efface")
+                         "un second clic, ou la touche Suppr, l'efface")
             b.clicked.connect(lambda _coche=False, v=verdict: self._donner_verdict(v))
-            self._raccourci(touche, b.click)
+            # Une touche donne un verdict, elle ne l'efface jamais : seuls le second clic et Suppr effacent.
+            self._raccourci(touche, lambda v=verdict: self._donner_verdict(v, bascule=False))
             ligne.addWidget(b)
             self._verdicts[verdict] = b
+        self._raccourci("Delete", self._effacer_verdict)
         gestes.addLayout(ligne)
 
         ligne = QHBoxLayout()
@@ -644,6 +646,7 @@ class CoupePanel(QWidget):
     def _raccourci(self, touche: str, action) -> None:
         raccourci = QShortcut(QKeySequence(touche), self)
         raccourci.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        raccourci.setAutoRepeat(False)              # une touche maintenue n'écrit pas en boucle
         raccourci.activated.connect(action)
 
     # -- couches
@@ -1057,9 +1060,15 @@ class CoupePanel(QWidget):
         self._canevas.setExtent(rect)
         self._canevas.refresh()
 
-    def _donner_verdict(self, verdict: str) -> None:
+    def _effacer_verdict(self) -> None:
+        """Touche Suppr : le verdict de la détection montrée est effacé, s'il y en a un."""
+        actuel = str(self._attributs.get("validation") or "")
+        if actuel:
+            self._donner_verdict(actuel)
+
+    def _donner_verdict(self, verdict: str, bascule: bool = True) -> None:
         """Écrit le verdict dans le champ ``validation`` (le même que le formulaire) ; un second clic sur le
-        verdict déjà donné l'efface. Hors session d'édition, la modification est enregistrée aussitôt ; dans
+        verdict déjà donné l'efface (``bascule``), une touche jamais. Hors session d'édition, la modification est enregistrée aussitôt ; dans
         une session ouverte par l'utilisateur, elle rejoint ses modifications en attente."""
         couche = self._couche if self._couche_vivante() else None
         if couche is None or self._fid is None:
@@ -1068,6 +1077,9 @@ class CoupePanel(QWidget):
         if idx < 0:
             return
         actuel = str(self._attributs.get("validation") or "")
+        if actuel == verdict and not bascule:
+            self._activer_gestes()                  # le bouton reste coché, rien n'est réécrit
+            return
         valeur = None if actuel == verdict else verdict
         deja = couche.isEditable()
         if not deja and not couche.startEditing():
