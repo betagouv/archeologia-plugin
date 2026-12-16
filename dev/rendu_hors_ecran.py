@@ -1509,11 +1509,15 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
     panneau._donner_verdict("peut-être")
     ecrit = relu()
     coche = panneau._verdicts["peut-être"].isChecked()
+    libelle_donne, compteur = panneau._verdicts["peut-être"].text(), panneau._rang.text()
     panneau.grab().save(str(sortie / "coupe_verdict_sans_mnt.png"))
     panneau._donner_verdict("peut-être")
     efface = relu()
     log("verdict écrit :", ecrit, "| bouton coché :", coche, "| second clic :", efface, "| en édition :", c.isEditable())
     ko += 0 if (ecrit == "peut-être" and coche and efface in ("NULL", "None", "") and not c.isEditable()) else 1
+    log("  bouton du verdict donné :", libelle_donne, "| compteur :", compteur, "→", panneau._rang.text())
+    ko += 0 if (libelle_donne == "✓ Peut-être" and "· 1 avec verdict" in compteur
+                and "· 0 avec verdict" in panneau._rang.text()) else 1
     # « Passer à la suivante après le verdict » : cochée, le verdict écrit amène la détection suivante.
     from qgis.PyQt.QtCore import QEventLoop, QTimer
 

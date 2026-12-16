@@ -51,6 +51,7 @@ NOM_OBJET = "ArcheologiaCoupeDock"
 #: Sol absent → rouge ; puis du plus clair (peu de points) au plus foncé.
 CLE_ENCHAINER = "archeologia/coupe/enchainer"   # QgsSettings : « Passer à la suivante après le verdict »
 DELAI_ENCHAINER_MS = 250                        # le temps de voir le bouton du verdict s'enfoncer
+LARGEUR_GESTES = 270                            # la colonne des verdicts : « ✓ Peut-être » en gras y tient sous Qt6
 COULEURS_DENSITE = ("#c62828", "#cfe3f3", "#9cc5e6", "#5f9fd3", "#2f78b7", "#124f86")
 
 
@@ -375,6 +376,8 @@ class CoupePanel(QWidget):
         self._rasters: dict = {}                    # dossier du traitement → (MNT, Densité)
         self._nuages: dict = {}                     # dalle → QgsPointCloudLayer (jamais dans le projet)
         self._fids_visibles: dict = {}              # id de couche → identifiants affichés par la légende
+        self._verdicts_donnes: dict = {}            # id de couche → identifiants qui ont un verdict
+        self._couches_suivies: set = set()          # couches dont le style et les verdicts sont écoutés
         self._bande = None
         self._marqueur = None
         self._attributs: dict = {}
@@ -452,7 +455,7 @@ class CoupePanel(QWidget):
         gestes.addWidget(QLabel("Votre verdict : est-ce un vrai objet ?"))
         ligne = QHBoxLayout()
         ligne.setSpacing(2)
-        self._verdicts = {}
+        self._verdicts, self._libelles = {}, {}
         for verdict, libelle, touche in zip(cp.VERDICTS, ("Oui", "Peut-être", "Non"), ("O", "P", "N")):
             b = QPushButton(libelle)
             b.setCheckable(True)
@@ -462,7 +465,7 @@ class CoupePanel(QWidget):
             # Une touche donne un verdict, elle ne l'efface jamais : seuls le second clic et Suppr effacent.
             self._raccourci(touche, lambda v=verdict: self._donner_verdict(v, bascule=False))
             ligne.addWidget(b)
-            self._verdicts[verdict] = b
+            self._verdicts[verdict], self._libelles[verdict] = b, libelle
         self._raccourci("Delete", self._effacer_verdict)
         gestes.addLayout(ligne)
 
@@ -499,7 +502,7 @@ class CoupePanel(QWidget):
         gestes.addStretch(1)
         conteneur = QWidget()
         conteneur.setLayout(gestes)
-        conteneur.setFixedWidth(250)
+        conteneur.setFixedWidth(LARGEUR_GESTES)
         corps.addWidget(conteneur)
         racine.addLayout(corps, 1)
 
@@ -1013,8 +1016,13 @@ class CoupePanel(QWidget):
         a_un_champ = couche is not None and couche.fields().indexFromName("validation") >= 0
         valeur = str(self._attributs.get("validation") or "")
         for verdict, b in self._verdicts.items():
+            donne = self._fid is not None and valeur == verdict
             b.setEnabled(a_un_champ and self._fid is not None)
-            b.setChecked(self._fid is not None and valeur == verdict)
+            b.setChecked(donne)
+            b.setText(("✓ " if donne else "") + self._libelles[verdict])   # la coche et la graisse, pas une couleur
+            police = QFont(b.font())
+            police.setBold(donne)
+            b.setFont(police)
         self._precedente.setEnabled(couche is not None)
         self._suivante.setEnabled(couche is not None)
         possible, infobulle = self._etat_du_nuage()
@@ -1029,9 +1037,25 @@ class CoupePanel(QWidget):
         fids = self._fids_de(self._couche)
         if not fids:
             return "aucune détection affichée"
+        donnes = self._verdicts_donnes.get(self._couche.id())
+        reste = "" if donnes is None else f" · {len(donnes.intersection(fids))} avec verdict"
         if self._fid in fids:
-            return f"{fids.index(self._fid) + 1} sur {len(fids)} affichées"
-        return f"{len(fids)} détection{'s' if len(fids) > 1 else ''} affichée{'s' if len(fids) > 1 else ''}"
+            return f"{fids.index(self._fid) + 1} sur {len(fids)} affichées{reste}"
+        return f"{len(fids)} détection{'s' if len(fids) > 1 else ''} affichée{'s' if len(fids) > 1 else ''}{reste}"
+
+    @staticmethod
+    def _a_un_verdict(valeur) -> bool:
+        return valeur is not None and str(valeur) not in ("", "NULL")
+
+    def _valeur_changee(self, cle: str, fid: int, idx: int, valeur) -> None:
+        """Un attribut a changé (verdict du panneau, du formulaire, de la table) : le compte suit."""
+        couche = self._projet.mapLayer(cle)
+        donnes = self._verdicts_donnes.get(cle)
+        if couche is None or donnes is None or idx != couche.fields().indexFromName("validation"):
+            return
+        (donnes.add if self._a_un_verdict(valeur) else donnes.discard)(fid)
+        if couche is self._couche:
+            self._rang.setText(self._texte_du_rang())
 
     def _fids_de(self, couche) -> list:
         """Les détections que la légende affiche (niveaux cochés), dans l'ordre de leur identifiant : on
@@ -1043,21 +1067,30 @@ class CoupePanel(QWidget):
             contexte = QgsRenderContext()
             contexte.setExpressionContext(QgsExpressionContext(QgsExpressionContextUtils.globalProjectLayerScopes(couche)))
             rendu = couche.renderer().clone()
-            fids = []
+            idx = couche.fields().indexFromName("validation")
+            fids, donnes = [], set()
             try:
                 rendu.startRender(contexte, couche.fields())
                 for f in couche.getFeatures():
                     contexte.expressionContext().setFeature(f)
                     if rendu.willRenderFeature(f, contexte):
                         fids.append(f.id())
+                    if idx >= 0 and self._a_un_verdict(f[idx]):
+                        donnes.add(f.id())
                 rendu.stopRender(contexte)
             except Exception:  # noqa: BLE001 — repli : toutes
                 fids = [f.id() for f in couche.getFeatures()]
             self._fids_visibles[cle] = sorted(fids)
-            try:
-                couche.rendererChanged.connect(lambda cle=cle: self._fids_visibles.pop(cle, None))
-            except Exception:  # noqa: BLE001
-                pass
+            if idx >= 0:                            # « 12 avec verdict » : compté ici, tenu à jour ensuite
+                self._verdicts_donnes[cle] = donnes
+            if cle not in self._couches_suivies:
+                self._couches_suivies.add(cle)
+                try:
+                    couche.rendererChanged.connect(lambda cle=cle: self._fids_visibles.pop(cle, None))
+                    couche.attributeValueChanged.connect(
+                        lambda fid, i, valeur, cle=cle: self._valeur_changee(cle, fid, i, valeur))
+                except Exception:  # noqa: BLE001
+                    pass
         return self._fids_visibles[cle]
 
     def _aller(self, sens: int) -> None:
@@ -1287,6 +1320,7 @@ class CoupePanel(QWidget):
         self._points_gardes = (None, [])
         self._rasters.clear()
         self._fids_visibles.clear()
+        self._verdicts_donnes.clear()
 
 
 class CoupeDock(QDockWidget):

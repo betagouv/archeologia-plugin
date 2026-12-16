@@ -218,3 +218,13 @@ def test_p14_raccourcis_des_coupes_et_de_precedente():
     assert 'self._raccourci("L", lambda: self._coupe_au_clavier(-1))' in DOCK
     assert 'self._raccourci("Shift+Space", self._precedente.click)' in DOCK
     assert "touche Maj+Espace" in DOCK and 'b.setToolTip(f"Touche {i + 1}")' in DOCK and "(touche L)" in DOCK
+
+
+def test_p10_verdict_donne_visible_et_compteur_de_ce_qui_reste():
+    """Le verdict donné se lit par une coche et la graisse (jamais par une couleur : elle se heurterait à
+    celles des couches) ; le compteur dit aussi combien de détections affichées ont un verdict, compte tenu
+    à jour par le signal ``attributeValueChanged`` de la couche (panneau, formulaire ou table)."""
+    assert 'b.setText(("✓ " if donne else "") + self._libelles[verdict])' in DOCK and "police.setBold(donne)" in DOCK
+    assert "avec verdict" in DOCK and "couche.attributeValueChanged.connect(" in DOCK
+    assert "def _valeur_changee(" in DOCK and "self._verdicts_donnes.clear()" in DOCK
+    assert "setStyleSheet" not in DOCK[DOCK.index("    def _activer_gestes("):DOCK.index("    def _texte_du_rang(")]
