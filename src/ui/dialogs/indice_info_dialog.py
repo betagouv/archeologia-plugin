@@ -35,6 +35,7 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from ...app.services.indice_fiche import Comparaison, IndiceFiche
+from ..theme import eclaircir_palette
 from ..widgets.vignette import pixmap_ajuste
 # Helpers de mise en page de la fiche de classe : même gabarit, donc même code.
 # Les extraire dans un module tiers ne ferait qu'ajouter un fichier pour quatre
@@ -236,6 +237,7 @@ class _CorpsFiche(QWidget):
         lab = _label("<br>".join(lignes), "FicheTexte")
         lab.setTextFormat(Qt.TextFormat.RichText)
         lab.setOpenExternalLinks(True)
+        eclaircir_palette(lab)            # liens lisibles quand QGIS est sombre
         return lab
 
     def _blocs(self, f: IndiceFiche):

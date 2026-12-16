@@ -32,6 +32,7 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from ...app.services.aide import AIDE_DIRNAME, CLE_DEPANNAGE, resoudre_cible
+from ..theme import eclaircir_palette
 from ...app.services.carte_graphique import oublier, phrase_decision, registre_path
 from ...app.services.validation_ui import bandeau_pret, classer_erreurs
 from ...app.services.bibliotheques import commande_pour
@@ -175,6 +176,7 @@ class LaunchPage(QWidget):
         self._banner.setTextFormat(Qt.TextFormat.RichText)
         self._banner.setWordWrap(True)
         self._banner.setOpenExternalLinks(False)
+        eclaircir_palette(self._banner)   # liens lisibles quand QGIS est sombre
         # La commande pip du bandeau se copie (portage macOS/Linux) ; les liens restent cliquables.
         self._banner.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
         self._banner.linkActivated.connect(self._sur_lien)

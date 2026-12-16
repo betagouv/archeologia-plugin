@@ -1571,3 +1571,13 @@ Automatique : `tests/unit/test_appareil.py` (cartes de `nvidia-smi`, fournisseur
 - [ ] **101.3 Avec CUDA** : lancer la commande pip du manuel (chapitre Installer, « La carte graphique sous Linux »), cliquer « Oublier » à l'étape 4, relancer → le journal dit « détection sur la carte graphique « … » : première image en … contre … sur le processeur, N détection(s) retrouvée(s) » ; au traitement suivant « (vérifiée sur ce poste) ».
 - [ ] **101.4 Poste sans carte NVIDIA** : « carte graphique demandée, mais aucune carte graphique utilisable sur ce poste ; détection sur le processeur », traitement normal.
 - [ ] **101.5 macOS inchangé** : case grisée, détection par le Python de QGIS.
+
+## 102. QGIS sombre : l'assistant reste clair (2026-12-16) ⭐ P1
+
+Automatique : `tests/unit/test_theme_sombre.py` (palette claire, feuille d'isolement posée en sombre seulement, chaque fenêtre et chaque menu passés par le thème, liens). Rendu hors écran sous les deux QGIS : `dev/rendu_hors_ecran.py captures|manuel|profil|journal --sombre palette` (palette de Qt 6 sous un Windows sombre) et `--sombre night` (thème « Night Mapping »), à comparer à `--theme-par-fenetre` (clair, thème posé comme dans QGIS). Reste, dans QGIS de bureau (le rendu hors écran ne voit ni les boîtes de fichiers de Windows ni la barre de titre) :
+- [ ] **102.1 QGIS 4, Windows en mode sombre, style « fusion »** : ouvrir l'assistant, parcourir les six étapes et l'onglet « Catalogue des flux » → fonds clairs partout, aucun texte foncé sur fond noir ; champs numériques, listes déroulantes et ascenseurs clairs.
+- [ ] **102.2 Fenêtres filles** : une fiche ⓘ d'image et de structure, « Aide » (F1) et le menu Extensions › Manuel, « Configuration ▾ » et « Gérer les configurations… », une infobulle, un message de confirmation → clairs et lisibles ; les liens du manuel sont bleu foncé.
+- [ ] **102.3 Thème « Night Mapping »** (Préférences › Options › Général, redémarrer) sous QGIS 3.44 et 4 : mêmes écrans, onglets « Traitement / Catalogue des flux » lisibles, sommaire du manuel lisible.
+- [ ] **102.4 Bascule fenêtre ouverte** (QGIS 4) : assistant ouvert, passer Windows de clair à sombre puis l'inverse → l'assistant reste clair, sans zone noire.
+- [ ] **102.5 Clair inchangé** : Windows clair, thème par défaut → l'assistant est celui d'avant.
+- [ ] **102.6 Barrette et image du profil** : assistant réduit pendant un traitement → la barrette « Rouvrir » est lisible ; clic droit sur un profil des scores › « Copier l'image » → fond clair une fois collée.

@@ -22,6 +22,10 @@ Certains antivirus signalent ou mettent en quarantaine `cv_runner_onnx.exe`, le 
 
 - Si le gestionnaire d'extensions affiche une erreur au chargement, notez le message complet et transmettez-le avec la version de QGIS.
 
+## QGIS est en thème sombre
+
+L'assistant, ses fiches et ce manuel restent **clairs** quand QGIS est sombre (thème « Night Mapping », ou QGIS 4 sous un Windows réglé en sombre) : leurs couleurs sont fixées pour être lues sur fond clair, et la carte de QGIS garde, elle, le thème que vous avez choisi. Si une zone de l'assistant apparaît tout de même noire ou illisible, signalez-la avec une capture et la version de QGIS.
+
 ## Les vérifications préalables ont échoué
 
 Le panneau **Environnement** de l'étape 4 nomme ce qui manque :
