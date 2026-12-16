@@ -1426,6 +1426,11 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
         def produits(self):
             return {"MNT", "DENSITE"}
 
+        def habillages(self, couche):
+            from archeo.src.app.services import vue_3d as v3
+
+            return v3.habillages([("id_ld", "LD · Structures en relief · A15_Rmin10_Rmax20_H1p7_V1")])
+
         def montrer(self, couche, entite=None):
             appels.append(("montrer", couche.name(), entite is not None))
 

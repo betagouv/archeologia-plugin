@@ -65,6 +65,24 @@ def borne(valeur: float, bornes=EXAGERATIONS) -> float:
     return float(min(max(valeur, bornes[0]), bornes[1]))
 
 
-def habillage_possible(cle: str, produits) -> bool:
-    """« Qualité du sol » demande la Densité ou la Couverture du traitement dans le projet."""
+CLE_COUCHE = "couche:"            # habillage « une image calculée du traitement » : préfixe + identifiant de couche
+
+
+def habillages(couches) -> list:
+    """Ce que la liste du panneau propose : les trois habillages fixes, puis chaque image calculée du
+    traitement présente dans le projet — ``couches`` : (identifiant de couche, nom), dans l'ordre de l'arbre."""
+    return list(HABILLAGES) + [(CLE_COUCHE + str(ident), nom) for ident, nom in couches]
+
+
+def couche_de(cle: str) -> Optional[str]:
+    """L'identifiant de couche d'un habillage « image calculée » ; ``None`` pour un habillage fixe."""
+    return cle[len(CLE_COUCHE):] if str(cle).startswith(CLE_COUCHE) else None
+
+
+def habillage_possible(cle: str, produits, couches=()) -> bool:
+    """« Qualité du sol » demande la Densité ou la Couverture du traitement dans le projet ; une image
+    calculée doit encore s'y trouver (``couches`` : les identifiants proposés)."""
+    ident = couche_de(cle)
+    if ident is not None:
+        return ident in couches
     return cle != "qualite" or any(p in produits for p in PRODUITS_QUALITE)

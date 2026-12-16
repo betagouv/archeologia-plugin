@@ -525,8 +525,11 @@ class CoupePanel(QWidget):
         self._habillage = QComboBox()
         for cle, libelle in v3.HABILLAGES:
             self._habillage.addItem(libelle, cle)
+        # Les noms des images sont longs : la liste fermée garde sa largeur, la liste ouverte montre tout.
+        self._habillage.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self._habillage.setMinimumContentsLength(18)
         self._habillage.setToolTip("Ce qui est posé sur le relief : les couches cochées dans QGIS, le relief éclairé seul, "
-                                   "ou la densité de points sol")
+                                   "la densité de points sol, ou l'une des images calculées par le traitement")
         ligne.addWidget(self._habillage)
         self._soleil_titre = QLabel("Soleil")
         ligne.addWidget(self._soleil_titre)
@@ -571,7 +574,7 @@ class CoupePanel(QWidget):
         if vue is None:
             return
         habillage = self._habillage.currentData()
-        if vue.ouverte() and not v3.habillage_possible(habillage, vue.produits()):
+        if vue.ouverte() and v3.couche_de(habillage) is None and not v3.habillage_possible(habillage, vue.produits()):
             self._etat.setText(v3.SANS_QUALITE)
             self._habillage.setCurrentIndex(self._habillage.findData("couches"))
             return
@@ -591,9 +594,30 @@ class CoupePanel(QWidget):
         if self._trait_case.isChecked() != vue.trait:
             vue.montrer_trait(self._trait_case.isChecked())
 
+    def _remplir_habillages(self) -> None:
+        """La liste des habillages suit le traitement de la couche montrée : les trois fixes, puis chacune
+        de ses images calculées présentes dans le projet."""
+        if self._vue3d is None:
+            return
+        proposes = self._vue3d.habillages(self._couche if self._couche_vivante() else None)
+        if proposes == [(self._habillage.itemData(i), self._habillage.itemText(i)) for i in range(self._habillage.count())]:
+            return
+        courant = self._habillage.currentData()
+        self._habillage.blockSignals(True)
+        self._habillage.clear()
+        for cle, libelle in proposes:
+            self._habillage.addItem(libelle, cle)
+        self._habillage.setCurrentIndex(max(self._habillage.findData(courant), 0))
+        self._habillage.blockSignals(False)
+        vue_liste = self._habillage.view()
+        vue_liste.setMinimumWidth(vue_liste.sizeHintForColumn(0) + 28)
+        if self._habillage.currentData() != courant:
+            self._regler_3d()
+
     def _voir_3d(self) -> None:
         if self._vue3d is None or not self._couche_vivante():
             return
+        self._remplir_habillages()
         message = self._vue3d.montrer(self._couche, self._entite)
         if message:
             self._etat.setText(message)
@@ -698,6 +722,7 @@ class CoupePanel(QWidget):
         if not self._couche_vivante():
             self._vider(cp.VIDE_AUCUNE_COUCHE)
             return
+        self._remplir_habillages()
         ids = sorted(self._couche.selectedFeatureIds())
         if not ids:
             self._vider(cp.VIDE_SELECTION)

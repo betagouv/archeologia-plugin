@@ -41,6 +41,16 @@ def _rasters_du_traitement(projet, dossier) -> dict:
     return trouves
 
 
+def _images_du_traitement(projet, dossier) -> list:
+    """Les images calculées du traitement présentes dans le projet (courbes de niveau exclues), dans
+    l'ordre de l'arbre des couches."""
+    from qgis.core import QgsRasterLayer
+
+    return [c for c in projet.layerTreeRoot().layerOrder()
+            if isinstance(c, QgsRasterLayer) and c.isValid() and v3.produit_de(c.source(), dossier)
+            and c.renderer() is not None and c.renderer().type() != "contour"]
+
+
 def _est_detection(couche) -> bool:
     return cp.dossier_du_traitement(couche.source()) is not None
 
@@ -83,6 +93,14 @@ class Vue3D:
     def produits(self) -> set:
         return set(self._rasters)
 
+    def habillages(self, couche) -> list:
+        """Ce que le panneau propose pour le traitement de ``couche`` : (clé, libellé)."""
+        from qgis.core import QgsProject
+
+        dossier = cp.dossier_du_traitement(couche.source()) if couche is not None else None
+        images = _images_du_traitement(QgsProject.instance(), dossier) if dossier is not None else []
+        return v3.habillages([(c.id(), c.name()) for c in images])
+
     # -- ouvrir, suivre
     def montrer(self, couche, entite=None) -> Optional[str]:
         """Ouvre la vue, ou la déplace si elle l'est déjà, sur ``entite`` (sans elle : sur l'étendue de la
@@ -108,7 +126,8 @@ class Vue3D:
         self._copies = {}                       # autre détection : style, filtre et verdicts relus
         self._zones = next((c for c in QgsProject.instance().mapLayers().values()
                             if c.isValid() and v3.est_zones_mal_couvertes(c.source(), dossier)), None)
-        if not v3.habillage_possible(self.habillage, rasters):
+        if not v3.habillage_possible(self.habillage, rasters,
+                                     [c.id() for c in _images_du_traitement(QgsProject.instance(), dossier)]):
             self.habillage = "couches"
         geometrie = entite.geometry() if entite is not None and entite.hasGeometry() else None
         boite = geometrie.boundingBox() if geometrie is not None else self._iface.mapCanvas().extent()
@@ -206,12 +225,17 @@ class Vue3D:
 
     def _couches(self) -> None:
         """Ce qui est posé sur le relief, du dessus au dessous : trait de coupe, détections, habillage."""
+        from qgis.core import QgsProject
+
         affichees = list(self._iface.mapCanvas().layers())
+        image = QgsProject.instance().mapLayer(v3.couche_de(self.habillage) or "")
+        if v3.couche_de(self.habillage) is not None and image is None:
+            self.habillage = "couches"              # image retirée du projet entre-temps
         if self.habillage == "couches":
             couches = [self._sans_selection(c) if _est_detection(c) else c
                        for c in affichees if self.detections or not _est_detection(c)]
         else:
-            fond = (self._relief_ombre() if self.habillage == "ombre"
+            fond = (image if image is not None else self._relief_ombre() if self.habillage == "ombre"
                     else next(self._rasters[p] for p in v3.PRODUITS_QUALITE if p in self._rasters))
             couches = [self._sans_selection(c) for c in affichees if _est_detection(c)] if self.detections else []
             if self.habillage == "qualite" and self._zones is not None:

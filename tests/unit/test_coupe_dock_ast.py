@@ -142,6 +142,23 @@ def test_la_qualite_du_sol_montre_aussi_les_zones_mal_couvertes(tmp_path):
     assert "v3.est_zones_mal_couvertes(" in VUE and "self._zones" in VUE
 
 
+def test_toutes_les_couches_calculees_sont_proposees_en_habillage():
+    """Sur le relief de la vue 3D, chaque image calculée par le traitement et présente dans le projet se
+    choisit dans la liste, après les trois habillages fixes (demande de l'utilisateur, 2026-12-16)."""
+    from src.app.services import vue_3d
+
+    liste = vue_3d.habillages([("id_ld", "LD · Structures en relief"), ("id_mnt", "MNT · Relief nu")])
+    assert liste[:3] == list(vue_3d.HABILLAGES)
+    assert liste[3:] == [("couche:id_ld", "LD · Structures en relief"), ("couche:id_mnt", "MNT · Relief nu")]
+    assert vue_3d.habillages([]) == list(vue_3d.HABILLAGES)
+    assert vue_3d.couche_de("couche:id_ld") == "id_ld" and vue_3d.couche_de("ombre") is None
+    # Une couche choisie puis retirée du projet (ou un autre traitement) : retour aux couches affichées.
+    assert vue_3d.habillage_possible("couche:id_ld", {"MNT"}, ["id_ld"])
+    assert not vue_3d.habillage_possible("couche:id_ld", {"MNT"}, ["autre"])
+    assert "def habillages(" in VUE and "v3.couche_de(self.habillage)" in VUE
+    assert "def _remplir_habillages(" in DOCK and "self._vue3d.habillages(" in DOCK
+
+
 def test_le_panneau_pilote_une_seule_vue_3d():
     """La vue suit la détection : une vue réutilisée, réglée depuis la barre du panneau."""
     assert VUE.count("createNewMapCanvas3D(") == 1 and "def ouverte(" in VUE
