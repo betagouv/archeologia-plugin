@@ -60,6 +60,8 @@ class ArcheologiaPipelinePlugin:
         if self.coupe_action is not None:
             self.iface.removeToolBarIcon(self.coupe_action)
             self.iface.removePluginMenu(self.tr("Archéolog'IA"), self.coupe_action)
+            self.coupe_action.setObjectName("")     # le panneau la cherche par son nom : la morte ne doit plus répondre
+            self.coupe_action.deleteLater()
             self.coupe_action = None
             try:
                 from .src.ui.coupe_dock import fermer

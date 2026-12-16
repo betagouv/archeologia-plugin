@@ -391,3 +391,11 @@ def test_un_i_montre_les_raccourcis_du_panneau():
 def test_la_coupe_libre_s_allonge_devant_une_detection_plus_grande():
     assert "cp.longueur_libre_minimale(self._geometrie, (c.x, c.y), self._direction.value())" in DOCK
     assert "if self._longueur.value() < besoin:" in DOCK
+
+
+def test_l_action_du_panneau_est_detruite_au_dechargement():
+    """Vu en séance le 2026-12-16 : après un rechargement de l'extension, l'ancienne action (enfant de la
+    fenêtre de QGIS) survivait sous le même nom ; le panneau et le clic retrouvaient la morte."""
+    decharger = MAIN[MAIN.index("    def unload(self)"):]
+    assert "self.coupe_action.deleteLater()" in decharger
+    assert decharger.index("self.coupe_action.deleteLater()") < decharger.index("self.coupe_action = None")
