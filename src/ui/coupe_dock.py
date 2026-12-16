@@ -609,8 +609,8 @@ class CoupePanel(QWidget):
             self._habillage.addItem(libelle, cle)
         self._habillage.setCurrentIndex(max(self._habillage.findData(courant), 0))
         self._habillage.blockSignals(False)
-        vue_liste = self._habillage.view()
-        vue_liste.setMinimumWidth(vue_liste.sizeHintForColumn(0) + 28)
+        fm = self._habillage.fontMetrics()         # la liste ouverte montre les noms entiers
+        self._habillage.view().setMinimumWidth(max(fm.horizontalAdvance(libelle) for _c, libelle in proposes) + 36)
         if self._habillage.currentData() != courant:
             self._regler_3d()
 
