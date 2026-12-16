@@ -266,3 +266,16 @@ def test_p4_le_mode_d_emploi_quitte_la_ligne_d_etat():
     assert "cp.LEGENDE_SOL" in DOCK and "cp.AIDE_PENTE_RETIREE" in DOCK and "QEvent.Type.ToolTip" in DOCK
     assert 'self._dire("erreur", "Le verdict n' in DOCK
     assert "Hauteurs par rapport à la ligne de sol (tirets).\"" not in DOCK
+
+
+def test_p6_les_legendes_sont_dans_le_dessin():
+    """La légende des classes du nuage n'existait que dans la ligne d'état, où elle était coupée : elle est
+    dessinée (pastille et nom par classe présente). L'unité s'écrit sur la graduation du haut ; un tronçon sans
+    point sol porte un trait au-dessus de la bande (pas la seule teinte) ; l'infobulle explique la bande."""
+    from src.app.services import coupe
+
+    assert "for _code_las, nom, couleur in cp.CLASSES_NUAGE if couleur in vues" in DOCK
+    assert "LARGEUR_LEGENDE_NUAGE" in DOCK and 'valeur += " m"' in DOCK and "échelle du nuage" in DOCK
+    assert "if rang == 0:" in DOCK and "cp.AIDE_BANDE" in DOCK
+    assert '"vert clair"' not in DOCK
+    assert "moins de 2" in coupe.AIDE_BANDE and "16 et plus" in coupe.AIDE_BANDE and "aucun" in coupe.AIDE_BANDE

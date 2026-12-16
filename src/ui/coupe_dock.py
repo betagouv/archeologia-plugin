@@ -53,6 +53,7 @@ NOM_OBJET = "ArcheologiaCoupeDock"
 #: Sol absent → rouge ; puis du plus clair (peu de points) au plus foncé.
 CLE_ENCHAINER = "archeologia/coupe/enchainer"   # QgsSettings : « Passer à la suivante après le verdict »
 DELAI_ENCHAINER_MS = 250                        # le temps de voir le bouton du verdict s'enfoncer
+LARGEUR_LEGENDE_NUAGE = 500                     # zone de dessin plus étroite : pas de légende des classes du nuage
 LARGEUR_GESTES = 270                            # la colonne des verdicts : « ✓ Peut-être » en gras y tient sous Qt6
 COULEURS_DENSITE = ("#c62828", "#cfe3f3", "#9cc5e6", "#5f9fd3", "#2f78b7", "#124f86")
 
@@ -187,15 +188,16 @@ class ProfilWidget(QWidget):
         # Graduations des altitudes.
         trait = QColor(texte)
         trait.setAlpha(34)
-        for z in cp.graduations(bas, haut, 4):
-            if not (bas <= z <= haut):
-                continue
+        visibles = [z for z in cp.graduations(bas, haut, 4) if bas <= z <= haut]
+        for z in visibles:
             p.setPen(QPen(trait, 1))
             p.drawLine(QPointF(zone.left(), Y(z)), QPointF(zone.right(), Y(z)))
             p.setPen(discret)
+            valeur = _ecart(z) if retiree else _nombre(z, 1 if haut - bas >= 2 else 2)
+            if z == visibles[-1] and fm.horizontalAdvance(valeur + " m") <= zone.left() - 6:
+                valeur += " m"                      # l'unité, une fois, sur la graduation du haut
             p.drawText(QRectF(0, Y(z) - fm.height() / 2, zone.left() - 6, fm.height()),
-                       int(Qt.AlignmentFlag.AlignRight) | int(Qt.AlignmentFlag.AlignVCenter),
-                       _ecart(z) if retiree else _nombre(z, 1 if haut - bas >= 2 else 2))
+                       int(Qt.AlignmentFlag.AlignRight) | int(Qt.AlignmentFlag.AlignVCenter), valeur)
         p.setPen(QPen(discret, 1))
         p.drawLine(zone.bottomLeft(), zone.bottomRight())
 
@@ -243,6 +245,26 @@ class ProfilWidget(QWidget):
         tracer(QPen(texte, 1.4), False)
         tracer(QPen(self._couleur, 2.4), True)
 
+        # Légende des classes du nuage présentes : en haut à droite, sur un fond qui laisse deviner la courbe.
+        if points and zone.width() >= LARGEUR_LEGENDE_NUAGE:
+            vues = {c for _d, _z, c in points}
+            presentes = [(couleur, nom) for _code_las, nom, couleur in cp.CLASSES_NUAGE if couleur in vues]
+            largeur = sum(14 + fm.horizontalAdvance(nom) + 10 for _c, nom in presentes)
+            cadre = QRectF(zone.right() - largeur - 4, zone.top() + 2, largeur + 2, fm.height() + 4)
+            voile_fond = QColor(fond)
+            voile_fond.setAlpha(204)
+            p.fillRect(cadre, voile_fond)
+            x = cadre.left() + 6
+            for couleur, nom in presentes:
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(QColor(couleur))
+                p.drawEllipse(QPointF(x + 4, cadre.center().y()), 4, 4)
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.setPen(texte)
+                p.drawText(QRectF(x + 12, cadre.top(), fm.horizontalAdvance(nom) + 2, cadre.height()),
+                           int(Qt.AlignmentFlag.AlignVCenter), nom)
+                x += 14 + fm.horizontalAdvance(nom) + 10
+
         # Axe des distances : A à gauche, B à droite, avec leur orientation.
         p.setPen(discret)
         y_axe = zone.bottom() + 3
@@ -253,6 +275,8 @@ class ProfilWidget(QWidget):
         milieu = f"{_nombre(pr.longueur, 0)} m · hauteurs × {_nombre(exag, 0) if exag >= 2 else _nombre(exag, 1)}"
         if retiree:
             milieu += " · pente retirée"
+        if len({c for _d, _z, c in points}) > 1:    # toutes les classes : la canopée fixe l'échelle, le terrain s'écrase
+            milieu += " · échelle du nuage"
         if self._i_survol is not None:
             milieu = self._lecture(self._i_survol)
             p.setPen(texte)
@@ -268,6 +292,8 @@ class ProfilWidget(QWidget):
                     p.fillRect(rect, QColor(texte.red(), texte.green(), texte.blue(), 30))
                 else:
                     p.fillRect(rect, QColor(COULEURS_DENSITE[rang]))
+                if rang == 0:                       # aucun point sol : la forme le dit aussi, pas la seule teinte
+                    p.fillRect(QRectF(rect.left(), y_bande - 3, rect.width(), 3), QColor(COULEURS_DENSITE[0]))
             p.setPen(discret)
             p.drawText(QRectF(0, y_bande - 2, zone.left() - 6, 14),
                        int(Qt.AlignmentFlag.AlignRight) | int(Qt.AlignmentFlag.AlignVCenter), "sol")
@@ -1002,9 +1028,9 @@ class CoupePanel(QWidget):
         if resume:
             faits.append(resume[:1].upper() + resume[1:])
         if points:
-            faits.append(f"{len(points)} points du nuage à moins d'un mètre du trait : "
-                         + ", ".join(f"{nom} en {teinte}" for nom, teinte in zip(
-                             (c[1] for c in classes), ("vert", "vert clair", "jaune", "orange", "gris"))))
+            faits.append(f"{len(points)} points du nuage à moins d'un mètre du trait")   # légende : dans le dessin
+        if profil.densite:
+            aide.append(cp.AIDE_BANDE)
         self._alertes, self._faits = alertes, faits
         self._composer_etat()
         self._dessin.setToolTip("\n".join(aide))
