@@ -412,3 +412,17 @@ def test_la_fenetre_de_la_vue_3d_s_ouvre_a_une_taille_lisible():
     assert vue_3d.taille_de_fenetre(1200, 900, 1920, 1040) is None
     assert vue_3d.taille_de_fenetre(400, 300, 1000, 700) == (900, 630)         # petit écran : 90 %
     assert "self._agrandir()" in VUE and "v3.taille_de_fenetre(" in VUE
+
+
+def test_la_vue_3d_reprend_ses_couches_quand_la_carte_change_les_siennes():
+    """Vu sous QGIS 4 (2026-12-16) : à chaque changement des couches de la carte, QGIS redonne à la vue 3D
+    les couches du projet, et la détection sélectionnée revient remplie de jaune. La vue écoute la carte et
+    repose ses copies sans sélection juste après, tant qu'elle est ouverte ; l'écoute s'arrête au déchargement."""
+    assert "mapCanvas().layersChanged" in VUE and "def _carte_changee(" in VUE
+    reposer = VUE[VUE.index("    def _reposer_les_couches("):]
+    reposer = reposer[:reposer.index("\n    def ", 10)]
+    assert "self.ouverte()" in reposer and "self._couches()" in reposer
+    assert "QTimer.singleShot(0, self._reposer_les_couches)" in VUE          # après la remise de QGIS
+    oublier = VUE[VUE.index("    def oublier("):]
+    assert "self._ecouter_la_carte(False)" in oublier[:oublier.index("\n    def ", 10) if "\n    def " in oublier[10:] else len(oublier)]
+    assert "self._ecouter_la_carte(True)" in VUE
