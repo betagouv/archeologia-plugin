@@ -32,7 +32,8 @@ Monte un ``QgsApplication`` en ``QT_QPA_PLATFORM=offscreen`` avec le thème QSS 
 
 Ce qu'il faut savoir (appris le 2026-10-07) : l'écran virtuel fait 800×600, d'où ``resize()`` après
 ``show()`` ; le ``.bat`` avale stdout, les contrôles sont écrits dans ``<sortie>/controles.txt`` ;
-la faute de segmentation à la sortie (``exitQgis``) est bénigne ; un worktree n'a pas de modèle
+la faute de segmentation à la sortie (``exitQgis``) est bénigne ; ``--sombre palette|night`` rend en
+mode sombre (``--images`` déplace les captures, jamais dans ``aide/img`` en sombre) ; un worktree n'a pas de modèle
 (``data/models`` gitignoré) : lancer depuis le dossier du plugin, ou poser des jonctions.
 """
 from __future__ import annotations
@@ -46,8 +47,68 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parents[1]
 
 
-def _app(echelle: float):
-    """QgsApplication hors écran + police + thème QSS. ``echelle`` : facteur avant création."""
+#: Palette de Qt 6.11 sous Windows en mode sombre, style Fusion (relevée sur un poste réel : la
+#: plateforme ``offscreen`` ne la donne pas). C'est ce que reçoit QGIS 4 réglé sur « fusion ».
+_PALETTE_SOMBRE = {
+    "Active": {"Window": "#1e1e1e", "WindowText": "#ffffff", "Base": "#2d2d2d", "AlternateBase": "#001a68",
+               "ToolTipBase": "#3c3c3c", "ToolTipText": "#d4d4d4", "Text": "#ffffff", "Button": "#3c3c3c",
+               "ButtonText": "#ffffff", "BrightText": "#99ebff", "Highlight": "#0078d4",
+               "HighlightedText": "#ffffff", "Link": "#99ebff", "LinkVisited": "#4cc2ff", "Light": "#787878",
+               "Midlight": "#5a5a5a", "Dark": "#1e1e1e", "Mid": "#282828", "Shadow": "#000000",
+               "PlaceholderText": "#ffffff"},
+    "Disabled": {"WindowText": "#9d9d9d", "Base": "#1e1e1e", "AlternateBase": "#343434", "ToolTipBase": "#ffffdc",
+                 "ToolTipText": "#000000", "Text": "#9d9d9d", "ButtonText": "#9d9d9d", "Link": "#308cc6",
+                 "LinkVisited": "#ff00ff"},
+    "Inactive": {"Highlight": "#1e1e1e"},
+}
+
+#: Mode sombre demandé par ``--sombre`` : "" (clair), "palette" ou "night".
+_SOMBRE = ""
+#: ``--theme-par-fenetre`` : en clair aussi, le thème est posé sur chaque fenêtre et non sur
+#: l'application — ce que fait QGIS (le bloc 2 de l'étape 1 y mesure 2 px de plus).
+_PAR_FENETRE = False
+
+
+def _qss_du_plugin() -> str:
+    qss = (RACINE / "src" / "ui" / "theme" / "v2.qss").read_text(encoding="utf-8")
+    return qss.replace("@ICONS@", (RACINE / "src" / "ui" / "theme" / "icons").as_posix())
+
+
+def _palette_sombre():
+    from qgis.PyQt.QtGui import QColor, QPalette
+
+    pal = QPalette()
+    for groupe in ("Active", "Disabled", "Inactive"):
+        couleurs = dict(_PALETTE_SOMBRE["Active"])
+        couleurs.update(_PALETTE_SOMBRE.get(groupe, {}))
+        for role, couleur in couleurs.items():
+            r = getattr(QPalette.ColorRole, role, None)
+            if r is not None:      # PlaceholderText : absent avant Qt 5.12
+                pal.setColor(getattr(QPalette.ColorGroup, groupe), r, QColor(couleur))
+    return pal
+
+
+def _habiller(widget) -> None:
+    """En sombre, le thème du plugin n'est pas posé sur l'application (QGIS ne le fait pas non plus) :
+    une fenêtre que le script monte seule alors qu'elle vit dans l'assistant le reçoit comme lui."""
+    if not (_SOMBRE or _PAR_FENETRE) or widget.styleSheet() or widget.parentWidget() is not None:
+        return
+    try:
+        from archeo.src.ui.theme import habiller
+    except ImportError:            # avant l'isolement du thème : la feuille seule, comme l'assistant d'alors
+        widget.setStyleSheet(_qss_du_plugin())
+    else:
+        habiller(widget)
+
+
+def _app(echelle: float, sombre: str = "", par_fenetre: bool = False):
+    """QgsApplication hors écran + police + thème QSS. ``echelle`` : facteur avant création.
+
+    ``sombre`` : "palette" pose la palette sombre de Qt 6 sous Windows (style Fusion), "night" le
+    thème « Night Mapping » de QGIS. Dans les deux cas le thème du plugin n'est **pas** posé sur
+    l'application : chaque fenêtre le porte elle-même, comme dans QGIS."""
+    global _SOMBRE, _PAR_FENETRE
+    _SOMBRE, _PAR_FENETRE = sombre, par_fenetre
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     if echelle and echelle != 1:
         os.environ["QT_SCALE_FACTOR"] = str(echelle)
@@ -67,8 +128,16 @@ def _app(echelle: float):
         if (polices / nom).is_file():
             QFontDatabase.addApplicationFont(str(polices / nom))
     app.setFont(QFont("Segoe UI", 9))
-    qss = (RACINE / "src" / "ui" / "theme" / "v2.qss").read_text(encoding="utf-8")
-    app.setStyleSheet(qss.replace("@ICONS@", (RACINE / "src" / "ui" / "theme" / "icons").as_posix()))
+    if sombre == "palette":
+        app.setStyle("Fusion")
+        app.setPalette(_palette_sombre())
+    elif sombre == "night":
+        app.setStyle("Fusion")
+        QgsApplication.setUITheme("Night Mapping")
+        if not app.styleSheet():
+            raise RuntimeError("thème « Night Mapping » introuvable dans cette installation de QGIS")
+    elif not par_fenetre:
+        app.setStyleSheet(_qss_du_plugin())
     return app
 
 
@@ -96,6 +165,7 @@ def _journal_en_cours(app, img: Path, log) -> None:
            "processing": {"products": {"MNT": True, "SVF": True, "LD": True}},
            "computer_vision": {"enabled": True, "runs": [{"selected_model": "crateres_seg_ld_v1", "target_rvt": "LD"}]}}
     v = RunView(cfg)
+    _habiller(v)
     v.show()
     v.resize(880, 520)
     v._apply_stage_sequence()
@@ -146,6 +216,7 @@ def _journal_fin(app, img: Path, log) -> bool:
                {"selected_model": "lineaires_seg_v3_1", "target_rvt": "LD"},
                {"selected_model": "ponctuelles_2cl_det_ld_v1", "target_rvt": "LD"}]}}
     v = RunView(cfg)
+    _habiller(v)
     v.show()
     v.resize(880, 620)                               # tout tient sans défilement (rangées du bilan à 34 px)
     v._apply_stage_sequence()
@@ -495,6 +566,7 @@ def _fiche_fond(app, w, visu, img: Path, log) -> bool:
         return False
     corps, titre = recus[0]
     dlg = FicheDialog(corps, titre, "IndiceInfoDialog", taille=(640, 900))
+    _habiller(dlg)
     dlg.show()
     dlg.resize(640, 900)
     for _ in range(6):
@@ -926,19 +998,20 @@ def _axes_centres(app, sortie: Path, log) -> bool:
     return ok
 
 
-def captures(app, sortie: Path, log) -> int:
+def captures(app, sortie: Path, log, img: Path = None) -> int:
     """Étapes 1 à 4 et 6 de l'assistant, la fiche d'une classe, la vue d'exécution et l'onglet
     « Catalogue des flux » → aide/img/, chemins neutres, SVF + LD cochés, détection activée."""
     from archeo.src.ui.wizard_dialog import WizardDialog
 
-    img = RACINE / "aide" / "img"
-    img.mkdir(exist_ok=True)
+    img = img or RACINE / "aide" / "img"
+    img.mkdir(parents=True, exist_ok=True)
     _journal_en_cours(app, img, log)
     fin_ok = _journal_fin(app, img, log)
     # Une capture du manuel ne montre pas la pastille « nouveautés non lues », qui dépend du poste.
     import archeo.src.ui.wizard_dialog as _wd
     _wd.nouveautes_non_lues = lambda: False
     w = WizardDialog()
+    _habiller(w)
     w.show()
     w.resize(980, 760)
     app.processEvents()
@@ -1094,6 +1167,7 @@ def profil(app, sortie: Path, log, modele: str) -> int:
     fiches = build_all_fiches(card)
     dlg = ClassInfoDialog(fiches, model_dirs={f.modele_id: m.model_dir for f in fiches}, titre=modele)
     dlg.resize(900, 640)
+    _habiller(dlg)
     dlg.show()
     app.processEvents()
     figures = dlg.findChildren(ProfilScoresWidget)
@@ -1108,6 +1182,7 @@ def profil(app, sortie: Path, log, modele: str) -> int:
     dlg.grab().save(str(sortie / f"profil_fiche_{modele}.png"))
     md = ModelInfoDialog(m)
     md.resize(620, 820)
+    _habiller(md)
     md.show()
     app.processEvents()
     figures_modele = md.findChildren(ProfilScoresWidget)
@@ -1123,6 +1198,7 @@ def profil(app, sortie: Path, log, modele: str) -> int:
     from archeo.src.ui.wizard_dialog import WizardDialog
 
     w = WizardDialog()
+    _habiller(w)
     w.show()
     w.resize(980, 900)
     page = w._detection_page
@@ -1153,6 +1229,7 @@ def journal(app, sortie: Path, log) -> int:
     from archeo.src.ui.run_view import RunView
 
     v = RunView({})
+    _habiller(v)
     v.show()
     v.resize(900, 520)
     v._append_log("INFO", "▶ Démarrage du traitement")
@@ -1189,6 +1266,7 @@ def journal(app, sortie: Path, log) -> int:
     from archeo.src.ui.wizard_dialog import WizardDialog
 
     w = WizardDialog()
+    _habiller(w)
     w.show()
     w.resize(1120, 700)
     w._goto_step(4)
@@ -1623,13 +1701,22 @@ def main(argv=None) -> int:
     parser.add_argument("--modele", default="crateres_seg_ld_v1", help="profil : dossier du modèle")
     parser.add_argument("--echelle", type=float, default=None,
                         help="facteur d'échelle Qt (défaut : 2 pour captures, 1 sinon)")
+    parser.add_argument("--sombre", choices=("palette", "night"), default="",
+                        help="rendre en mode sombre : palette sombre de Qt 6 sous Windows, ou thème « Night Mapping »")
+    parser.add_argument("--theme-par-fenetre", action="store_true",
+                        help="en clair aussi, poser le thème sur chaque fenêtre et non sur l'application, comme QGIS "
+                             "(référence pour comparer clair et sombre ; toujours le cas avec --sombre)")
+    parser.add_argument("--images", type=Path, default=None,
+                        help="captures : dossier des images (défaut aide/img ; <sortie>/img en sombre)")
     args = parser.parse_args(argv)
+    if (args.sombre or args.theme_par_fenetre) and args.images is None:
+        args.images = args.sortie / "img"      # jamais de capture sombre dans le manuel
     echelle = args.echelle if args.echelle is not None else (2.0 if args.commande == "captures" else 1.0)
     log = _Journal(args.sortie)
-    app = _app(echelle)
+    app = _app(echelle, args.sombre, args.theme_par_fenetre)
     try:
         if args.commande == "captures":
-            code = captures(app, args.sortie, log)
+            code = captures(app, args.sortie, log, args.images)
         elif args.commande == "manuel":
             code = manuel(app, args.sortie, log, args.chapitre, args.ancre, args.recherche, args.tous)
         elif args.commande == "journal":

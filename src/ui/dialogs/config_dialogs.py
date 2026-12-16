@@ -20,6 +20,7 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from ...app.services.config_store import ConfigStore, InvalidConfigName
+from ..theme import eclaircir
 
 
 def demander_nom(parent, store: ConfigStore, propose: str = "") -> str | None:
@@ -59,6 +60,7 @@ class ConfigsDialog(QDialog):
 
     def __init__(self, store: ConfigStore, parent=None):
         super().__init__(parent)
+        eclaircir(self)                   # QGIS sombre : la fenêtre reste claire, comme l'assistant
         self._store = store
         self.setWindowTitle("Gérer les configurations")
         self.resize(420, 340)

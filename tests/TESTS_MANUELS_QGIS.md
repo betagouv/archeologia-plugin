@@ -1651,3 +1651,13 @@ Prouvé par script sous les deux QGIS : bouton de coupe enfoncé (P15), verdict 
 - [ ] **107.8** (P16) Dans la vue 3D : glisser tourne autour de la détection (le relief suit la souris), la molette approche, le clic droit glissé déplace ; O, P, N et Entrée tapés dans la vue donnent le verdict et passent à la suivante. Décocher « Souris : tourner autour de la détection » : les commandes de QGIS reviennent. Fermer la vue, puis recharger l'extension vue ouverte : QGIS ne tombe pas. **Sous les deux QGIS.**
 - [ ] **107.9** (P17) Icône dans la barre d'outils : elle ouvre et cache le panneau, et reste cochée tant qu'il est visible (fermé par sa croix : décochée).
 - [ ] **107.10** (P7) Manuel ▸ Vos résultats dans QGIS ▸ « Valider avec la coupe » : l'image s'affiche, le tableau des touches tient dans la largeur.
+
+## 108. QGIS sombre : l'assistant reste clair (2026-12-16) ⭐ P1
+
+Automatique : `tests/unit/test_theme_sombre.py` (palette claire, feuille d'isolement posée en sombre seulement, chaque fenêtre et chaque menu passés par le thème, liens). Rendu hors écran sous les deux QGIS : `dev/rendu_hors_ecran.py captures|manuel|profil|journal --sombre palette` (palette de Qt 6 sous un Windows sombre) et `--sombre night` (thème « Night Mapping »), à comparer à `--theme-par-fenetre` (clair, thème posé comme dans QGIS). Reste, dans QGIS de bureau (le rendu hors écran ne voit ni les boîtes de fichiers de Windows ni la barre de titre) :
+- [ ] **108.1 QGIS 4, Windows en mode sombre, style « fusion »** : ouvrir l'assistant, parcourir les six étapes et l'onglet « Catalogue des flux » → fonds clairs partout, aucun texte foncé sur fond noir ; champs numériques, listes déroulantes et ascenseurs clairs.
+- [ ] **108.2 Fenêtres filles** : une fiche ⓘ d'image et de structure, « Aide » (F1) et le menu Extensions › Manuel, « Configuration ▾ » et « Gérer les configurations… », une infobulle, un message de confirmation → clairs et lisibles ; les liens du manuel sont bleu foncé.
+- [ ] **108.3 Thème « Night Mapping »** (Préférences › Options › Général, redémarrer) sous QGIS 3.44 et 4 : mêmes écrans, onglets « Traitement / Catalogue des flux » lisibles, sommaire du manuel lisible.
+- [ ] **108.4 Bascule fenêtre ouverte** (QGIS 4) : assistant ouvert, passer Windows de clair à sombre puis l'inverse → l'assistant reste clair, sans zone noire.
+- [ ] **108.5 Clair inchangé** : Windows clair, thème par défaut → l'assistant est celui d'avant.
+- [ ] **108.6 Barrette et image du profil** : assistant réduit pendant un traitement → la barrette « Rouvrir » est lisible ; clic droit sur un profil des scores › « Copier l'image » → fond clair une fois collée.
