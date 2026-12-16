@@ -129,6 +129,14 @@ def test_suivante_et_precedente():
     assert coupe.suivante([3, 5, 9], 4) == 3 and coupe.suivante([], 1) is None
 
 
+def test_suivante_reboucle_au_bout_de_la_couche():
+    """Au bout de la couche (3 sur 3), « Suivante » revient à la première, « Précédente » à la dernière
+    (demande de l'utilisateur, 2026-12-16)."""
+    assert coupe.suivante([3, 5, 9], 9, boucle=True) == 3 and coupe.suivante([3, 5, 9], 3, -1, boucle=True) == 9
+    assert coupe.suivante([3, 5, 9], 5, boucle=True) == 9 and coupe.suivante([7], 7, boucle=True) == 7
+    assert coupe.suivante([], 1, boucle=True) is None
+
+
 def test_verdicts_du_formulaire():
     """Les trois verdicts du panneau sont ceux du formulaire de validation (``qgs_writer``), à la lettre."""
     code = (Path(__file__).resolve().parents[2] / "src" / "ui" / "qgs_writer.py").read_text(encoding="utf-8")

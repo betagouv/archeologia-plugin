@@ -1017,11 +1017,10 @@ class CoupePanel(QWidget):
             return
         idx = couche.fields().indexFromName("validation")
         courant = self._fid
-        while True:
-            courant = cp.suivante(fids, courant, sens)
-            if courant is None:
-                self._etat.setText("Fin de la couche : plus de détection " + ("à valider " if self._passer.isChecked() else "")
-                                   + ("après" if sens > 0 else "avant") + " celle-ci.")
+        for _tour in range(len(fids) + 1):          # au bout de la couche, on reprend au début (ou à la fin)
+            courant = cp.suivante(fids, courant, sens, boucle=True)
+            if _tour == len(fids):                  # un tour complet : toutes ont déjà un verdict
+                self._etat.setText("Plus de détection à valider dans cette couche.")
                 return
             if not (self._passer.isChecked() and idx >= 0):
                 break

@@ -298,12 +298,15 @@ def dalle_du_nuage(output_dir, x: float, y: float) -> Optional[Path]:
         return None
 
 
-def suivante(fids: Sequence[int], courant: Optional[int], sens: int = 1) -> Optional[int]:
+def suivante(fids: Sequence[int], courant: Optional[int], sens: int = 1, boucle: bool = False) -> Optional[int]:
     """L'identifiant suivant (``sens`` = 1) ou précédent (−1) dans ``fids`` ; le premier (ou le dernier) quand
-    rien n'est sélectionné ou que la sélection n'est pas dans la liste ; ``None`` au bout de la liste."""
+    rien n'est sélectionné ou que la sélection n'est pas dans la liste ; au bout de la liste, ``None``, ou
+    avec ``boucle`` le premier (le dernier en reculant)."""
     if not fids:
         return None
     if courant not in fids:
         return fids[0] if sens > 0 else fids[-1]
     i = list(fids).index(courant) + sens
+    if boucle:
+        return fids[i % len(fids)]
     return fids[i] if 0 <= i < len(fids) else None
