@@ -174,7 +174,7 @@ def test_p3_une_touche_donne_un_verdict_et_ne_l_efface_jamais():
     effaçait en boucle. Les touches passent ``bascule=False`` ; Suppr et le second clic effacent."""
     assert "self._raccourci(touche, b.click)" not in DOCK
     assert "self._raccourci(touche, lambda v=verdict: self._donner_verdict(v, bascule=False))" in DOCK
-    assert "raccourci.setAutoRepeat(False)" in DOCK
+    assert "raccourci.setAutoRepeat(repete)" in DOCK and "repete: bool = False" in DOCK
     assert 'self._raccourci("Delete", self._effacer_verdict)' in DOCK
     assert "if actuel == verdict and not bascule:" in DOCK
 
@@ -311,3 +311,19 @@ def test_p8_la_barre_3d_est_repliee_tant_que_la_vue_est_fermee():
 def test_la_ligne_d_etat_suit_un_changement_de_theme():
     """Vu au rendu en palette sombre (2026-12-16) : la ligne d'état gardait le gris du thème clair."""
     assert "evenement.type() == QEvent.Type.PaletteChange" in DOCK
+
+
+def test_p9_tourner_autour_de_la_detection_depuis_le_panneau():
+    """Sept commandes de caméra dans la rangée « Vue 3D : » (boutons, et touches quand le panneau a la main),
+    qui visent toujours la détection par l'appel déjà éprouvé (``_viser``) : aucun événement de QGIS n'est
+    intercepté. Vue fermée, les touches sont rendues aux listes et aux curseurs."""
+    from src.app.services import vue_3d
+
+    assert vue_3d.pose(100, 40, 0, "gauche") == (100, 40, 30) and vue_3d.pose(100, 40, 10, "droite") == (100, 40, 340)
+    assert vue_3d.pose(100, 5, 0, "haut") == (100, 0, 0) and vue_3d.pose(100, 75, 0, "bas") == (100, 80, 0)
+    assert vue_3d.pose(100, 40, 0, "pres") == (80, 40, 0) and vue_3d.pose(5, 40, 0, "pres") == (5, 40, 0)
+    assert vue_3d.pose(80, 40, 0, "loin")[0] == 100 and vue_3d.pose(100, 40, 77, "dessus") == (100, 0, 0)
+    assert [c[0] for c in vue_3d.COMMANDES_CAMERA] == ["gauche", "droite", "haut", "bas", "loin", "pres", "dessus"]
+    assert "def bouger(" in VUE and "self._viser(*v3.pose(" in VUE
+    assert "for geste, libelle, touche, infobulle in v3.COMMANDES_CAMERA:" in DOCK
+    assert "raccourci.setEnabled(ouverte)" in DOCK and "installEventFilter" not in DOCK

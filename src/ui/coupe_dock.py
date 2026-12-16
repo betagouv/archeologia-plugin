@@ -614,6 +614,22 @@ class CoupePanel(QWidget):
         ligne.setSpacing(8)
         self._ligne_3d = ligne
         ligne.addWidget(QLabel("Vue 3D :"))
+        # Tourner autour de la détection sans la souris de QGIS : boutons, et touches quand le panneau a la main.
+        self._raccourcis_3d = []
+        groupe = QHBoxLayout()
+        groupe.setSpacing(2)
+        for geste, libelle, touche, infobulle in v3.COMMANDES_CAMERA:
+            b = QPushButton(libelle)
+            b.setToolTip(infobulle)
+            if len(libelle) == 1:
+                b.setFixedWidth(26)
+            b.setAutoRepeat(geste != "dessus")
+            b.clicked.connect(lambda _c=False, g=geste: self._bouger_3d(g))
+            groupe.addWidget(b)
+            raccourci = self._raccourci(touche, lambda g=geste: self._bouger_3d(g), repete=geste != "dessus")
+            raccourci.setEnabled(False)             # vue fermée, les flèches restent aux listes et aux curseurs
+            self._raccourcis_3d.append(raccourci)
+        ligne.addLayout(groupe)
         ligne.addWidget(QLabel("Hauteurs ×"))
         self._exag = QSlider(Qt.Orientation.Horizontal)
         self._exag.setRange(*v3.EXAGERATIONS)
@@ -674,6 +690,10 @@ class CoupePanel(QWidget):
         self._regler_3d()
         self._suivre_la_vue()
 
+    def _bouger_3d(self, geste: str) -> None:
+        if self._vue3d is not None and self._vue_ouverte:
+            self._vue3d.bouger(geste)
+
     def _suivre_la_vue(self) -> None:
         """La rangée de réglages et le libellé du bouton suivent l'état de la vue : ouverte ou non."""
         ouverte = self._vue3d is not None and self._vue3d.ouverte()
@@ -681,6 +701,8 @@ class CoupePanel(QWidget):
             return
         self._vue_ouverte = ouverte
         self._barre_3d.setVisible(ouverte)
+        for raccourci in self._raccourcis_3d:
+            raccourci.setEnabled(ouverte)
         self._bouton_3d.setText(v3.RECADRER if ouverte else v3.OUVRIR)
         self._infobulle_3d = v3.AIDE_RECADRER if ouverte else v3.AIDE_OUVRIR
         self._activer_gestes()
@@ -804,11 +826,12 @@ class CoupePanel(QWidget):
 
         QgsSettings().setValue(cle, bool(valeur))
 
-    def _raccourci(self, touche: str, action) -> None:
+    def _raccourci(self, touche: str, action, repete: bool = False):
         raccourci = QShortcut(QKeySequence(touche), self)
         raccourci.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-        raccourci.setAutoRepeat(False)              # une touche maintenue n'écrit pas en boucle
+        raccourci.setAutoRepeat(repete)             # une touche maintenue n'écrit pas en boucle
         raccourci.activated.connect(action)
+        return raccourci
 
     # -- couches
     def _lister_couches(self) -> None:

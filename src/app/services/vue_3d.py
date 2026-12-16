@@ -73,6 +73,38 @@ AIDE_RECADRER = "Remet la détection au centre, vue de trois quarts, nord en hau
 INCLINAISON, CAP = 40.0, 0.0               # le point de vue de départ, et celui de « Recadrer »
 
 
+INCLINAISONS = (0.0, 80.0)                 # de la verticale (0) à presque rasant
+PAS_DE_CAP, PAS_D_INCLINAISON = 30.0, 10.0  # un clic, une touche
+APPROCHER, DISTANCE_MINIMALE_M = 0.8, 5.0
+
+
+def pose(distance: float, inclinaison: float, cap: float, geste: str) -> tuple:
+    """Le point de vue ``(distance, inclinaison, cap)`` après un geste du panneau, la caméra visant toujours
+    la détection : ``gauche`` / ``droite`` (cap ± 30°), ``haut`` / ``bas`` (inclinaison ∓ 10°, bornée),
+    ``pres`` / ``loin`` (distance × 0,8 ou ÷ 0,8, 5 m au moins), ``dessus`` (à la verticale, nord en haut)."""
+    if geste in ("gauche", "droite"):
+        cap = (cap + (PAS_DE_CAP if geste == "gauche" else -PAS_DE_CAP)) % 360
+    elif geste in ("haut", "bas"):
+        inclinaison = borne(inclinaison + (-PAS_D_INCLINAISON if geste == "haut" else PAS_D_INCLINAISON), INCLINAISONS)
+    elif geste in ("pres", "loin"):
+        distance = max(distance * (APPROCHER if geste == "pres" else 1 / APPROCHER), DISTANCE_MINIMALE_M)
+    elif geste == "dessus":
+        inclinaison, cap = 0.0, 0.0
+    return distance, inclinaison, cap
+
+
+#: Les commandes de caméra de la barre : geste, libellé du bouton, touche (panneau ayant la main), infobulle.
+COMMANDES_CAMERA = (
+    ("gauche", "↺", "Left", "Tourne autour de la détection, vers la gauche (touche ←)"),
+    ("droite", "↻", "Right", "Tourne autour de la détection, vers la droite (touche →)"),
+    ("haut", "▲", "Up", "Redresse la vue vers la verticale (touche ↑)"),
+    ("bas", "▼", "Down", "Couche la vue vers l'horizon (touche ↓)"),
+    ("loin", "−", "-", "Éloigne la vue de la détection (touche −)"),
+    ("pres", "+", "+", "Approche la vue de la détection (touche +)"),
+    ("dessus", "Dessus", "0", "Vue à la verticale, nord en haut (touche 0)"),
+)
+
+
 def direction(azimut: float) -> str:
     """« sud-est » : la direction d'un azimut en degrés depuis le nord, parmi seize (comme la coupe écrit
     « nord », « sud-ouest » en toutes lettres plutôt qu'un angle)."""

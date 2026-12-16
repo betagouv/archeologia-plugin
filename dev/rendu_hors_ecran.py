@@ -1451,6 +1451,9 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
         def possible(self, couche):
             return None
 
+        def bouger(self, geste):
+            appels.append(("caméra", geste))
+
         def habillages(self, couche):
             from archeo.src.app.services import vue_3d as v3
 
@@ -1496,6 +1499,16 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
     ko += 0 if (fermee[:2] == (True, "Voir le relief en 3D") and ouverte[:2] == (True, "Recadrer la vue 3D")) else 1
     panneau._bouton_3d.click()                       # vue ouverte : le même bouton recadre
     ko += 0 if ("recadrer",) in appels else 1
+    from qgis.PyQt.QtWidgets import QPushButton
+
+    from archeo.src.app.services import vue_3d as v3
+
+    for bouton in panneau._barre_3d.findChildren(QPushButton):
+        bouton.click()
+    gestes_vus = [a[1] for a in appels if a[0] == "caméra"]
+    log("commandes de caméra :", gestes_vus, "| touches actives :", all(r.isEnabled() for r in panneau._raccourcis_3d),
+        "| largeur minimale de la barre :", panneau._barre_3d.minimumSizeHint().width())
+    ko += 0 if gestes_vus == [c[0] for c in v3.COMMANDES_CAMERA] and all(r.isEnabled() for r in panneau._raccourcis_3d) else 1
     panneau._exag.setValue(5)
     panneau._habillage.setCurrentIndex(panneau._habillage.findData("ombre"))
     panneau._soleil.setValue(9)

@@ -173,6 +173,17 @@ class Vue3D:
         camera.setLookingAtMapPoint(QgsVector3D(self._centre.x(), self._centre.y(), z * self.exageration),
                                     distance, inclinaison, cap)
 
+    def bouger(self, geste: str) -> None:
+        """Un geste de caméra du panneau (``v3.pose``) : la vue tourne, s'incline ou s'approche, en visant
+        toujours la détection. Rien n'est intercepté : la souris de QGIS garde ses commandes."""
+        if not self.ouverte():
+            return
+        try:
+            camera = self._vue.cameraController()
+            self._viser(*v3.pose(camera.distance(), camera.pitch(), camera.yaw(), geste))
+        except Exception as e:  # noqa: BLE001 — la vue reste réglable à la souris
+            logger.warning(f"Vue 3D : geste « {geste} » ignoré ({e})")
+
     # -- réglages
     def _terrain(self) -> None:
         from qgis._3d import QgsDemTerrainSettings
