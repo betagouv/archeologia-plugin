@@ -425,18 +425,23 @@ class CoupePanel(QWidget):
         self._direction.setRange(0, 175)
         self._direction.setSingleStep(5)
         self._direction.setWrapping(True)
+        self._direction.setPrefix("direction ")     # les champs de la coupe libre se nomment eux-mêmes
         self._direction.setSuffix(" °")
         self._direction.setValue(90)
         self._direction.setToolTip("Direction de la coupe libre, en degrés depuis le nord : 0 = du nord au sud, 90 = d'ouest en est")
         self._longueur = QSpinBox()
         self._longueur.setRange(*cp.LONGUEURS_LIBRES)
         self._longueur.setSingleStep(10)
+        self._longueur.setPrefix("longueur ")
         self._longueur.setSuffix(" m")
         self._longueur.setValue(80)
         self._longueur.setToolTip("Longueur de la coupe libre, centrée sur la détection")
+        self._sens_libre = QLabel("")                # « nord → sud » : la direction choisie, en clair
+        self._sens_libre.setEnabled(False)
         for champ in (self._direction, self._longueur):
-            champ.setVisible(False)
             champ.valueChanged.connect(lambda _v: self._tracer())
+        for champ in (self._direction, self._sens_libre, self._longueur):
+            champ.setVisible(False)
             haut.addWidget(champ)
         for k in range(3):                          # touches 1, 2, 3 : les coupes proposées ; L : la coupe libre
             self._raccourci(str(k + 1), lambda k=k: self._coupe_au_clavier(k))
@@ -887,7 +892,7 @@ class CoupePanel(QWidget):
             self._ligne_coupes.addWidget(b)
             if self._libre:
                 b.setChecked(True)
-        for champ in (self._direction, self._longueur):
+        for champ in (self._direction, self._sens_libre, self._longueur):
             champ.setVisible(self._libre and bool(self._segments))
 
     def _coupe_au_clavier(self, i: int) -> None:
@@ -909,7 +914,7 @@ class CoupePanel(QWidget):
         bouton = self._groupe_coupes.button(len(self._segments) if i < 0 else i)
         if bouton is not None:                      # appelé sans clic (touche, script) : le bouton suit
             bouton.setChecked(True)
-        for champ in (self._direction, self._longueur):
+        for champ in (self._direction, self._sens_libre, self._longueur):
             champ.setVisible(self._libre)
         self._tracer()
 
@@ -940,6 +945,7 @@ class CoupePanel(QWidget):
         points = self._points_du_nuage(dossier, segment, classes) if classes else []
         self._dessin.montrer(profil, _couleur_de(self._couche), points, "" if densite is not None else cp.DENSITE_ABSENTE)
         self._montrer_trait(segment)
+        self._sens_libre.setText(profil.orientation)
         self._tracer_3d()
         etat = []
         if self._plusieurs:

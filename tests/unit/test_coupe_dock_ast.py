@@ -239,3 +239,10 @@ def test_p11_ce_qui_ne_peut_rien_faire_est_grise():
     assert "self._bouton_3d.setEnabled(refus is None)" in gestes and "refus or self._infobulle_3d" in gestes
     assert "def possible(" in VUE and "v3.SANS_DETECTION" in DOCK
     assert "if self._vue3d is None or self._refus_3d() is not None:" in DOCK
+
+
+def test_p13_les_champs_de_la_coupe_libre_se_nomment():
+    """« 0 ° » et « 60 m » sans étiquette ne se devinaient pas : chaque champ porte son nom en préfixe, et
+    la direction s'écrit aussi en clair (« nord → sud », la même fonction que sous la coupe)."""
+    assert 'self._direction.setPrefix("direction ")' in DOCK and 'self._longueur.setPrefix("longueur ")' in DOCK
+    assert "self._sens_libre.setText(profil.orientation)" in DOCK
