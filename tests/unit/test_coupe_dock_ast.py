@@ -177,3 +177,10 @@ def test_p3_une_touche_donne_un_verdict_et_ne_l_efface_jamais():
     assert "raccourci.setAutoRepeat(False)" in DOCK
     assert 'self._raccourci("Delete", self._effacer_verdict)' in DOCK
     assert "if actuel == verdict and not bascule:" in DOCK
+
+
+def test_p15_choisir_une_coupe_coche_son_bouton():
+    """Appelé sans clic (touche, script de rendu), ``_choisir_coupe`` laissait l'ancien bouton enfoncé : les
+    captures de recette montraient « Au milieu » sous une coupe libre."""
+    corps = DOCK[DOCK.index("    def _choisir_coupe("):DOCK.index("    def _segment(")]
+    assert "self._groupe_coupes.button(len(self._segments) if i < 0 else i)" in corps and "bouton.setChecked(True)" in corps

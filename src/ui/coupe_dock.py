@@ -849,6 +849,9 @@ class CoupePanel(QWidget):
         self._libre = i < 0
         if i >= 0:
             self._i_coupe = i
+        bouton = self._groupe_coupes.button(len(self._segments) if i < 0 else i)
+        if bouton is not None:                      # appelé sans clic (touche, script) : le bouton suit
+            bouton.setChecked(True)
         for champ in (self._direction, self._longueur):
             champ.setVisible(self._libre)
         self._tracer()

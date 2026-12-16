@@ -1411,9 +1411,12 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
         panneau._longueur.setValue(60)
         app.processEvents()
         p = d.profil()
-        log("coupe libre 0° 60 m :", p is not None and round(p.longueur), "m |", p.orientation if p else "")
+        coche = panneau._groupe_coupes.checkedButton()
+        log("coupe libre 0° 60 m :", p is not None and round(p.longueur), "m |", p.orientation if p else "",
+            "| bouton enfoncé :", coche.text() if coche is not None else None)
         panneau.grab().save(str(sortie / "coupe_libre.png"))
         ko += 0 if p is not None and p.mesure and round(p.longueur) == 60 and p.orientation == "nord → sud" else 1
+        ko += 0 if coche is not None and coche.text() == "Libre" else 1
     # Barre de la vue 3D : pas d'affichage 3D hors écran, une doublure note ce que le panneau lui demande.
     appels = []
 
