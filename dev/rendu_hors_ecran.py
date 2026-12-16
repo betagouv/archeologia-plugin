@@ -1328,7 +1328,7 @@ def arbre(app, sortie: Path, log, fixture: str = "") -> int:
     return 0 if not (ecrit or direct or rangee or doublons) else 1
 
 
-def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
+def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3, image_manuel: bool = False) -> int:
     """Le panneau « Coupe » (2026-12-12) sur un dossier de sortie réel (lu, jamais écrit) : pour chaque couche
     de détections, la coupe des premières détections, puis les états vides. Sans le thème de l'assistant :
     le panneau vit dans la fenêtre de QGIS."""
@@ -1367,6 +1367,7 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
     log("sans détection, cases et bouton 3D grisés :", grises, "|", panneau._bouton_3d.toolTip())
     ko_vide = 0 if grises else 1
     ko = ko_vide + (0 if couches else 1)
+    manuel_ecrit = ""
     for c in couches:
         fids = panneau._fids_de(c)
         log(f"« {c.name()} » : {len(fids)} affichées sur {c.featureCount()}")
@@ -1384,6 +1385,12 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
                 p = panneau._dessin.profil()
                 nom = "".join(ch if ch.isalnum() else "_" for ch in c.name())[:40]
                 panneau.grab().save(str(sortie / f"coupe_{nom}_{k}_{i}.png"))
+                # L'image du manuel (``--manuel``, à lancer avec ``--echelle 2``) : la première détection dont
+                # la coupe a un tronçon sans point sol, à défaut la première coupe rendue.
+                parlante = any("sans point sol" in fait for fait in panneau._faits)
+                if image_manuel and i == 0 and (parlante or not manuel_ecrit) and manuel_ecrit != "parlante":
+                    panneau.grab().save(str(RACINE / "aide" / "img" / "coupe-detections.png"))
+                    manuel_ecrit = "parlante" if parlante else "premiere"
                 log(f"  fid {fid} coupe {i} :", panneau._titre.texte(), "|", panneau._etat.texte(),
                     "| mesurée" if p is not None and p.mesure else "| SANS PROFIL")
                 ko += 0 if p is not None and p.mesure else 1
@@ -1599,6 +1606,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("commande", choices=("captures", "manuel", "profil", "journal", "arbre", "coupe"))
     parser.add_argument("--dossier", default="", help="coupe : dossier de sortie d'un traitement (lu, jamais écrit)")
+    parser.add_argument("--manuel", action="store_true",
+                        help="coupe : écrire aussi aide/img/coupe-detections.png (à lancer avec --echelle 2)")
     parser.add_argument("--fixture", default="", help="arbre : copier le projet.qgs écrit vers ce chemin")
     parser.add_argument("--sortie", type=Path, default=RACINE / "dev" / "docs" / "_local" / "rendu",
                         help="dossier des PNG de contrôle (gitignoré par défaut)")
@@ -1624,7 +1633,7 @@ def main(argv=None) -> int:
         elif args.commande == "arbre":
             code = arbre(app, args.sortie, log, args.fixture)
         elif args.commande == "coupe":
-            code = coupe(app, args.sortie, log, args.dossier)
+            code = coupe(app, args.sortie, log, args.dossier, image_manuel=args.manuel)
         else:
             code = profil(app, args.sortie, log, args.modele)
     except Exception as exc:  # noqa: BLE001 — le .bat n'affiche rien : tout va dans le journal

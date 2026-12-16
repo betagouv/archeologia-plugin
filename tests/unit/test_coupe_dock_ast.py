@@ -363,3 +363,13 @@ def test_p17_le_panneau_s_ouvre_depuis_la_barre_d_outils():
     assert (RACINE / "data" / "icon_coupe.svg").is_file()
     assert 'NOM_ACTION = "ArcheologiaCoupeAction"' in DOCK and 'setObjectName("ArcheologiaCoupeAction")' in MAIN
     assert "self._action.setChecked(not self.isHidden())" in DOCK and "def masquer(" in DOCK
+
+
+def test_p7_le_manuel_decrit_le_panneau():
+    """Règle du projet : toute fonctionnalité visible a son chapitre. Le panneau a sa section dans « Vos
+    résultats dans QGIS », avec son image et ses touches."""
+    chapitre = (RACINE / "aide" / "08-resultats.md").read_text(encoding="utf-8")
+    assert "## Valider avec la coupe" in chapitre and "img/coupe-detections.png" in chapitre
+    assert (RACINE / "aide" / "img" / "coupe-detections.png").is_file()
+    for mot in ("Passer à la suivante après le verdict", "Glisser pour tourner", "Suppr", "Maj+Espace", "Recadre"):
+        assert mot.lower() in chapitre.lower(), mot

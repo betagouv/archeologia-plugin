@@ -1636,3 +1636,18 @@ Prouvé par script sous les deux QGIS : coupe libre nord-sud de 60 m mesurée, n
 
 - [ ] **106.1** Bouton « Libre » : les champs direction et longueur apparaissent, partent de la coupe affichée ; le trait suit sur la carte, centré sur la détection ; le réglage est gardé à la détection suivante.
 - [ ] **106.2** « Nuage : toutes les classes » sous forêt : la canopée en orange au-dessus du sol en vert ; « points sol » pour revenir au détail du sol.
+
+## 107. Panneau Coupe : étude UI/UX, propositions P1 à P17 (2026-12-16) ⭐ P1
+
+Prouvé par script sous les deux QGIS : bouton de coupe enfoncé (P15), verdict coché en gras et compteur (P10), verdict puis suivante (P1), cases et bouton 3D grisés sans détection (P11), titre et ligne d'état élidés (P5), alertes et faits (P4), légendes du dessin (P6), palette sombre (P12), barre 3D repliée puis montrée, bouton qui recadre (P8), sept commandes de caméra et case de souris transmises (P9, P16). Reste à voir en séance, dans QGIS de bureau :
+
+- [ ] **107.1** (P2) Panneau ouvert, cliquer sur la carte puis taper O, P ou N : le verdict s'écrit ; Entrée passe à la suivante, Maj+Entrée revient ; Espace déplace toujours la carte. Avec un outil de numérisation actif, les lettres ne gênent pas.
+- [ ] **107.2** (P3) Taper deux fois O : le verdict reste « oui » ; Suppr l'efface ; une touche maintenue n'écrit qu'une fois.
+- [ ] **107.3** (P1) Case « Passer à la suivante après le verdict » cochée : le bouton s'enfonce, puis la détection suivante arrive ; la case est retrouvée cochée après un redémarrage de QGIS.
+- [ ] **107.4** (P14) Touches 1, 2, 3 et L : la coupe change et son bouton s'enfonce ; Maj+Espace revient à la précédente.
+- [ ] **107.5** (P12) Trait de coupe noir sur liseré blanc sur la carte, lisible sur un indice sombre ; décocher « Trait de coupe » retire les deux.
+- [ ] **107.6** (P8) Fermer la vue 3D par sa croix : en une seconde la rangée de réglages se replie et le bouton redevient « Voir le relief en 3D ». « Recadrer la vue 3D » remet la détection au centre, de trois quarts, nord en haut.
+- [ ] **107.7** (P9) Boutons ↺ ↻ ▲ ▼ − + et « Dessus », puis touches ← → ↑ ↓ − + 0 panneau ayant la main : la vue tourne autour de la détection dans le sens annoncé par l'infobulle.
+- [ ] **107.8** (P16) Dans la vue 3D : glisser tourne autour de la détection (le relief suit la souris), la molette approche, le clic droit glissé déplace ; O, P, N et Entrée tapés dans la vue donnent le verdict et passent à la suivante. Décocher « Glisser pour tourner » : les commandes de QGIS reviennent. Fermer la vue, puis recharger l'extension vue ouverte : QGIS ne tombe pas. **Sous les deux QGIS.**
+- [ ] **107.9** (P17) Icône dans la barre d'outils : elle ouvre et cache le panneau, et reste cochée tant qu'il est visible (fermé par sa croix : décochée).
+- [ ] **107.10** (P7) Manuel ▸ Vos résultats dans QGIS ▸ « Valider avec la coupe » : l'image s'affiche, le tableau des touches tient dans la largeur.
