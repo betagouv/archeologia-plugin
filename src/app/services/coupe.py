@@ -212,9 +212,11 @@ def exageration(p: Profil, largeur_px: float, hauteur_px: float, marge: float = 
     return bas, haut, (hauteur_px / (haut - bas)) / (largeur_px / p.longueur)
 
 
-def titre(structure: str, attributs: Mapping[str, object]) -> str:
+def titre(structure: str, attributs: Mapping[str, object], sol_d_abord: bool = False) -> str:
     """« Tumulus · possible · relief +0,71 m · bosse · diamètre 15 m · sol mesuré 100 % » : la structure, son
-    niveau de fiabilité, puis ses mesures (rien pour un champ vide)."""
+    niveau de fiabilité, puis ses mesures (rien pour un champ vide). ``structure`` vide : le titre commence
+    par la fiabilité, en capitale. ``sol_d_abord`` : « sol mesuré » passe avant le diamètre ou la largeur,
+    pour qu'un titre coupé perde d'abord la mesure la moins utile."""
     def texte(cle: str) -> str:
         v = attributs.get(cle)
         return "" if v is None or v != v or str(v) in ("", "NULL") else str(v)
@@ -222,8 +224,12 @@ def titre(structure: str, attributs: Mapping[str, object]) -> str:
     morceaux = [structure] if structure else []
     if texte("fiabilite"):
         morceaux.append(texte("fiabilite"))
-    morceaux.extend(rd.formate(attributs))
-    return " · ".join(morceaux)
+    mesures = list(rd.formate(attributs))
+    if sol_d_abord:
+        mesures.sort(key=lambda m: m.startswith(("diamètre", "largeur")))      # tri stable : seuls eux reculent
+    morceaux.extend(mesures)
+    texte_final = " · ".join(morceaux)
+    return texte_final if structure else texte_final[:1].upper() + texte_final[1:]
 
 
 def sol_en_partie_interpole(attributs: Mapping[str, object]) -> bool:

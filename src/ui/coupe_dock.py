@@ -43,6 +43,7 @@ from qgis.PyQt.QtWidgets import (
 from ..app.services import coupe as cp
 from ..app.services import relief_detections as rd
 from ..app.services import vue_3d as v3
+from .widgets.etiquette_elidee import EtiquetteElidee
 
 logger = logging.getLogger("archeologia_pipeline")
 
@@ -408,12 +409,11 @@ class CoupePanel(QWidget):
         self._combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self._combo.currentIndexChanged.connect(self._couche_choisie)
         haut.addWidget(self._combo)
-        self._titre = QLabel("")
+        self._titre = EtiquetteElidee("")           # points de suspension, texte entier en infobulle
         police = QFont(self.font())
         police.setBold(True)
         self._titre.setFont(police)
         self._titre.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self._titre.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         haut.addWidget(self._titre, 1)
         # Les coupes proposées, à droite du titre : deux pour une structure compacte, trois pour un linéaire.
         self._ligne_coupes = QHBoxLayout()
@@ -532,8 +532,7 @@ class CoupePanel(QWidget):
             self._nuage.addItem(libelle, cle)
         self._nuage.currentIndexChanged.connect(lambda _i: self._tracer())
         bas.addWidget(self._nuage)
-        self._etat = QLabel("")
-        self._etat.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self._etat = EtiquetteElidee("")
         couleur = self.palette().color(QPalette.ColorRole.Text)
         self._etat.setStyleSheet(f"color: rgba({couleur.red()}, {couleur.green()}, {couleur.blue()}, 170);")
         bas.addWidget(self._etat, 1)
@@ -615,7 +614,7 @@ class CoupePanel(QWidget):
             return
         habillage = self._habillage.currentData()
         if vue.ouverte() and v3.couche_de(habillage) is None and not v3.habillage_possible(habillage, vue.produits()):
-            self._etat.setText(v3.SANS_QUALITE)
+            self._etat.set_texte(v3.SANS_QUALITE)
             self._habillage.setCurrentIndex(self._habillage.findData("couches"))
             return
         azimut = self._soleil.value() * 15
@@ -666,8 +665,7 @@ class CoupePanel(QWidget):
         self._remplir_habillages()
         message = self._vue3d.montrer(self._couche, self._entite)
         if message:
-            self._etat.setText(message)
-            self._etat.setToolTip(message)
+            self._etat.set_texte(message)
             return
         self._regler_3d()
         self._tracer_3d()
@@ -770,8 +768,8 @@ class CoupePanel(QWidget):
 
     def _vider(self, message: str) -> None:
         self._fid, self._geometrie, self._segments, self._attributs, self._entite = None, None, [], {}, None
-        self._titre.setText("")
-        self._etat.setText("")
+        self._titre.set_texte("")
+        self._etat.set_texte("")
         self._dessin.dire(message)
         self._poser_boutons_de_coupe(False)
         self._activer_gestes()
@@ -821,8 +819,8 @@ class CoupePanel(QWidget):
         self._i_coupe = min(self._i_coupe, max(len(self._segments) - 1, 0)) if not lineaire else min(1, len(self._segments) - 1)
         self._attributs = self._attributs_de(entite, lineaire, axe)
         self._poser_boutons_de_coupe(lineaire)
-        self._titre.setText(cp.titre(self._couche.name(), self._attributs))
-        self._titre.setToolTip(self._titre.text())
+        # Le nom de la structure est dans la liste, juste à gauche : le titre ne le répète pas.
+        self._titre.set_texte(cp.titre("", self._attributs, sol_d_abord=True))
         self._activer_gestes()
         if self._vue3d is not None and self._vue3d.ouverte():      # la vue 3D suit la détection
             self._vue3d.montrer(self._couche, entite)
@@ -967,8 +965,7 @@ class CoupePanel(QWidget):
             etat.append(f"{len(points)} points du nuage à moins d'un mètre du trait : "
                         + ", ".join(f"{nom} en {teinte}" for nom, teinte in zip(
                             (c[1] for c in classes), ("vert", "vert clair", "jaune", "orange", "gris"))) + ".")
-        self._etat.setText("  ·  ".join(etat))
-        self._etat.setToolTip("\n".join(etat))
+        self._etat.set_texte("  ·  ".join(etat))
 
     # -- nuage de points
     def _points_du_nuage(self, dossier, segment, classes) -> list:
@@ -1118,14 +1115,14 @@ class CoupePanel(QWidget):
         couche = self._couche
         fids = self._fids_de(couche)
         if not fids:
-            self._etat.setText(cp.VIDE_RIEN_D_AFFICHE)
+            self._etat.set_texte(cp.VIDE_RIEN_D_AFFICHE)
             return
         idx = couche.fields().indexFromName("validation")
         courant = self._fid
         for _tour in range(len(fids) + 1):          # au bout de la couche, on reprend au début (ou à la fin)
             courant = cp.suivante(fids, courant, sens, boucle=True)
             if _tour == len(fids):                  # un tour complet : toutes ont déjà un verdict
-                self._etat.setText("Plus de détection à valider dans cette couche.")
+                self._etat.set_texte("Plus de détection à valider dans cette couche.")
                 return
             if not (self._passer.isChecked() and idx >= 0):
                 break
@@ -1201,7 +1198,7 @@ class CoupePanel(QWidget):
         valeur = None if actuel == verdict else verdict
         deja = couche.isEditable()
         if not deja and not couche.startEditing():
-            self._etat.setText("Cette couche n'est pas modifiable (fichier en lecture seule ou ouvert ailleurs).")
+            self._etat.set_texte("Cette couche n'est pas modifiable (fichier en lecture seule ou ouvert ailleurs).")
             self._activer_gestes()
             return
         ok = couche.changeAttributeValue(self._fid, idx, valeur)
@@ -1210,7 +1207,7 @@ class CoupePanel(QWidget):
             if not ok:
                 couche.rollBack()
         if not ok:
-            self._etat.setText("Le verdict n'a pas pu être enregistré : " + "; ".join(couche.commitErrors()[:1]))
+            self._etat.set_texte("Le verdict n'a pas pu être enregistré : " + "; ".join(couche.commitErrors()[:1]))
         else:
             self._attributs["validation"] = valeur
         self._activer_gestes()

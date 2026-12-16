@@ -246,3 +246,12 @@ def test_p13_les_champs_de_la_coupe_libre_se_nomment():
     la direction s'écrit aussi en clair (« nord → sud », la même fonction que sous la coupe)."""
     assert 'self._direction.setPrefix("direction ")' in DOCK and 'self._longueur.setPrefix("longueur ")' in DOCK
     assert "self._sens_libre.setText(profil.orientation)" in DOCK
+
+
+def test_p5_titre_et_etat_elides_et_structure_ecrite_une_fois():
+    """Le titre et la ligne d'état étaient coupés net, au milieu d'un mot sous Qt6 : étiquettes élidées (points
+    de suspension, texte entier en infobulle). Le nom de la structure, déjà dans la liste voisine, quitte le titre."""
+    assert DOCK.count("EtiquetteElidee(") == 2 and "self._etat.setText(" not in DOCK and "self._titre.setText(" not in DOCK
+    assert 'cp.titre("", self._attributs, sol_d_abord=True)' in DOCK
+    elide = (RACINE / "src" / "ui" / "widgets" / "etiquette_elidee.py").read_text(encoding="utf-8")
+    assert enums_plats(elide) == [] and "ElideRight" in elide and "def texte(" in elide

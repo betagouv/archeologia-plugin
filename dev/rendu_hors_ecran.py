@@ -1370,8 +1370,8 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
         if not fids:                                 # tous les niveaux décochés dans la légende : rien à parcourir
             panneau._couche = c
             panneau._aller(1)
-            log("  suivante :", panneau._etat.text())
-            ko += 0 if panneau._etat.text() == cp.VIDE_RIEN_D_AFFICHE else 1
+            log("  suivante :", panneau._etat.texte())
+            ko += 0 if panneau._etat.texte() == cp.VIDE_RIEN_D_AFFICHE else 1
             continue
         for k, fid in enumerate(fids[:: max(1, len(fids) // nombre)][:nombre]):
             panneau.montrer_entite(c, fid)
@@ -1381,7 +1381,7 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
                 p = panneau._dessin.profil()
                 nom = "".join(ch if ch.isalnum() else "_" for ch in c.name())[:40]
                 panneau.grab().save(str(sortie / f"coupe_{nom}_{k}_{i}.png"))
-                log(f"  fid {fid} coupe {i} :", panneau._titre.text(), "|", panneau._etat.text(),
+                log(f"  fid {fid} coupe {i} :", panneau._titre.texte(), "|", panneau._etat.texte(),
                     "| mesurée" if p is not None and p.mesure else "| SANS PROFIL")
                 ko += 0 if p is not None and p.mesure else 1
         # Navigation : « Suivante » avance d'une détection affichée.
@@ -1405,7 +1405,7 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3) -> int:
             panneau._nuage.setCurrentIndex(panneau._nuage.findData(cle))
             app.processEvents()
             log(f"  nuage « {cle} » :", len(d._points), "points,", len({c for _d, _z, c in d._points}), "classe(s) |",
-                panneau._etat.text()[-150:])
+                panneau._etat.texte()[-150:])
             panneau.grab().save(str(sortie / f"coupe_nuage_{cle}.png"))
             ko += 0 if d._points else 1
         panneau._nuage.setCurrentIndex(panneau._nuage.findData("sol"))
