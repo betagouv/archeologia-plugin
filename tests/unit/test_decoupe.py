@@ -184,3 +184,22 @@ def test_phrase_de_decoupe_sans_jargon():
     for t in (un, plusieurs):
         assert not re.search(r"cellule|VRT|NoData|seuil|\bGo\b|minute|seconde|heure", t, re.I)
     assert dc.phrase_decoupe(dc.plan([src("p.tif", X0, Y0, X0 + 300, Y0 + 300)])) == ""
+
+
+def test_le_decoupage_est_ecrit_dans_la_trace_du_traitement(tmp_path):
+    import json
+    import time
+
+    pytest.importorskip("shapely")  # resolve_cv_runs importé par finalize_pipeline
+    from app.progress_reporter import NullProgressReporter
+    from app.services.finalize_service import finalize_pipeline
+
+    bloc = {"methode": dc.DECOUPE, "fichiers": 1, "dalles": 4, "sans_donnee": 1}
+    finalize_pipeline(output_dir=tmp_path, cv_cfg={}, rvt_params={}, reporter=NullProgressReporter(),
+                      slog=None, start_time=time.time(), decoupe=bloc)
+    assert json.loads((tmp_path / "livrable" / "traitement.json").read_text(encoding="utf-8"))["decoupe"] == bloc
+    autre = tmp_path / "sans"
+    autre.mkdir()
+    finalize_pipeline(output_dir=autre, cv_cfg={}, rvt_params={}, reporter=NullProgressReporter(),
+                      slog=None, start_time=time.time())
+    assert "decoupe" not in json.loads((autre / "livrable" / "traitement.json").read_text(encoding="utf-8"))

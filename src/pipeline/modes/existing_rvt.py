@@ -669,6 +669,8 @@ def run_existing_rvt(
         finally:
             if busy_large:
                 on_busy(False)
+        if plan.decoupe and isinstance(cv_stats.get("remplissage"), dict):
+            cv_stats["remplissage"]["en_dalles"] = True     # le conseil « fournir de plus grands rasters » tombe
         _filtrer_aires_par_entite(output_dir, cv_config, log)
         _recompter_effectifs(output_dir, cv_config)
 

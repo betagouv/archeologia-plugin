@@ -101,6 +101,7 @@ class ExistingMntRunner:
         tiles_processed = 0
         tiles_total = 0
         final_ok: Optional[bool] = None
+        trace_decoupe: Optional[dict] = None
         try:
             res = run_existing_mnt(
                 existing_mnt_dir=existing_mnt_dir,
@@ -120,6 +121,10 @@ class ExistingMntRunner:
             )
             tiles_processed = res.total
             tiles_total = res.candidates
+            if getattr(res, "decoupes", 0):
+                from ..services.decoupe import DECOUPE
+                trace_decoupe = {"methode": DECOUPE, "fichiers": res.decoupes, "dalles": res.dalles,
+                                 "sans_donnee": res.vides}
             reporter.info(f"✅ {res.total} {'dalles traitées' if en_dalles['oui'] else 'MNT traités'}")
 
             # Lancer la CV si activée
@@ -139,6 +144,7 @@ class ExistingMntRunner:
                         halo_source_dir=intermediaires_dir(ctx.output_dir),
                         stats_out=cv_stats,
                         crs=crs,
+                        en_dalles=en_dalles["oui"],
                     )
                 except PipelineCancelled:
                     raise
@@ -180,6 +186,7 @@ class ExistingMntRunner:
                 outcome=outcome,
                 cancel_check=cancel.is_cancelled,
                 crs=crs,
+                decoupe=trace_decoupe,
             )
 
         if cancelled or cancel.is_cancelled():

@@ -724,6 +724,7 @@ def finalize_pipeline(
     cv_stats: Optional[List[Dict[str, Any]]] = None,
     pdal_version: str = "",
     fusion: str = "",
+    decoupe: Optional[Dict[str, Any]] = None,
     crs: str = "EPSG:2154",
     cancel_check: Optional[Callable[[], bool]] = None,
 ) -> bool:
@@ -910,6 +911,9 @@ def finalize_pipeline(
             # version de PDAL et méthode de fusion égales.
             **({"pdal_version": pdal_version} if pdal_version else {}),
             **({"fusion_laz": fusion} if fusion else {}),
+            # Rasters fournis traités en dalles (app.services.decoupe) : méthode, fichiers découpés, dalles
+            # traitées, dalles sans donnée sautées — ce qui explique des dalles là où un fichier a été fourni.
+            **({"decoupe": dict(decoupe)} if decoupe else {}),
             "active_products": active_products or [],
             # Réglages des seuls indices calculés (relance de_sh, 2026-11-02 : 13 sections pour 3 indices).
             "rvt_params": rvt_params_des_produits(rvt_params, active_products or []),

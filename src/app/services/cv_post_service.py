@@ -141,11 +141,13 @@ def annoncer_echelle(cv_cfg: Dict[str, Any], cv_runs: List[Dict[str, Any]], repo
         reporter.info(f"Avertissements d'échelle ignorés ({e})")
 
 
-def avertissements_remplissage(stats: List[Dict[str, Any]]) -> List[str]:
+def avertissements_remplissage(stats: List[Dict[str, Any]], en_dalles: bool = False) -> List[str]:
     """Avertissement VISIBLE (un message pour la cause, modèles listés, comme les avertissements d'échelle) quand
     des images occupent moins de la moitié de la fenêtre d'analyse d'un modèle : le reste est complété par du vide,
     un cas que le modèle n'a pas vu à l'entraînement. ``stats`` : entrées ``{modele, remplissage}`` des runs
-    (``remplissage`` = ``runner.remplissage_des_fenetres``) ; le détail par image reste au journal technique."""
+    (``remplissage`` = ``runner.remplissage_des_fenetres``) ; le détail par image reste au journal technique.
+    ``en_dalles`` (ou ``remplissage["en_dalles"]``) : les rasters fournis ont été traités en dalles — les images
+    étroites sont les dalles du bord, fournir de plus grands fichiers n'y changerait rien : le conseil est omis."""
     from .indices_metres import format_m
 
     def _cote(r: Dict[str, Any]) -> str:
@@ -158,6 +160,8 @@ def avertissements_remplissage(stats: List[Dict[str, Any]]) -> List[str]:
     grand = max(lus, key=lambda t: (t[1].get("fenetre_m") or 0, t[1]["fenetre_px"]))[1]
     conseil = (f"Fournissez des MNT d'au moins {format_m(grand['fenetre_m'])} de côté." if grand.get("fenetre_m")
                else f"Fournissez des rasters d'au moins {grand['fenetre_px']} px de côté.")
+    if en_dalles or any(r.get("en_dalles") for _nom, r in lus):
+        conseil = "Ce sont les dalles incomplètes du bord de vos fichiers, traités en dalles."
     if len(lus) == 1:
         nom, r = lus[0]
         return [f"{r['n']} images sur {r['total']} occupent moins de la moitié de la fenêtre d'analyse du modèle "
@@ -183,6 +187,7 @@ def run_cv_post_loop(
     halo_source_dir: Optional[Path] = None,
     stats_out: Optional[list] = None,
     crs: Optional[str] = None,
+    en_dalles: bool = False,
 ) -> None:
     """Lance la Computer Vision sur les RVT générés par le pipeline.
 
@@ -366,7 +371,7 @@ def run_cv_post_loop(
             f"⚠️ Computer Vision: {len(failed)} run(s) sur {len(cv_runs)} en échec "
             "— voir le journal."
         )
-    for msg in avertissements_remplissage(remplissages):
+    for msg in avertissements_remplissage(remplissages, en_dalles=en_dalles):
         reporter.user_warning(msg)
     for rvt, noms in sans_indice.items():
         qui = (f"« {noms[0]} » n'a pas tourné" if len(noms) == 1
