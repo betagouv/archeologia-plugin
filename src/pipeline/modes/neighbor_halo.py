@@ -102,6 +102,54 @@ def _gdal_extract(inputs: Sequence[Path], window: Bounds, dst: Path, *, nodata: 
         gdal.PopErrorHandler()
 
 
+def fenetre_vide(emprise: Bounds, sources: Sequence[Path]) -> bool:
+    """Vrai si AUCUN des fichiers de la cellule n'y porte de donnée. « Sans donnée » ne se devine jamais : il faut
+    un NoData déclaré ou un masque ; sinon la cellule est calculée (même règle que le contrôle des entrées). Le
+    trou d'une mosaïque virtuelle ou d'un GeoTIFF creux se voit sans lecture (``GetDataCoverageStatus``) ; le
+    reste se lit, sur la cellule exacte, sans la marge."""
+    import numpy as np
+    from osgeo import gdal
+
+    x0, y0, x1, y1 = emprise
+    for chemin in sources:
+        ds = gdal.Open(str(chemin))
+        if ds is None:
+            return False
+        gt = ds.GetGeoTransform()
+        if gt[2] or gt[4] or not gt[1] or not gt[5]:
+            return False
+        c0 = max(0, int(round((x0 - gt[0]) / gt[1])))
+        c1 = min(ds.RasterXSize, int(round((x1 - gt[0]) / gt[1])))
+        l0 = max(0, int(round((y1 - gt[3]) / gt[5])))
+        l1 = min(ds.RasterYSize, int(round((y0 - gt[3]) / gt[5])))
+        if c1 <= c0 or l1 <= l0:
+            continue
+        bande = ds.GetRasterBand(1)
+        try:
+            etat, _pct = bande.GetDataCoverageStatus(c0, l0, c1 - c0, l1 - l0)
+            if etat == gdal.GDAL_DATA_COVERAGE_STATUS_EMPTY:
+                continue
+        except Exception:  # noqa: BLE001 — pilote sans cette information : on lit
+            pass
+        nodata = bande.GetNoDataValue()
+        masque_propre = bool(bande.GetMaskFlags() & (gdal.GMF_PER_DATASET | gdal.GMF_ALPHA))
+        if nodata is None and not masque_propre:
+            return False
+        for ligne in range(l0, l1, 1024):     # par bandes de lignes : mémoire bornée quelle que soit la cellule
+            n = min(1024, l1 - ligne)
+            if masque_propre:
+                if bande.GetMaskBand().ReadAsArray(c0, ligne, c1 - c0, n).any():
+                    return False
+                continue
+            a = bande.ReadAsArray(c0, ligne, c1 - c0, n)
+            valide = np.isfinite(a) if a.dtype.kind == "f" else np.ones(a.shape, dtype=bool)
+            if not (nodata != nodata):      # NoData = NaN : déjà écarté par isfinite
+                valide &= a != nodata
+            if valide.any():
+                return False
+    return True
+
+
 class NeighborHalo:
     """Résout, pour une dalle du run, son TIF « dalle + marge » fabriqué à la demande."""
 

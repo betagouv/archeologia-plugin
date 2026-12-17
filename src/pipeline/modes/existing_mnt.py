@@ -21,7 +21,8 @@ from ..ign.products.results import copy_final_products_to_results
 from ..constants import IGN_TILE_SIZE_M
 from ..tilespec import TileSpec, assign_crs_if_missing, disambiguate, is_degenerate_tile, make_uid
 from ..types import CancelCheckFn, LogFn
-from .neighbor_halo import DEFAULT_HALO_MARGIN_M, _gdal_extract, _is_fresh, fenetre_dans_enveloppe, halo_inputs
+from .neighbor_halo import (DEFAULT_HALO_MARGIN_M, _gdal_extract, _is_fresh, fenetre_dans_enveloppe,
+                            fenetre_vide as _cellule_vide, halo_inputs)
 
 
 # Marge (mètres) au-delà de 1 km d'emprise qui fait passer un MNT en "large", et qui fait dire
@@ -338,54 +339,6 @@ def _ramener_au_halo(temp_dir: Path, tile: str, products: Dict[str, bool], rvt_p
 def _source_de(chemin: Path, spec: TileSpec) -> "decoupe.Source":
     return decoupe.Source(chemin, tuple(spec.bounds), max(abs(float(spec.pixel_size_x)), abs(float(spec.pixel_size_y))),
                           int(spec.width_px), int(spec.height_px))
-
-
-def _cellule_vide(emprise: Tuple[float, float, float, float], sources: Tuple[Path, ...]) -> bool:
-    """Vrai si AUCUN des fichiers de la cellule n'y porte de donnée. « Sans donnée » ne se devine jamais : il faut
-    un NoData déclaré ou un masque ; sinon la cellule est calculée (même règle que le contrôle des entrées). Le
-    trou d'une mosaïque virtuelle ou d'un GeoTIFF creux se voit sans lecture (``GetDataCoverageStatus``) ; le
-    reste se lit, sur la cellule exacte, sans la marge."""
-    import numpy as np
-    from osgeo import gdal
-
-    x0, y0, x1, y1 = emprise
-    for chemin in sources:
-        ds = gdal.Open(str(chemin))
-        if ds is None:
-            return False
-        gt = ds.GetGeoTransform()
-        if gt[2] or gt[4] or not gt[1] or not gt[5]:
-            return False
-        c0 = max(0, int(round((x0 - gt[0]) / gt[1])))
-        c1 = min(ds.RasterXSize, int(round((x1 - gt[0]) / gt[1])))
-        l0 = max(0, int(round((y1 - gt[3]) / gt[5])))
-        l1 = min(ds.RasterYSize, int(round((y0 - gt[3]) / gt[5])))
-        if c1 <= c0 or l1 <= l0:
-            continue
-        bande = ds.GetRasterBand(1)
-        try:
-            etat, _pct = bande.GetDataCoverageStatus(c0, l0, c1 - c0, l1 - l0)
-            if etat == gdal.GDAL_DATA_COVERAGE_STATUS_EMPTY:
-                continue
-        except Exception:  # noqa: BLE001 — pilote sans cette information : on lit
-            pass
-        nodata = bande.GetNoDataValue()
-        masque_propre = bool(bande.GetMaskFlags() & (gdal.GMF_PER_DATASET | gdal.GMF_ALPHA))
-        if nodata is None and not masque_propre:
-            return False
-        for ligne in range(l0, l1, 1024):     # par bandes de lignes : mémoire bornée quelle que soit la cellule
-            n = min(1024, l1 - ligne)
-            if masque_propre:
-                if bande.GetMaskBand().ReadAsArray(c0, ligne, c1 - c0, n).any():
-                    return False
-                continue
-            a = bande.ReadAsArray(c0, ligne, c1 - c0, n)
-            valide = np.isfinite(a) if a.dtype.kind == "f" else np.ones(a.shape, dtype=bool)
-            if not (nodata != nodata):      # NoData = NaN : déjà écarté par isfinite
-                valide &= a != nodata
-            if valide.any():
-                return False
-    return True
 
 
 def _retirer_traitement_d_un_bloc(

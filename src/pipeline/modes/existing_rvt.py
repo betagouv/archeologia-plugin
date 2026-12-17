@@ -13,8 +13,13 @@ from ..cv.external_runner import ImageProgressFn, TileProgressFn
 from ..ign.products.results import needs_refresh, retirer_publication_remplacee
 from ..ign.products.rvt_naming import est_lambert93
 from ..output_paths import indice_base_dir, indice_tif_dir, indice_jpg_dir, intermediaires_dir
-from ..tilespec import assign_crs_if_missing
-from .neighbor_halo import DEFAULT_HALO_MARGIN_M, NeighborHalo
+from ..tilespec import TileSpec, assign_crs_if_missing, is_degenerate_tile
+from .neighbor_halo import DEFAULT_HALO_MARGIN_M, NeighborHalo, _gdal_extract, _is_fresh, fenetre_vide
+
+try:  # fallback standalone (tests : src/ sur le path)
+    from ...app.services import decoupe
+except ImportError:  # pragma: no cover
+    from app.services import decoupe
 from ..types import LogFn, CancelCheckFn
 
 
@@ -291,8 +296,33 @@ def run_existing_rvt(
     # les grandes emprises.
     has_large = False
     tile_bounds: Dict[Path, Tuple[float, float, float, float]] = {}
+    # Découpage (2026-12-17, app.services.decoupe) : un grand indice, ou des fichiers jointifs qui ne sont pas des
+    # dalles de 1 km de la grille, ne donnent plus UNE image de détection par fichier (image entière en mémoire,
+    # objets coupés aux joints) mais une image par dalle de 1 km, prise dans la mosaïque des fichiers avec le halo.
+    # La publication des TIF reste par fichier. La détection reste au kilomètre quelle que soit la résolution :
+    # les fenêtres d'analyse des modèles vont jusqu'à plusieurs centaines de mètres.
+    toutes_emprises: Dict[Path, Tuple[float, float, float, float]] = {}
+    plan = decoupe.Plan((), (), ())
+    decoupes: set = set()
     if cv_enabled:  # information d'inférence : sans CV, ni utile ni loggée
+        sources_plan = []
         for tif_path in tif_files:
+            spec = TileSpec.from_raster(tif_path)
+            if spec is None or is_degenerate_tile(spec):
+                continue
+            toutes_emprises[tif_path] = tuple(spec.bounds)
+            sources_plan.append(decoupe.Source(
+                tif_path, tuple(spec.bounds), max(abs(float(spec.pixel_size_x)), abs(float(spec.pixel_size_y))),
+                int(spec.width_px), int(spec.height_px)))
+        plan = decoupe.plan(sources_plan, cote=decoupe.KM)
+        decoupes = set(plan.decoupes)
+        if plan.decoupe:
+            phrase = decoupe.phrase_decoupe(plan, sources_plan)
+            log("Détection : " + phrase.replace("traité en", "analysé en").replace("traités comme un seul relief",
+                                                                                 "analysés comme une seule image"))
+        for tif_path in tif_files:
+            if tif_path in decoupes:
+                continue
             bounds = get_raster_bounds(tif_path)
             if bounds is not None:
                 tile_bounds[tif_path] = bounds
@@ -322,7 +352,7 @@ def run_existing_rvt(
     # (une emprise illisible) → None : clipper partiellement couperait des
     # détections légitimes, on préfère ne pas clipper du tout.
     valid_region_bounds: Optional[List[Tuple[float, float, float, float]]] = (
-        [] if (inference_tif_resolver is not None or neighbor_halo is not None) else None
+        [] if (inference_tif_resolver is not None or neighbor_halo is not None or plan.decoupe) else None
     )
     # Règle du centroïde (conversion_shp / postprocessing.owned_by_cell) :
     # cellule rognée de chaque image à halo, indexée par le stem du PNG.
@@ -380,6 +410,11 @@ def run_existing_rvt(
 
         if not cv_enabled:
             return res
+        if tif_path in decoupes:
+            # Analysé par dalle (voir _image_de_cellule) : l'image entière d'un lancement précédent et ses
+            # détections en cache ne doivent pas être relues (le binaire lit tout le dossier des images).
+            _retirer_image_entiere(effective_tif_path.stem)
+            return res
 
         # Option B (halo inter-dalles) : l'appelant peut résoudre une source
         # d'inférence alternative — le TIF non rogné d'intermediaires/, dont
@@ -433,21 +468,84 @@ def run_existing_rvt(
             res["transform"] = (float(pixel_width), float(pixel_height), float(x_origin), float(y_origin))
         return res
 
+    def _retirer_image_entiere(stem: str) -> None:
+        from ..ign.products.results import _ANNEXES_ANNOTEES, _ANNEXES_CACHE, _ANNEXES_PNG, _supprimer
+        from ..output_paths import DIR_DETECTION, technique_dir
+
+        detection = technique_dir(output_dir) / DIR_DETECTION
+        _supprimer([jpg_output_dir / f"{stem}{e}" for e in _ANNEXES_PNG]
+                   + [d / f"{stem}{e}" for d in sorted(detection.glob("*/raw_detections")) for e in _ANNEXES_CACHE]
+                   + [d / f"{stem}{e}" for d in sorted(detection.glob("*/annotated_images"))
+                      for e in _ANNEXES_ANNOTEES], (existing_rvt_dir,), log)
+
+    dossier_cellules = intermediaires_dir(output_dir) / "halo" / folder_name
+
+    def _image_de_cellule(cellule: "decoupe.Cellule") -> Optional[Dict[str, Any]]:
+        """Image de détection d'UNE dalle découpée : « dalle + halo » pris dans la mosaïque des fichiers fournis
+        (vraie donnée voisine, jamais au-delà de ce qu'ils couvrent). ``{}`` = dalle sans donnée, sautée."""
+        import json
+
+        from ..ign.products.rvt_naming import prefixe_dalle
+
+        if cancel_check is not None and cancel_check():
+            return None
+        if fenetre_vide(cellule.emprise, cellule.sources):
+            return {"vide": True}
+        stem = (f"{prefixe_dalle(f'{cellule.nom_xy[0]:04d}', f'{cellule.nom_xy[1]:04d}', crs or 'EPSG:2154')}"
+                f"_{target_rvt}{decoupe.suffixe_de_nom(cellule)}_dalle")
+        fenetre = decoupe.fenetre_de_cellule(cellule.emprise, float(halo_margin_m or 0.0), list(toutes_emprises.values()))
+        fx0, fy0, fx1, fy1 = fenetre
+        entrees = sorted(p for p, b in toutes_emprises.items()
+                         if b[0] < fx1 and b[2] > fx0 and b[1] < fy1 and b[3] > fy0)
+        src = dossier_cellules / f"{stem}.tif"
+        sidecar = src.with_suffix(".inputs.json")
+        attendu = {"decoupe": decoupe.DECOUPE, "marge_m": float(halo_margin_m or 0.0),
+                   "fenetre": [float(v) for v in fenetre], "voisins": sorted(p.name for p in entrees)}
+        if not (src.exists() and _is_fresh(src, sidecar, attendu, entrees)):
+            dossier_cellules.mkdir(parents=True, exist_ok=True)
+            src.unlink(missing_ok=True)
+            sidecar.unlink(missing_ok=True)
+            _gdal_extract(entrees, fenetre, src)
+            if crs:
+                assign_crs_if_missing(src, crs)
+            sidecar.write_text(json.dumps(attendu), encoding="utf-8")
+        res: Dict[str, Any] = {"stem": stem, "cell_bounds": cellule.emprise}
+        jpg_path = jpg_output_dir / f"{stem}.png"
+        if jpg_path.exists() and (not _png_consistent_with_tif(jpg_path, src) or _png_stale(jpg_path, src)):
+            jpg_path.unlink(missing_ok=True)
+        if not jpg_path.exists():
+            log(f"Conversion TIF->PNG : {src.name} -> {jpg_path.name}")
+            _convert_tif_to_png_with_world(src, jpg_path)
+        res["jpg"] = jpg_path
+        pixel_width, pixel_height, x_origin, y_origin = extract_tif_transform_data(src)
+        if all(v is not None for v in (pixel_width, pixel_height, x_origin, y_origin)):
+            res["transform"] = (float(pixel_width), float(pixel_height), float(x_origin), float(y_origin))
+        return res
+
+    def _preparer(unite) -> Optional[Dict[str, Any]]:
+        return _image_de_cellule(unite) if isinstance(unite, decoupe.Cellule) else _prepare_one(unite)
+
     # Parallélisation : copie (shutil), halo (GDAL) et encodage PNG (PIL) sont
     # trois appels C qui relâchent le GIL — mesuré ×2,6 à 3 workers et ×4 à 6
     # sur 12 cœurs. Les dalles sont indépendantes ; ``map`` rend les résultats
     # dans l'ordre de soumission, donc la fusion est identique au séquentiel.
+    unites: list = list(tif_files) + list(plan.cellules)
+    total_tif = len(unites)
+    dalles_vides = 0
     workers = max(1, int(max_workers or 1)) if total_tif > 1 else 1
     pool = ThreadPoolExecutor(max_workers=workers) if workers > 1 else None
     try:
-        prepared = pool.map(_prepare_one, tif_files) if pool is not None else map(_prepare_one, tif_files)
-        for idx, (tif_path, res) in enumerate(zip(tif_files, prepared)):
+        prepared = pool.map(_preparer, unites) if pool is not None else map(_preparer, unites)
+        for idx, (tif_path, res) in enumerate(zip(unites, prepared)):
             if res is None:
                 # Annulation : les tâches encore en file sortent immédiatement
                 # sur le même test, la main est rendue en une dalle.
                 log("Annulation demandée, arrêt du traitement RVT.")
                 break
 
+            if res.get("vide"):
+                dalles_vides += 1
+                continue
             kept_tif = res.get("kept_tif")
             if kept_tif is not None:
                 kept_tif_names.add(kept_tif)
@@ -470,7 +568,8 @@ def run_existing_rvt(
             # plus longue phase du mode, et elle n'émettait que du log technique.
             if prep_progress is not None:
                 try:
-                    prep_progress(idx + 1, total_tif, tif_path.name)
+                    prep_progress(idx + 1, total_tif, decoupe.nom_de_travail(tif_path)
+                                  if isinstance(tif_path, decoupe.Cellule) else tif_path.name)
                 except Exception:
                     pass
 
@@ -486,6 +585,15 @@ def run_existing_rvt(
             f"{neighbor_halo.built} fabriqué(s), {neighbor_halo.reused} réutilisé(s), "
             f"{neighbor_halo.skipped} dalle(s) sans voisin"
         )
+
+    if plan.decoupe:
+        log(f"Détection par dalle : {len(plan.cellules) - dalles_vides} image(s) de dalle préparée(s)"
+            + (f", {dalles_vides} dalle(s) sans donnée sautée(s)" if dalles_vides else ""))
+        # Une image de dalle qui n'est plus au plan (fichiers retirés, zone réduite) ne doit pas être relue.
+        from ..ign.products.results import _supprimer
+        _supprimer([p for p in jpg_output_dir.glob("*_dalle.png") if p.name not in kept_jpg_names]
+                   + [p.with_suffix(".pgw") for p in jpg_output_dir.glob("*_dalle.png")
+                      if p.name not in kept_jpg_names], (existing_rvt_dir,), log)
 
     # Nettoyage des fichiers orphelins (vides ou numériques) non produits par cette exécution
     _cleanup_orphans(tif_out_dir, "*.tif", kept_tif_names)
