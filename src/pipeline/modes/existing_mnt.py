@@ -215,11 +215,11 @@ def _copy_source_mnt_to_temp(
     suffix = source_path.suffix.lower()
     if suffix in (".tif", ".tiff"):
         shutil.copy2(str(source_path), str(temp_mnt_path))
-    elif suffix == ".asc":
+    elif suffix in (".asc", ".vrt"):
         if not gdal_translate:
             raise FileNotFoundError("gdal_translate introuvable (PATH et dossiers de QGIS)")
         log(
-            f"Conversion ASC→TIF : {source_path.name} "
+            f"Conversion {suffix[1:].upper()}→TIF : {source_path.name} "
             f"(peut être long sur une grande emprise)…"
         )
         cmd = [gdal_translate, str(source_path), str(temp_mnt_path)]
@@ -507,9 +507,11 @@ def run_existing_mnt(
     if not existing_mnt_dir.exists() or not existing_mnt_dir.is_dir():
         raise FileNotFoundError(f"Dossier MNT inexistant ou invalide: {existing_mnt_dir}")
 
-    mnt_files = list(existing_mnt_dir.glob("*.tif")) + list(existing_mnt_dir.glob("*.tiff")) + list(existing_mnt_dir.glob("*.asc"))
+    from ..ingest_plan import EXTENSIONS_MNT, fichiers_raster
+
+    mnt_files = fichiers_raster(existing_mnt_dir, EXTENSIONS_MNT)
     if not mnt_files:
-        raise FileNotFoundError(f"Aucun fichier MNT (*.tif, *.tiff, *.asc) trouvé dans {existing_mnt_dir}")
+        raise FileNotFoundError(f"Aucun fichier MNT (*.tif, *.tiff, *.asc, *.vrt) trouvé dans {existing_mnt_dir}")
 
     from ..output_paths import intermediaires_dir
     temp_dir = intermediaires_dir(output_dir)

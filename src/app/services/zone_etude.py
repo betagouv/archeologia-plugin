@@ -73,7 +73,7 @@ _ATTENDU = {
                              "Tous à la même résolution")),
 }
 #: Extensions lues, celles des vérifications de l'étape 4 (``preflight.collect_preflight_results``).
-EXTENSIONS = {"local_laz": ("laz", "las"), "existing_mnt": ("tif", "tiff", "asc"), "existing_rvt": ("tif", "tiff")}
+EXTENSIONS = {"local_laz": ("laz", "las"), "existing_mnt": ("tif", "tiff", "asc", "vrt"), "existing_rvt": ("tif", "tiff", "vrt")}
 
 
 def intro(mode: str, phrase_grille: str = "") -> str:
@@ -403,7 +403,11 @@ def _lire_dossier(mode: str, texte: str, cancel: Callable[[], bool], progression
     if not dossier.is_dir():
         return erreur_dossier(mode, "introuvable")
     exts = EXTENSIONS[mode]
-    chemins: List[Path] = sorted(p for p in dossier.iterdir() if p.is_file() and p.suffix.lower().lstrip(".") in exts)
+    if mode == "local_laz":
+        chemins: List[Path] = sorted(p for p in dossier.iterdir()
+                                     if p.is_file() and p.suffix.lower().lstrip(".") in exts)
+    else:                                     # le même listage que le traitement (.vrt de ses dalles ignoré)
+        chemins = _pipeline("ingest_plan").fichiers_raster(dossier, exts)
     if not chemins:
         return erreur_dossier(mode, "aucun")
     n = len(chemins)

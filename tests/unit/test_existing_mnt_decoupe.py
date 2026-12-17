@@ -257,3 +257,52 @@ def test_annulation_entre_deux_dalles(tmp_path, monkeypatch):
     assert 1 <= len(_publies(out, "LD")) <= 2
     for tif in intermediaires_dir(out).glob("MNT_EXT_*_MNT.tif"):       # jamais d'extraction sans son sidecar
         assert tif.with_suffix(".inputs.json").is_file()
+
+
+# ------------------------------------------------------------------ mosaïque virtuelle (.vrt) fournie
+def _vrt(chemin: Path, fichiers):
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    ds = gdal.BuildVRT(str(chemin), [str(f) for f in fichiers])
+    ds = None  # noqa: F841 — fermeture = écriture
+    return chemin
+
+
+def test_vrt_de_dalles_rangees_ailleurs_traite_comme_le_grand_mnt(tmp_path, monkeypatch):
+    dalles = _dalles(tmp_path / "dalles")
+    _vrt(tmp_path / "src" / "departement.vrt", dalles)
+    ref, _ = _lancer(tmp_path / "dalles", tmp_path / "s_ref", monkeypatch)
+    res, _ = _lancer(tmp_path / "src", tmp_path / "s_vrt", monkeypatch)
+    assert (res.total, res.decoupes, res.dalles, res.vides) == (4, 1, 4, 0)
+    for produit in ("MNT", "LD"):
+        a, b = _publies(tmp_path / "s_ref", produit), _publies(tmp_path / "s_vrt", produit)
+        assert sorted(a) == sorted(b) and len(a) == 4
+        for nom in a:
+            assert np.array_equal(_lire(a[nom]), _lire(b[nom]))
+
+
+def test_vrt_a_trou_la_dalle_absente_est_sautee(tmp_path, monkeypatch):
+    dalles = _dalles(tmp_path / "dalles")
+    _vrt(tmp_path / "src" / "trois.vrt", dalles[:3])
+    res, _ = _lancer(tmp_path / "src", tmp_path / "s", monkeypatch)
+    assert (res.dalles, res.vides, res.total) == (4, 1, 3)
+    assert len(_publies(tmp_path / "s", "MNT")) == 3
+
+
+def test_vrt_pose_a_cote_de_ses_dalles_n_est_pas_lu_deux_fois(tmp_path, monkeypatch):
+    from pipeline.ingest_plan import EXTENSIONS_MNT, fichiers_raster
+
+    dalles = _dalles(tmp_path / "src")
+    _vrt(tmp_path / "src" / "index_MNT.vrt", dalles)
+    assert [p.name for p in fichiers_raster(tmp_path / "src", EXTENSIONS_MNT)] == sorted(d.name for d in dalles)
+    res, _ = _lancer(tmp_path / "src", tmp_path / "s", monkeypatch)
+    assert (res.candidates, res.total, res.decoupes) == (4, 4, 0)
+    assert len(_publies(tmp_path / "s", "MNT")) == 4
+
+
+def test_petit_vrt_isole_traite_seul(tmp_path, monkeypatch):
+    site = _raster(tmp_path / "ailleurs" / "site.tif", NW[0] + 100, NW[1] - 100, 300, 300)
+    _vrt(tmp_path / "src" / "site.vrt", [site])
+    res, _ = _lancer(tmp_path / "src", tmp_path / "s", monkeypatch)
+    assert (res.total, res.decoupes) == (1, 0)
+    (publie,) = _publies(tmp_path / "s", "MNT").values()
+    assert np.array_equal(_lire(publie), _lire(site))

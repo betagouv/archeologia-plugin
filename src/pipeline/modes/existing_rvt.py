@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import shutil
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -171,6 +172,24 @@ def _normalized_rvt_name(*, tif_path: Path, target_rvt: str, crs: Optional[str] 
     return f"{pre}_{target_rvt}_A{jeton_crs(crs)}{tif_path.suffix}"
 
 
+def _materialiser_vrt(vrt: Path, dest: Path) -> None:
+    """Écrit en GeoTIFF la mosaïque virtuelle fournie (publication dans ``livrable/``) ; rien ne reste d'une
+    écriture interrompue. Le fichier reçoit la date du ``.vrt`` : la fraîcheur se juge comme pour une copie."""
+    from osgeo import gdal  # type: ignore
+
+    partiel = dest.with_name(dest.name + ".partiel")
+    try:
+        ds = gdal.Translate(str(partiel), str(vrt), format="GTiff",
+                            creationOptions=["COMPRESS=DEFLATE", "TILED=YES", "BIGTIFF=IF_SAFER"])
+        if ds is None:
+            raise RuntimeError(f"Lecture impossible de la mosaïque virtuelle {vrt.name}")
+        ds = None
+        os.replace(str(partiel), str(dest))
+        shutil.copystat(str(vrt), str(dest))
+    finally:
+        partiel.unlink(missing_ok=True)
+
+
 def _cleanup_orphans(directory: Path | None, glob_pattern: str, kept_names: set[str]) -> None:
     """Supprime les fichiers orphelins (vides ou à nom numérique) non produits par cette exécution."""
     if directory is None or not directory.exists():
@@ -247,7 +266,9 @@ def run_existing_rvt(
     if not existing_rvt_dir.exists() or not existing_rvt_dir.is_dir():
         raise FileNotFoundError(f"Dossier RVT inexistant ou invalide: {existing_rvt_dir}")
 
-    tif_files = sorted(list(existing_rvt_dir.glob("*.tif")) + list(existing_rvt_dir.glob("*.tiff")))
+    from ..ingest_plan import EXTENSIONS_INDICES, fichiers_raster
+
+    tif_files = fichiers_raster(existing_rvt_dir, EXTENSIONS_INDICES)
     if not tif_files:
         raise FileNotFoundError(f"Aucun fichier TIF/TIFF trouvé dans {existing_rvt_dir} pour le mode existing_rvt")
 
@@ -386,6 +407,9 @@ def run_existing_rvt(
         if tif_out_dir is not None and tif_out_dir.resolve() != existing_rvt_dir.resolve():
             try:
                 normalized_name = _normalized_rvt_name(tif_path=tif_path, target_rvt=target_rvt, crs=crs)
+                est_vrt = tif_path.suffix.lower() == ".vrt"
+                if est_vrt:      # une mosaïque virtuelle ne se copie pas (ses chemins casseraient) : écrite en TIF
+                    normalized_name = str(Path(normalized_name).with_suffix(".tif"))
                 if crs and not est_lambert93(crs):   # nom Lambert-93 d'un run d'avant la correction (2026-10-31)
                     ancien = _normalized_rvt_name(tif_path=tif_path, target_rvt=target_rvt)
                     if ancien != normalized_name:
@@ -397,7 +421,10 @@ def run_existing_rvt(
                 if dest_refreshed:
                     if dest.name != tif_path.name:
                         log(f"RVT: renommage (coords) {tif_path.name} -> {dest.name}")
-                    shutil.copy2(str(tif_path), str(dest))
+                    if est_vrt:
+                        _materialiser_vrt(tif_path, dest)
+                    else:
+                        shutil.copy2(str(tif_path), str(dest))
                     if crs:
                         assign_crs_if_missing(dest, crs)
                 effective_tif_path = dest

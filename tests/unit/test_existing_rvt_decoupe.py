@@ -150,3 +150,19 @@ def test_dalles_de_1_km_de_la_grille_inchangees(tmp_path, cv):
     assert len(noms) == 4 and not any("_dalle" in n for n in noms)
     (appel,) = cv
     assert set(appel["cell_bounds_by_stem"]) == {n[:-4] for n in noms}      # halo des voisines, comme avant
+
+
+def test_indice_fourni_en_vrt_publie_en_tif_et_analyse_par_dalle(tmp_path, cv):
+    dalles = [_indice(tmp_path / "ailleurs" / f"d{i}{j}.tif", NW[0] + 1000 * i, NW[1] - 1000 * j, 1000)
+              for i in range(2) for j in range(2)]
+    (tmp_path / "src").mkdir()
+    ds = gdal.BuildVRT(str(tmp_path / "src" / "grand_LD.vrt"), [str(d) for d in dalles])
+    ds = None  # noqa: F841
+    _lancer(tmp_path / "src", tmp_path / "out")
+    assert len(_png(tmp_path / "out")) == 4
+    publies = list((tmp_path / "out" / "livrable" / "indices" / "RVT" / "tif").iterdir())
+    assert [p.name for p in publies] == ["grand_LD.tif"]          # jamais un .vrt copié : ses chemins casseraient
+    b = get_raster_bounds(publies[0])
+    assert (b[2] - b[0], b[3] - b[1]) == (2000, 2000)
+    _lancer(tmp_path / "src", tmp_path / "out")                    # relance : rien n'est réécrit
+    assert not list((tmp_path / "out" / "livrable" / "indices" / "RVT" / "tif").glob("*.partiel"))

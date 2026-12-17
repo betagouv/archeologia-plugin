@@ -86,7 +86,7 @@ def resolution_prevue(config: dict) -> Optional[float]:
     if not dossier:
         return None
     from ...pipeline.ingest_plan import resolution_des_entrees   # différé : rasterio
-    return resolution_des_entrees(dossier, ("tif", "tiff", "asc"), defaut=0.0) or None
+    return resolution_des_entrees(dossier, ("tif", "tiff", "asc", "vrt"), defaut=0.0) or None
 
 
 def sorties_prevues(

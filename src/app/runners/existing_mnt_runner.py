@@ -51,10 +51,10 @@ class ExistingMntRunner:
         active_products = products.active()
         # CRS du run (règle 2026-10-31) : celui des MNT fournis, sans reprojection ; toutes
         # les sorties (indices, mosaïques, détections, trace) sont étiquetées dans ce CRS.
-        crs = crs_des_entrees(existing_mnt_dir, ("tif", "tiff", "asc"), ctx.files.declared_crs)
+        crs = crs_des_entrees(existing_mnt_dir, ("tif", "tiff", "asc", "vrt"), ctx.files.declared_crs)
         reporter.info(f"Système de coordonnées du run : {crs if crs.startswith('EPSG:') else 'CRS projeté (WKT)'}")
         # Rayons des indices réglés en mètres → pixels à la résolution des MNT fournis (règle 2026-10-31).
-        resolution = resolution_des_entrees(existing_mnt_dir, ("tif", "tiff", "asc"))
+        resolution = resolution_des_entrees(existing_mnt_dir, ("tif", "tiff", "asc", "vrt"))
         rvt_params = rvt_params_du_run(ctx, resolution)
         reporter.info(f"Résolution du MNT : {resolution:g} m/pixel — rayons des indices convertis à cette résolution")
 

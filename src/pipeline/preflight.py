@@ -185,7 +185,11 @@ def _check_raster_crs(dir_path, exts, results: List["CheckResult"], declared_crs
     if not d.is_dir():
         return
     norm = {e.lower().lstrip(".") for e in exts}
-    paths = [p for p in sorted(d.iterdir()) if p.is_file() and p.suffix.lower().lstrip(".") in norm]
+    try:
+        from .ingest_plan import fichiers_raster
+        paths = fichiers_raster(d, exts)      # un .vrt de ses propres dalles n'est pas lu deux fois
+    except Exception:  # noqa: BLE001
+        paths = [p for p in sorted(d.iterdir()) if p.is_file() and p.suffix.lower().lstrip(".") in norm]
     if not paths:
         return
     try:
@@ -569,12 +573,12 @@ def collect_preflight_results(
         _check_input_path(files_cfg, "local_laz_dir", "Dossier LAZ locaux", extensions=["laz", "las", "LAZ", "LAS"], results=results)
         _check_laz_crs(files_cfg.get("local_laz_dir"), results, files_cfg.get("declared_crs"), output_dir=output_dir)
     elif mode == "existing_mnt":
-        _check_input_path(files_cfg, "existing_mnt_dir", "Dossier MNT existants", extensions=["tif", "tiff", "asc"], results=results)
-        _check_raster_crs(files_cfg.get("existing_mnt_dir"), ("tif", "tiff", "asc"), results, files_cfg.get("declared_crs"),
+        _check_input_path(files_cfg, "existing_mnt_dir", "Dossier MNT existants", extensions=["tif", "tiff", "asc", "vrt"], results=results)
+        _check_raster_crs(files_cfg.get("existing_mnt_dir"), ("tif", "tiff", "asc", "vrt"), results, files_cfg.get("declared_crs"),
                           output_dir=output_dir)
     elif mode == "existing_rvt":
-        _check_input_path(files_cfg, "existing_rvt_dir", "Dossier RVT existants", extensions=["tif", "tiff"], results=results)
-        _check_raster_crs(files_cfg.get("existing_rvt_dir"), ("tif", "tiff"), results, files_cfg.get("declared_crs"),
+        _check_input_path(files_cfg, "existing_rvt_dir", "Dossier RVT existants", extensions=["tif", "tiff", "vrt"], results=results)
+        _check_raster_crs(files_cfg.get("existing_rvt_dir"), ("tif", "tiff", "vrt"), results, files_cfg.get("declared_crs"),
                           output_dir=output_dir)
 
     return results

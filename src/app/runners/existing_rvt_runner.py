@@ -53,11 +53,11 @@ class ExistingRvtRunner:
         processing = ctx.processing
         cv_config = ctx.cv.raw
         # CRS du run (règle 2026-10-31) : celui des indices fournis, sans reprojection.
-        crs = crs_des_entrees(existing_rvt_dir, ("tif", "tiff"), ctx.files.declared_crs)
+        crs = crs_des_entrees(existing_rvt_dir, ("tif", "tiff", "vrt"), ctx.files.declared_crs)
         reporter.info(f"Système de coordonnées du run : {crs if crs.startswith('EPSG:') else 'CRS projeté (WKT)'}")
         # Indices fournis : rien à recalculer, mais leur résolution fixe l'échelle des fenêtres de détection et
         # les réglages pixel du nommage (règle 2026-10-31).
-        rvt_px = rvt_params_du_run(ctx, resolution_des_entrees(existing_rvt_dir, ("tif", "tiff")))
+        rvt_px = rvt_params_du_run(ctx, resolution_des_entrees(existing_rvt_dir, ("tif", "tiff", "vrt")))
         target_rvt = str(cv_config.get("target_rvt", "LD"))
 
         # Collecter tous les RVT cibles uniques depuis les runs
