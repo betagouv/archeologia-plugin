@@ -1,10 +1,6 @@
 fileignoreconfig:
 - filename: src/ui/coupe_dock.py
-  checksum: e15191ba3a86f152a4b60e2a4c0396d0c81fb83735e82e8e66420ccef829342d
-- filename: dev/docs/relief_3d/manuel_en_attente.patch
-  checksum: 94e355f2c64dd7755728d70947795b1471a780b41c8917f4413281935b5d2c16
-- filename: dev/docs/relief_3d/REPRISE.md
-  checksum: 3cc85c43e2a7f4ba0db23c9de2fed7f9d2f5332bb6d9798e97dd2890c1d1f41f
+  checksum: e4330506bd0802bd2f1cd6518d6b545aae8a7651a4dba96c4e4fd803c7b7fac0
 - filename: tests/unit/test_relief_finalize.py
   checksum: 4a75871c0575f61e931826e5971621fb1814669d5a4ff185d5ca79cb22941590
 - filename: src/app/services/relief_detections.py
@@ -500,7 +496,7 @@ fileignoreconfig:
 - filename: .githooks/pre-push
   checksum: c3ba1eb42246b032f6a556dd8813efdeab7151044c6e9942a252822ca56905da
 - filename: CLAUDE.md
-  checksum: e1b15baca0e26c7d09e6fd17f74d0f9f090d1a61146189e948eeebcc8376c5ce
+  checksum: 8dcba906ab3b004fcf95d9304213317aef6e6501679cf969bca1d365d8e8184c
 - filename: README.md
   checksum: 28fef7c8a418fbff7b50da15ff3989ae4e55f86bde5b297c440e7fb2dc0a9984
 - filename: dev/docs/documentation_utilisateur_v1.docx
@@ -594,15 +590,15 @@ fileignoreconfig:
 - filename: src/ui/steps/step_3_detection.py
   checksum: 2c5291883e771620b0d75e4ef65e3e94c7146272d81faf037fc1e4b1ac470611
 - filename: src/ui/steps/step_4_launch.py
-  checksum: e6e42c13c5770e3f80d8e93ca956c904a9e67e1f02cdfedd3b6cb57ececae07e
+  checksum: cc51f7f42239252a4749fe9f164ed1abd013ed38f04225939a553e8e8c6052ac
 - filename: src/ui/theme/v2.qss
   checksum: 22e5d633c95511ab6002ab79d6e6d69355ecaab9197b6d33c79b7f6003ab5a17
 - filename: src/ui/widgets/entity_card.py
   checksum: e4cfcd4527dd4fa24c315215fb5391cfdd96a3f29893ab5edb4050c4b767bac3
 - filename: src/ui/wizard_dialog.py
-  checksum: 70cba3eec38f682a1c849096e6009054970d49f8264d0ef57192df463c8cdbaf
+  checksum: c7c4b0e830bc195af149aa9b96ff16ecdc3d8ead8b721c92cfc49a4febaaaa63
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: cf7509fdf825ff54be3b1af24e993b6ff86a489be81811902d5aef03034c3aca
+  checksum: 08ff3ab0db8191bd3f9f34996d836c604b1893b01cf9450f8114c45ceb2ef5fd
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py
@@ -672,7 +668,7 @@ fileignoreconfig:
 - filename: tests/unit/test_visu_catalogue.py
   checksum: 71634792ff3d0da75f6a74b37ca61c180d299071c71c40058f90bd684a7a4eac
 - filename: src/ui/visualisation_tab.py
-  checksum: c8c0b896a39478403566879c77ce15b2544c983d880dd07c847b8a3c63b88581
+  checksum: 402032f268ad1f3131640d60b1f21b89692d1c9fc46dc048531bfd1a17641487
 - filename: src/app/services/visu_catalogue.py
   checksum: e9147301fe42357f5e92cae07c5068c77e6cb1b73429a61ae5667734baccba6c
 - filename: src/ui/widgets/indice_card.py
@@ -724,11 +720,11 @@ fileignoreconfig:
 - filename: .claude/commands/livraison.md
   checksum: 3ffb87527ea8bdae68ce69deb769d0ca1e9e9473e9e821277c882b1fdcc72667
 - filename: aide/08-resultats.md
-  checksum: a808f61d8318149d5cbdb167774d032d2f859f26122e6cc59a9c6b562d07faa1
+  checksum: 926ba9c0e52923637c56cf8899cf28b53e031f386fb0d7970a217a76756b9a39
 - filename: aide/04-etape-2-produits.md
   checksum: 41ba52e39c0cebb20a59dc75f59894c8aa562b51ea94988f43d96083df076fc7
 - filename: aide/09-depannage.md
-  checksum: e311a995701e8a6b178b0c67d00558f2273cc626c5bc1b0cba12157d7f63e20c
+  checksum: 7d9b6baa4a4504c853c6215d1d047466bac1754813f9a8dfc7db640389c95308
 - filename: src/ui/widgets/carte_zones.py
   checksum: acb325e398a8bb1c2e2480257b1bc967a563693f9c8c2f0a02f6204b5209f874
 - filename: tests/unit/test_aide.py
@@ -742,13 +738,13 @@ fileignoreconfig:
 - filename: aide/02-premier-traitement.md
   checksum: 89bde6b84f44da73a94137e4a14cef756618eb1867968f3b3b862dc387a3077f
 - filename: src/ui/dialogs/aide_dialog.py
-  checksum: cf3961f1ed97e4798dfd37a910ba03359f0d8423588776b9b09dca94e92037ac
+  checksum: 62fda1cd86782ab037cad7fed64b8252e29f170733752366a9878912ce31ba12
 - filename: dev/build_quadrillage_from_wfs.py
   checksum: 5286a1495ce8a7a8bf350eb5bcff2c2827dca6e2c50454ef6b3210995610e3f6
 - filename: docs/contrats.md
-  checksum: 6d8c1076af82551cc777740f62a0abd6d0bc778b3c7d23d187efae122eaf3648
+  checksum: 9caccd9b31c2e6b710bc9090f641da38a20000d8583c308942c692b52933e119
 - filename: src/app/services/arborescence.py
-  checksum: c5e606980a36c45a1741ce2471bb8eae676f7dab2f222ab8cb75a360a074f91c
+  checksum: f05aebf4f25b31c8167a80f618a47d0e39ae6d29953ac1ed89c92d0f8cdde6c5
 - filename: src/app/services/carte_zones.py
   checksum: ae733b85dfabf2defa6786d5cd6f54075fa22c7071598027ca189e6773e6d4e3
 - filename: src/app/services/profil_scores.py
@@ -764,7 +760,7 @@ fileignoreconfig:
 - filename: data/third_party/cv_runner_onnx/windows/build_info.json
   checksum: fc11b1821ad924476c921a789302af786df5ca51c07700209d2f31f1958052b0
 - filename: dev/rendu_hors_ecran.py
-  checksum: a371e3a08a85c6448a912ea155945c4e24a4af38d8d8d6e98344b6cb3af0d055
+  checksum: 23d2080ff79ac728ee049583083a7e586b9ad406080345419c38f21f25b868ec
 - filename: aide/img/etape2-produits.png
   checksum: 6c97d807eae3352c67b2610a8138317b54f3f1beabfba31144e5c8f96fda7a1d
 - filename: aide/img/etape4-verifications.png
@@ -880,13 +876,13 @@ fileignoreconfig:
 - filename: tests/unit/test_lexique_ui.py
   checksum: 3b73c95fb67d91b39ddbce3e9b2c1430911a976a081fe124539d0232d6d7baf0
 - filename: aide/10-glossaire.md
-  checksum: 3d51cba496bcaca21fc825f10842bb712c776f1e6b9c4d9f4bf4d5e957716755
+  checksum: 01ce0db19f17e408fa664cb1ebd86e4da5774066b50efe6a959f2e843e77df68
 - filename: dev/recette_auto.py
   checksum: eb91f605abbe8b79c0731a791d541074538374bf32e5285d3d658e307cae4f05
 - filename: aide/img/etape6-resultats.png
   checksum: 5afe2a1b6f337b2c410e24f55a19f2a6c76b6d7d14b3568bee5aa6a3712f8032
 - filename: src/ui/widgets/entity_row.py
-  checksum: d21a7b23f4d2bbfe415548cd7e669ff71ed0a4951de168347170202b1830bf76
+  checksum: c2e9d47562b37509ed3eb46651c9ec238e6245a74b25be07fab86abde4e7b6e8
 - filename: tests/unit/test_export_rfdetr_loader.py
   checksum: dcabb1c509aaf66be572daadf2f6cd65ea2ae2c60a112a8743e655d09649d971
 - filename: tests/unit/test_crs_projete.py
@@ -915,4 +911,12 @@ fileignoreconfig:
   checksum: 904cbcd84fce856253626217fb0cf178247e39b9fcc5ad9e46eaec83a6805677
 - filename: aide/img/etape1-selection-dalles.jpg
   checksum: de16f6654d63817bb3eddcf6fcfbcd431f24f9f3aa342956e1e73697c0354751
+- filename: src/ui/theme/__init__.py
+  checksum: 0506dc671860ddc5e2694a22216b2eb5e8daf82c00eab2cb8009a195e0cf761c
+- filename: src/app/services/vue_3d.py
+  checksum: a88fea0c28badeedf47f91995f5d72fba1d16f501f5517f54e0e4e1c801399ef
+- filename: src/app/services/coupe.py
+  checksum: 156cba35dca98c0173803e00a06b7b2769dd5022646626a724b23dd0d989d9f3
+- filename: tests/unit/test_coupe_dock_ast.py
+  checksum: 130d08f2e26590b56761fc4b8646738f591b075d7e6e858d68dd52318764a137
 version: '1.0'
