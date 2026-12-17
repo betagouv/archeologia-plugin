@@ -1492,7 +1492,7 @@ Automatique : `tests/unit/test_info_stades.py` ; capture `aide/img/etape1-source
 Automatique : `tests/unit/test_laz_crs.py`, `test_mnt_densite_parametres.py`, `tests/integration/test_ign_runner_finalize.py` ; banc hors écran (vrai PDAL) `D:/brouillons/lambert_zone_2026-12-01/banc_lambert.py` sous les deux QGIS : Lambert II étendu, Lambert-93 aux noms IGN, sans CRS, UTM 32 → traitements ; géographique, pieds, mélange, hors 1 km → refus.
 - [x] **91.1** Un dossier de LAZ réels en Lambert II étendu (EPSG:27572) : étape 4 « Système de coordonnées des nuages » = « EPSG:27572 · N nuage(s) » ; traitement → couches chargées au bon endroit sur un fond IGN (QGIS reprojette à la volée), noms `EPSG_27572_…`, rapport « EPSG:27572 ». — ✅ 2026-12-03 par MCP sous QGIS 3.44, nuages **synthétiques** du banc (à rejouer sur de vrais LAZ) : « EPSG:27572 · 2 nuage(s) », 8 couches en 27572 à l'emprise exacte, bien placées sur l'orthophoto ; un projet en 2154 fait poser à QGIS la question de transformation (prendre la première).
 - [x] **91.2** Un dossier mêlant un nuage en Lambert-93 et un en zone II : refus bloquant qui nomme les deux systèmes. — ✅ 2026-12-03 par MCP (QGIS 3.44).
-- [x] **91.3** Un nuage de 2 km × 2 km : « Découpage des nuages en dalles de 1 km » refusé, message avec `filters.splitter`. — ✅ 2026-12-03 par MCP (QGIS 3.44).
+- [ ] **91.3** Un nuage de 2 km × 2 km : n'est plus refusé (2026-12-17). Étape 4 : « Mise en dalles de 1 km des nuages » ✓ « 1 nuage sera découpé en dalles de 1 km (au plus 4 dalles). Une copie de ces nuages (… Go) sera écrite dans le dossier des résultats, vos fichiers ne sont pas modifiés. » ; plus aucune mention de `filters.splitter`. — à rejouer (l'ancien constat ✅ 2026-12-03 portait sur le refus).
 - [x] **91.4** Dalles IGN téléchargées (mode Téléchargement IGN) : rien ne change (noms `LHD_FXX_…_LAMB93`, EPSG:2154). — ✅ 2026-12-03 par MCP (QGIS 3.44) : `LHD_FXX_0781_6350_MNT_A_0M50_LAMB93_IGN69.tif`, trace EPSG:2154.
 
 ## 92. Dossier de sortie trop profond pour Windows (2026-12-02) ⭐ P1
@@ -1683,3 +1683,18 @@ Automatique : `tests/unit/test_decoupe.py` (plan pur), `test_existing_mnt_decoup
 - [ ] **109.8 Mosaïque virtuelle** : dossier contenant un seul `.vrt` de dalles rangées ailleurs → traité comme le grand fichier ; `.vrt` posé avec ses dalles → ignoré, même compte de fichiers qu'avant.
 - [ ] **109.9 Résolution fine** : MNT à 0,10 m → étape 1 « traité en dalles de 250 m », traitement sans saturation de la mémoire.
 - [ ] **109.10 Manuel** : Étape 1 ▸ « Grand fichier traité en dalles » s'affiche, le lien depuis l'étape 4 y mène.
+
+## 110. Nuages LiDAR : mise en dalles automatique (2026-12-17) ⭐ P1
+
+Jeux : `D:/brouillons/grand_mnt/essais_nuages/jeux/` (`grand_2x2/`, `morceaux_500m/`, `a_cheval/`, `sans_crs/`, `dalles_origine/`).
+
+- [ ] **110.1 Étape 1, grand nuage** : dossier `grand_2x2` → aperçu sans rouge, troisième ligne ✓ « 1 nuage sera découpé en dalles de 1 km », fait « 1 nuage · environ 4 km² · au plus 4 dalles », infobulle = la phrase de l'étape 4. Hauteur du bloc 2 et largeur de la fenêtre inchangées (hors écran : `rendu_hors_ecran.py captures`, contrôle « nuages à mettre en dalles », sous les deux QGIS).
+- [ ] **110.2 Étape 1, morceaux** : dossier `morceaux_500m` → « 16 nuages seront réunis en dalles de 1 km », « au plus 4 dalles ».
+- [ ] **110.3 Étape 4** : ligne « Mise en dalles de 1 km des nuages » ✓ avec la taille de la copie ; dossier des résultats sur un disque presque plein → ⚠ « Place sur le disque pour la mise en dalles », le bouton reste actif ; deux nuages qui se recouvrent → ⚠ « Recouvrement des nuages ».
+- [ ] **110.4 Traitement** : `grand_2x2` → journal « ✂️ Mise en dalles de 1 km : 1 nuage sera découpé… », ligne réécrite « Nuage 1/1 découpé », « ✓ 4 dalles de 1 km prêtes », « 📂 4 dalles locales trouvées », puis la fusion ; pastille « Produits » active pendant la mise en dalles ; couches au bon endroit, aucune couture aux joints entre dalles découpées ; `technique/sources/dalles_decoupees/` contient 4 `.laz` et leurs `.sources.json`, rien dans le dossier des nuages.
+- [ ] **110.5 Relance** : même dossier → « (dont 4 reprises du lancement précédent) », aucune dalle réécrite (dates intactes), sorties inchangées.
+- [ ] **110.6 Annulation** : annuler pendant « Mise en dalles » → la frise et le journal disent « annulé » (pas « échec »), aucun `.laz` sous `dalles_decoupees/` hors d'un dossier `_travail` ; relancer → le traitement aboutit.
+- [ ] **110.7 Dossier déjà en dalles** : `dalles_origine` → aucune ligne de mise en dalles à l'étape 4, pas de dossier `dalles_decoupees/`, mêmes noms de fichiers qu'avant.
+- [ ] **110.8 Sans système de coordonnées** : `sans_crs` → ⚠ « EPSG:2154 supposé », 4 dalles, traitement abouti.
+- [ ] **110.9 Rapport** : `rapport.html` › sources : « Mise en dalles : 1 nuage a été découpé en dalles de 1 km par le plugin. Le traitement a porté sur 4 dalles de 1 km. » ; `traitement.json` porte `mise_en_dalles`.
+- [ ] **110.10 Manuel** : Étape 1 › Nuages LiDAR décrit la mise en dalles (plus de « redécoupez ») ; Dépannage › « Un nuage est ignoré à la mise en dalles » ; un ⚠ « Mise en dalles — … » du journal y renvoie.
