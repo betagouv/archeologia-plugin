@@ -119,6 +119,7 @@ class DonneesRapport:
     crs: str = ""                                       # système de coordonnées des couches (2026-10-31)
     nom_analyse: str = ""                               # titre choisi à l'étape 1 (0.19.0)
     horodatage: str = ""                                # <ts> de metadata_<ts>.json et pipeline_log_<ts>.txt
+    mise_en_dalles: Mapping[str, Any] = field(default_factory=dict)   # nuages fournis découpés / réunis (2026-12-17)
 
 
 # ----------------------------------------------------------------------
@@ -676,11 +677,41 @@ def _avertissements(liste: Sequence[Avertissement]) -> str:
             "le journal du traitement garde le détail.</p>")
 
 
+def phrase_mise_en_dalles(bilan: Mapping[str, Any]) -> str:
+    """« 2 nuages ont été découpés en dalles de 1 km et 16 réunis : 8 dalles de 1 km. » ; vide sans mise en
+    dalles. Des nombres seulement : rien ne situe la zone."""
+    def n(cle: str) -> int:
+        try:
+            return int(bilan.get(cle) or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    decoupes, reunis, dalles, recouvrements = n("decoupes"), n("reunis"), n("dalles"), n("recouvrements")
+    if not (decoupes or reunis):
+        return ""
+    if decoupes and reunis:
+        fait = f"{_nb(decoupes)} nuage{'s ont' if decoupes > 1 else ' a'} été découpé{'s' if decoupes > 1 else ''} et {_nb(reunis)} réunis"
+    elif decoupes:
+        fait = f"{_nb(decoupes)} nuage{'s ont' if decoupes > 1 else ' a'} été découpé{'s' if decoupes > 1 else ''}"
+    else:
+        fait = f"{_nb(reunis)} nuages ont été réunis"
+    phrase = f"Mise en dalles : {fait} en dalles de 1 km par le plugin."
+    if dalles:
+        phrase += f" Le traitement a porté sur {_nb(dalles)} dalle{'s' if dalles > 1 else ''} de 1 km."
+    if recouvrements:
+        phrase += (f" Les emprises de {_nb(recouvrements)} nuages se recouvrent : leurs points communs sont comptés "
+                   "deux fois (densité et couverture surévaluées à ces endroits).")
+    return phrase
+
+
 def _sources(d: DonneesRapport) -> str:
     lignes = []
     donnees = _DONNEES_PAR_MODE.get(d.data_mode)
     if donnees:
         lignes.append(f"<p>Données : {_e(donnees)}</p>")
+    dalles = phrase_mise_en_dalles(d.mise_en_dalles)
+    if dalles:
+        lignes.append(f"<p>{_e(dalles)}</p>")
     if d.data_mode and d.data_mode != "existing_rvt":
         lignes.append("<p>Indices de visualisation : Relief Visualization Toolbox (ZRC SAZU, Université de "
                       "Ljubljana), bibliothèque intégrée au plugin, licence Apache 2.0.</p>")

@@ -640,10 +640,36 @@ def test_l_echec_des_verifications_dit_pourquoi():
     """2026-12-03 : le journal ne disait que « Vérifiez les outils installés et les fichiers d'entrée » ; il nomme
     maintenant chaque contrôle refusé et son détail, et garde la phrase que le renvoi au Dépannage reconnaît."""
     rep = MagicMock()
-    UserNarrator(rep).preflight_failed(["Découpage des nuages en dalles de 1 km : 1 nuage(s) trop grand(s)"])
+    UserNarrator(rep).preflight_failed(["Système de coordonnées des nuages : système géographique (en degrés)"])
     texte = rep.user_warning.call_args[0][0]
     assert texte.startswith("✗ Les vérifications préalables ont échoué")
-    assert "Découpage des nuages en dalles de 1 km : 1 nuage(s) trop grand(s)" in texte
+    assert "Système de coordonnées des nuages : système géographique (en degrés)" in texte
     rep.reset_mock()
     UserNarrator(rep).preflight_failed()                 # sans raison connue : le message d'avant
     assert "Vérifiez les outils installés" in rep.user_warning.call_args[0][0]
+
+
+def test_mise_en_dalles_des_nuages_racontee():
+    """2026-12-17 : la mise en dalles des nuages fournis s'annonce, compte ce qu'elle fait (jamais une durée),
+    dit ce qui est repris d'un lancement précédent, et ses problèmes renvoient à leur rubrique de Dépannage."""
+    from app.services.aide import rubrique_depannage
+
+    rep = MagicMock()
+    n = UserNarrator(rep)
+    n.mise_en_dalles_start(["2 nuages seront découpés en dalles de 1 km (au plus 4 dalles)"])
+    assert rep.user_info.call_args[0][0] == ("✂️ Mise en dalles de 1 km : 2 nuages seront découpés en dalles de 1 km "
+                                             "(au plus 4 dalles)…")
+    n.mise_en_dalles_progress("decoupe", 1, 2, "grand_2x2.laz")
+    assert rep.user_info_transient.call_args[0][0] == "   • Nuage 1/2 découpé : grand_2x2.laz"
+    rep.metric.assert_called_with(1, 2, "nuages")
+    n.mise_en_dalles_progress("reunion", 3, 4, "0605_6843")
+    assert rep.user_info_transient.call_args[0][0] == "   • Dalle 3/4 réunie : 0605_6843"
+    assert "mise_en_dalles_progress" in (*rep.user_info_transient.call_args[0], *rep.user_info_transient.call_args[1].values())
+    n.mise_en_dalles_done(8, 4)
+    assert rep.user_info.call_args[0][0] == "✓ 8 dalles de 1 km prêtes (dont 4 reprises du lancement précédent)"
+    n.mise_en_dalles_done(1)
+    assert rep.user_info.call_args[0][0] == "✓ 1 dalle de 1 km prête"
+    n.mise_en_dalles_probleme("x.laz : découpage impossible, nuage ignoré — readers.las: fichier tronqué")
+    message = rep.user_warning.call_args[0][0]
+    assert message.startswith("⚠️ Mise en dalles — x.laz")
+    assert rubrique_depannage(message) == "Un nuage est ignoré à la mise en dalles"

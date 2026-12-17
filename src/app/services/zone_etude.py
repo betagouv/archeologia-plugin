@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import Callable, Iterable, List, Optional, Sequence, Tuple
 from urllib.parse import urlparse
@@ -66,7 +66,7 @@ class Apercu:
 #: Ce que le plugin attend d'un dossier, par point de départ : (nom des fichiers, les trois exigences).
 _ATTENDU = {
     "local_laz": ("LAZ ou LAS", ("Fichiers LAZ ou LAS", "Dans un système en mètres (Lambert-93, UTM…)",
-                                 "Découpés en dalles de 1 km")),
+                                 "En dalles de 1 km, ou découpés par le plugin")),
     "existing_mnt": ("TIF ou ASC", ("Fichiers TIF ou ASC", "Dans un système en mètres (Lambert-93, UTM…)",
                                     "Tous à la même résolution")),
     "existing_rvt": ("TIF", ("Fichiers TIF (SVF, LD…)", "Dans un système en mètres (Lambert-93, UTM…)",
@@ -316,9 +316,14 @@ def mention_dalles(mode: str, tuiles: Sequence) -> str:
 
 
 def apercu_nuages(dossier: str, n: int, lus: int, crs: str = "", *, refus: Sequence[str] = (),
-                  avertissements: Sequence[str] = (), hors_km: int = 0, bornes: Sequence[Bornes] = ()) -> Apercu:
-    """La liste cochée d'un dossier de nuages, depuis l'``Analyse`` de ``laz_crs.analyser``. ``lus == 0`` (PDAL
-    absent, nuages illisibles) : rien n'est affirmé, l'étape 4 le dira."""
+                  avertissements: Sequence[str] = (), hors_km: int = 0, bornes: Sequence[Bornes] = (),
+                  a_reunir: int = 0, dalles_max: int = 0, recouvrements: int = 0, annonce: str = "") -> Apercu:
+    """La liste cochée d'un dossier de nuages, depuis l'``Analyse`` de ``laz_crs.analyser`` et le plan de
+    ``mise_en_dalles.planifier``. ``lus == 0`` (PDAL absent, nuages illisibles) : rien n'est affirmé, l'étape 4
+    le dira. ``hors_km`` nuages plus grands que 1 km ou à cheval seront découpés, ``a_reunir`` nuages d'un même
+    carré réunis : annoncé, jamais refusé (2026-12-17) ; ``dalles_max`` = carrés touchés (« au plus N dalles ») ;
+    ``recouvrements`` nuages dont les emprises se recouvrent (⚠) ; ``annonce`` = le détail de l'étape 4, en
+    infobulle."""
     mode = "local_laz"
     fichiers = _ligne_fichiers(mode, n, n)
     if lus == 0:
@@ -326,15 +331,24 @@ def apercu_nuages(dossier: str, n: int, lus: int, crs: str = "", *, refus: Seque
         return Apercu("ok", _titre(mode), infobulle=dossier, fait=_compte(n, "nuage"), detail=_fin_du_chemin(dossier),
                       lignes=(fichiers, Ligne("attente", f"{attente[1].texte} : {PRET_A_LANCER}"),
                               Ligne("attente", f"{attente[2].texte} : {PRET_A_LANCER}")))
-    refus_crs = [m for m in refus if "1 km" not in m]
-    systeme = _ligne_systeme(crs, refus_crs[0] if refus_crs else "", "; ".join(avertissements), True)
-    if hors_km:
-        decoupage = Ligne("ko", f"{pluriel(hors_km, 'nuage')} ne tien{'nent' if hors_km > 1 else 't'} pas dans un "
-                                "carré de 1 km : redécoupez en dalles de 1 km",
-                          next((m for m in refus if "1 km" in m), ""))
+    systeme = _ligne_systeme(crs, refus[0] if refus else "", "; ".join(avertissements), True)
+    if hors_km and a_reunir:
+        texte = f"{_compte(hors_km, 'nuage')} à découper et {_milliers(a_reunir)} à réunir en dalles de 1 km"
+    elif hors_km:
+        texte = (f"{_compte(hors_km, 'nuage')} ser{'ont' if hors_km > 1 else 'a'} découpé{'s' if hors_km > 1 else ''} "
+                 "en dalles de 1 km")
+    elif a_reunir:
+        texte = f"{_compte(a_reunir, 'nuage')} seront réunis en dalles de 1 km"
     else:
-        decoupage = Ligne("ok", "Chaque nuage tient dans un carré de 1 km")
-    return _dossier(mode, (_ligne_fichiers(mode, n, lus), systeme, decoupage), lus, bornes, dossier)
+        texte = "Chaque nuage tient dans un carré de 1 km"
+    if recouvrements:
+        decoupage = Ligne("warn", f"{texte} · {_milliers(recouvrements)} se recouvrent", annonce)
+    else:
+        decoupage = Ligne("ok", texte, annonce)
+    apercu = _dossier(mode, (_ligne_fichiers(mode, n, lus), systeme, decoupage), lus, bornes, dossier)
+    if apercu.etat == "ok" and (hors_km or a_reunir) and dalles_max:
+        apercu = replace(apercu, fait=f"{apercu.fait} · au plus {_compte(dalles_max, 'dalle')}")
+    return apercu
 
 
 def _metres(pas: float) -> str:
@@ -427,9 +441,13 @@ def _lire_dossier(mode: str, texte: str, cancel: Callable[[], bool], progression
         laz_crs = _pipeline("laz_crs")
         infos = lus_un_a_un(lambda p: laz_crs.lire_laz(p, cancel=cancel))
         a = laz_crs.analyser(infos)
+        md = _pipeline("mise_en_dalles")
+        plan = md.planifier(infos)
         return apercu_nuages(texte, n, a.lus, laz_crs.crs_court(a.crs), refus=a.refus,
-                             avertissements=a.avertissements, hors_km=len(a.hors_km),
-                             bornes=[i.bornes for i in infos if i.bornes])
+                             avertissements=a.avertissements, hors_km=len(plan.a_decouper),
+                             bornes=[i.bornes for i in infos if i.bornes], a_reunir=plan.nuages_a_reunir,
+                             dalles_max=plan.dalles_max, recouvrements=md.nuages_en_recouvrement(plan),
+                             annonce=" ".join(t for t in (md.annonce(plan), md.phrase_recouvrements(plan)) if t))
 
     ip, TileSpec = _pipeline("ingest_plan"), _pipeline("tilespec").TileSpec
     # Comme à l'étape 4 : un raster sans système dans ses métadonnées est lu en Lambert-93, et on le dit.

@@ -273,8 +273,11 @@ def _check_laz_crs(dir_path, results: List["CheckResult"], declared_crs: Optiona
                    output_dir: Optional[Path] = None) -> None:
     """Nuages LAZ/LAS fournis (2026-12-01) : même règle que les rasters (``_check_raster_crs``). Tout CRS projeté
     en mètres est accepté et gardé en sortie (Lambert zone compris) ; refus bloquant d'un CRS géographique, non
-    métrique, d'un mélange, et d'un nuage hors d'un carré de 1 km aligné (``laz_crs.analyser``). Sans PDAL ou
-    sans nuage lisible : rien ici (les contrôles d'outil et de dossier le disent déjà)."""
+    métrique, d'un mélange (``laz_crs.analyser``). Un nuage hors d'un carré de 1 km aligné, ou plusieurs nuages
+    dans un carré, ne sont plus refusés (2026-12-17) : « Découpage des nuages » ✓ annonce la mise en dalles et
+    la copie qu'elle écrit (``mise_en_dalles.annonce``), avec deux ⚠ non bloquants — place libre inférieure à la
+    taille des nuages à recopier, emprises qui se recouvrent (points comptés deux fois). Sans PDAL ou sans nuage
+    lisible : rien ici (les contrôles d'outil et de dossier le disent déjà)."""
     if not dir_path or not Path(str(dir_path)).is_dir():
         return
     from . import laz_crs
@@ -287,7 +290,7 @@ def _check_laz_crs(dir_path, results: List["CheckResult"], declared_crs: Optiona
         return
     if not a.lus:   # PDAL absent, dossier vide ou nuages illisibles : aucun CRS lu, rien à affirmer
         return
-    refus_crs = [m for m in a.refus if "1 km" not in m]
+    refus_crs = list(a.refus)
     n = a.lus
     if refus_crs:
         results.append(CheckResult(name="CRS des nuages", ok=False, details="; ".join(refus_crs), critical=True))
@@ -297,9 +300,7 @@ def _check_laz_crs(dir_path, results: List["CheckResult"], declared_crs: Optiona
     else:
         results.append(CheckResult(name="CRS des nuages", ok=True, details=f"{laz_crs.crs_court(a.crs)} · {n} nuage(s)",
                                    critical=True))
-    if a.hors_km:
-        results.append(CheckResult(name="Découpage des nuages", ok=False,
-                                   details=next(m for m in a.refus if "1 km" in m), critical=True))
+    _check_mise_en_dalles(a.infos, results, output_dir)
     if output_dir is not None and not refus_crs:
         import json as _json
         from .ingest_plan import alerte_relance_autre_crs
@@ -311,6 +312,34 @@ def _check_laz_crs(dir_path, results: List["CheckResult"], declared_crs: Optiona
         alerte = alerte_relance_autre_crs(trace, a.crs)
         if alerte:
             results.append(CheckResult(name="CRS du dossier de sortie", ok=False, details=alerte, critical=False))
+
+
+def _check_mise_en_dalles(infos, results: List["CheckResult"], output_dir: Optional[Path]) -> None:
+    """Nuages à découper ou à réunir en dalles de 1 km : une annonce, jamais un refus."""
+    from . import mise_en_dalles
+
+    try:
+        plan = mise_en_dalles.planifier(infos)
+    except Exception as exc:  # noqa: BLE001 — une annonce ne bloque pas le préflight
+        import logging
+        logging.getLogger(__name__).warning("Plan de mise en dalles impossible : %s", exc)
+        return
+    if not plan.rien_a_faire:
+        results.append(CheckResult(name="Découpage des nuages", ok=True, details=mise_en_dalles.annonce(plan),
+                                   critical=True))
+        libre = None
+        if output_dir is not None:
+            try:
+                sonde = next(p for p in [Path(output_dir), *Path(output_dir).parents] if p.exists())
+                libre = shutil.disk_usage(str(sonde)).free
+            except Exception:  # noqa: BLE001 — volume illisible : « Dossier de sortie » le dit déjà
+                libre = None
+        espace = mise_en_dalles.phrase_espace(plan, libre)
+        if espace:
+            results.append(CheckResult(name="Espace pour la mise en dalles", ok=False, details=espace, critical=False))
+    recouvrements = mise_en_dalles.phrase_recouvrements(plan)
+    if recouvrements:
+        results.append(CheckResult(name="Recouvrement des nuages", ok=False, details=recouvrements, critical=False))
 
 
 def check_output_dir_creatable(output_dir: Path) -> tuple[bool, str]:
