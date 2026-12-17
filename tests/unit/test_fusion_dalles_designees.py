@@ -89,6 +89,32 @@ def test_deux_dossiers_de_dalles(tmp_path, monkeypatch):
     assert fusions["LHD_FXX_0606_6843_merged.laz"] == (voisine, [centrale])
 
 
+def test_deux_nuages_du_meme_carre_n_ecrivent_pas_le_meme_fusionne(tmp_path, monkeypatch):
+    """Défaut d'avant le 2026-12-17 : deux nuages d'un même carré (dalles de 500 m) devenaient deux tâches de
+    même nom de dalle, deux fils écrivaient le même ``<dalle>_merged.laz`` et il était compté deux fois."""
+    dalles = tmp_path / "dalles"
+    dalles.mkdir()
+    for n in ("ouest.laz", "est.laz"):
+        (dalles / n).write_bytes(b"x")
+    liste = tmp_path / "tri.txt"
+    liste.write_text("".join(f"{n},{dalles / n}\n" for n in ("ouest.laz", "est.laz")), encoding="utf-8")
+    monkeypatch.setattr(pp, "_extract_coordinates", lambda f, **kw: ("0605", "6843"))
+    ecrits = []
+
+    def _process(task, file_index, log, cancel):
+        merged = task.merged_dir / f"{task.tile_name}_merged.laz"
+        ecrits.append(merged.name)
+        merged.write_bytes(b"LAZ")
+        return pp._PreprocessResult(index=task.index, tile_name=task.tile_name, merged_path=merged, success=True)
+
+    monkeypatch.setattr(pp, "_process_single_tile_preprocess", _process)
+    res = pp.prepare_merged_tiles(sorted_list_file=liste, dalles_dir=dalles, output_dir=tmp_path / "out",
+                                  tile_overlap_percent=20, max_workers=2)
+    assert ecrits == ["LHD_FXX_0605_6843_merged.laz"]              # un seul fil écrit ce fichier
+    assert len(res.merged_files) == 1
+    assert len(res.failed) == 1 and "est.laz" in res.failed[0] and "ouest.laz" in res.failed[0]
+
+
 def test_liste_locale_avec_carres_deja_lus(tmp_path, monkeypatch):
     """L'indexation ne relit pas un nuage dont l'appelant a déjà le carré (mêmes lignes, même ordre)."""
     import pipeline.modes.local_laz as ll

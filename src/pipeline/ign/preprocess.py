@@ -881,7 +881,8 @@ def prepare_merged_tiles(
     ``coords_connues`` (nom de fichier → ``(x, y)`` au format ``"0605"``) : carré déjà connu de l'appelant, qui
     prime sur l'en-tête — une dalle issue de la mise en dalles peut n'avoir de points qu'à moins de 5 m d'un
     bord, et la tolérance de ``carre_km`` la rangerait dans le carré voisin. Chaque dalle se lit au chemin de sa
-    ligne quand il existe (:func:`chemin_de_dalle`).
+    ligne quand il existe (:func:`chemin_de_dalle`). Deux lignes qui donnent le même nom de dalle : la seconde
+    est écartée et rapportée (elles écriraient le même fusionné).
 
     ``on_tile_merged`` (optionnel) est invoqué après chaque dalle
     finalisée avec ``(completed_index_1based, total, tile_name)``. Le
@@ -923,6 +924,7 @@ def prepare_merged_tiles(
 
     # Préparer les tâches
     tasks: List[_PreprocessTask] = []
+    noms_pris: Dict[str, str] = {}
     for idx, line in enumerate(lines, start=1):
         parts = line.split(",", 1)
         if len(parts) != 2:
@@ -945,6 +947,14 @@ def prepare_merged_tiles(
         else:
             x, y = _extract_coordinates(filename, dalles_dir=central_path.parent, log=log, cancel=cancel)
         tile_name = nom_de_dalle(filename, x, y, crs)
+        if tile_name in noms_pris:
+            # Deux nuages du même carré (dalles de 500 m, bandes de vol) : avant le 2026-12-17 chacun devenait
+            # une tâche et deux fils écrivaient le même ``<dalle>_merged.laz``. La mise en dalles les réunit en
+            # amont ; ce qui arriverait encore ici en double est écarté, et dit.
+            log(f"⚠️ {filename} : même carré de 1 km que {noms_pris[tile_name]} ({tile_name}), ignoré pour la fusion")
+            failed.append(f"{filename}: même dalle que {noms_pris[tile_name]} ({tile_name})")
+            continue
+        noms_pris[tile_name] = filename
 
         tasks.append(_PreprocessTask(
             index=idx,
