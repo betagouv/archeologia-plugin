@@ -7,7 +7,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Mapping, Optional, Tuple
 
 from ..coords import extract_xy_from_filename, infer_xy_from_file
 from .downloader import download_one, _get_proxy_config
@@ -732,7 +732,7 @@ def _process_single_tile_preprocess(
                 continue
 
             neighbor_file, neighbor_url = neigh
-            neighbor_input = task.dalles_dir / neighbor_file
+            neighbor_input = chemin_de_dalle(task.dalles_dir, neighbor_file, neighbor_url)
             if not neighbor_input.exists():
                 ok, _was_skipped = download_one(
                     neighbor_url,
@@ -820,6 +820,35 @@ def _build_file_index(sorted_list_file: Path) -> Dict[str, Tuple[str, str]]:
     return index
 
 
+def chemin_de_dalle(dalles_dir: Path, filename: str, url: str) -> Path:
+    """Où lire une dalle de la liste triée (``nom,url``). Le second champ est une adresse de téléchargement
+    (IGN) ou, pour des nuages fournis, le chemin du fichier : s'il désigne un fichier présent, c'est lui —
+    les dalles d'un lancement ne sont alors plus tenues d'être dans UN dossier (nuages de l'utilisateur à leur
+    place + dalles découpées sous ``technique/sources/dalles_decoupees/``). Sinon ``dalles_dir / filename``,
+    comme toujours."""
+    u = (url or "").strip()
+    if u and "://" not in u:
+        try:
+            p = Path(u)
+            if p.is_file():
+                return p
+        except OSError:
+            pass
+    return dalles_dir / filename
+
+
+def nom_de_dalle(filename: str, x: str, y: str, crs: str = "EPSG:2154") -> str:
+    """Nom de la dalle d'un fichier de la liste (celui du ``_merged.laz`` et de tous les produits). Nom IGN
+    gardé tel quel (téléchargement identique à l'octet près) ; un autre nom qui ne porte pas les coordonnées de
+    la dalle en x/y (``parts[2]``/``[3]``, lus en aval) est remplacé par ``prefixe_dalle(x, y, crs)``."""
+    base = filename.replace(".copc.laz", "").replace(".laz", "")
+    jetons = base.split("_")
+    if not (base.startswith("LHD_FXX_") and len(jetons) >= 4) and jetons[2:4] != [x, y]:
+        from .products.rvt_naming import prefixe_dalle   # différé : products/__init__ tire QGIS
+        return prefixe_dalle(x, y, crs)
+    return base
+
+
 StageFn = Callable[[str], None]
 
 
@@ -840,6 +869,7 @@ def prepare_merged_tiles(
     on_tile_merged: Optional[Callable[[int, int, str], None]] = None,
     filter_expression: str = "",
     crs: str = "EPSG:2154",
+    coords_connues: Optional[Mapping[str, Tuple[str, str]]] = None,
 ) -> IgnPreprocessResult:
     """Fusionne chaque dalle avec ses voisines (préfixage des bords).
 
@@ -847,6 +877,11 @@ def prepare_merged_tiles(
     fourni s'appelle souvent ``chantier_nord_12.laz``. Une dalle dont le nom ne porte pas ses coordonnées est
     renommée ``prefixe_dalle(x, y, crs)`` (``EPSG_27572_0650_1860`` en Lambert zone II étendu), et ses
     voisines sont retrouvées par coordonnées.
+
+    ``coords_connues`` (nom de fichier → ``(x, y)`` au format ``"0605"``) : carré déjà connu de l'appelant, qui
+    prime sur l'en-tête — une dalle issue de la mise en dalles peut n'avoir de points qu'à moins de 5 m d'un
+    bord, et la tolérance de ``carre_km`` la rangerait dans le carré voisin. Chaque dalle se lit au chemin de sa
+    ligne quand il existe (:func:`chemin_de_dalle`).
 
     ``on_tile_merged`` (optionnel) est invoqué après chaque dalle
     finalisée avec ``(completed_index_1based, total, tile_name)``. Le
@@ -894,9 +929,8 @@ def prepare_merged_tiles(
             continue
 
         filename, url = parts[0].strip(), parts[1].strip()
-        base_tile_name = filename.replace(".copc.laz", "").replace(".laz", "")
 
-        central_path = dalles_dir / filename
+        central_path = chemin_de_dalle(dalles_dir, filename, url)
         if not central_path.exists():
             # Dalle listée dans fichier_tri.txt mais absente du disque
             # (download échoué, nom parsable — ROB-08 v1) : on continue avec
@@ -906,14 +940,11 @@ def prepare_merged_tiles(
             failed.append(f"{filename}: fichier central introuvable")
             continue
 
-        x, y = _extract_coordinates(filename, dalles_dir=dalles_dir, log=log, cancel=cancel)
-        tile_name = base_tile_name
-        # Nom IGN gardé tel quel (téléchargement identique à l'octet près) ; un autre nom qui ne porte pas
-        # les coordonnées de la dalle en x/y (parts[2]/[3], lus en aval) est remplacé.
-        jetons = base_tile_name.split("_")
-        if not (base_tile_name.startswith("LHD_FXX_") and len(jetons) >= 4) and jetons[2:4] != [x, y]:
-            from .products.rvt_naming import prefixe_dalle   # différé : products/__init__ tire QGIS
-            tile_name = prefixe_dalle(x, y, crs)
+        if coords_connues is not None and filename in coords_connues:
+            x, y = coords_connues[filename]
+        else:
+            x, y = _extract_coordinates(filename, dalles_dir=central_path.parent, log=log, cancel=cancel)
+        tile_name = nom_de_dalle(filename, x, y, crs)
 
         tasks.append(_PreprocessTask(
             index=idx,
