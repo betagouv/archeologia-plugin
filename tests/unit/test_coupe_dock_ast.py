@@ -476,3 +476,20 @@ def test_ouvrir_le_panneau_montre_une_detection_et_cadre_la_carte():
     assert "commencer" not in afficher and "_structure_choisie" not in afficher
     commencer = DOCK[DOCK.index("    def commencer(self)"):]
     assert "self._structure_choisie(" in commencer[:commencer.index("\n    def ", 10)]
+
+
+def test_un_lancement_libere_les_fichiers_que_le_panneau_et_la_vue_3d_tiennent():
+    """Vu en recette (2026-12-17) : relancer un traitement dans le même dossier échouait sur chaque modèle
+    (« ce fichier est utilisé par un autre processus ») — la vue 3D, même fermée, gardait hors du projet ses
+    copies sans sélection des couches de détections, donc leurs GeoPackages ouverts. Le lancement détache les
+    couches du projet ; il fait aussi lâcher ces copies, le relief ombré et les rasters lus par le panneau.
+    Une vue fermée à la main les lâche d'elle-même."""
+    vue_run = (RACINE / "src" / "ui" / "run_view.py").read_text(encoding="utf-8")
+    assert vue_run.index("liberer_les_fichiers()") < vue_run.index("detacher_couches_du_dossier(ctx.output_dir")
+    liberer = DOCK[DOCK.index("\ndef liberer_les_fichiers("):]
+    assert "_rasters.clear()" in liberer and "_vue3d.liberer()" in liberer
+    lacher = VUE[VUE.index("    def liberer(self)"):]
+    lacher = lacher[:lacher.index("\n    def ", 10)]
+    assert "self._copies = {}" in lacher and "self._ombre = None" in lacher and "setLayers(" in lacher
+    ouverte = VUE[VUE.index("    def ouverte(self)"):VUE.index("    def produits(self)")]
+    assert "self._copies" in ouverte and "self._ombre = None" in ouverte

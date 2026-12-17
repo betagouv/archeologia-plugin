@@ -1765,6 +1765,20 @@ def ouvrir(iface) -> CoupeDock:
     return _dock
 
 
+def liberer_les_fichiers() -> None:
+    """Un traitement va réécrire son dossier de sortie : le panneau et sa vue 3D lâchent les fichiers qu'ils
+    tiennent ouverts hors du projet (rasters lus pour la coupe, copies des détections, relief ombré). Ils les
+    rouvrent d'eux-mêmes à la prochaine détection montrée."""
+    if _dock is None:
+        return
+    try:
+        _dock.panneau._rasters.clear()
+        if _dock.panneau._vue3d is not None:
+            _dock.panneau._vue3d.liberer()
+    except Exception as e:  # noqa: BLE001 — jamais d'erreur au lancement d'un traitement
+        logger.warning(f"Coupe : fichiers non libérés avant le traitement ({e})")
+
+
 def masquer() -> None:
     """La case de la barre d'outils est décochée : le panneau se cache, sans être détruit."""
     if _dock is not None:

@@ -723,6 +723,9 @@ class RunView(QWidget):
         # Les couches du dossier de sortie restent dans le projet : détachées de leur fichier le temps du
         # calcul (sinon Windows le verrouille), rebranchées à la fin (_on_run_enabled).
         self._rattacher_couches()
+        from . import coupe_dock                    # le panneau Coupe et sa vue 3D tiennent aussi des fichiers
+
+        coupe_dock.liberer_les_fichiers()
         self._couches_detachees = detacher_couches_du_dossier(ctx.output_dir, self._logger)
         # Registre des runs connus (profil QGIS) : la fiche de classe y lira vos
         # verdicts (fiabilité observée, 2026-10-08). Jamais bloquant.
