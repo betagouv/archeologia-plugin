@@ -152,7 +152,23 @@ class Vue3D:
         except Exception:  # noqa: BLE001 — vue détruite côté C++
             pass
         self._vue = self._filtre = None             # fermée à la main : Qt a retiré le filtre avec elle
+        self._copies, self._zones = {}, None        # et plus rien ne tient les fichiers du traitement ouverts
+        self._ombre = None
         return False
+
+    def liberer(self) -> None:
+        """Un traitement va réécrire son dossier : la vue lâche ce qu'elle tient hors du projet (copies sans
+        sélection des détections, relief ombré), sinon Windows refuse la réécriture des GeoPackages. Vue
+        ouverte, le relief reste, nu ; les couches reviennent à la prochaine détection montrée."""
+        garde = [self._trait] if self._trait is not None and self.trait else []
+        try:
+            if self.ouverte():
+                self._vue.mapSettings().setLayers(garde)
+        except Exception as e:  # noqa: BLE001 — jamais d'erreur au lancement d'un traitement
+            logger.warning(f"Vue 3D : couches non retirées avant le traitement ({e})")
+        self._copies = {}
+        self._ombre = None
+        self._zones = None
 
     def produits(self) -> set:
         return set(self._rasters)
