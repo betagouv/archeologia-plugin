@@ -177,7 +177,8 @@ def test_les_refus_des_verifications_se_disent_sans_sigle():
     n = ze.apercu_nuages("D:/laz", 2, a.lus, a.crs, refus=a.refus, avertissements=a.avertissements,
                          hors_km=len(a.hors_km))
     assert n.etat == "erreur" and n.lignes[1].texte.startswith("Système en degrés")
-    assert n.lignes[2].texte == "1 nuage ne tient pas dans un carré de 1 km : redécoupez en dalles de 1 km"
+    # un nuage plus grand que 1 km n'est plus un refus (2026-12-17) : la ligne l'annonce, sans rouge
+    assert (n.lignes[2].etat, n.lignes[2].texte) == ("ok", "1 nuage sera découpé en dalles de 1 km")
     assert ze.refus_en_clair("le système de a.laz n'est pas en mètres (foot)").startswith("Système qui n'est pas en mètres")
 
 
@@ -191,6 +192,29 @@ def test_nuages_conformes_et_nuages_non_lus():
     non_lus = ze.apercu_nuages("D:/lidar/nuages", 205, 0)
     assert non_lus.etat == "ok" and [ligne.etat for ligne in non_lus.lignes] == ["ok", "attente", "attente"]
     assert all("Prêt à lancer" in ligne.texte for ligne in non_lus.lignes[1:])
+
+
+def test_nuages_a_decouper_ou_a_reunir_sont_annonces_sans_refus():
+    """2026-12-17 : un nuage plus grand que 1 km, à cheval, ou plusieurs nuages dans un carré ne mettent plus
+    l'aperçu en erreur ; la troisième ligne dit ce que le plugin fera, « au plus N dalles » s'ajoute au fait."""
+    grand = (605000.0, 6842000.0, 606999.99, 6843999.99)
+    a = ze.apercu_nuages("D:/lidar/grand", 1, 1, "EPSG:2154", hors_km=1, dalles_max=4, bornes=[grand],
+                         annonce="1 nuage sera découpé en dalles de 1 km (au plus 4 dalles). Une copie…")
+    assert a.etat == "ok" and [ligne.etat for ligne in a.lignes] == ["ok", "ok", "ok"]
+    assert a.lignes[2].texte == "1 nuage sera découpé en dalles de 1 km"
+    assert a.lignes[2].detail.startswith("1 nuage sera découpé")           # le détail de l'étape 4, en infobulle
+    assert a.fait == "1 nuage · environ 4 km² · au plus 4 dalles"
+    b = ze.apercu_nuages("D:/lidar/morceaux", 16, 16, "EPSG:2154", a_reunir=16, dalles_max=4, bornes=[CARRE] * 16)
+    assert b.etat == "ok" and b.lignes[2].texte == "16 nuages seront réunis en dalles de 1 km"
+    assert b.fait.endswith(" · au plus 4 dalles")
+    c = ze.apercu_nuages("D:/lidar/tout", 5, 5, "EPSG:2154", hors_km=2, a_reunir=3, dalles_max=9, recouvrements=2)
+    assert c.lignes[2].etat == "warn"                                      # recouvrement : ⚠, jamais un refus
+    assert c.lignes[2].texte == "2 nuages à découper et 3 à réunir en dalles de 1 km · 2 se recouvrent"
+    assert c.etat == "ok"
+    # un dossier déjà en dalles : rien ne change
+    d = ze.apercu_nuages("D:/lidar/nuages", 4, 4, "EPSG:2154", bornes=[CARRE] * 4, dalles_max=4)
+    assert d.lignes[2].texte == "Chaque nuage tient dans un carré de 1 km" and "au plus" not in d.fait
+    assert ze.lignes_attendues("local_laz")[2].texte == "En dalles de 1 km, ou découpés par le plugin"
 
 
 def test_la_phrase_du_bloc_2():

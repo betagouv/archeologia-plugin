@@ -581,8 +581,8 @@ def test_run_preflight_rend_les_controles_refuses(monkeypatch):
     monkeypatch.setattr(pf, "collect_preflight_results", lambda **k: [
         CheckResult(name="pdal", ok=True, details="trouvé", critical=True),
         CheckResult(name="CRS du dossier de sortie", ok=False, details="à vérifier", critical=False),
-        CheckResult(name="Découpage des nuages", ok=False, details="1 nuage(s) trop grand(s)", critical=True),
+        CheckResult(name="CRS des nuages", ok=False, details="système géographique (en degrés)", critical=True),
     ])
     echecs: list = []
     assert pf.run_preflight(mode="local_laz", cv_config={}, products={}, log=lambda m: None, echecs=echecs) is False
-    assert echecs == [("Découpage des nuages", "1 nuage(s) trop grand(s)")]
+    assert echecs == [("CRS des nuages", "système géographique (en degrés)")]

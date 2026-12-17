@@ -312,6 +312,9 @@ class IgnOrLocalRunner:
                 max_workers=processing.max_workers,
                 on_tile_merged=_on_tile_merged,
                 crs=crs,
+                # Mise en dalles des nuages fournis : le carré de chaque dalle est déjà connu (une dalle lisière
+                # à moins de 5 m d'un bord serait rangée chez la voisine par son en-tête).
+                coords_connues=getattr(result, "coords", None) or None,
             )
             if merged_result.failed:
                 reporter.error(
@@ -452,6 +455,7 @@ class IgnOrLocalRunner:
                 pdal_version=version_pdal(),
                 fusion=fusion_mode(),
                 crs=crs,
+                mise_en_dalles=getattr(result, "mise_en_dalles", None),
             )
 
         if cancelled or cancel.is_cancelled():

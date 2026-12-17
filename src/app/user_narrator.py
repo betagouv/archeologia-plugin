@@ -471,6 +471,34 @@ class UserNarrator:
             return "0s"
         return _format_duration(time.time() - self._pipeline_started_at)
 
+    # ------------------------------------------------------------------
+    # Mise en dalles de 1 km des nuages fournis (mode local_laz, 2026-12-17)
+    # ------------------------------------------------------------------
+    def mise_en_dalles_start(self, phrases) -> None:
+        """``phrases`` : ce que le plan annonce (``mise_en_dalles.phrases_du_plan``), sans durée."""
+        detail = " ; ".join(p for p in phrases if p)
+        self._r.user_info("✂️ Mise en dalles de 1 km" + (f" : {detail}…" if detail else "…"))
+
+    def mise_en_dalles_progress(self, etape: str, index: int, total: int, nom: str) -> None:
+        """Ligne unique réécrite : un nuage découpé (``etape == "decoupe"``) ou une dalle réunie."""
+        court = nom if len(nom) <= 30 else nom[:27] + "…"
+        if etape == "decoupe":
+            texte, unite = f"   • Nuage {index}/{total} découpé : {court}", "nuages"
+        else:
+            texte, unite = f"   • Dalle {index}/{total} réunie : {court}", "dalles"
+        self._user_info_transient(texte, group="mise_en_dalles_progress")
+        self._metric(index, total, unite)
+
+    def mise_en_dalles_done(self, n_dalles: int, n_reprises: int = 0) -> None:
+        reprises = ""
+        if n_reprises:
+            reprises = f" (dont {n_reprises} reprise{'s' if n_reprises > 1 else ''} du lancement précédent)"
+        self._r.user_info(f"✓ {_human_count(n_dalles, 'dalle de 1 km prête', 'dalles de 1 km prêtes')}{reprises}")
+
+    def mise_en_dalles_probleme(self, message: str) -> None:
+        """Un nuage ignoré, une dalle laissée de côté : visible dans le journal, le traitement continue."""
+        self._r.user_warning(f"⚠️ Mise en dalles — {message}")
+
 
 def create_user_narrator(reporter: "ProgressReporter") -> UserNarrator:
     return UserNarrator(reporter)

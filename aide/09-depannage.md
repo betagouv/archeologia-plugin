@@ -36,7 +36,8 @@ Le panneau **Environnement** de l'étape 4 nomme ce qui manque :
 - **Calcul des indices de visualisation (moteur intégré)** indisponible : une bibliothèque livrée avec QGIS (numpy, scipy ou matplotlib) manque ou ne se charge pas ; le détail la nomme. Sous Windows, réinstallez QGIS par OSGeo4W ; sous macOS et Linux, lancez la commande du bandeau.
 - **Algorithmes RVT** absents : n'apparaît que si l'ancien calcul par l'extension a été forcé pour un diagnostic (variable d'environnement `ARCHEO_INDICES_MOTEUR=processing`) ; installez alors Relief Visualization Toolbox, puis relancez QGIS. Ce mode de secours garde les comportements de l'extension : pente « Pourcentage » étirée de 0 à 51 % en 8 bits, nombre de directions du M-HS limité à 64 même en 8 bits ; ses images sont réutilisées d'une relance à l'autre tant qu'on y reste, et recalculées une fois au retour du calcul intégré.
 - « Moteur de détection » en ✗, puis « Bibliothèque de détection (onnxruntime) » signalée : le moteur de détection manque, voir l'alerte antivirus ci-dessus.
-- « Découpage des nuages en dalles de 1 km » refusé : un nuage local est plus grand qu'un kilomètre ou à cheval sur deux. Redécoupez-le en dalles de 1 km alignées sur le kilomètre (PDAL `filters.splitter`, longueur 1000).
+- « Place sur le disque pour la mise en dalles » en avertissement : des nuages plus grands que 1 km, à cheval ou à plusieurs par carré seront recopiés en dalles de 1 km dans le dossier des résultats, et ce disque a moins de place libre que leur taille. Libérez de la place ou choisissez un dossier des résultats sur un autre disque ; le lancement reste possible (la copie d'un `.las` est plus petite que lui, et une relance reprend les dalles déjà écrites).
+- « Recouvrement des nuages » en avertissement : les emprises de plusieurs nuages se recouvrent. Leurs points communs sont comptés deux fois, ce qui surévalue la densité et la couverture à ces endroits ; le relief n'en dépend pas. Pour l'éviter, fournissez des nuages sans débord.
 - « Système de coordonnées des rasters » ou « Système de coordonnées des nuages » refusé : le message dit pourquoi — système géographique (en degrés), système projeté qui n'est pas en mètres, ou plusieurs systèmes différents dans le même dossier. Reprojetez les rasters dans un seul système projeté en mètres (Lambert-93 en France, UTM, British National Grid…) ; ils n'ont pas besoin d'être en Lambert-93.
 - « Résolution des rasters » refusée : le dossier mêle des rasters de résolutions différentes, par exemple « 25 dalle(s) à 1 m, 5 dalle(s) à 0,5 m ». Les rayons des indices et les fenêtres de détection ne se convertissent qu'à une résolution par traitement : rangez les rasters dans un dossier par résolution et lancez un traitement par dossier, avec un dossier de sortie distinct pour chacun.
 - **Dossier** introuvable, vide ou inaccessible : le chemin, l'extension des fichiers attendue par le point de départ, ou un disque externe ou un partage réseau qui n'est plus branché (« volume inaccessible ») ; rebranchez-le ou choisissez un autre dossier à l'étape 1.
@@ -72,6 +73,16 @@ Sur un indice à grand rayon, une ligne droite visible à la frontière de deux 
 ## Une dalle est abandonnée
 
 Si le calcul d'un modèle de terrain ne rend pas la main après deux heures, la dalle est abandonnée avec un message qui nomme la cause, pour ne pas bloquer le lot. Un fichier LiDAR laissé incomplet par un traitement interrompu n'est jamais pris pour un fichier valide : il est retéléchargé ou recalculé.
+
+## Un nuage est ignoré à la mise en dalles
+
+En point de départ Nuages LiDAR, le plugin met d'abord vos nuages en dalles de 1 km (voir [Nuages LiDAR](etape-1-source.md#nuages-lidar)). Le journal signale alors par « ⚠️ Mise en dalles — … » ce qu'il n'a pas pu faire :
+
+- « découpage impossible, nuage ignoré » : le nuage nommé est illisible ou tronqué (copie interrompue, fichier encore en cours d'écriture), ou le disque des résultats est plein. Les dalles de 1 km que ce nuage touche sont laissées de côté, y compris celles qu'un autre nuage remplit en partie : une dalle à moitié vide sans le dire serait pire qu'une dalle absente. Recopiez le nuage ou libérez de la place, puis relancez dans le même dossier : seules ces dalles sont refaites.
+- « nuage(s) illisible(s), ignoré(s) » : l'en-tête du fichier ne se lit pas ; vérifiez qu'il s'ouvre dans QGIS.
+- « réunion impossible » : la dalle nommée n'a pas pu être écrite ; relancez, les morceaux déjà découpés sont repris.
+
+Un traitement annulé pendant la mise en dalles ne laisse aucune dalle incomplète : relancez-le dans le même dossier, les dalles déjà écrites sont reprises.
 
 ## Erreur PDAL ou mémoire
 

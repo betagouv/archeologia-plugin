@@ -245,9 +245,15 @@ class LocalLazStrategy:
         processing: "ProcessingConfig",
     ) -> Optional[AcquireResult]:
         try:  # fallback standalone (tests : src/ sur le path)
-            from ...pipeline.modes.local_laz import run_local_laz
+            from ...pipeline import laz_crs, mise_en_dalles
+            from ...pipeline.cancellation import PipelineCancelled
+            from ...pipeline.modes.local_laz import LocalLazResult, run_local_laz
+            from ...pipeline.output_paths import dalles_decoupees_dir, fichier_tri_path, intermediaires_dir
         except ImportError:  # pragma: no cover
-            from pipeline.modes.local_laz import run_local_laz
+            from pipeline import laz_crs, mise_en_dalles
+            from pipeline.cancellation import PipelineCancelled
+            from pipeline.modes.local_laz import LocalLazResult, run_local_laz
+            from pipeline.output_paths import dalles_decoupees_dir, fichier_tri_path, intermediaires_dir
 
         narrator = create_user_narrator(reporter)
         # Pré-conditions garanties par validate_run_context (V3.3).
@@ -258,20 +264,113 @@ class LocalLazStrategy:
         log_section("INDEXATION DES NUAGES LOCAUX", "download", slog=slog, reporter=reporter)
         reporter.stage("Indexation des nuages locaux")
         reporter.progress(self._plan.products[0])
-        result = run_local_laz(
-            local_laz_dir=local_dir,
-            output_dir=ctx.output_dir,
-            log=lambda m: reporter.info(m),
+
+        # Une lecture d'en-tête par nuage : elle donne le carré de chacun (plus de seconde lecture à l'indexation)
+        # et le plan de mise en dalles (2026-12-17) — un nuage plus grand que 1 km, à cheval, ou plusieurs nuages
+        # dans un carré ne sont plus refusés, ils sont découpés et réunis avant la fusion.
+        fichiers = laz_crs.lister_laz(local_dir) if local_dir.is_dir() else []
+        infos = []
+        for chemin in fichiers:
+            if cancel.is_cancelled():
+                raise PipelineCancelled("Annulation demandée")
+            infos.append(laz_crs.lire_laz(chemin, cancel=cancel.is_cancelled))
+        if cancel.is_cancelled():
+            raise PipelineCancelled("Annulation demandée")
+        plan = mise_en_dalles.planifier(infos)
+        decoupees = dalles_decoupees_dir(ctx.output_dir)
+
+        if plan.rien_a_faire and not decoupees.is_dir():
+            # Dossier déjà en dalles (une par carré) : le chemin de toujours, rien n'est écrit en plus.
+            result = run_local_laz(
+                local_laz_dir=local_dir,
+                output_dir=ctx.output_dir,
+                log=lambda m: reporter.info(m),
+                xy_connus={i.nom: laz_crs.carre_km(i.bornes) for i in infos if i is not None and i.bornes},
+            )
+            if result is not None:
+                try:
+                    with result.sorted_list_file.open("r", encoding="utf-8") as f:
+                        n_tiles = sum(1 for line in f if line.strip())
+                except Exception:
+                    n_tiles = 0
+                if n_tiles:
+                    narrator.local_laz_indexed(n_tiles)
+            return result
+
+        # ---- Mise en dalles : une dalle par carré de 1 km, quoi qu'on fournisse.
+        # Sous la pastille « Produits », comme la fusion qui suit (pas de pastille propre : le compteur mesuré
+        # des nuages découpés puis des dalles réunies remplit son fil).
+        crs = laz_crs.crs_des_infos(infos, ctx.files.declared_crs)
+        report_stage_id(reporter, Stage.PRODUCTS)
+        reporter.stage("Mise en dalles de 1 km")
+        if not plan.rien_a_faire:
+            narrator.mise_en_dalles_start(mise_en_dalles.phrases_du_plan(plan))
+        illisibles = [p.name for p, i in zip(fichiers, infos) if i is None] + list(plan.sans_emprise)
+        if illisibles:
+            narrator.mise_en_dalles_probleme(
+                f"{len(illisibles)} nuage(s) illisible(s), ignoré(s) : {', '.join(illisibles[:3])}"
+                f"{' …' if len(illisibles) > 3 else ''}")
+        # Annulation : ``executer`` lève PipelineCancelled sans rien laisser de partiel sous un nom final ; elle
+        # remonte au contrôleur (arrêt propre « annulé », comme une annulation du téléchargement IGN) — il n'y a
+        # encore aucun produit de ce lancement à finaliser, et la relance reprend les dalles déjà écrites.
+        res = mise_en_dalles.executer(
+            plan, dossier=decoupees, crs=crs, log=lambda m: reporter.info(m), cancel=cancel.is_cancelled,
+            max_workers=processing.max_workers, progression=narrator.mise_en_dalles_progress,
         )
-        if result is not None:
-            try:
-                with result.sorted_list_file.open("r", encoding="utf-8") as f:
-                    n_tiles = sum(1 for line in f if line.strip())
-            except Exception:
-                n_tiles = 0
-            if n_tiles:
-                narrator.local_laz_indexed(n_tiles)
-        return result
+        for message in res.echecs:
+            narrator.mise_en_dalles_probleme(message)
+        if not res.dalles:
+            reporter.error("Aucune dalle de 1 km n'a pu être tirée des nuages fournis.")
+            return None
+
+        try:
+            from ...pipeline.ign.preprocess import nom_de_dalle
+        except ImportError:  # pragma: no cover
+            from pipeline.ign.preprocess import nom_de_dalle
+
+        # Les fusionnés des dalles réécrites ou retirées, et de leurs voisines, portent des points périmés : le
+        # sidecar de la fusion ne voit pas qu'une dalle a changé sous le même nom.
+        touchees = mise_en_dalles.fusionnes_a_refaire([*res.ecrites, *res.retirees])
+        if touchees:
+            noms = set()
+            for carre in touchees:
+                x, y = f"{carre[0]:04d}", f"{carre[1]:04d}"
+                noms.add(mise_en_dalles.nom_dalle(carre, crs)[:-4])
+                if carre in res.dalles:
+                    noms.add(nom_de_dalle(res.dalles[carre].name, x, y, crs))
+            n_purges = mise_en_dalles.purger_fusionnes(intermediaires_dir(ctx.output_dir), noms)
+            if n_purges:
+                reporter.info(f"Mise en dalles : {n_purges} LAZ fusionné(s) d'un lancement précédent à refaire")
+
+        if plan.rien_a_faire:
+            # Le dossier est redevenu conforme : les dalles d'un lancement précédent viennent d'être retirées.
+            import shutil as _shutil
+            _shutil.rmtree(decoupees, ignore_errors=True)
+
+        liste = fichier_tri_path(ctx.output_dir)
+        liste.parent.mkdir(parents=True, exist_ok=True)
+        coords = {}
+        with liste.open("w", encoding="utf-8") as f:
+            for carre in sorted(res.dalles):
+                dalle = res.dalles[carre]
+                coords[dalle.name] = (f"{carre[0]:04d}", f"{carre[1]:04d}")
+                f.write(f"{dalle.name},{dalle}\n")
+        reporter.info(f"Fichier trié généré (mode local_laz, mise en dalles): {liste}")
+        if not plan.rien_a_faire:
+            narrator.mise_en_dalles_done(len(res.dalles), res.reutilisees)
+        narrator.local_laz_indexed(len(res.dalles))
+        bilan = None
+        if not plan.rien_a_faire:
+            bilan = {
+                "methode": mise_en_dalles.DECOUPAGE,
+                "nuages": sum(1 for i in infos if i is not None),
+                "decoupes": len(plan.a_decouper) - len(res.nuages_en_echec),
+                "reunis": plan.nuages_a_reunir,
+                "dalles": len(res.dalles),
+                "recouvrements": mise_en_dalles.nuages_en_recouvrement(plan),
+            }
+        return LocalLazResult(sorted_list_file=liste, dalles_dir=local_dir, total=len(res.dalles), coords=coords,
+                              mise_en_dalles=bilan)
 
     def merge_progress_start(self) -> int:
         return self._plan.merge[0]

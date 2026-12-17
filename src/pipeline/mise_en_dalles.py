@@ -113,6 +113,7 @@ class Plan:
     recouvrements: Tuple[Tuple[str, str], ...] = ()  # paires de nuages dont les emprises se recouvrent
     sans_emprise: Tuple[str, ...] = ()               # nuages dont l'en-tête ne donne pas l'emprise
     dalles_max: int = 0                              # carrés touchés par au moins un nuage (« au plus N dalles »)
+    dalles_max_decoupe: int = 0                      # carrés touchés par les nuages à découper
 
     @property
     def a_reunir(self) -> Dict[Carre, Tuple[InfoLaz, ...]]:
@@ -178,19 +179,78 @@ def planifier(infos: Iterable[Optional[InfoLaz]]) -> Plan:
             grands.append(i)
     total = sum(nombre_de_carres(g.bornes) for g in grands)
     if total <= _MAX_ENUMERES:
-        touches: Set[Carre] = set(conformes)
+        touches: Set[Carre] = set()
         for g in grands:
             touches.update(carres_couverts(g.bornes))
-        dalles_max = len(touches)
+        dalles_max_decoupe = len(touches)
+        dalles_max = len(touches | set(conformes))
     else:
+        dalles_max_decoupe = total
         dalles_max = total + len(conformes)
     return Plan(conformes={c: tuple(v) for c, v in conformes.items()}, a_decouper=tuple(grands),
                 recouvrements=_recouvrements(avec), sans_emprise=tuple(sorted(i.nom for i in lus if i.bornes is None)),
-                dalles_max=dalles_max)
+                dalles_max=dalles_max, dalles_max_decoupe=dalles_max_decoupe)
 
 
 def nuages_en_recouvrement(plan: Plan) -> int:
     return len({nom for paire in plan.recouvrements for nom in paire})
+
+
+# ------------------------------------------------------------------------- ce qu'on en dit à l'utilisateur
+def _n(n: int, singulier: str, pluriel: Optional[str] = None) -> str:
+    nombre = f"{n:,}".replace(",", "\u202f")
+    return f"{nombre} {singulier if n == 1 else (pluriel or singulier + 's')}"
+
+
+def taille_lisible(octets: int) -> str:
+    """« 1,7 Go », « 835 Mo » : la taille des fichiers, telle que l'explorateur la montre (base 1024)."""
+    if octets >= 1024 ** 3:
+        return f"{octets / 1024 ** 3:.1f}".replace(".", ",") + " Go"
+    return f"{max(1, round(octets / 1024 ** 2))} Mo"
+
+
+def phrases_du_plan(plan: Plan) -> List[str]:
+    """Ce que la mise en dalles fera, en une ou deux propositions courtes (étape 1, journal) ; vide si le
+    dossier est déjà en dalles. « Au plus » : une emprise n'est pas forcément pleine."""
+    phrases = []
+    n = len(plan.a_decouper)
+    if n:
+        phrases.append(f"{_n(n, 'nuage')} ser{'a' if n == 1 else 'ont'} découpé{'' if n == 1 else 's'} en dalles "
+                       f"de 1 km (au plus {_n(plan.dalles_max_decoupe, 'dalle')})")
+    k = plan.nuages_a_reunir
+    if k:
+        phrases.append(f"{_n(k, 'nuage')} seront réunis en {_n(len(plan.a_reunir), 'dalle')} de 1 km")
+    return phrases
+
+
+def annonce(plan: Plan) -> str:
+    """Le détail du contrôle « Mise en dalles » de l'étape 4 : ce qui sera fait, et la copie que cela écrit —
+    un fait (la taille des fichiers concernés), jamais une durée."""
+    phrases = phrases_du_plan(plan)
+    if not phrases:
+        return ""
+    copie = (f" Une copie de ces nuages ({taille_lisible(plan.octets_a_recopier)}) sera écrite dans le dossier "
+             "des résultats, vos fichiers ne sont pas modifiés.") if plan.octets_a_recopier else ""
+    texte = " ; ".join(phrases)
+    return texte[0].upper() + texte[1:] + "." + copie
+
+
+def phrase_recouvrements(plan: Plan) -> str:
+    n = nuages_en_recouvrement(plan)
+    if not n:
+        return ""
+    return (f"Les emprises de {_n(n, 'nuage')} se recouvrent : là où leurs points se superposent, ils sont comptés "
+            "deux fois (densité et couverture surévaluées à ces endroits).")
+
+
+def phrase_espace(plan: Plan, octets_libres: Optional[int]) -> str:
+    """⚠ quand le disque des résultats a moins de place libre que la taille des nuages à recopier. Deux faits,
+    pas un calcul du besoin : la copie d'un ``.las`` est un ``.laz`` plus petit, et une relance reprend les
+    dalles déjà écrites."""
+    if octets_libres is None or not plan.octets_a_recopier or octets_libres >= plan.octets_a_recopier:
+        return ""
+    return (f"{taille_lisible(plan.octets_a_recopier)} de nuages à recopier en dalles de 1 km, "
+            f"{taille_lisible(octets_libres)} libres sur le disque des résultats.")
 
 
 def regrouper(plan: Plan, morceaux: Mapping[str, Mapping[Carre, Path]]) -> Dict[Carre, List[Tuple[str, Path]]]:
@@ -275,6 +335,7 @@ class Resultat:
     retirees: List[Carre] = field(default_factory=list)       # dalles d'un lancement précédent, supprimées
     echecs: List[str] = field(default_factory=list)           # « nom : raison », à montrer
     ecartes: List[Carre] = field(default_factory=list)        # carrés laissés de côté (un contributeur en échec)
+    nuages_en_echec: List[str] = field(default_factory=list)  # nuages que PDAL n'a pas pu découper
     decoupes: int = 0                                         # nuages découpés à ce lancement
     reunies: int = 0                                          # dalles réunies à ce lancement
     reutilisees: int = 0                                      # dalles reprises du lancement précédent
@@ -498,6 +559,7 @@ def executer(plan: Plan, *, dossier: Path, crs: str, log: Callable[[str], None] 
                 cible = travail / dossier_de_travail(g.nom)
                 shutil.rmtree(cible.with_name(cible.name + ".en_cours"), ignore_errors=True)
         res.decoupes = len(a_couper) - len(en_echec)
+        res.nuages_en_echec = sorted(en_echec)
         for nom, raison in en_echec.items():
             res.echecs.append(f"{nom} : découpage impossible, nuage ignoré — {raison}")
 
