@@ -49,6 +49,7 @@ ENVIRONNEMENT: Dict[str, str] = {
     "CRS des rasters": "Système de coordonnées des rasters",
     "CRS des nuages": "Système de coordonnées des nuages",
     "Découpage des nuages": "Découpage des nuages en dalles de 1 km",
+    "Découpage en dalles": "Traitement en dalles",
     "CRS du dossier de sortie": "Système de coordonnées du dossier de sortie",
     "Résolution des rasters": "Résolution des rasters",
     "Dalles dégénérées": "Dalles trop petites",

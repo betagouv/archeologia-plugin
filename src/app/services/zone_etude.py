@@ -258,21 +258,25 @@ def _ligne_systeme(crs: str, refus: str, avertissement: str, verifie: bool) -> L
     return Ligne("ok", f"Système de coordonnées : {nom_du_systeme(crs)}, en mètres")
 
 
-def _dossier(mode: str, lignes: Sequence[Ligne], n: int, bornes: Sequence[Bornes], dossier: str) -> Apercu:
+def _dossier(mode: str, lignes: Sequence[Ligne], n: int, bornes: Sequence[Bornes], dossier: str,
+             suite: str = "") -> Apercu:
     if any(ligne.etat == "ko" for ligne in lignes):
         return Apercu("erreur", _titre(mode), lignes=tuple(lignes), infobulle=dossier,
                       message="Ces fichiers ne peuvent pas être traités tels quels : voyez la liste ci-contre.")
     quoi = "nuage" if mode == "local_laz" else "fichier"
     return Apercu("ok", _titre(mode), lignes=tuple(lignes), carres=tuple(bornes), infobulle=dossier,
-                  fait=_compte(n, quoi) + (f" · environ {_km2(bornes)}" if bornes else ""),
+                  fait=_compte(n, quoi) + (f" · environ {_km2(bornes)}" if bornes else "")
+                  + (f" · {suite}" if suite else ""),
                   detail=_fin_du_chemin(dossier))
 
 
 def apercu_rasters(mode: str, dossier: str, n: int, lus: int, crs: str = "", *, refus: str = "",
                    sans_crs: int = 0, verifie: bool = True, resolutions: Sequence[Tuple[float, int]] = (),
-                   bornes: Sequence[Bornes] = ()) -> Apercu:
+                   bornes: Sequence[Bornes] = (), en_dalles: str = "") -> Apercu:
     """La liste cochée d'un dossier de MNT ou d'indices, depuis ce que ``plan_from_specs`` a rendu : ``crs``
-    (libellé court), ``refus`` (le message de son ``IngestValidationError``), ``resolutions`` (pas, effectif)."""
+    (libellé court), ``refus`` (le message de son ``IngestValidationError``), ``resolutions`` (pas, effectif).
+    ``en_dalles`` : la fin de la ligne de résumé quand un grand fichier ou des fichiers jointifs seront traités
+    en dalles (:func:`mention_dalles`)."""
     if lus == 0:
         return _dossier(mode, (Ligne("ko", f"{pluriel(n, 'fichier')} {_ATTENDU[mode][0]}, dont aucun n'a pu être lu"),)
                         + lignes_attendues(mode)[1:], 0, (), dossier)
@@ -287,7 +291,27 @@ def apercu_rasters(mode: str, dossier: str, n: int, lus: int, crs: str = "", *, 
         comptes = ", ".join(f"{pluriel(k, 'fichier')} à {_metres(pas)} m" for pas, k in tri[:3])
         resolution = Ligne("ko", f"Plusieurs résolutions ({comptes}{', …' if len(tri) > 3 else ''}) : "
                                  "un dossier par résolution")
-    return _dossier(mode, (_ligne_fichiers(mode, n, lus), systeme, resolution), lus, bornes, dossier)
+    return _dossier(mode, (_ligne_fichiers(mode, n, lus), systeme, resolution), lus, bornes, dossier,
+                    suite=en_dalles)
+
+
+def mention_dalles(mode: str, tuiles: Sequence) -> str:
+    """« traité en dalles de 1 km » (MNT) ou « analysé par dalle de 1 km » (indices) quand le découpage
+    s'appliquera aux fichiers lus (``decoupe.plan``, le même qu'au lancement) ; vide sinon. ``tuiles`` : des
+    objets portant ``source_path``, ``bounds``, ``pixel_size_x``/``_y``, ``width_px``, ``height_px``."""
+    from . import decoupe
+
+    try:
+        sources = [decoupe.Source(Path(t.source_path), tuple(t.bounds),
+                                  max(abs(float(t.pixel_size_x)), abs(float(t.pixel_size_y))),
+                                  int(t.width_px), int(t.height_px)) for t in tuiles]
+        plan = decoupe.plan(sources) if mode == "existing_mnt" else decoupe.plan(sources, cote=decoupe.KM)
+    except Exception:  # noqa: BLE001 — l'aperçu n'affirme rien qu'il n'a pas lu
+        return ""
+    if not plan.decoupe:
+        return ""
+    cote = "1 km" if plan.cote_m >= decoupe.KM else f"{plan.cote_m:g} m"
+    return f"traité en dalles de {cote}" if mode == "existing_mnt" else f"analysé par dalle de {cote}"
 
 
 def apercu_nuages(dossier: str, n: int, lus: int, crs: str = "", *, refus: Sequence[str] = (),
@@ -413,4 +437,4 @@ def _lire_dossier(mode: str, texte: str, cancel: Callable[[], bool], progression
         return apercu_rasters(mode, texte, n, len(specs), refus=str(e))
     return apercu_rasters(mode, texte, n, len(specs), ip._short_crs(plan.crs), verifie=plan.crs_verified,
                           sans_crs=sum(1 for t in plan.tiles if t.crs is None), resolutions=plan.resolutions,
-                          bornes=[t.bounds for t in plan.tiles])
+                          bornes=[t.bounds for t in plan.tiles], en_dalles=mention_dalles(mode, plan.tiles))

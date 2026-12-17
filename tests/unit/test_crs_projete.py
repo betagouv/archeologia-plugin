@@ -87,8 +87,37 @@ def test_preflight_accepte_un_crs_etranger_et_l_affiche(tmp_path, crs):
     results = []
     _check_raster_crs(str(d), ("tif",), results)
     assert [(r.name, r.ok, r.critical) for r in results] == [("CRS des rasters", True, True),
-                                                              ("Résolution des rasters", True, True)]
+                                                              ("Résolution des rasters", True, True),
+                                                              ("Découpage en dalles", True, False)]
     assert results[0].details == f"{crs} · 2 dalle(s)"
+    # deux fichiers bord à bord : annoncés comme un seul relief, sans bloquer ni promettre de durée
+    assert results[2].details.startswith("2 fichiers jointifs analysés comme une seule image")
+
+
+def test_preflight_annonce_le_decoupage_d_un_grand_mnt_et_se_tait_pour_une_dalle(tmp_path, monkeypatch):
+    """Un MNT de 2 km × 2 km : une ligne verte non bloquante dit en combien de dalles il sera traité ; une
+    dalle de 1 km calée sur la grille n'ajoute aucune ligne."""
+    from app.services import decoupe
+    monkeypatch.setattr(decoupe, "seuil_bloc_px", lambda: 300 * 300)   # le seuil réel se compte en pixels
+    grand = tmp_path / "grand"
+    grand.mkdir()
+    _tif(grand / "fusion.tif", "EPSG:2154", origin=(700000.0, 6602000.0), px=5.0, n=400)
+    results = []
+    _check_raster_crs(str(grand), ("tif", "asc"), results)
+    ligne = [r for r in results if r.name == "Découpage en dalles"]
+    assert len(ligne) == 1 and ligne[0].ok and not ligne[0].critical
+    assert ligne[0].details == "1 fichier de 2 × 2 km traité en 4 dalles de 1 km, celles sans donnée sont sautées"
+    results = []
+    _check_raster_crs(str(grand), ("tif",), results)             # le même dossier fourni comme indices
+    ligne = [r for r in results if r.name == "Découpage en dalles"]
+    assert ligne[0].details == "1 fichier de 2 × 2 km analysé en 4 dalles de 1 km pour la détection"
+
+    dalle = tmp_path / "dalle"
+    dalle.mkdir()
+    _tif(dalle / "d.tif", "EPSG:2154", origin=(700000.0, 6601000.0), px=5.0, n=200)
+    results = []
+    _check_raster_crs(str(dalle), ("tif", "asc"), results)
+    assert not [r for r in results if r.name == "Découpage en dalles"]
 
 
 def test_preflight_lambert93_inchange(tmp_path):

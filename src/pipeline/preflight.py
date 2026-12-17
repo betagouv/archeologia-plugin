@@ -134,6 +134,28 @@ def _find_external_cv_runner() -> Optional[Path]:
     return _find()
 
 
+def _annonce_decoupe(tuiles, *, mnt: bool) -> str:
+    """Ce que le découpage fera des rasters fournis (``app.services.decoupe``), ou vide. ``mnt`` : les dalles
+    sont calculées (MNT fournis) ; sinon elles ne servent qu'à la détection (indices fournis)."""
+    try:
+        try:
+            from ..app.services import decoupe
+        except ImportError:  # pragma: no cover
+            from app.services import decoupe
+        sources = [decoupe.Source(Path(t.source_path), tuple(t.bounds),
+                                  max(abs(float(t.pixel_size_x)), abs(float(t.pixel_size_y))),
+                                  int(t.width_px), int(t.height_px)) for t in tuiles]
+        plan = decoupe.plan(sources) if mnt else decoupe.plan(sources, cote=decoupe.KM)
+        phrase = decoupe.phrase_decoupe(plan, sources)
+        if phrase and not mnt:
+            phrase = (phrase.replace("traité en", "analysé en")
+                      .replace("traités comme un seul relief", "analysés comme une seule image")
+                      .replace(", celles sans donnée sont sautées", " pour la détection"))
+        return phrase
+    except Exception:  # noqa: BLE001 — une annonce ne bloque jamais les vérifications
+        return ""
+
+
 def _check_raster_crs(dir_path, exts, results: List["CheckResult"], declared_crs: Optional[str] = None,
                       output_dir: Optional[Path] = None) -> None:
     """Valide le CRS des rasters fournis (AUDIT v2 GEO-02).
@@ -211,6 +233,10 @@ def _check_raster_crs(dir_path, exts, results: List["CheckResult"], declared_crs
             pas, n = plan.resolutions[0]
             results.append(CheckResult(name="Résolution des rasters", ok=True, critical=True,
                                        details=f"{_metres(pas)} m · {n} dalle(s)"))
+        # Grand raster ou fichiers jointifs traités en dalles (2026-12-17) : le fait, sans durée ni mémoire.
+        annonce = _annonce_decoupe(plan.tiles, mnt="asc" in norm)
+        if annonce:
+            results.append(CheckResult(name="Découpage en dalles", ok=True, critical=False, details=annonce))
         if plan.crs_verified and output_dir is not None:
             import json as _json
             from .output_paths import traitement_json_path

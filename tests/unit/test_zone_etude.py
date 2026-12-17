@@ -196,3 +196,35 @@ def test_nuages_conformes_et_nuages_non_lus():
 def test_la_phrase_du_bloc_2():
     assert "Grille IGN du 19 novembre 2026." in ze.intro("ign_laz", "Grille IGN du 19 novembre 2026.")
     assert ze.intro("existing_mnt", "Grille IGN du 19 novembre 2026.").startswith("Vous fournissez un MNT")
+
+
+# ------------------------------------------------------------------------- grands fichiers en dalles
+class _Tuile:
+    def __init__(self, nom, x0, y0, x1, y1, pas=0.5):
+        from pathlib import Path
+        self.source_path, self.bounds = Path(nom), (x0, y0, x1, y1)
+        self.pixel_size_x, self.pixel_size_y = pas, -pas
+        self.width_px, self.height_px = int((x1 - x0) / pas), int((y1 - y0) / pas)
+
+
+def test_un_grand_fichier_est_dit_traite_en_dalles():
+    grand = [_Tuile("departement.tif", 600000.0, 6800000.0, 682000.0, 6895000.0, 1.0)]
+    assert ze.mention_dalles("existing_mnt", grand) == "traité en dalles de 1 km"
+    assert ze.mention_dalles("existing_rvt", grand) == "analysé par dalle de 1 km"
+    a = ze.apercu_rasters("existing_mnt", "D:/mnt", 1, 1, "EPSG:2154", resolutions=[(1.0, 1)],
+                          bornes=[grand[0].bounds], en_dalles=ze.mention_dalles("existing_mnt", grand))
+    assert a.etat == "ok" and a.fait.startswith("1 fichier · environ") and a.fait.endswith("· traité en dalles de 1 km")
+    assert len(a.lignes) == 3                                   # aucune ligne de plus : les hauteurs sont fixes
+
+
+def test_une_dalle_de_1_km_ou_un_petit_fichier_ne_change_pas_l_apercu():
+    assert ze.mention_dalles("existing_mnt", [_Tuile("d.tif", *CARRE)]) == ""
+    assert ze.mention_dalles("existing_mnt", [_Tuile("site.tif", 371100.0, 6388100.0, 371400.0, 6388400.0)]) == ""
+    a = ze.apercu_rasters("existing_mnt", "D:/mnt", 1, 1, "EPSG:2154", resolutions=[(0.5, 1)], bornes=[CARRE])
+    assert "dalles" not in a.fait
+
+
+def test_un_mnt_tres_fin_est_dit_traite_en_dalles_plus_petites():
+    fin = [_Tuile("drone.tif", 371000.0, 6388000.0, 371600.0, 6388600.0, 0.1)]
+    assert ze.mention_dalles("existing_mnt", fin) == "traité en dalles de 250 m"
+    assert ze.mention_dalles("existing_rvt", fin) == "analysé par dalle de 1 km"
