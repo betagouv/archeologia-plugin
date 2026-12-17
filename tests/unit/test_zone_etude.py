@@ -224,6 +224,12 @@ def test_une_dalle_de_1_km_ou_un_petit_fichier_ne_change_pas_l_apercu():
     assert "dalles" not in a.fait
 
 
+def test_la_mention_s_accorde_avec_le_nombre_de_fichiers():
+    demi = [_Tuile(f"d{i}.tif", 371000.0 + 500 * i, 6388000.0, 371500.0 + 500 * i, 6388500.0) for i in range(2)]
+    assert ze.mention_dalles("existing_mnt", demi) == "traités en dalles de 1 km"
+    assert ze.mention_dalles("existing_rvt", demi) == "analysés par dalle de 1 km"
+
+
 def test_un_mnt_tres_fin_est_dit_traite_en_dalles_plus_petites():
     fin = [_Tuile("drone.tif", 371000.0, 6388000.0, 371600.0, 6388600.0, 0.1)]
     assert ze.mention_dalles("existing_mnt", fin) == "traité en dalles de 250 m"

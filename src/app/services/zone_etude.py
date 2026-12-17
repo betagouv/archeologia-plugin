@@ -311,7 +311,8 @@ def mention_dalles(mode: str, tuiles: Sequence) -> str:
     if not plan.decoupe:
         return ""
     cote = "1 km" if plan.cote_m >= decoupe.KM else f"{plan.cote_m:g} m"
-    return f"traité en dalles de {cote}" if mode == "existing_mnt" else f"analysé par dalle de {cote}"
+    s = "s" if len(sources) > 1 else ""          # s'accorde avec « N fichiers » qui précède dans le résumé
+    return f"traité{s} en dalles de {cote}" if mode == "existing_mnt" else f"analysé{s} par dalle de {cote}"
 
 
 def apercu_nuages(dossier: str, n: int, lus: int, crs: str = "", *, refus: Sequence[str] = (),
