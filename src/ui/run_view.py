@@ -685,7 +685,7 @@ class RunView(QWidget):
         # le VRT régénéré → les dalles ajoutées resteraient invisibles. Thread principal.
         # Dossier écrit par une version précédente (arborescence v2) : proposer la
         # réorganisation en livrable/ + technique/ (2026-10-08), jamais en silence.
-        plan = plan_migration(ctx.output_dir)
+        plan = plan_migration(ctx.output_dir, a_garder=[ctx.files.input_path_for_mode()])
         if plan:
             texte = decrire(plan, ctx.output_dir, non_reconnus(ctx.output_dir, plan))
             box = QMessageBox(self)

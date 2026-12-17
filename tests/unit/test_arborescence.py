@@ -109,3 +109,34 @@ def test_chemins_v3_du_module_output_paths(tmp_path):
     assert op.detections_dir(tmp_path) == tmp_path / "livrable" / "detections"
     assert op.detection_entity_dir(tmp_path, "parcellaire") == tmp_path / "livrable" / "detections" / "parcellaire"
     assert op.VERSION_ARBORESCENCE == 3
+
+
+def test_la_source_du_traitement_n_est_jamais_deplacee(tmp_path):
+    """Vu en recette (2026-12-17) : une liste de dalles ``dalles_urls.txt`` déposée dans le dossier de sortie
+    et choisie comme source faisait passer ce dossier pour un ancien dossier ; la réorganisation la rangeait
+    dans ``technique/sources/`` et le traitement ne la trouvait plus. Ce que le lancement désigne comme source
+    reste où il est — le fichier lui-même, et tout dossier qui le contient."""
+    liste = tmp_path / "dalles_urls.txt"
+    liste.write_text("a,https://x/a.laz\n", encoding="utf-8")
+    assert [d.source.name for d in plan_migration(tmp_path)] == ["dalles_urls.txt"]      # sans le dire : déplacée
+    assert plan_migration(tmp_path, a_garder=[liste]) == []                             # la source : jamais
+    assert plan_migration(tmp_path, a_garder=[None, tmp_path / "ailleurs.txt"]) != []   # une autre source : sans effet
+    # Un vrai dossier ancien dont la source est la liste : le reste est rangé, pas elle.
+    (tmp_path / "rapport.html").write_text("r", encoding="utf-8")
+    plan = plan_migration(tmp_path, a_garder=[liste])
+    assert [d.source.name for d in plan] == ["rapport.html"]
+    assert appliquer(plan) == [] and liste.is_file()
+    assert "dalles_urls.txt" in non_reconnus(tmp_path, plan)                            # dite « laissée en place »
+    # La source est dans un dossier que la migration déplacerait : le dossier reste aussi.
+    autre = tmp_path / "autre"
+    (autre / "sources").mkdir(parents=True)
+    nuage = autre / "sources" / "zone.txt"
+    nuage.write_text("x", encoding="utf-8")
+    assert plan_migration(autre, a_garder=[nuage]) == [] and plan_migration(autre) != []
+
+
+def test_le_lancement_passe_sa_source_a_la_migration():
+    from pathlib import Path
+
+    vue = (Path(__file__).resolve().parents[2] / "src" / "ui" / "run_view.py").read_text(encoding="utf-8")
+    assert "plan_migration(ctx.output_dir, a_garder=[ctx.files.input_path_for_mode()])" in vue
