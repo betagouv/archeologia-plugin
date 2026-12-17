@@ -20,11 +20,17 @@ Ce module n'importe jamais ``qgis`` ; la planification est pure (testable sans P
 from __future__ import annotations
 
 import hashlib
+import json
 import math
+import os
 import re
-from dataclasses import dataclass
+import shutil
+import tempfile
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 from .laz_crs import Bornes, InfoLaz, carre_km, dans_un_km
 
@@ -253,3 +259,355 @@ def fusionnes_a_refaire(carres: Iterable[Carre]) -> Set[Carre]:
 def dossier_de_travail(nom_source: str) -> str:
     """Nom du dossier des morceaux d'une source : stable d'un lancement à l'autre (reprise après annulation)."""
     return "s_" + hashlib.sha1(nom_source.encode("utf-8")).hexdigest()[:12]
+
+
+# ================================================================================================== PDAL
+#: Au plus deux découpes à plusieurs passes en parallèle : leurs pics de mémoire s'additionnent.
+MAX_GRANDES_DECOUPES = 2
+NOM_ETAT = "decoupage.json"
+NOM_TRAVAIL = "_travail"
+
+
+@dataclass
+class Resultat:
+    dalles: Dict[Carre, Path] = field(default_factory=dict)   # UNE dalle par carré (à sa place, ou découpée)
+    ecrites: List[Carre] = field(default_factory=list)        # dalles écrites à ce lancement
+    retirees: List[Carre] = field(default_factory=list)       # dalles d'un lancement précédent, supprimées
+    echecs: List[str] = field(default_factory=list)           # « nom : raison », à montrer
+    ecartes: List[Carre] = field(default_factory=list)        # carrés laissés de côté (un contributeur en échec)
+    decoupes: int = 0                                         # nuages découpés à ce lancement
+    reunies: int = 0                                          # dalles réunies à ce lancement
+    reutilisees: int = 0                                      # dalles reprises du lancement précédent
+
+
+def nom_dalle(carre: Carre, crs: str) -> str:
+    """``LHD_FXX_0605_6843.laz`` (``EPSG_27572_…`` hors Lambert-93) : nom que la fusion garde tel quel."""
+    from .ign.products.rvt_naming import prefixe_dalle   # différé : products/__init__ tire QGIS
+    return prefixe_dalle(f"{carre[0]:04d}", f"{carre[1]:04d}", crs) + ".laz"
+
+
+def sidecar_de(dalle: Path) -> Path:
+    return dalle.with_suffix(".sources.json")
+
+
+def _lire_json(chemin: Path) -> Any:
+    try:
+        return json.loads(chemin.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _ecrire_json(chemin: Path, contenu: Any) -> None:
+    tmp = chemin.with_name(chemin.name + ".tmp")
+    tmp.write_text(json.dumps(contenu), encoding="utf-8")
+    os.replace(str(tmp), str(chemin))
+
+
+def _supprimer(*chemins: Path) -> None:
+    for c in chemins:
+        try:
+            c.unlink()
+        except OSError:
+            pass
+
+
+def _premiere_ligne(texte: Optional[str], code: int) -> str:
+    lignes = [ligne.strip() for ligne in (texte or "").splitlines() if ligne.strip()]
+    return lignes[0] if lignes else f"PDAL a rendu le code {code}"
+
+
+class _Echec(RuntimeError):
+    """PDAL a échoué sur un nuage ou une dalle : rapporté, jamais levé hors de :func:`executer`."""
+
+
+def _decouper(pdal: str, source: InfoLaz, cible: Path, cancel: Callable[[], bool]) -> Dict[Carre, Path]:
+    """Découpe ``source`` en dalles de 1 km sous ``cible`` (``m_<i>_<j>.laz``). Tout s'écrit dans
+    ``<cible>.en_cours`` — un ``pdal tile`` interrompu laisse des fichiers illisibles sous leur nom final —
+    renommé d'un coup à la fin. À plusieurs passes, chaque bloc est redécoupé puis supprimé."""
+    from .ign.pdal_validation import run_pdal_command_cancellable
+
+    en_cours = cible.with_name(cible.name + ".en_cours")
+    shutil.rmtree(cible, ignore_errors=True)
+    shutil.rmtree(en_cours, ignore_errors=True)
+    en_cours.mkdir(parents=True)
+    longueurs = longueurs_de_passe(source.bornes)
+    entrees = [Path(source.chemin)]
+    for k, longueur in enumerate(longueurs):
+        derniere = k == len(longueurs) - 1
+        sorties = en_cours if derniere else en_cours / f"passe{k}"
+        sorties.mkdir(exist_ok=True)
+        for n, entree in enumerate(entrees):
+            gabarit = sorties / ("m_#.laz" if derniere else f"b{n}_#.laz")
+            r = run_pdal_command_cancellable(commande_decoupe(pdal, entree, gabarit, longueur), cancel=cancel)
+            if r.returncode != 0:
+                raise _Echec(_premiere_ligne(r.stderr, r.returncode))
+            if k > 0:
+                _supprimer(entree)                      # bloc redécoupé : sa place est rendue tout de suite
+        if k > 0:
+            shutil.rmtree(en_cours / f"passe{k - 1}", ignore_errors=True)
+        entrees = sorted(sorties.glob("*.laz"))
+    noms = [p.name for p in en_cours.glob("m_*.laz")]
+    os.replace(str(en_cours), str(cible))
+    return {c: cible / nom for nom in noms for c in [carre_du_morceau(nom)] if c is not None}
+
+
+def _reunir(pdal: str, contributeurs: Sequence[Path], dalle: Path, a_srs: Optional[str],
+            cancel: Callable[[], bool]) -> None:
+    """Réunit les contributeurs d'un carré en une dalle : écriture à côté (``.partial``), validation, renommage."""
+    from .ign.pdal_validation import run_pdal_command_cancellable, validate_las_or_laz_with_pdal
+    from .ign.preprocess import _discard_partial, _partial_path
+
+    partial = _partial_path(dalle)
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False, encoding="utf-8") as tf:
+        json.dump(pipeline_reunion(contributeurs, partial, a_srs), tf, indent=1)
+        fichier = tf.name
+    try:
+        r = run_pdal_command_cancellable([pdal, "pipeline", "--stream", fichier], cancel=cancel)
+        if r.returncode != 0:
+            raise _Echec(_premiere_ligne(r.stderr, r.returncode))
+        ok, msg = validate_las_or_laz_with_pdal(partial, use_cache=False)
+        if not ok:
+            raise _Echec(msg or "dalle réunie illisible")
+        os.replace(str(partial), str(dalle))
+    finally:
+        _supprimer(Path(fichier))
+        _discard_partial(partial)
+
+
+def executer(plan: Plan, *, dossier: Path, crs: str, log: Callable[[str], None] = lambda _m: None,
+             cancel: Callable[[], bool] = lambda: False, max_workers: int = 2,
+             progression: Optional[Callable[[str, int, int, str], None]] = None) -> Resultat:
+    """Écrit sous ``dossier`` (``technique/sources/dalles_decoupees/``) les dalles que le plan demande et rend
+    UNE dalle par carré. Ne lève jamais pour un nuage en échec (il est rapporté dans ``echecs``, et les carrés
+    qu'il touche sont écartés : une dalle à moitié vide sans le savoir est pire qu'une dalle absente annoncée) ;
+    lève ``PipelineCancelled`` à l'annulation, en ne laissant rien de partiel sous un nom final.
+
+    Reprise : ``<dalle>.sources.json`` dit de quels nuages (taille, date) vient une dalle ; ``decoupage.json``
+    dit quels carrés chaque nuage découpé a remplis. Une relance à l'identique ne lance aucune commande ; un
+    nuage ajouté, retiré ou modifié ne refait que les carrés qu'il touche (et redécoupe en entier les grands
+    nuages de ces carrés : on ne sait pas extraire un carré sans tout lire). Les morceaux d'un nuage déjà
+    découpé avant une annulation sont repris.
+
+    ``progression(etape, i, n, nom)`` : ``etape`` vaut ``"decoupe"`` (un nuage découpé) ou ``"reunion"``.
+    """
+    from .cancellation import PipelineCancelled
+    from .executables import trouver_executable
+
+    res = Resultat()
+    if cancel():
+        raise PipelineCancelled("Annulation demandée")
+    dossier = Path(dossier)
+    dossier.mkdir(parents=True, exist_ok=True)
+    travail = dossier / NOM_TRAVAIL
+    pdal = trouver_executable("pdal") or "pdal"
+    verrou = threading.Lock()
+    max_workers = max(1, int(max_workers or 1))
+
+    def dire(message: str) -> None:
+        with verrou:
+            log(message)
+
+    def avancer(etape: str, i: int, n: int, nom: str) -> None:
+        if progression is not None:
+            try:
+                progression(etape, i, n, nom)
+            except Exception:  # noqa: BLE001 — un affichage ne fait pas échouer la mise en dalles
+                pass
+
+    grands = {g.nom: g for g in plan.a_decouper}
+    etat = _lire_json(dossier / NOM_ETAT)
+    sources_etat: Dict[str, Any] = {}
+    if isinstance(etat, dict) and etat.get("decoupage") == DECOUPAGE and isinstance(etat.get("sources"), dict):
+        sources_etat = {n: e for n, e in etat["sources"].items() if n in grands}
+    produits: Dict[str, List[Carre]] = {}        # carrés remplis par chaque nuage découpé (connus ou à venir)
+    for nom, g in grands.items():
+        e = sources_etat.get(nom)
+        if isinstance(e, dict) and e.get("empreinte") == empreinte(g) and isinstance(e.get("carres"), list):
+            produits[nom] = [c for c in map(carre_de_cle, e["carres"]) if c is not None]
+        else:
+            sources_etat.pop(nom, None)
+
+    def chemin(carre: Carre) -> Path:
+        return dossier / nom_dalle(carre, crs)
+
+    frais: Dict[Carre, bool] = {}
+
+    def a_jour(carre: Carre) -> bool:
+        if carre not in frais:
+            d = chemin(carre)
+            frais[carre] = d.is_file() and dalle_a_jour(_lire_json(sidecar_de(d)), plan.candidats(carre))
+        return frais[carre]
+
+    # ---- 1. quels nuages (re)découper
+    morceaux: Dict[str, Dict[Carre, Path]] = {}
+    a_couper: List[InfoLaz] = []
+    for nom, g in grands.items():
+        cible = travail / dossier_de_travail(nom)
+        if nom in produits:
+            besoin = [c for c in produits[nom] if not a_jour(c)]
+            if not besoin:
+                continue
+            pieces = {c: cible / f"m_{c[0]}_{c[1] - 1}.laz" for c in besoin}
+            if all(p.is_file() for p in pieces.values()):       # découpé avant une annulation : repris
+                morceaux[nom] = pieces
+                continue
+        a_couper.append(g)
+
+    def sauver_etat() -> None:
+        _ecrire_json(dossier / NOM_ETAT, {"decoupage": DECOUPAGE, "sources": sources_etat})
+
+    # ---- 2. découpe, nuage par nuage
+    en_echec: Dict[str, str] = {}
+    if a_couper:
+        plusieurs_passes = any(len(longueurs_de_passe(g.bornes)) > 1 for g in a_couper)
+        fils = min(max_workers, len(a_couper), MAX_GRANDES_DECOUPES if plusieurs_passes else max_workers)
+        faits = [0]
+
+        def couper(g: InfoLaz) -> None:
+            cible = travail / dossier_de_travail(g.nom)
+            try:
+                pieces = _decouper(pdal, g, cible, cancel)
+            except PipelineCancelled:
+                raise
+            except Exception as e:  # noqa: BLE001 — nuage tronqué, disque plein… : rapporté, les autres continuent
+                shutil.rmtree(cible.with_name(cible.name + ".en_cours"), ignore_errors=True)
+                with verrou:
+                    en_echec[g.nom] = str(e)
+                    sources_etat.pop(g.nom, None)
+                    produits.pop(g.nom, None)
+                    faits[0] += 1
+                    i = faits[0]
+                avancer("decoupe", i, len(a_couper), g.nom)
+                return
+            with verrou:
+                morceaux[g.nom] = pieces
+                produits[g.nom] = sorted(pieces)
+                sources_etat[g.nom] = {"empreinte": empreinte(g), "carres": [cle_carre(c) for c in sorted(pieces)]}
+                sauver_etat()
+                faits[0] += 1
+                i = faits[0]
+            dire(f"Nuage découpé en {len(pieces)} dalle(s) de 1 km : {g.nom}")
+            avancer("decoupe", i, len(a_couper), g.nom)
+
+        try:
+            with ThreadPoolExecutor(max_workers=fils) as ex:
+                for f in as_completed([ex.submit(couper, g) for g in a_couper]):
+                    f.result()
+        finally:
+            for g in a_couper:      # rien d'à moitié écrit ne survit, annulation comprise
+                cible = travail / dossier_de_travail(g.nom)
+                shutil.rmtree(cible.with_name(cible.name + ".en_cours"), ignore_errors=True)
+        res.decoupes = len(a_couper) - len(en_echec)
+        for nom, raison in en_echec.items():
+            res.echecs.append(f"{nom} : découpage impossible, nuage ignoré — {raison}")
+
+    # ---- 3. une dalle par carré
+    tous: Set[Carre] = set(plan.conformes)
+    for nom, carres in produits.items():
+        tous.update(carres)
+    ecartes = {c for c in tous if not a_jour(c) and any(couvre(grands[nom].bornes, c) for nom in en_echec)}
+    res.ecartes = sorted(ecartes)
+    if ecartes:
+        res.echecs.append(f"{len(ecartes)} dalle(s) de 1 km laissée(s) de côté : un nuage qui les touche n'a pas pu "
+                          "être découpé")
+    a_reunir: List[Tuple[Carre, List[Tuple[str, Path]], Optional[str]]] = []
+    groupes = regrouper(plan, morceaux)
+    for carre in sorted(tous - ecartes):
+        conformes = plan.conformes.get(carre, ())
+        producteurs = sorted(nom for nom, carres in produits.items() if carre in carres)
+        if not producteurs and len(conformes) == 1:
+            res.dalles[carre] = Path(conformes[0].chemin)          # à sa place : rien n'est écrit
+            continue
+        dalle = chemin(carre)
+        if a_jour(carre):
+            res.dalles[carre] = dalle
+            res.reutilisees += 1
+            continue
+        contributeurs = groupes.get(carre, [])
+        if {nom for nom, _ in contributeurs} != {*producteurs, *(i.nom for i in conformes)}:
+            res.echecs.append(f"dalle {cle_carre(carre)} : un morceau découpé manque, dalle laissée de côté")
+            continue
+        _supprimer(sidecar_de(dalle))
+        if len(contributeurs) == 1:
+            os.replace(str(contributeurs[0][1]), str(dalle))        # le morceau EST la dalle
+            _ecrire_json(sidecar_de(dalle), contenu_sidecar(plan.candidats(carre)))
+            res.dalles[carre] = dalle
+            res.ecrites.append(carre)
+            continue
+        avec_crs = [bool(i.crs) for i in plan.candidats(carre) if i.nom in {n for n, _ in contributeurs}]
+        a_srs = crs if (any(avec_crs) and not all(avec_crs)) else None
+        a_reunir.append((carre, contributeurs, a_srs))
+
+    if a_reunir:
+        faits = [0]
+
+        def reunir(tache: Tuple[Carre, List[Tuple[str, Path]], Optional[str]]) -> None:
+            carre, contributeurs, a_srs = tache
+            dalle = chemin(carre)
+            try:
+                _reunir(pdal, [p for _, p in contributeurs], dalle, a_srs, cancel)
+            except PipelineCancelled:
+                raise
+            except Exception as e:  # noqa: BLE001 — la dalle manque, ses morceaux restent pour la relance
+                with verrou:
+                    res.echecs.append(f"dalle {cle_carre(carre)} : réunion impossible — {e}")
+                    faits[0] += 1
+                    i = faits[0]
+                avancer("reunion", i, len(a_reunir), cle_carre(carre))
+                return
+            _ecrire_json(sidecar_de(dalle), contenu_sidecar(plan.candidats(carre)))
+            with verrou:
+                res.dalles[carre] = dalle
+                res.ecrites.append(carre)
+                res.reunies += 1
+                faits[0] += 1
+                i = faits[0]
+            for _, p in contributeurs:
+                if travail in p.parents:
+                    _supprimer(p)                                   # morceau consommé
+            avancer("reunion", i, len(a_reunir), cle_carre(carre))
+
+        with ThreadPoolExecutor(max_workers=min(max_workers, len(a_reunir))) as ex:
+            for f in as_completed([ex.submit(reunir, t) for t in a_reunir]):
+                f.result()
+
+    # ---- 4. ménage : morceaux sans emploi, dalles d'un lancement précédent qui ne servent plus
+    a_garder = {p for carre, contributeurs, _ in a_reunir if carre not in res.dalles for _, p in contributeurs}
+    if travail.is_dir():
+        for p in list(travail.rglob("*.laz")):
+            if p not in a_garder:
+                _supprimer(p)
+        for d in sorted((x for x in travail.rglob("*") if x.is_dir()), reverse=True):
+            try:
+                d.rmdir()
+            except OSError:
+                pass
+        try:
+            travail.rmdir()
+        except OSError:
+            pass
+    attendues = {p.name for p in res.dalles.values() if p.parent == dossier}
+    for p in list(dossier.glob("*.laz")):
+        if p.name not in attendues:
+            carre = carre_de_cle("_".join(p.name[:-4].split("_")[-2:]))
+            if carre is not None and ".partial" not in p.name:
+                res.retirees.append(carre)
+            _supprimer(p, sidecar_de(p))
+    for p in dossier.glob("*.sources.json"):
+        if p.with_suffix("").with_suffix(".laz").name not in attendues:
+            _supprimer(p)
+    sauver_etat()
+    res.ecrites.sort()
+    return res
+
+
+def purger_fusionnes(intermediaires: Path, noms_de_dalles: Iterable[str]) -> int:
+    """Supprime ``<dalle>_merged.laz`` et son sidecar pour ces dalles : le MNT et la suite se refont par les
+    dates. Rend le nombre de fusionnés supprimés."""
+    n = 0
+    for nom in noms_de_dalles:
+        fusionne = Path(intermediaires) / f"{nom}_merged.laz"
+        if fusionne.is_file():
+            n += 1
+        _supprimer(fusionne, fusionne.with_suffix(".inputs.json"))
+    return n
