@@ -55,19 +55,31 @@ def etat(output_dir: Path) -> str:
     return "ancienne" if any(_ancien(n) for n in noms) else "vide"
 
 
-def plan_migration(output_dir: Path) -> List[Deplacement]:
+def _meme(a: Path, b: Path) -> bool:
+    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+def plan_migration(output_dir: Path, a_garder: Sequence[Optional[Path]] = ()) -> List[Deplacement]:
     """Les déplacements qui font passer un dossier v2 en v3, dans l'ordre où ils
     doivent être faits (les enfants avant leur dossier). Une destination déjà
     occupée est laissée telle quelle : la source reste en place et sera listée par
-    :func:`non_reconnus`. Vide pour un dossier déjà en v3 ou sans rien de v2."""
+    :func:`non_reconnus`. Vide pour un dossier déjà en v3 ou sans rien de v2.
+
+    ``a_garder`` : ce que le lancement désigne comme source (liste de dalles, dossier
+    de nuages ou d'images). Jamais déplacé, ni lui ni un dossier qui le contient : le
+    traitement le chercherait à son ancien chemin (recette du 2026-12-17)."""
     p = Path(output_dir)
     if not p.is_dir():
         return []
     liv, tech = p / LIVRABLE, p / TECHNIQUE
     plan: List[Deplacement] = []
+    gardes = [Path(g) for g in a_garder if g]
+
+    def garde(src: Path) -> bool:
+        return any(_meme(src, g) or any(_meme(src, parent) for parent in g.parents) for g in gardes)
 
     def deplacer(src: Path, dst: Path) -> None:
-        if src.exists() and not dst.exists():
+        if src.exists() and not dst.exists() and not garde(src):
             plan.append(Deplacement(src, dst))
 
     indices = p / "indices"
