@@ -18,6 +18,7 @@
 | Indice de visualisation | Produit calculé depuis le MNT par la Relief Visualization Toolbox, qui rend lisible une propriété du relief (ombrage, pente, facteur de vue du ciel…) : SVF, LD, M-HS, VAT… ; nommé par son sigle et ce qu'il montre (« LD · Structures en relief ») ; c'est l'un d'eux qu'un modèle lit |
 | Lambert-93 | La projection de référence de la France métropolitaine (EPSG:2154), celle du LiDAR HD de l'IGN ; supposée pour un raster fourni sans système de coordonnées. Les nuages, MNT et indices fournis peuvent être dans tout autre système projeté en mètres, les anciennes zones Lambert comprises |
 | LAZ, LAS | Formats de nuages de points LiDAR ; LAZ est la forme compressée |
+| Ligne de sol | Sur une coupe, le terrain tel qu'il serait sans la structure : une droite ajustée sur le terrain de part et d'autre de la détection, tracée en tirets dans le panneau Coupe |
 | LiDAR HD | Programme de l'IGN de couverture de la France par télémétrie laser aéroportée à haute densité |
 | Livrable, technique | Les deux racines du dossier de sortie : `livrable/` se garde et se transmet (projet, rapport, mosaïques, détections), `technique/` se supprime (sources, intermédiaires, images, journaux) |
 | Marge | Bande ajoutée autour d'une dalle, prise sur ses voisines, pour que les images se raccordent et que les objets en bordure soient vus entiers |
