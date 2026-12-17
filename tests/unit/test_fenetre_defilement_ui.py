@@ -79,5 +79,7 @@ def test_les_libelles_de_ligne_ne_forcent_pas_la_largeur():
     est élidée à la largeur disponible (texte complet en infobulle). Le nom du modèle a
     quitté la ligne le 2026-10-25 : plus rien d'autre à raccourcir."""
     src = _source("src/ui/widgets/entity_row.py")
-    assert "elidedText(" in src and "def resizeEvent" in src
+    # L'étiquette élidée est sortie dans son module le 2026-12-16 (elle sert aussi au panneau Coupe).
+    elide = _source("src/ui/widgets/etiquette_elidee.py")
+    assert "EtiquetteElidee as _Elide" in src and "elidedText(" in elide and "def resizeEvent" in elide
     assert "_model_name" not in src

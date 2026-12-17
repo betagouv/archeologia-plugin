@@ -873,6 +873,7 @@ Deux racines (2026-10-08) : `livrable/` se garde et se transmet (projet.qgs, rap
 - [ ] **43.5 Migration proposée** : relancer un run dans un dossier de sortie d'avant (ex. une copie de `output_pipeline_plugin_fenetrange`) → un dialogue « Réorganiser le dossier de sortie ? » liste `indices → livrable/indices`, `detections → livrable/detections`, `intermediaires → technique/intermediaires`, les journaux, `metadata.json → technique/journaux/metadata_<date>.json`, et « Non déplacé, inconnu du plugin : MNT, RVT, … » ; **Annuler** → rien ne bouge, le journal dit « Lancement annulé », le dossier est intact ; **Oui** → le journal porte une ligne « Réorganisation : … » par déplacement, les anciennes couches QGIS du dossier sont retirées puis rechargées en fin de run, l'ancien `detections_validation.qgs` est sous `livrable/detections/` et s'ouvre encore (chemins relatifs valides), `MNT/` et `RVT/` n'ont pas bougé, un second lancement ne propose plus rien.
 - [ ] **43.6 Migration bloquée** : charger dans QGIS un TIF de `intermediaires/` d'un dossier ancien, lancer → après **Oui**, « ❌ Réorganisation incomplète — fermez les couches QGIS… » avec le déplacement en cause ; fermer la couche, relancer → la migration finit (destination déjà faite : ignorée, le reste déplacé).
 - [ ] **43.7 Entrée et sortie imbriquées** : mode Indices existants avec un dossier de sortie **dans** le dossier source → l'étape 4 refuse (« Le dossier de sortie est dans le dossier source ») ; dossier source dans le dossier de sortie → avertissement dans le journal, le run part, le dossier source n'est jamais déplacé par la migration.
+- [ ] **43.8 La source n'est jamais rangée** (2026-12-17) : dossier de sortie vide, y déposer une liste de dalles nommée `dalles_urls.txt`, la choisir comme « Fichier de zone… » et lancer → aucune boîte de réorganisation, le traitement démarre et lit la liste là où elle est ; une copie est écrite dans `technique/sources/`.
 - [ ] **43.8 Fiabilité observée** : les verdicts saisis dans un GeoPackage de `livrable/detections/` d'un run v3 **et** ceux d'un run ancien (`detections/`) du registre comptent tous les deux dans la fiche (§42.3).
 - [ ] **43.9 Qt6** : rejouer 43.1 et 43.5 sous QGIS 4 — aucun `AttributeError`.
 
@@ -1571,3 +1572,99 @@ Automatique : `tests/unit/test_appareil.py` (cartes de `nvidia-smi`, fournisseur
 - [ ] **101.3 Avec CUDA** : lancer la commande pip du manuel (chapitre Installer, « La carte graphique sous Linux »), cliquer « Oublier » à l'étape 4, relancer → le journal dit « détection sur la carte graphique « … » : première image en … contre … sur le processeur, N détection(s) retrouvée(s) » ; au traitement suivant « (vérifiée sur ce poste) ».
 - [ ] **101.4 Poste sans carte NVIDIA** : « carte graphique demandée, mais aucune carte graphique utilisable sur ce poste ; détection sur le processeur », traitement normal.
 - [ ] **101.5 macOS inchangé** : case grisée, détection par le Python de QGIS.
+
+## 102. Relief : le projet livré prêt pour la coupe et la vue 3D (2026-12-12) ⭐ P1
+
+Prouvé hors écran sous les deux QGIS (`dev/controle_livrable.py` : élévation du MNT, terrain du projet, aucun chemin de poste, profil non vide). Reste à voir en séance :
+
+- [ ] **102.1** Ouvrir `livrable/projet.qgs` d'un traitement neuf → Vue ▸ Profil d'élévation, tracer un trait en biais sur une détection : la courbe du terrain s'affiche, sans aucun réglage.
+- [ ] **102.2** Même projet → Vue ▸ Nouvelle vue cartographique 3D : le relief est celui du MNT, l'indice coché est drapé dessus.
+- [ ] **102.3** Projet courant quelconque → « Ajouter au projet QGIS courant » : le profil marche sur les couches ajoutées ; Projet ▸ Propriétés ▸ Terrain est **inchangé**.
+- [ ] **102.4** Traitement en Indices existants (sans MNT) : projet ouvert sans erreur, terrain plat.
+- [ ] **102.5** Relance dans le même dossier, couches chargées : après le traitement, le profil marche toujours sur le MNT rebranché.
+- [ ] **102.6** Cocher « Courbes de niveau (0,25 m) » : courbes brunes par-dessus l'indice affiché, une plus épaisse tous les mètres ; changer d'indice dans le groupe exclusif ne la décoche pas ; l'affichage reste fluide en se déplaçant sur une mosaïque de plusieurs dalles.
+
+## 103. Relief mesuré de chaque détection (2026-12-12) ⭐ P1
+
+Prouvé par script : `tests/unit/test_relief_detections.py` (reliefs synthétiques), `dev/relief_detections.py` puis `dev/controle_livrable.py` sur deux livrables réels sous les deux QGIS (champs, formes admises, alias, infobulle). Reste à voir en séance :
+
+- [ ] **103.1** Traitement neuf avec détection (Dalles IGN) : le journal dit « ⛰ Relief mesuré : N détections… » ; `livrable/traitement.json` porte `relief` avec la méthode.
+- [ ] **103.2** Survol d'une détection : l'infobulle dit « Relief +0,71 m · bosse · diamètre 15 m · sol mesuré 100 % » ; rien pour une détection non mesurable.
+- [ ] **103.3** Formulaire d'une détection : les champs relief, forme, irrégularité, diamètre (ou largeur), sol mesuré, en lecture seule, entre la fiabilité et le contexte.
+- [ ] **103.4** Filtre `"forme" = 'bosse'` sur des dépressions : les objets affichés sont bien en relief à la coupe.
+- [ ] **103.5** Traitement en MNT existants : champs de relief présents, pas de `sol_mesure_pct`. En Indices existants : aucun champ, aucune erreur au journal.
+- [ ] **103.6** Relance dans le même dossier d'un traitement ancien : les champs apparaissent, la détection n'est pas refaite.
+- [ ] **103.7** L'avis de l'archéologue : sur vingt détections regardées à la coupe, la forme écrite est-elle la bonne, et une forme vide est-elle bien un relief douteux ?
+
+## 104. Panneau « Coupe des détections » (2026-12-12) ⭐ P1
+
+Prouvé par script : `tests/unit/test_coupe.py`, `tests/unit/test_coupe_dock_ast.py`, et `dev/rendu_hors_ecran.py coupe --dossier <dossier de sortie>` sous les deux QGIS (une coupe mesurée par détection et par bouton de coupe, « Suivante », points sol du nuage lus sans fichier créé, verdict écrit, relu puis effacé sur une copie). Le canevas n'existe pas hors écran : reste à voir en séance.
+
+- [ ] **104.1** Menu Extensions ▸ Archéolog'IA ▸ Coupe des détections : le panneau s'ancre en bas, sous la carte ; sans couche de détections il dit quoi faire. Même panneau par le bouton « Coupe des détections » de la fin d'un traitement.
+- [ ] **104.2** Clic sur une détection avec l'outil de sélection : la coupe apparaît, le trait de coupe en tirets noirs est sur la carte, l'emprise est dans la couleur de la couche.
+- [ ] **104.2 bis** Panneau ouvert : la détection sélectionnée est en contour seul sur la carte (pas de jaune plein, contour toujours visible dans la couleur de la couche) ; case « Trait de coupe » décochée : le trait en tirets quitte la carte ; la courbe n'est coloriée que dans la bande « détection » ; panneau fermé : la sélection de QGIS reprend sa couleur ; Projet ▸ Propriétés ▸ Général : la couleur de sélection du projet n'a pas changé.
+- [ ] **104.3** Survol de la coupe : un rond suit sur la carte ; la lecture (distance, altitude, écart au sol, points sol) remplace la légende de l'axe.
+- [ ] **104.4** « Grand axe » / « Petit axe » (ponctuelle), « Au quart » / « Au milieu » / « Aux trois quarts » (linéaire) : le trait change sur la carte et reste en travers du linéaire.
+- [ ] **104.5** « Retirer la pente » décochée : altitudes et ligne de sol inclinée ; cochée : hauteurs autour de 0.
+- [ ] **104.6** Traitement en dalles IGN avec `technique/` : « Points sol du nuage » ajoute les points verts en une seconde environ, rien n'apparaît dans l'arbre des couches, aucun fichier n'est créé à côté du nuage. Sans `technique/` ou en MNT existants : case grisée, l'infobulle dit pourquoi.
+- [ ] **104.7** « Oui » : le champ `validation` de la détection vaut « oui » (table d'attributs), le bouton reste enfoncé ; second clic : champ vidé. Couche en session d'édition : le verdict attend l'enregistrement de la session, qui reste ouverte.
+- [ ] **104.8** « Suivante » (ou Espace, le panneau ayant la main) : la carte se cadre sur la détection suivante ; un niveau décoché dans la légende est sauté ; avec « Passer les détections déjà validées », celles qui ont un verdict aussi ; au bout de la couche (3 sur 3), « Suivante » revient à la première et « Précédente », depuis la première, va à la dernière ; quand toutes ont un verdict et que la case est cochée, le panneau le dit.
+- [ ] **104.9** Sélection d'un axe ou d'un centre : le panneau demande de sélectionner le contour. Traitement en Indices existants : pas de coupe, verdicts disponibles.
+- [ ] **104.10** Fermer le panneau : le trait et le rond quittent la carte. Recharger l'extension : l'entrée de menu n'est pas en double, le panneau a disparu.
+- [ ] **104.11** Projet dans un autre système de coordonnées que les couches : le trait de coupe reste sur la détection.
+- [ ] **104.12** Thème sombre de QGIS (Préférences ▸ Options ▸ Général) : la coupe reste lisible.
+- [ ] **104.13** L'avis de l'archéologue : la coupe aide-t-elle à trancher, et les deux ou trois coupes proposées sont-elles les bonnes ?
+
+
+## 105. Vue 3D pilotée depuis le panneau Coupe (2026-12-12) ⭐ P1
+
+Il n'y a pas d'affichage 3D hors écran : `dev/rendu_hors_ecran.py coupe` ne prouve que le câblage (une doublure note que la barre transmet exagération, habillage, azimut, détections, que la vue suit « Suivante » et reçoit le trait de coupe), `tests/unit/test_coupe_dock_ast.py` les interdits (jamais de vue créée ni détruite par l'extension, terrain du projet intact, rien ajouté au projet). Vu une fois en séance sous QGIS 3.44 (2026-12-12) : la vue s'ouvre, relief et indice drapé, détection au centre. **Tout le reste est à voir en séance, sous QGIS 3 et QGIS 4.**
+
+- [ ] **105.1** Détection sélectionnée, « Voir le relief en 3D » : une vue « Relief 3D — ArcheologIA » s'ouvre, cadrée sur la détection, les couches affichées drapées sur le relief.
+- [ ] **105.2** « Suivante » : la même vue se déplace sur la détection suivante, en gardant le point de vue choisi à la souris ; aucune seconde fenêtre.
+- [ ] **105.3** Curseur « Hauteurs × » de 1 à 10 : le relief de la structure s'aplatit ou se dresse (et non le seul bloc de la scène), la vue reste centrée.
+- [ ] **105.4** Habillage « Relief ombré » : le relief éclairé seul, sans couche ajoutée à l'arbre ; le curseur « Soleil » fait tourner la lumière. « Qualité du sol » : la Densité (sinon la Couverture) et, par-dessus, les zones mal couvertes si la couche est dans le projet ; sans elles dans le projet, le panneau le dit et revient aux couches affichées.
+- [ ] **105.4 bis** La liste des habillages propose aussi chaque image calculée du traitement présente dans le projet (MNT, indices, Densité, Couverture ; pas les courbes de niveau) : en choisir une la pose seule sur le relief, sans la cocher dans l'arbre des couches ; la retirer du projet ramène aux couches affichées.
+- [ ] **105.5** Case « Détections » : les contours apparaissent et disparaissent du relief. La détection montrée n'est jamais remplie du jaune de la sélection : contour seul, dans la couleur de la couche.
+- [ ] **105.6** Le trait de coupe est dessiné sur le relief ; changer de coupe ou régler la coupe libre le déplace ; le survol de la coupe y pose un tiret. Le relief ne clignote-t-il pas à chaque survol ? Case « Trait de coupe » du panneau décochée : le trait quitte le relief et la carte, la coupe dessinée ne change pas.
+- [ ] **105.7** Projet ▸ Propriétés ▸ Terrain : le terrain du projet n'a pas changé. Enregistrer puis rouvrir le projet avec la vue ouverte : pas d'erreur.
+- [ ] **105.8** Fermer la vue 3D à la main, recliquer « Voir le relief en 3D », puis fermer QGIS : aucun plantage. Recharger l'extension vue ouverte : aucun plantage.
+- [ ] **105.9** Traitement sans MNT dans le projet : message qui demande d'ajouter les couches du traitement. QGIS 3.34 à 3.40 : la barre 3D n'apparaît pas.
+
+## 106. Coupe libre et nuage par classes (2026-12-12) ⭐ P1
+
+Prouvé par script sous les deux QGIS : coupe libre nord-sud de 60 m mesurée, nuage lu en « points sol » (1 classe) puis « toutes les classes » (5 classes), sans fichier créé. Reste à voir en séance :
+
+- [ ] **106.1** Bouton « Libre » : les champs direction et longueur apparaissent, partent de la coupe affichée ; le trait suit sur la carte, centré sur la détection ; le réglage est gardé à la détection suivante.
+- [ ] **106.2** « Nuage : toutes les classes » sous forêt : la canopée en orange au-dessus du sol en vert ; « points sol » pour revenir au détail du sol.
+
+## 107. Panneau Coupe : étude UI/UX, propositions P1 à P17 (2026-12-16) ⭐ P1
+
+Prouvé par script sous les deux QGIS : bouton de coupe enfoncé (P15), verdict coché en gras et compteur (P10), verdict puis suivante (P1), cases et bouton 3D grisés sans détection (P11), titre et ligne d'état élidés (P5), alertes et faits (P4), légendes du dessin (P6), palette sombre (P12), barre 3D repliée puis montrée, bouton qui recadre (P8), sept commandes de caméra et case de souris transmises (P9, P16). Reste à voir en séance, dans QGIS de bureau :
+
+- [ ] **107.1** (P2) Panneau ouvert, cliquer sur la carte puis taper O, P ou N : le verdict s'écrit ; Entrée passe à la suivante, Maj+Entrée revient ; Espace déplace toujours la carte. Avec un outil de numérisation actif, les lettres ne gênent pas.
+- [ ] **107.2** (P3) Taper deux fois O : le verdict reste « oui » ; Suppr l'efface ; une touche maintenue n'écrit qu'une fois.
+- [ ] **107.3** (P1) Case « Passer à la suivante après le verdict » cochée : le bouton s'enfonce, puis la détection suivante arrive ; la case est retrouvée cochée après un redémarrage de QGIS.
+- [ ] **107.4** (P14) Touches 1, 2, 3 et L : la coupe change et son bouton s'enfonce ; Maj+Espace revient à la précédente.
+- [ ] **107.5** (P12) Trait de coupe noir sur liseré blanc sur la carte, lisible sur un indice sombre ; décocher « Trait de coupe » retire les deux.
+- [ ] **107.6** (P8) Fermer la vue 3D par sa croix : en une seconde la rangée de réglages se replie et le bouton redevient « Voir le relief en 3D ». « Recadrer la vue 3D » remet la détection au centre, de trois quarts, nord en haut.
+- [ ] **107.7** (P9) Boutons ↺ ↻ ▲ ▼ − + et « Dessus », puis touches ← → ↑ ↓ − + 0 panneau ayant la main : la vue tourne autour de la détection dans le sens annoncé par l'infobulle.
+- [ ] **107.8** (P16) Dans la vue 3D : glisser tourne autour de la détection (le relief suit la souris), la molette approche, le clic droit glissé déplace ; O, P, N et Entrée tapés dans la vue donnent le verdict et passent à la suivante. Décocher « Souris : tourner autour de la détection » : les commandes de QGIS reviennent. Fermer la vue, puis recharger l'extension vue ouverte : QGIS ne tombe pas. **Sous les deux QGIS.**
+- [ ] **107.9** (P17) Icône dans la barre d'outils : elle ouvre et cache le panneau, et reste cochée tant qu'il est visible (fermé par sa croix : décochée).
+- [ ] **107.10** (P7) Manuel ▸ Vos résultats dans QGIS ▸ « Valider avec la coupe » : l'image s'affiche, le tableau des touches tient dans la largeur.
+- [ ] **107.11** Choisir une autre structure dans la liste du panneau → sa première détection à valider s'affiche et la carte s'y cadre, sans clic sur « Suivante » ; une couche qui a déjà une détection sélectionnée garde la sienne.
+- [ ] **107.16** Panneau fermé, cliquer son icône → une détection est montrée aussitôt (celle déjà sélectionnée, sinon la première à valider) et la carte s'y cadre. Structure déjà visitée rechoisie dans la liste → la carte s'y cadre aussi.
+- [ ] **107.12** QGIS 4, vue 3D ouverte : cocher et décocher une couche du panneau Couches → la détection montrée reste en contour seul (pas de jaune plein), le trait de coupe reste. La vue 3D ouverte pour la première fois fait au moins 1000 × 760 px.
+- [ ] **107.13** Compléments du verdict : touche `V` sur une détection sans verdict → « ✓ Non » et la liste montre « végétation (V) » ; la table d'attributs porte une colonne `validation_raison` (créée à ce moment) ; touche `O` ensuite → la raison est vidée, la liste revient à « Raison du « non » (facultatif) ». Avec « Passer à la suivante après le verdict », `V` enchaîne comme `N`.
+- [ ] **107.14** « Autre nature » : choisir une structure → `corr_pred` la porte dans la table d'attributs et dans le formulaire ; « Autre nature (facultatif) » rechoisi → champ vidé.
+- [ ] **107.15** Note : taper un texte, puis Entrée → la détection suivante s'affiche avec une case vide, et la note est dans `validation_note` de la détection **précédente** ; y revenir par « Précédente » la remontre. Taper O, P, N ou Espace dans la case écrit des lettres, sans donner de verdict.
+
+## 108. QGIS sombre : l'assistant reste clair (2026-12-16) ⭐ P1
+
+Automatique : `tests/unit/test_theme_sombre.py` (palette claire, feuille d'isolement posée en sombre seulement, chaque fenêtre et chaque menu passés par le thème, liens). Rendu hors écran sous les deux QGIS : `dev/rendu_hors_ecran.py captures|manuel|profil|journal --sombre palette` (palette de Qt 6 sous un Windows sombre) et `--sombre night` (thème « Night Mapping »), à comparer à `--theme-par-fenetre` (clair, thème posé comme dans QGIS). Reste, dans QGIS de bureau (le rendu hors écran ne voit ni les boîtes de fichiers de Windows ni la barre de titre) :
+- [ ] **108.1 QGIS 4, Windows en mode sombre, style « fusion »** : ouvrir l'assistant, parcourir les six étapes et l'onglet « Catalogue des flux » → fonds clairs partout, aucun texte foncé sur fond noir ; champs numériques, listes déroulantes et ascenseurs clairs.
+- [ ] **108.2 Fenêtres filles** : une fiche ⓘ d'image et de structure, « Aide » (F1) et le menu Extensions › Manuel, « Configuration ▾ » et « Gérer les configurations… », une infobulle, un message de confirmation → clairs et lisibles ; les liens du manuel sont bleu foncé.
+- [ ] **108.3 Thème « Night Mapping »** (Préférences › Options › Général, redémarrer) sous QGIS 3.44 et 4 : mêmes écrans, onglets « Traitement / Catalogue des flux » lisibles, sommaire du manuel lisible.
+- [ ] **108.4 Bascule fenêtre ouverte** (QGIS 4) : assistant ouvert, passer Windows de clair à sombre puis l'inverse → l'assistant reste clair, sans zone noire.
+- [ ] **108.5 Clair inchangé** : Windows clair, thème par défaut → l'assistant est celui d'avant.
+- [ ] **108.6 Barrette et image du profil** : assistant réduit pendant un traitement → la barrette « Rouvrir » est lisible ; clic droit sur un profil des scores › « Copier l'image » → fond clair une fois collée.

@@ -1,0 +1,459 @@
+"""La coupe d'une détection : ce que montre le panneau « Coupe » (2026-12-12).
+
+Tout ce qui se calcule sans QGIS : le profil du terrain le long d'un trait (mêmes lectures que la mesure du
+relief, :mod:`relief_detections`), la part du trait dans l'emprise, la ligne de sol (le terrain tel qu'il
+serait sans la structure), la bande « points sol » de la Densité, les textes. Le panneau
+(``ui/coupe_dock.py``) ne fait que dessiner et suivre la sélection.
+
+Rien n'est inventé : sans Densité, pas de bande ; hors du MNT, la courbe s'interrompt et c'est dit.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import List, Mapping, Optional, Sequence, Tuple
+
+from . import relief_detections as rd
+
+Segment = Tuple[Tuple[float, float], Tuple[float, float]]
+
+#: Classes de la bande « points sol par m² » : borne basse incluse, libellé.
+CLASSES_DENSITE = ((0.0, "aucun"), (1e-9, "moins de 2"), (2.0, "2 à 4"), (4.0, "4 à 8"), (8.0, "8 à 16"), (16.0, "16 et plus"))
+VERDICTS = ("oui", "peut-être", "non")       # les trois verdicts du formulaire de validation, dans cet ordre
+
+# Compléments du verdict, tous facultatifs (décision de l'utilisateur, 2026-12-16). Le vocabulaire des verdicts
+# ne change pas : la raison précise un « non », la nature corrigée est le champ ``corr_pred`` du formulaire
+# (lu par la fiabilité observée), la note est libre. Les deux colonnes nouvelles sont créées à la première
+# écriture : un dossier déjà traité ne les a pas.
+CHAMP_RAISON, CHAMP_NOTE, CHAMP_NATURE = "validation_raison", "validation_note", "corr_pred"
+ALIAS_CHAMPS = {CHAMP_RAISON: "raison du « non »", CHAMP_NOTE: "note de validation"}
+#: (touche, valeur écrite dans le champ, exemples montrés au survol). Les valeurs sont FIXES, comme les verdicts.
+RAISONS = (
+    ("M", "aménagement moderne", "chemin, fossé, talus, terrassement ou bâti récent"),
+    ("V", "végétation", "chablis, souche, haie, lisière"),
+    ("A", "artefact de l'image", "bord de dalle, sol interpolé, bruit du nuage"),
+    ("R", "relief naturel", "ravine, affleurement, doline, berge"),
+    ("X", "autre", "à préciser dans la note"),
+)
+SANS_RAISON = "Raison du « non » (facultatif)"
+SANS_NATURE = "Autre nature (facultatif)"
+NOTE_INDICATION = "Note (facultatif)"
+NOTE_MAX = 250
+AIDE_RAISON = ("Pourquoi ce n'est pas un vrai objet : écrit dans le champ « validation_raison ». Choisir une raison "
+               "donne aussi le verdict « non » (touches M, V, A, R, X).")
+AIDE_NATURE = ("Un vrai objet, mais d'une autre nature que celle détectée : écrit dans le champ « corr_pred », "
+               "celui du formulaire. La détection compte alors comme fausse pour la structure détectée.")
+AIDE_NOTE = "Une remarque libre sur cette détection : écrite dans le champ « validation_note » quand vous quittez la case."
+
+
+def libelle_raison(touche: str, valeur: str) -> str:
+    return f"{valeur} ({touche})"
+
+
+def classes_de_la_liste(config) -> List[str]:
+    """Les valeurs d'une liste de choix de QGIS (``ValueMap``), dans leur ordre : la configuration est une
+    liste de ``{libellé: valeur}`` ou, pour un projet ancien, un seul dictionnaire."""
+    carte = (config or {}).get("map") if isinstance(config, dict) else None
+    paires = carte if isinstance(carte, (list, tuple)) else [carte] if isinstance(carte, dict) else []
+    out: List[str] = []
+    for paire in paires:
+        for valeur in (paire or {}).values() if isinstance(paire, dict) else ():
+            if valeur not in (None, "") and str(valeur) not in out:
+                out.append(str(valeur))
+    return out
+
+
+def natures_proposees(liste: Sequence[str], vues: Sequence[str], actuelle=None) -> List[str]:
+    """Ce que propose « Autre nature » : la liste du formulaire, sinon les classes vues dans les couches du
+    projet (triées) ; la valeur déjà écrite y figure toujours, même hors liste."""
+    out = [str(c) for c in liste if c] or sorted({str(c) for c in vues if c and str(c) != "NULL"})
+    if actuelle and str(actuelle) not in out:
+        out.append(str(actuelle))
+    return out
+
+
+def note_propre(texte) -> Optional[str]:
+    """La note telle qu'elle s'écrit : sur une ligne, sans blanc autour, ``NOTE_MAX`` caractères au plus ;
+    ``None`` quand il ne reste rien (le champ est vidé)."""
+    propre = " ".join(str(texte or "").split())[:NOTE_MAX].strip()
+    return propre or None
+
+VIDE_SELECTION = "Sélectionnez une détection sur la carte, ou cliquez sur « Suivante » (touche Espace), pour voir sa coupe."
+VIDE_PLUSIEURS = "Plusieurs détections sont sélectionnées : la coupe montre la première."
+VIDE_SANS_MNT = "Ce traitement n'a pas de modèle numérique de terrain : pas de coupe possible."
+VIDE_DERIVEE = "Les axes et les centres n'ont pas de coupe : sélectionnez le contour de la détection."
+VIDE_AUCUNE_COUCHE = ("Aucune couche de détections dans ce projet. Ajoutez un traitement depuis l'assistant "
+                      "(« Ajouter au projet QGIS courant ») ou ouvrez son projet.qgs.")
+VIDE_RIEN_D_AFFICHE = "Aucune détection affichée dans cette couche : cochez un niveau dans sa légende."
+PARTIE_SANS_DONNEE = "Une partie du trait est sans donnée."
+DENSITE_ABSENTE = "Densité de points sol : non calculée pour ce traitement."
+NUAGE_ABSENT = ("Pas de nuage de points pour cette détection : il faut les dalles IGN du traitement, encore dans "
+                "son dossier technique.")
+
+
+@dataclass
+class Profil:
+    """Le terrain le long d'un trait, de A (distance 0) à B."""
+    distances: List[float]
+    altitudes: List[float]                      # ``nan`` = sans donnée
+    dedans: List[bool]                          # l'échantillon est-il dans l'emprise de la détection ?
+    sol: Optional[List[float]] = None           # ligne de sol (droite ajustée hors de l'emprise), ``None`` si impossible
+    densite: List[Tuple[float, float, Optional[float]]] = field(default_factory=list)   # (de, à, points sol par m²)
+    orientation: str = ""                       # « ouest → est »
+
+    @property
+    def longueur(self) -> float:
+        return self.distances[-1] if self.distances else 0.0
+
+    @property
+    def mesure(self) -> bool:
+        return any(z == z for z in self.altitudes)
+
+    @property
+    def partie_sans_donnee(self) -> bool:
+        return self.mesure and any(z != z for z in self.altitudes)
+
+    def plage(self) -> Optional[Tuple[float, float]]:
+        """Altitudes minimale et maximale à montrer (courbe et ligne de sol)."""
+        v = [z for z in self.altitudes if z == z] + [z for z in (self.sol or []) if z == z]
+        return (min(v), max(v)) if v else None
+
+    def emprise(self) -> Optional[Tuple[float, float]]:
+        """Distances d'entrée et de sortie de l'emprise le long du trait."""
+        d = [x for x, dans in zip(self.distances, self.dedans) if dans]
+        return (d[0], d[-1]) if d else None
+
+    def ecart_au_sol(self, i: int) -> Optional[float]:
+        if self.sol is None or self.altitudes[i] != self.altitudes[i]:
+            return None
+        return self.altitudes[i] - self.sol[i]
+
+
+_CARDINAUX = ("est", "nord-est", "nord", "nord-ouest", "ouest", "sud-ouest", "sud", "sud-est")
+
+
+def orientation(segment: Segment) -> str:
+    """« ouest → est » : d'où part le trait (A, à gauche de la coupe) et où il va (B)."""
+    (x0, y0), (x1, y1) = segment
+    if (x0, y0) == (x1, y1):
+        return ""
+    vers = _CARDINAUX[round(math.degrees(math.atan2(y1 - y0, x1 - x0)) / 45) % 8]
+    depuis = _CARDINAUX[(_CARDINAUX.index(vers) + 4) % 8]
+    return f"{depuis} → {vers}"
+
+
+def de_gauche_a_droite(segment: Segment) -> Segment:
+    """Le même trait, orienté pour que la coupe se lise comme la carte : de l'ouest vers l'est, et pour un
+    trait nord-sud, du nord (à gauche) vers le sud."""
+    (x0, y0), (x1, y1) = segment
+    if x1 < x0 - 1e-9 or (abs(x1 - x0) <= 1e-9 and y1 > y0):
+        return (x1, y1), (x0, y0)
+    return segment
+
+
+def profil(mnt: rd.Raster, segment: Segment, emprise, densite: Optional[rd.Raster] = None) -> Profil:
+    """Le profil du MNT le long de ``segment`` (échantillonné au pas du MNT, interpolation bilinéaire), la part
+    du trait dans ``emprise``, la ligne de sol et, avec la Densité, sa bande."""
+    import numpy as np
+    import shapely
+
+    (x0, y0), (x1, y1) = segment
+    longueur = math.hypot(x1 - x0, y1 - y0)
+    n = max(2, int(round(longueur / mnt.resolution)) + 1)
+    t = np.linspace(0.0, 1.0, n)
+    xs, ys = x0 + t * (x1 - x0), y0 + t * (y1 - y0)
+    r = mnt.resolution
+    z, _X, _Y, (ox, oy) = mnt.fenetre(min(x0, x1) - 2 * r, min(y0, y1) - 2 * r, max(x0, x1) + 2 * r, max(y0, y1) + 2 * r)
+    alt = rd._bilineaire(z, (oy - ys) / r - 0.5, (xs - ox) / r - 0.5) if z.shape[0] > 1 and z.shape[1] > 1 else np.full(n, np.nan)
+    dedans = shapely.contains_xy(emprise, xs, ys) if emprise is not None and not emprise.is_empty else np.zeros(n, dtype=bool)
+    d = t * longueur
+    p = Profil(distances=[float(v) for v in d], altitudes=[float(v) for v in alt], dedans=[bool(v) for v in dedans],
+               orientation=orientation(segment))
+    # Ligne de sol : droite ajustée sur le terrain mesuré hors de l'emprise, de 1 m de son bord au bout du trait.
+    if dedans.any():
+        i0, i1 = int(np.argmax(dedans)), int(n - 1 - np.argmax(dedans[::-1]))
+        ecart = max(1, round(rd.BASE_DE_M / r))
+        rang = np.arange(n)
+        gauche, droite = (rang <= i0 - ecart) & np.isfinite(alt), (rang >= i1 + ecart) & np.isfinite(alt)
+        if gauche.sum() >= 4 and droite.sum() >= 4:
+            dehors = gauche | droite
+            p.sol = [float(v) for v in np.polyval(np.polyfit(d[dehors], alt[dehors], 1), d)]
+    if densite is not None:
+        p.densite = _bande_densite(densite, segment, longueur)
+    return p
+
+
+def redresse(p: Profil) -> Profil:
+    """Le même profil, pente retirée : chaque altitude devient son écart à la ligne de sol (qui devient 0). Sur
+    un versant, c'est ce qui rend lisible un relief de quelques décimètres. Sans ligne de sol, ``p`` tel quel."""
+    if p.sol is None:
+        return p
+    return Profil(distances=p.distances, altitudes=[z - s for z, s in zip(p.altitudes, p.sol)], dedans=p.dedans,
+                  sol=[0.0] * len(p.sol), densite=p.densite, orientation=p.orientation)
+
+
+def _bande_densite(densite: rd.Raster, segment: Segment, longueur: float) -> list:
+    """La Densité le long du trait, par tronçons d'un demi-pas de sa grille : ``(de, à, points sol par m²)``,
+    ``None`` hors de la Densité. Les tronçons voisins de même valeur sont réunis."""
+    import numpy as np
+
+    (x0, y0), (x1, y1) = segment
+    r = densite.resolution
+    z, _X, _Y, (ox, oy) = densite.fenetre(min(x0, x1) - r, min(y0, y1) - r, max(x0, x1) + r, max(y0, y1) + r)
+    pas = r / 2
+    n = max(1, int(math.ceil(longueur / pas)))
+    bande: list = []
+    for i in range(n):
+        de, a = i * pas, min((i + 1) * pas, longueur)
+        m = (de + a) / 2 / longueur if longueur else 0.0
+        col, lig = int(math.floor((x0 + m * (x1 - x0) - ox) / r)), int(math.floor((oy - (y0 + m * (y1 - y0))) / r))
+        v = None
+        if 0 <= lig < z.shape[0] and 0 <= col < z.shape[1] and np.isfinite(z[lig, col]):
+            v = float(z[lig, col]) / (r * r)                     # points par cellule → points par m²
+        if bande and bande[-1][2] == v:
+            bande[-1] = (bande[-1][0], a, v)
+        else:
+            bande.append((de, a, v))
+    return bande
+
+
+def classe_densite(valeur: Optional[float]) -> Optional[int]:
+    """Rang de la classe de :data:`CLASSES_DENSITE` (0 = aucun point sol) ; ``None`` hors de la Densité."""
+    if valeur is None:
+        return None
+    rang = 0
+    for i, (borne, _libelle) in enumerate(CLASSES_DENSITE):
+        if valeur >= borne:
+            rang = i
+    return rang
+
+
+def resume_densite(p: Profil) -> str:
+    """« 3 m sur 58 sans point sol » ; « sol touché tout au long du trait » ; vide sans Densité."""
+    connus = [(de, a, v) for de, a, v in p.densite if v is not None]
+    if not connus:
+        return ""
+    total = sum(a - de for de, a, _v in connus)
+    sans = sum(a - de for de, a, v in connus if v <= 0)
+    if sans < 0.5:
+        return "sol touché tout au long du trait"
+    return f"{_m(sans)} m sur {_m(total)} sans point sol"
+
+
+def _m(v: float) -> str:
+    return f"{v:.0f}" if v >= 10 else f"{v:.1f}".replace(".", ",").replace(",0", "")
+
+
+def graduations(mini: float, maxi: float, visees: int = 4) -> List[float]:
+    """Graduations « rondes » (1, 2 ou 5 × 10ⁿ) couvrant ``[mini, maxi]``."""
+    if not (maxi > mini):
+        return [mini]
+    brut = (maxi - mini) / max(visees, 1)
+    ordre = 10 ** math.floor(math.log10(brut))
+    pas = next(m * ordre for m in (1, 2, 5, 10) if m * ordre >= brut)
+    debut = math.ceil(mini / pas - 1e-9) * pas
+    return [round(debut + i * pas, 10) for i in range(int((maxi - debut) / pas + 1e-9) + 1)]
+
+
+def exageration(p: Profil, largeur_px: float, hauteur_px: float, marge: float = 0.15) -> Tuple[float, float, float]:
+    """``(altitude basse, altitude haute, exagération verticale)`` du dessin : la plage des altitudes élargie
+    de ``marge`` de chaque côté, jamais moins de 50 cm de haut (un terrain plat ne devient pas une montagne)."""
+    plage = p.plage()
+    if plage is None or p.longueur <= 0 or largeur_px <= 0 or hauteur_px <= 0:
+        return 0.0, 1.0, 1.0
+    bas, haut = plage
+    etendue = max(haut - bas, 0.5)
+    milieu = (haut + bas) / 2
+    bas, haut = milieu - etendue * (0.5 + marge), milieu + etendue * (0.5 + marge)
+    return bas, haut, (hauteur_px / (haut - bas)) / (largeur_px / p.longueur)
+
+
+def titre(structure: str, attributs: Mapping[str, object], sol_d_abord: bool = False) -> str:
+    """« Tumulus · possible · relief +0,71 m · bosse · diamètre 15 m · sol mesuré 100 % » : la structure, son
+    niveau de fiabilité, puis ses mesures (rien pour un champ vide). ``structure`` vide : le titre commence
+    par la fiabilité, en capitale. ``sol_d_abord`` : « sol mesuré » passe avant le diamètre ou la largeur,
+    pour qu'un titre coupé perde d'abord la mesure la moins utile."""
+    def texte(cle: str) -> str:
+        v = attributs.get(cle)
+        return "" if v is None or v != v or str(v) in ("", "NULL") else str(v)
+
+    morceaux = [structure] if structure else []
+    if texte("fiabilite"):
+        morceaux.append(texte("fiabilite"))
+    mesures = list(rd.formate(attributs))
+    if sol_d_abord:
+        mesures.sort(key=lambda m: m.startswith(("diamètre", "largeur")))      # tri stable : seuls eux reculent
+    morceaux.extend(mesures)
+    texte_final = " · ".join(morceaux)
+    return texte_final if structure else texte_final[:1].upper() + texte_final[1:]
+
+
+CONTRASTE_MINIMAL = 3.0          # en dessous, la courbe coloriée reçoit un liseré de la couleur du fond
+
+
+def contraste(a: Sequence[int], b: Sequence[int]) -> float:
+    """Le rapport de contraste (WCAG, de 1 à 21) entre deux couleurs ``(rouge, vert, bleu)`` de 0 à 255."""
+    def luminance(c) -> float:
+        canaux = [v / 255 for v in c[:3]]
+        r, g, bl = (v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in canaux)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * bl
+
+    la, lb = luminance(a), luminance(b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+#: Les raccourcis du panneau, montrés par son « ⓘ » : (touches, geste). Les mêmes qu'au manuel.
+RACCOURCIS = (
+    ("O · P · N", "Oui, Peut-être, Non (une touche ne retire jamais un verdict)"),
+    ("M · V · A · R · X", "Non, avec sa raison : moderne, végétation, artefact de l'image, relief naturel, autre"),
+    ("Suppr", "Efface le verdict"),
+    ("Espace · Entrée", "Détection suivante"),
+    ("Maj+Espace · Maj+Entrée", "Détection précédente"),
+    ("1 · 2 · 3 · L", "Les coupes proposées, la coupe libre"),
+    ("← → ↑ ↓ · − + · 0", "Vue 3D ouverte : tourner, incliner, éloigner ou approcher, vue de dessus"),
+)
+RACCOURCIS_NOTE = ("O, P, N, les raisons et Entrée marchent aussi après un clic sur la carte ou dans la vue 3D ; "
+                   "sur la carte, Espace reste le déplacement de QGIS.")
+
+
+def raccourcis_html() -> str:
+    """Le tableau des raccourcis, pour l'infobulle du « ⓘ » du panneau."""
+    lignes = "".join(f"<tr><td><b>{touches}</b>&nbsp;&nbsp;</td><td>{geste}</td></tr>" for touches, geste in RACCOURCIS)
+    return f"<p><b>Raccourcis du panneau</b></p><table>{lignes}</table><p>{RACCOURCIS_NOTE}</p>"
+
+
+AIDE_PENTE_RETIREE = "Hauteurs par rapport à la ligne de sol (tirets), le terrain tel qu'il serait sans la structure."
+AIDE_ALTITUDES = "Tirets : la ligne de sol, le terrain tel qu'il serait sans la structure."
+AIDE_BANDE = (f"Bande « sol » : points sol par m², du plus clair ({CLASSES_DENSITE[1][1]}) au plus foncé "
+              f"({CLASSES_DENSITE[-1][1]}) ; rouge surmonté d'un trait : {CLASSES_DENSITE[0][1]}.")
+LEGENDE_SOL = "tirets : ligne de sol"            # écrit dans le dessin, au bout de la ligne de sol
+
+
+def ligne_d_etat(message, alertes: Sequence[str], faits: Sequence[str]) -> Tuple[str, str]:
+    """La ligne d'état du panneau : ``(niveau, texte)``. Dans l'ordre : le ``message`` du dernier geste
+    (``(niveau, texte)`` ou ``None`` — une erreur d'écriture, un refus, « plus de détection à valider »), les
+    alertes propres à la détection, puis ses faits. Une erreur et une alerte portent « ⚠ » ; le niveau rendu
+    est le plus grave présent : ``erreur``, ``alerte`` ou ``info``. Le mode d'emploi n'y entre pas."""
+    morceaux, niveau = [], "info"
+    if message and message[1]:
+        if message[0] in ("erreur", "alerte"):
+            niveau = message[0]
+            morceaux.append("⚠ " + message[1])
+        else:
+            morceaux.append(message[1])
+    if alertes and niveau != "erreur":
+        niveau = "alerte"
+    morceaux.extend("⚠ " + a for a in alertes)
+    morceaux.extend(faits)
+    return niveau, "  ·  ".join(morceaux)
+
+
+def sol_en_partie_interpole(attributs: Mapping[str, object]) -> bool:
+    from .fiabilite import SOL_MESURE_FAIBLE
+
+    v = attributs.get("sol_mesure_pct")
+    try:
+        return v is not None and float(v) < SOL_MESURE_FAIBLE
+    except (TypeError, ValueError):
+        return False
+
+
+#: Classes du nuage LiDAR montrées sur la coupe : code, libellé, couleur.
+CLASSES_NUAGE = ((2, "sol", "#2e7d32"), (3, "végétation basse", "#9ccc65"), (4, "végétation moyenne", "#fbc02d"),
+                 (5, "végétation haute", "#ef6c00"), (1, "non classé", "#9e9e9e"))
+NUAGES = (("", "Nuage : non"), ("sol", "Nuage : points sol"), ("tout", "Nuage : toutes les classes"))
+LONGUEURS_LIBRES = (10, 1000)     # mètres
+
+
+def classes_du_nuage(choix: str) -> tuple:
+    return () if not choix else CLASSES_NUAGE[:1] if choix == "sol" else CLASSES_NUAGE
+
+
+def coupe_libre(centre: Tuple[float, float], direction: float, longueur: float, resolution: float,
+                origine: Tuple[float, float] = (0.0, 0.0)) -> Segment:
+    """Un trait de ``longueur`` mètres centré sur ``centre``, dans la ``direction`` donnée en degrés depuis le
+    nord (90 = d'ouest en est), orienté pour se lire comme la carte et écarté des limites de pixel."""
+    a = math.radians(direction % 180.0)
+    dx, dy = math.sin(a) * longueur / 2, math.cos(a) * longueur / 2
+    segment = ((centre[0] - dx, centre[1] - dy), (centre[0] + dx, centre[1] + dy))
+    return de_gauche_a_droite(rd.hors_limite_de_pixel(segment, resolution, origine))
+
+
+MARGE_LIBRE_M = 10.0              # ce que la coupe libre dépasse de la détection, de chaque côté (comme les coupes proposées)
+
+
+def longueur_libre_minimale(emprise, centre: Tuple[float, float], direction: float) -> int:
+    """La longueur, en mètres ronds à la dizaine, qu'il faut à une coupe libre passant par ``centre`` dans
+    ``direction`` (degrés depuis le nord) pour dépasser ``emprise`` de :data:`MARGE_LIBRE_M` de chaque côté :
+    une coupe tout entière dans la détection n'a ni terrain autour ni ligne de sol. Bornée par
+    :data:`LONGUEURS_LIBRES`."""
+    from shapely.geometry import LineString
+
+    a = math.radians(direction % 180.0)
+    ux, uy = math.sin(a), math.cos(a)
+    x0, y0, x1, y1 = emprise.bounds
+    portee = math.hypot(x1 - x0, y1 - y0) + 1.0
+    dedans = LineString([(centre[0] - ux * portee, centre[1] - uy * portee),
+                         (centre[0] + ux * portee, centre[1] + uy * portee)]).intersection(emprise)
+    demi = 0.0
+    if not dedans.is_empty:
+        bx0, by0, bx1, by1 = dedans.bounds
+        demi = max(abs((x - centre[0]) * ux + (y - centre[1]) * uy) for x, y in ((bx0, by0), (bx0, by1), (bx1, by0), (bx1, by1)))
+    besoin = math.ceil((2 * (demi + MARGE_LIBRE_M)) / 10.0 - 1e-9) * 10
+    return int(min(max(besoin, LONGUEURS_LIBRES[0]), LONGUEURS_LIBRES[1]))
+
+
+def nom_de_coupe(i: int, n: int, lineaire: bool) -> str:
+    """Le libellé d'un bouton de coupe : « Grand axe », « Petit axe » pour une structure ponctuelle ; « Au
+    quart », « Au milieu », « Aux trois quarts » pour un linéaire."""
+    if lineaire:
+        return ("Au quart", "Au milieu", "Aux trois quarts")[i] if n == 3 else f"Coupe {i + 1}"
+    return ("Grand axe", "Petit axe")[i] if n == 2 else f"Coupe {i + 1}"
+
+
+def dossier_du_traitement(source: str) -> Optional[Path]:
+    """Le dossier de sortie d'une couche de détections (``…/livrable/detections/<structure>/x.gpkg|layername=…``) ;
+    ``None`` pour toute autre couche."""
+    chemin = Path(str(source).split("|")[0])
+    parts = [p.lower() for p in chemin.parts]
+    for i in range(len(parts) - 2, 0, -1):
+        if parts[i] == "detections" and parts[i - 1] == "livrable":
+            return Path(*chemin.parts[:i - 1])
+    return None
+
+
+def est_derivee(source: str) -> bool:
+    """Couche d'axes ou de centres (``_axes_centres/``) : pas d'emprise à couper."""
+    from .axes_centres import DOSSIER
+
+    return DOSSIER in Path(str(source).split("|")[0]).parts
+
+
+def dalle_du_nuage(output_dir, x: float, y: float) -> Optional[Path]:
+    """La dalle ``.copc.laz`` du LiDAR HD de l'IGN qui contient le point, si elle est encore dans
+    ``technique/sources/dalles`` (nom ``…_XXXX_YYYY_…`` : kilomètres du coin nord-ouest). ``None`` sinon."""
+    try:
+        from ...pipeline.output_paths import dalles_dir
+    except ImportError:  # pragma: no cover — src/ sur le path (tests, outils)
+        from pipeline.output_paths import dalles_dir
+    dossier = dalles_dir(Path(output_dir))
+    cle = f"_{math.floor(x / 1000):04d}_{math.floor(y / 1000) + 1:04d}_"
+    try:
+        return next((p for p in sorted(dossier.glob("*.copc.laz")) if cle in p.name), None)
+    except OSError:
+        return None
+
+
+def suivante(fids: Sequence[int], courant: Optional[int], sens: int = 1, boucle: bool = False) -> Optional[int]:
+    """L'identifiant suivant (``sens`` = 1) ou précédent (−1) dans ``fids`` ; le premier (ou le dernier) quand
+    rien n'est sélectionné ou que la sélection n'est pas dans la liste ; au bout de la liste, ``None``, ou
+    avec ``boucle`` le premier (le dernier en reculant)."""
+    if not fids:
+        return None
+    if courant not in fids:
+        return fids[0] if sens > 0 else fids[-1]
+    i = list(fids).index(courant) + sens
+    if boucle:
+        return fids[i % len(fids)]
+    return fids[i] if 0 <= i < len(fids) else None

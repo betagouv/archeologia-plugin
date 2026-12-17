@@ -426,6 +426,10 @@ class UserNarrator:
         self._r.user_info(f"👥 {n} détection{'s' if n > 1 else ''} recouvre{'nt' if n > 1 else ''} une détection d'une "
                           "autre structure : toutes sont gardées, l'attribut « aussi_vu_comme » nomme l'autre.")
 
+    def relief(self, phrase: str) -> None:
+        """Relief, forme et dimension de chaque détection, mesurés sur le MNT (2026-12-12)."""
+        self._r.user_info(f"⛰ {phrase} : attributs « relief_m » et « forme », panneau « Coupe ».")
+
     # ------------------------------------------------------------------
     # Finalisation
     # ------------------------------------------------------------------

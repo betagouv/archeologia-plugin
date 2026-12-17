@@ -165,6 +165,33 @@ def groupe_indices(parent):
     return _groupe_ordonne(parent, GROUPE_INDICES)
 
 
+#: Couche de courbes de niveau tracées à la volée sur le MNT (2026-12-12) : à plat dans le groupe de
+#: l'analyse, juste au-dessus de « Indices » (hors du groupe exclusif : elle se superpose à l'indice affiché).
+PREFIXE_COURBES = "Courbes de niveau"
+
+
+def pas_des_courbes(resolution_m: float) -> float:
+    """Équidistance des courbes : 0,25 m, ou la moitié de la résolution du MNT quand elle est plus grande."""
+    try:
+        r = float(resolution_m)
+    except (TypeError, ValueError):
+        r = 0.0
+    return max(0.25, round(r / 2, 2)) if r > 0 else 0.25
+
+
+def nom_des_courbes(pas: float) -> str:
+    """« Courbes de niveau (0,25 m) »."""
+    return f"{PREFIXE_COURBES} ({f'{pas:g}'.replace('.', ',')} m)"
+
+
+def ranger_courbes(parent, couche):
+    """Insère la couche de courbes dans ``parent`` juste au-dessus du groupe « Indices » (en fin d'arbre
+    sans ce groupe : analyses sans titre, à plat) ; rend le nœud créé."""
+    enfants = list(parent.children())
+    rang = next((i for i, n in enumerate(enfants) if n.name() == GROUPE_INDICES), len(enfants))
+    return parent.insertLayer(rang, couche)
+
+
 def est_qualite(type_produit: str) -> bool:
     """Le produit (dossier d'image : ``COUVERTURE``, ``DENSITE``…) va-t-il dans « Qualité de la donnée » ?
     La liste est celle de la section de l'étape 2 (``indices_model.quality_keys``)."""
@@ -215,9 +242,16 @@ def ecarts_arbre(arbre: dict, titre: str) -> list:
     groupes = [e["nom"] for e in g["enfants"] if not e["couche"]]
     if groupes != [n for n in ORDRE_GROUPES if n in groupes]:
         ecarts.append(f"groupes dans le désordre : {groupes}")
-    a_plat = [e["nom"] for e in g["enfants"] if e["couche"]]
+    a_plat = [e["nom"] for e in g["enfants"] if e["couche"] and not e["nom"].startswith(PREFIXE_COURBES)]
     if a_plat:
         ecarts.append(f"couches hors des groupes : {a_plat}")
+    for i, e in enumerate(g["enfants"]):
+        if e["couche"] and e["nom"].startswith(PREFIXE_COURBES):
+            suivant = g["enfants"][i + 1] if i + 1 < len(g["enfants"]) else None
+            if e["coche"]:
+                ecarts.append(f"« {e['nom']} » cochée")
+            if suivant is None or suivant["couche"] or suivant["nom"] != GROUPE_INDICES:
+                ecarts.append(f"« {e['nom']} » pas juste au-dessus de « {GROUPE_INDICES} »")
     par_nom = {e["nom"]: e for e in g["enfants"] if not e["couche"]}
     indices = par_nom.get(GROUPE_INDICES)
     if indices is not None:

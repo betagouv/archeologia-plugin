@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from typing import Dict, Mapping, Optional, Sequence, Tuple
 
-from qgis.PyQt.QtCore import QPoint, QSize, Qt, pyqtSignal
+from qgis.PyQt.QtCore import QPoint, Qt, pyqtSignal
 from qgis.PyQt.QtGui import QPixmap
 from qgis.PyQt.QtWidgets import (
     QCheckBox,
@@ -30,13 +30,13 @@ from qgis.PyQt.QtWidgets import (
     QLabel,
     QMenu,
     QPushButton,
-    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
 
 from ...app.services.vocabulaire import nombre
 from .collapsible import CollapsibleSection
+from .etiquette_elidee import EtiquetteElidee as _Elide  # noqa: F401 — nom d'origine, importé d'ici par d'autres widgets
 from .info_button import InfoButton
 from .no_wheel import NoWheelDoubleSpinBox
 from .profil_scores import ProfilScoresWidget
@@ -146,41 +146,6 @@ class _Ligne(QWidget):
 
     def addStretch(self, stretch: int = 1):  # noqa: N802 (API Qt-like)
         self._layout.addStretch(stretch)
-
-
-class _Elide(QLabel):
-    """QLabel élidé à droite à la largeur disponible, texte complet en infobulle.
-
-    Un QLabel ordinaire fait de la largeur de son texte une largeur minimale :
-    onze descriptions non élidées imposeraient la leur à la page, qui défilerait
-    de côté. Ici la taille conseillée est fixe, le texte s'adapte au cadre.
-    """
-
-    def __init__(self, text: str = "", parent=None):
-        super().__init__(parent)
-        self._texte = ""
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        self.set_texte(text)
-
-    def set_texte(self, text: str) -> None:
-        self._texte = text or ""
-        self.setToolTip(self._texte)
-        self._refaire()
-
-    def _refaire(self) -> None:
-        self.setText(self.fontMetrics().elidedText(
-            self._texte, Qt.TextElideMode.ElideRight, max(0, self.width() - 2)
-        ))
-
-    def minimumSizeHint(self) -> QSize:  # noqa: N802 (signature Qt)
-        return QSize(40, super().minimumSizeHint().height())
-
-    def sizeHint(self) -> QSize:  # noqa: N802 (signature Qt)
-        return QSize(160, super().sizeHint().height())
-
-    def resizeEvent(self, event):  # noqa: N802 (signature Qt)
-        super().resizeEvent(event)
-        self._refaire()
 
 
 class EntityRow(QFrame):

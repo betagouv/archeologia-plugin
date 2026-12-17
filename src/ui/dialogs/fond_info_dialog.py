@@ -22,6 +22,7 @@ from qgis.PyQt.QtGui import QColor, QPainter, QPainterPath, QPen
 from qgis.PyQt.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from ...app.services import fonds_publics as fp
+from ..theme import eclaircir_palette
 from ...app.services.carte_zones import anneaux_du_pays, projection
 from ..widgets.vignette import pixmap_ajuste
 from .class_info_dialog import Feuilleteur, FicheDialog, _label, _puces, _separateur, _titre_bloc
@@ -144,6 +145,7 @@ class _CorpsFiche(QWidget):
         lab = _label("<br>".join(lignes), "FicheTexte")
         lab.setTextFormat(Qt.TextFormat.RichText)
         lab.setOpenExternalLinks(True)
+        eclaircir_palette(lab)            # liens lisibles quand QGIS est sombre
         return lab
 
     def _blocs(self, fond: fp.Fond, f: fp.FicheFond):

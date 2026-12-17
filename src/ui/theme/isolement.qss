@@ -1,0 +1,94 @@
+/* Isolement du thème clair — posé AVANT v2.qss, et seulement quand QGIS est sombre
+   (theme/__init__.py). En clair cette feuille n'existe pas : le rendu ne bouge pas.
+
+   Pourquoi une feuille et pas une palette : sous une feuille de style, un widget n'hérite
+   plus la palette de son parent (Qt, attribut WA_StyleSheet) ; chacun reprend celle de
+   l'application, sombre. Tout ce que v2.qss ne nomme pas doit donc recevoir ici un fond
+   et un texte. Une règle « couleur seule » garde le dessin natif : Qt en tire la palette
+   du widget (fond → Base, Button, Window ; texte → Text, ButtonText, WindowText).
+
+   Posée avant v2.qss : à sélecteur égal, v2.qss gagne (sauf la fin du fichier, posée après). Mêmes valeurs que la palette
+   claire de theme/__init__.py (tenu par tests/unit/test_theme_sombre.py). */
+
+QWidget {
+    color: #000000;
+    selection-background-color: #0078d7;
+    selection-color: #ffffff;
+    alternate-background-color: #e9e7e3;
+}
+QWidget:disabled { color: #787878; }
+
+/* Fonds de fenêtre : zones de défilement et leur contenu, pages d'onglets et de piles. */
+QAbstractScrollArea { background-color: #f0f0f0; }
+QScrollArea > #qt_scrollarea_viewport > QWidget { background-color: #f0f0f0; }
+QStackedWidget > QWidget { background-color: #f0f0f0; }
+QTabWidget > QStackedWidget > QWidget { background-color: #f0f0f0; }
+QSplitter { background-color: #f0f0f0; }
+
+/* Champs et listes : fond de saisie. */
+QTextEdit, QPlainTextEdit, QTextBrowser, QAbstractItemView, QAbstractSpinBox, QComboBox {
+    background-color: #ffffff;
+    color: #000000;
+}
+QComboBox QAbstractItemView { background-color: #ffffff; color: #000000; }
+
+/* Contrôles dessinés par le style : leur palette vient de ce fond. */
+QTabBar, QHeaderView, QToolButton, QProgressBar, QSlider { background-color: #f0f0f0; }
+
+/* Ascenseurs : un fond en feuille de style fait quitter le dessin natif (cf. v2.qss, rail du
+   catalogue) ; ils sont donc redessinés en entier, à la largeur du style fusion (14 px) pour
+   que rien ne bouge dans les pages. */
+QScrollBar:vertical { background: #f0f0f0; width: 14px; margin: 0; border: none; }
+QScrollBar:horizontal { background: #f0f0f0; height: 14px; margin: 0; border: none; }
+QScrollBar::handle:vertical {
+    background: #c9c9c9; border: 1px solid #a8a8a8; border-radius: 2px;
+    min-height: 24px; margin: 1px 2px;
+}
+QScrollBar::handle:horizontal {
+    background: #c9c9c9; border: 1px solid #a8a8a8; border-radius: 2px;
+    min-width: 24px; margin: 2px 1px;
+}
+QScrollBar::handle:vertical:hover, QScrollBar::handle:horizontal:hover { background: #a8a8a8; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; border: none; background: none; }
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; border: none; background: none; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+
+/* Fenêtres filles : menus et infobulles. */
+QMenu { background-color: #ffffff; color: #000000; border: 1px solid #a0a0a0; }
+QMenu::item { padding: 4px 24px 4px 24px; background-color: transparent; color: #000000; }
+QMenu::item:selected { background-color: #0078d7; color: #ffffff; }
+QMenu::item:disabled { color: #787878; }
+QMenu::separator { height: 1px; background: #c4c4c4; margin: 3px 6px; }
+QToolTip { background-color: #ffffdc; color: #000000; border: 1px solid #767676; }
+
+/* ==== SI QGIS PORTE UNE FEUILLE ==== */
+/* Ce qui suit n'est posé que si l'application a sa propre feuille de style (thème « Night
+   Mapping » de QGIS) : ses règles de sous-éléments atteignent les widgets du plugin et ne se
+   contredisent que sous-élément par sous-élément. Hors de ce cas ces contrôles restent dessinés
+   par le style (v2.qss explique pourquoi les onglets ne sont pas stylés : libellés rognés). */
+QTabBar::tab {
+    color: #000000; background-color: #e3e3e3;
+    border: 1px solid #a0a0a0; border-bottom: none;
+}
+QTabBar::tab:selected { background-color: #f0f0f0; color: #000000; }
+QTabBar::tab:disabled { color: #787878; }
+QTabWidget QTabBar { border-bottom: 1px solid #c4c4c4; }
+QAbstractItemView, QListView, QTreeView { border: 1px solid #a0a0a0; }
+QAbstractItemView::item, QListView::item, QTreeView::item { color: #000000; }
+QAbstractItemView::item:selected, QListView::item:selected, QTreeView::item:selected {
+    background-color: #0078d7; color: #ffffff;
+}
+QTreeView::branch, QTreeView::branch:selected { background-color: transparent; }
+QAbstractSpinBox { border: 1px solid #888888; }
+QAbstractSpinBox::up-button, QAbstractSpinBox::down-button { background-color: #e3e3e3; }
+QTextEdit, QPlainTextEdit { border: 1px solid #a0a0a0; }
+QComboBox { border: 1px solid #888888; }
+QProgressBar { color: #000000; border: 1px solid #a0a0a0; }
+
+/* ==== APRES v2.qss ==== */
+/* Ce qui suit est posé APRÈS v2.qss (theme.feuille coupe à la ligne ci-dessus) : les rares
+   règles de v2.qss à corriger en sombre, au même sélecteur — la dernière écrite l'emporte.
+
+   Fiches : en clair le corps de la fiche couvre du gris de fenêtre le blanc de #FicheScroll ;
+   sous cette feuille il ne se remplit plus lui-même et le blanc reparaîtrait. */
+#FicheScroll { background: #f0f0f0; }

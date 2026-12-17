@@ -324,6 +324,11 @@ def _sql_str(s: str) -> str:
     return "'" + str(s).replace("'", "''") + "'"
 
 
+#: Sous cette part de sol mesuré (%), l'infobulle et le panneau de coupe disent « relief en partie interpolé » ;
+#: aucun calcul n'en dépend.
+SOL_MESURE_FAIBLE = 50
+
+
 def maptip_html(cats: Sequence[Categorie], modele: str, structure: str = "") -> str:
     """Gabarit d'infobulle QGIS (``setMapTipTemplate``) : phrase de la catégorie de
     LA détection survolée, score brut et modèle. Expressions QGIS entre ``[% %]``.
@@ -363,10 +368,26 @@ def maptip_html(cats: Sequence[Categorie], modele: str, structure: str = "") -> 
                 "concat('<b>Écartée</b> : ', attribute($currentfeature, 'ecart_taille'), '<br>'), ''), "
                 "if(coalesce(attribute($currentfeature, 'contexte_info'), '') <> '', "
                 "concat('À noter : ', attribute($currentfeature, 'contexte_info'), '<br>'), ''))")
+    # Relief mesuré sur le MNT (2026-12-12) : « Relief +0,71 m · bosse · diamètre 15 m · sol mesuré 75 % » ;
+    # sous 50 % de sol mesuré, « relief en partie interpolé ». Rien si la mesure manque (champ vide ou absent).
+    def _a(champ: str) -> str:
+        return f"attribute($currentfeature, '{champ}')"
+
+    def _m(champ: str, libelle: str) -> str:
+        return (f"if({_a(champ)} IS NOT NULL, concat(' · {libelle} ', "
+                f"replace(to_string(round({_a(champ)}, if({_a(champ)} >= 10, 0, 1))), '.', ','), ' m'), '')")
+
+    relief = (f"if({_a('relief_m')} IS NOT NULL, concat('<b>Relief</b> ', if({_a('relief_m')} > 0, '+', "
+              f"if({_a('relief_m')} < 0, '−', '')), replace(format_number(abs({_a('relief_m')}), 2), '.', ','), ' m', "
+              f"if(coalesce({_a('forme')}, '') <> '', concat(' · ', {_a('forme')}), ''), "
+              f"{_m('diametre_m', 'diamètre')}, {_m('largeur_m', 'largeur')}, "
+              f"if({_a('sol_mesure_pct')} IS NOT NULL, concat(' · sol mesuré ', {_a('sol_mesure_pct')}, ' %', "
+              f"if({_a('sol_mesure_pct')} < {SOL_MESURE_FAIBLE}, ' (relief en partie interpolé)', '')), ''), '<br>'), NULL)")
     return (
         "<div style=\"font-family:sans-serif;font-size:12px;max-width:340px\">"
         f"<b>{titre}</b> — fiabilité <b>[% \"{CHAMP_LABEL}\" %]</b><br>"
         f"[% {cas} %]<br>"
+        f"[% {relief} %]"
         f"[% {fusion} %]"
         f"[% {contexte} %]"
         f"<span style=\"color:#666\">Score brut [% round(\"confidence\", 2) %] · {modele}</span>"

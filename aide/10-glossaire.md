@@ -18,6 +18,7 @@
 | Indice de visualisation | Produit calculé depuis le MNT par la Relief Visualization Toolbox, qui rend lisible une propriété du relief (ombrage, pente, facteur de vue du ciel…) : SVF, LD, M-HS, VAT… ; nommé par son sigle et ce qu'il montre (« LD · Structures en relief ») ; c'est l'un d'eux qu'un modèle lit |
 | Lambert-93 | La projection de référence de la France métropolitaine (EPSG:2154), celle du LiDAR HD de l'IGN ; supposée pour un raster fourni sans système de coordonnées. Les nuages, MNT et indices fournis peuvent être dans tout autre système projeté en mètres, les anciennes zones Lambert comprises |
 | LAZ, LAS | Formats de nuages de points LiDAR ; LAZ est la forme compressée |
+| Ligne de sol | Sur une coupe, le terrain tel qu'il serait sans la structure : une droite ajustée sur le terrain de part et d'autre de la détection, tracée en tirets dans le panneau Coupe |
 | LiDAR HD | Programme de l'IGN de couverture de la France par télémétrie laser aéroportée à haute densité |
 | Livrable, technique | Les deux racines du dossier de sortie : `livrable/` se garde et se transmet (projet, rapport, mosaïques, détections), `technique/` se supprime (sources, intermédiaires, images, journaux) |
 | Marge | Bande ajoutée autour d'une dalle, prise sur ses voisines, pour que les images se raccordent et que les objets en bordure soient vus entiers |
@@ -29,9 +30,11 @@
 | Point de départ | Ce que vous possédez déjà, choisi sur la frise de l'étape 1 : des dalles IGN à télécharger, des nuages LiDAR, un MNT existant ou des indices de visualisation existants ; le traitement part de là et les étapes précédentes sont ignorées |
 | Produit | Ce qui se coche à l'étape 2, Visualisation du relief : le relief nu (MNT), les cartes de qualité de la donnée (densité, couverture) et les indices de visualisation (SVF, LD…) ; chaque produit a sa fiche, ses réglages et sa mosaïque |
 | Regroupement | Agrégation de détections proches en zones, par densité |
+| Relief (d'une détection) | Écart le plus fort entre une détection et le terrain qui l'entoure, mesuré sur le modèle de terrain à la fin du traitement : positif pour une bosse, négatif pour un creux ; voir « Le relief d'une détection » |
 | Relief Visualization Toolbox | Bibliothèque de calcul des indices de visualisation, du ZRC SAZU et de l'Université de Ljubljana (UL FGG) ; le plugin en intègre une copie, sous licence Apache 2.0 |
 | Score | Valeur entre 0 et 1 donnée par un modèle à une détection ; ce n'est pas une probabilité et son échelle change d'un modèle à l'autre |
 | Seuil de confiance | Score en dessous duquel une détection est écartée, fixé par structure |
+| Sol mesuré | Part d'une détection où le laser a réellement touché le sol ; ailleurs, le modèle de terrain est calculé entre les points voisins |
 | Structure | Ce qui se coche à l'étape 3 : une catégorie archéologique (parcellaire, cratères…) que le plugin résout en modèle et en indice de visualisation ; le modèle l'apprend sous le nom d'une classe |
 | Traitement | Un lancement de l'assistant, du point de départ à la fin : téléchargement ou lecture des données, MNT, produits, structures, assemblage ; il a son dossier de sortie, son journal et son rapport |
 | Vérifications préalables | Les contrôles de l'étape 4, dans le panneau Environnement : outils, moteurs de calcul et de détection, projection des rasters, dossiers |
