@@ -1668,3 +1668,18 @@ Automatique : `tests/unit/test_theme_sombre.py` (palette claire, feuille d'isole
 - [ ] **108.4 Bascule fenêtre ouverte** (QGIS 4) : assistant ouvert, passer Windows de clair à sombre puis l'inverse → l'assistant reste clair, sans zone noire.
 - [ ] **108.5 Clair inchangé** : Windows clair, thème par défaut → l'assistant est celui d'avant.
 - [ ] **108.6 Barrette et image du profil** : assistant réduit pendant un traitement → la barrette « Rouvrir » est lisible ; clic droit sur un profil des scores › « Copier l'image » → fond clair une fois collée.
+
+## 109. Grands fichiers traités en dalles (2026-12-17) ⭐ P1
+
+Automatique : `tests/unit/test_decoupe.py` (plan pur), `test_existing_mnt_decoupe.py` et `test_existing_rvt_decoupe.py` sous le Python des deux QGIS (identité avec les dalles fournies, marge prise à la source, dalle vide sautée, relance, bord partiel, dalles de 500 m, résolution fine, `.vrt`, annulation). Banc réel `D:/brouillons/grand_mnt/banc` : MNT fusionné de 2 × 2 km contre ses quatre dalles, 0 pixel différent sur dix produits.
+
+- [ ] **109.1 Étape 1** : MNT existant, dossier contenant un seul MNT fusionné de plusieurs kilomètres → le résumé se termine par « · traité en dalles de 1 km », sans ligne de plus ni changement de hauteur du bloc 2 ; un dossier de dalles de 1 km de l'IGN ne montre pas la mention.
+- [ ] **109.2 Étape 4** : même dossier → ligne verte « Traitement en dalles », détail « 1 fichier de N × M km traité en K dalles de 1 km, celles sans donnée sont sautées » ; le bandeau reste « Prêt à lancer ».
+- [ ] **109.3 Traitement** : le journal porte la ligne « ✂ … », la progression compte des dalles, la fin dit « Dalles traitées » ; dans QGIS les mosaïques sont continues, sans trait aux kilomètres (zoomer sur un joint en SVF et en MSTP).
+- [ ] **109.4 Fichier à trous** : MNT fusionné dont une partie du rectangle est sans donnée → aucune image pour ces dalles, aucune erreur, le compte des dalles traitées les exclut.
+- [ ] **109.5 Relance** : relancer dans le même dossier → rien n'est recalculé ; relancer dans un dossier traité d'un seul tenant par la version précédente → message « Les images du traitement précédent … sont remplacées par les dalles », plus de doublon dans la mosaïque.
+- [ ] **109.6 Dalles de 500 m ou de 2 km jointives** : traitées en dalles de 1 km, étape 4 « N fichiers jointifs traités comme un seul relief ».
+- [ ] **109.7 Indices existants** : un grand indice fusionné, détection activée → « analysé en N dalles de 1 km », le fichier est publié entier, pas de détection en double ni coupée aux kilomètres.
+- [ ] **109.8 Mosaïque virtuelle** : dossier contenant un seul `.vrt` de dalles rangées ailleurs → traité comme le grand fichier ; `.vrt` posé avec ses dalles → ignoré, même compte de fichiers qu'avant.
+- [ ] **109.9 Résolution fine** : MNT à 0,10 m → étape 1 « traité en dalles de 250 m », traitement sans saturation de la mémoire.
+- [ ] **109.10 Manuel** : Étape 1 ▸ « Grand fichier traité en dalles » s'affiche, le lien depuis l'étape 4 y mène.

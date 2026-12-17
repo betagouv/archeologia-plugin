@@ -14,7 +14,7 @@ Chaque étape de la frise porte un **i** dans son coin : survolez-le ou cliquez-
 |---|---|---|
 | Dalles IGN à télécharger | une zone d'étude, une liste de dalles, ou des dalles choisies sur la carte | oui |
 | Nuages LiDAR | un dossier de fichiers `.laz` ou `.las` | non |
-| MNT existant | un dossier de modèles de terrain `.tif`, `.tiff` ou `.asc`, dans un système de coordonnées projeté en mètres | non |
+| MNT existant | un dossier de modèles de terrain `.tif`, `.tiff`, `.asc` ou `.vrt`, dans un système de coordonnées projeté en mètres | non |
 | Indices de visualisation existants | un dossier d'indices (SVF, LD…) `.tif`, dans un système de coordonnées projeté en mètres | non |
 
 Les deux premiers points de départ exécutent toute la chaîne. Depuis un MNT existant, le traitement commence aux indices de visualisation. Depuis des indices de visualisation existants, il ne calcule aucun produit : avec une structure cochée, il les analyse ; sans détection, il se contente de les publier en mosaïque dans `livrable/indices/RVT/`.
@@ -70,19 +70,34 @@ Le plugin inspecte l'emprise de chaque raster :
 
 - **dalle** : exactement un carré d'un kilomètre de la grille, chaque bord à moins d'un demi-pixel du kilomètre (comme les dalles de l'IGN) : traitement habituel, publiée à son kilomètre sans perdre ni ajouter de pixel ;
 - **petit raster** : moins d'un kilomètre, ou d'environ un kilomètre mais hors de la grille (une fenêtre de 1 010 m décalée de 20 m) : l'emprise est conservée telle quelle, sans rognage ;
-- **grand raster**, plus d'un kilomètre dans une dimension : aucun pré-découpage, les produits sont calculés sur toute l'emprise et la détection découpe elle-même l'indice en fenêtres d'analyse.
+- **grand raster** (au-delà d'environ 1,4 km de côté à 0,5 m, 2,8 km à 1 m), par exemple le MNT fusionné d'un département : il est **traité en dalles de 1 km** de la grille, voir [Grand fichier traité en dalles](etape-1-source.md#grand-fichier-traite-en-dalles) ;
+- **raster intermédiaire**, plus d'un kilomètre mais sous ce seuil : calculé d'un seul tenant, à son emprise.
 
 **Une seule résolution par dossier.** Les rayons des indices et les fenêtres de détection sont réglés en mètres et convertis en pixels à la résolution des rasters, une fois par traitement. Un dossier qui mêle des rasters à 1 m et à 0,5 m est signalé dès l'étape 1 et refusé par la vérification de l'étape 4 (« Résolution des rasters »), qui compte les rasters de chaque résolution : rangez-les dans un dossier par résolution et lancez un traitement par dossier, chacun avec son dossier de sortie. Des pas qui diffèrent de moins de 5 % comptent pour une seule résolution : arrondis de géoréférencement (0,999993 m et 1 m ; 0,498 m, 0,499 m, 0,501 m et 0,5 m) ou dalles de bord incomplètes, rééchantillonnées (0,4934 m parmi des dalles à 0,5 m). Même règle pour les indices existants.
 
-**Dalles jointives.** Une dalle d'un kilomètre dont les voisines sont dans le dossier est calculée avec le terrain de ces voisines sur une largeur égale au plus grand rayon des indices demandés (au moins 50 m : 200 m pour le MSTP par défaut), puis recoupée à son kilomètre : les indices se raccordent d'une dalle à l'autre, sans couture au joint. Des dalles d'un kilomètre jointives mais décalées de la grille du kilomètre (même de quelques mètres) sont désormais traitées seules, à leur emprise entière et sans marge inter-dalles, au lieu d'être recoupées au kilomètre avec perte de terrain. La marge n'est prise que du côté où une voisine existe ; une dalle isolée, un petit raster ou un grand raster sont calculés seuls, comme avant. Les mêmes images, ramenées à 50 m de marge, servent à la détection, pour que les objets à cheval sur deux dalles soient vus entiers. Par rapport à la version précédente, les indices d'un lot de dalles jointives changent sur les 10 premiers mètres de part et d'autre des joints (France comprise) ; le MNT publié ne change pas.
+**Dalles jointives.** Une dalle d'un kilomètre dont les voisines sont dans le dossier est calculée avec le terrain de ces voisines sur une largeur égale au plus grand rayon des indices demandés (au moins 50 m : 200 m pour le MSTP par défaut), puis recoupée à son kilomètre : les indices se raccordent d'une dalle à l'autre, sans couture au joint. Des dalles d'un kilomètre jointives mais décalées de la grille du kilomètre (même de quelques mètres) sont lues comme un seul relief et traitées en dalles de la grille, sans perte de terrain ; une dalle décalée et isolée reste traitée seule, à son emprise entière. La marge n'est prise que du côté où une voisine existe ; une dalle isolée ou un petit raster sont calculés seuls, comme avant. Les mêmes images, ramenées à 50 m de marge, servent à la détection, pour que les objets à cheval sur deux dalles soient vus entiers. Par rapport à la version précédente, les indices d'un lot de dalles jointives changent sur les 10 premiers mètres de part et d'autre des joints (France comprise) ; le MNT publié ne change pas.
 
 Un petit raster ou un raster isolé reste calculé sans voisin : face à un indice à grand rayon, la carte **Marge entre dalles** de l'étape 2 signale quand le rayon dépasse ce que le raster peut fournir.
+
+## Grand fichier traité en dalles
+
+Vous n'avez pas à redécouper vos fichiers. Un grand MNT est traité dalle par dalle : chaque dalle de 1 km de la grille est lue dans votre fichier avec le terrain qui l'entoure (sur la largeur du plus grand rayon des indices demandés), calculée, puis recoupée à son kilomètre. Le résultat est le même, au pixel près, que si vous aviez fourni les dalles de 1 km : mêmes noms de fichiers, aucun raccord visible entre deux dalles, et le traitement n'a jamais besoin de tenir tout le fichier en mémoire.
+
+- **Bords.** Une dalle du bord de votre fichier garde son emprise réelle : rien n'est inventé au-delà de vos données. Une bande de moins de 50 m est rattachée à la dalle voisine.
+- **Zones sans donnée.** Une dalle entièrement sans donnée (l'extérieur d'un département dans son rectangle) est sautée, sans calcul ni fichier. Cela suppose que votre fichier déclare sa valeur « sans donnée » ; sinon ces dalles sont calculées comme du terrain.
+- **Fichiers jointifs qui ne sont pas des dalles de 1 km** (dalles de 500 m, de 2 km, de 5 km, dalles de 1 km décalées de la grille) : ils sont lus comme un seul relief et traités de la même façon, en dalles de 1 km de la grille, sans couture à leurs joints. Des dalles de 1 km déjà calées sur la grille gardent le traitement habituel.
+- **Résolution très fine** (pas inférieur à 0,25 m, MNT de drone) : les dalles de calcul sont plus petites (500 m, puis 250 m), pour borner la mémoire ; la détection reste faite par kilomètre.
+- **Mosaïque virtuelle.** Un fichier `.vrt` qui assemble vos dalles est lu comme un grand raster. Posé dans le même dossier que les dalles qu'il assemble, il est ignoré : elles seraient lues deux fois.
+
+L'étape 1 le dit en fin de résumé (« traité en dalles de 1 km »), la vérification de l'étape 4 par la ligne « Traitement en dalles » (nombre de fichiers et de dalles), et le journal par une ligne « ✂ ». Relancé dans un dossier de résultats où ce fichier avait été traité d'un seul tenant par une version précédente, le traitement remplace ces anciennes images par les dalles.
 
 ## Indices de visualisation existants
 
 Vous avez déjà les indices de visualisation (SVF, LD, M-HS…), par exemple produits par un traitement précédent ou par un autre outil. Le dossier est lu tel quel, les indices sont préparés pour les modèles et la détection s'exécute. Même règle de système de coordonnées que pour un MNT, ci-dessous : projeté, en mètres, un seul pour le dossier. Les résultats sont rangés sous `livrable/indices/RVT/`, le plugin ne connaissant pas les réglages qui ont produit ces images.
 
 Pour que les objets à cheval sur deux dalles soient vus entiers, le plugin fabrique une marge à partir des dalles voisines présentes dans le dossier. Une dalle isolée n'en a pas.
+
+Un grand indice (le SVF fusionné d'un département), ou des fichiers jointifs qui ne sont pas des dalles de 1 km de la grille, sont **analysés par dalle de 1 km** : chaque image de détection est une dalle et sa marge, lue dans vos fichiers ; les dalles sans donnée sont sautées. Votre fichier est publié entier, tel quel, dans `livrable/indices/RVT/` ; fourni en `.vrt`, il y est écrit en GeoTIFF.
 
 ## Système de coordonnées des rasters fournis
 
