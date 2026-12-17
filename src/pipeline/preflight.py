@@ -216,7 +216,7 @@ def _check_raster_crs(dir_path, exts, results: List["CheckResult"], declared_crs
         elif plan.crs_verified:
             results.append(CheckResult(
                 name="CRS des rasters", ok=True,
-                details=f"{_short_crs(plan.crs)} · {len(plan.tiles)} dalle(s)", critical=True,
+                details=f"{_short_crs(plan.crs)} · {len(plan.tiles)} fichier(s)", critical=True,
             ))
         else:
             # CRS ni interprétable ni confirmé : on avertit sans bloquer (⚠ non critique).
@@ -232,7 +232,7 @@ def _check_raster_crs(dir_path, exts, results: List["CheckResult"], declared_crs
         elif plan.resolutions:
             pas, n = plan.resolutions[0]
             results.append(CheckResult(name="Résolution des rasters", ok=True, critical=True,
-                                       details=f"{_metres(pas)} m · {n} dalle(s)"))
+                                       details=f"{_metres(pas)} m · {n} fichier(s)"))
         # Grand raster ou fichiers jointifs traités en dalles (2026-12-17) : le fait, sans durée ni mémoire.
         annonce = _annonce_decoupe(plan.tiles, mnt="asc" in norm)
         if annonce:

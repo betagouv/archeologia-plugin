@@ -394,7 +394,7 @@ class TestCheckRasterCrs:
         _check_raster_crs(str(tmp_path), ("tif",), results)
         (r,) = [x for x in results if x.name == "Résolution des rasters"]
         assert r.ok is True and r.critical is True
-        assert r.details == "1 m · 2 dalle(s)"
+        assert r.details == "1 m · 2 fichier(s)"
 
     def test_no_degenerate_result_when_none(self, monkeypatch, tmp_path):
         (tmp_path / "mnt.tif").write_bytes(b"x")

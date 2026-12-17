@@ -107,7 +107,7 @@ def test_aucun_anglais_dans_les_libelles_environnement():
     ("skipped (external runner present)", "non requis"),
     ("C:\\sortie · 120 Go libres", "trouvé · 120 Go libres"),
     ("1.17.0", "1.17.0"),
-    ("EPSG:2154 · 16 dalle(s)", "EPSG:2154 · 16 dalle(s)"),
+    ("EPSG:2154 · 16 fichier(s)", "EPSG:2154 · 16 fichier(s)"),
     ("", ""),
 ])
 def test_resume_detail(details, attendu):

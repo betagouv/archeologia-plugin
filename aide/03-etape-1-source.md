@@ -88,7 +88,7 @@ Pour que les objets à cheval sur deux dalles soient vus entiers, le plugin fabr
 
 Les rasters fournis (MNT ou indices) peuvent être dans **n'importe quel système de coordonnées projeté en mètres** : Lambert-93 (EPSG:2154) en France, UTM en Allemagne ou en Norvège (EPSG:25832, 25833), British National Grid au Royaume-Uni (EPSG:27700), Irish Transverse Mercator (EPSG:2157), RD New aux Pays-Bas (EPSG:28992)… Ils ne sont **pas reprojetés** : une reprojection vers Lambert-93 déformerait les distances hors de France. Toutes les sorties sont écrites dans le système des rasters fournis : images, mosaïques, détections, projet QGIS ; la trace du traitement et le rapport le nomment.
 
-La vérification de l'étape 4 affiche le système retenu, par exemple « EPSG:25832 · 205 dalle(s) », et refuse, avec un message qui le nomme :
+La vérification de l'étape 4 affiche le système retenu, par exemple « EPSG:25832 · 205 fichier(s) », et refuse, avec un message qui le nomme :
 
 - un système **géographique**, en degrés (EPSG:4326 par exemple) : les rayons des indices et les surfaces n'y ont pas de sens ;
 - un système projeté qui n'est **pas en mètres** (en pieds par exemple) ;
