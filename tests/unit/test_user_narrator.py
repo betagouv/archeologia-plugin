@@ -558,6 +558,18 @@ class TestNarratorMetrics:
         narrator.mnt_progress(2, 4, "0931_6519_MNT.tif")
         reporter.metric.assert_called_once_with(2, 4, "MNT")
 
+    def test_progression_en_dalles_quand_un_grand_raster_est_decoupe(self):
+        narrator, reporter = self._make()
+        narrator.mnt_progress(12, 7790, "MNT_EXT_0605_6844", unite="dalles")
+        reporter.metric.assert_called_once_with(12, 7790, "dalles")
+        assert "Dalle 12/7790 : MNT_EXT_0605_6844" in reporter.user_info_transient.call_args[0][0]
+
+    def test_annonce_de_decoupe(self):
+        narrator, reporter = self._make()
+        narrator.decoupe_annonce("1 fichier de 2 × 2 km traité en 4 dalles de 1 km, celles sans donnée sont sautées.")
+        (message,), _ = reporter.user_info.call_args
+        assert message.startswith("✂ 1 fichier de 2 × 2 km traité en 4 dalles de 1 km")
+
     def test_mnt_progress_routes_to_transient(self):
         narrator, reporter = self._make()
         narrator.mnt_progress(1, 3, "tuile.tif")

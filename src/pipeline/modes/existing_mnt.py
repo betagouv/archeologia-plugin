@@ -9,8 +9,10 @@ from ..coords import extract_xy_from_filename, get_raster_bounds, infer_xy_from_
 from ..executables import trouver_executable
 
 try:  # fallback standalone (tests : src/ sur le path)
+    from ...app.services import decoupe
     from ...app.services.rvt_kernel_context import marge_requise_m, raster_context_warnings, tiled_context_warnings
 except ImportError:  # pragma: no cover
+    from app.services import decoupe
     from app.services.rvt_kernel_context import marge_requise_m, raster_context_warnings, tiled_context_warnings
 from ..subprocess_utils import run_subprocess_cancellable
 from ..ign.products.crop import copy_products_without_crop, crop_final_products
@@ -32,7 +34,11 @@ _ALIGN_TOLERANCE_M = 50
 class ExistingMntResult:
     total: int          # dalles ayant produit une sortie (« processed »)
     candidates: int = 0  # dalles candidates entrées dans la boucle — permet au
-    #                     runner de passer un tiles_total honnête (0/N → ❌)
+    #                     runner de passer un tiles_total honnête (0/N → ❌) ; les dalles sans donnée d'un
+    #                     grand raster découpé n'en sont pas
+    vides: int = 0       # dalles d'un grand raster découpé sautées faute de donnée
+    decoupes: int = 0    # fichiers traités en dalles (0 : aucun découpage)
+    dalles: int = 0      # dalles découpées dans ces fichiers, vides comprises
 
 
 def _infer_tile_coords_from_mnt(mnt_path: Path, log: LogFn) -> Tuple[Optional[str], Optional[str], Optional[str]]:
@@ -137,11 +143,7 @@ def _classify_mnt_layout(
     if width > tile_size_m + tol_m or height > tile_size_m + tol_m:
         return "large"
 
-    demi_px = abs(pixel_m or 0.0) / 2 + 1e-6
-    x0 = round(xmin / tile_size_m) * tile_size_m
-    y1 = round(ymax / tile_size_m) * tile_size_m
-    if all(abs(bord - grille) <= demi_px for bord, grille in (
-            (xmin, x0), (xmax, x0 + tile_size_m), (ymax, y1), (ymin, y1 - tile_size_m))):
+    if decoupe.est_standard(bounds, pixel_m, float(tile_size_m)):
         return "standard"
 
     return "small"
@@ -160,7 +162,8 @@ def _motif_petite_emprise(
         return f"{taille} non alignée sur la grille de 1 km"
     return f"{taille}, plus petite qu'une dalle de 1 km"
 
-def _bilan_marge(etendues: int, sans_voisine: int, seuls: int, marge_m: float = DEFAULT_HALO_MARGIN_M) -> str:
+def _bilan_marge(etendues: int, sans_voisine: int, seuls: int, marge_m: float = DEFAULT_HALO_MARGIN_M,
+                 decoupees: int = 0, fichiers: int = 0, vides: int = 0) -> str:
     """Ligne de bilan de la marge inter-dalles, sur TOUT le lot (point 33, 2026-11-02 : « 0 dalle(s) étendue(s)
     …, 1 sans voisin » taisait les 33 fenêtres hors grille). Vide si aucun MNT n'a été traité. ``marge_m`` : la
     marge de calcul des indices (2026-11-18)."""
@@ -176,8 +179,12 @@ def _bilan_marge(etendues: int, sans_voisine: int, seuls: int, marge_m: float = 
     if seuls:
         if not (etendues or sans_voisine):
             parts.append("aucune dalle de 1 km sur la grille")
-        parts.append(n(seuls, "MNT traité seul (hors grille du km ou plus grand qu'une dalle)",
-                       "MNT traités seuls (hors grille du km ou plus grands qu'une dalle)"))
+        parts.append(n(seuls, "MNT traité seul (isolé, hors grille du km)",
+                       "MNT traités seuls (isolés, hors grille du km)"))
+    if decoupees or vides:
+        parts.append(n(decoupees, "dalle découpée", "dalles découpées") + " dans "
+                     + n(fichiers, "fichier", "fichiers")
+                     + (f", {n(vides, 'sans donnée sautée', 'sans donnée sautées')}" if vides else ""))
     return "Marge inter-dalles : " + " ; ".join(parts) if parts else ""
 
 
@@ -328,6 +335,97 @@ def _ramener_au_halo(temp_dir: Path, tile: str, products: Dict[str, bool], rvt_p
             log(f"Intermédiaire {tif.name} non ramené au halo de la détection ({exc})")
 
 
+def _source_de(chemin: Path, spec: TileSpec) -> "decoupe.Source":
+    return decoupe.Source(chemin, tuple(spec.bounds), max(abs(float(spec.pixel_size_x)), abs(float(spec.pixel_size_y))),
+                          int(spec.width_px), int(spec.height_px))
+
+
+def _cellule_vide(emprise: Tuple[float, float, float, float], sources: Tuple[Path, ...]) -> bool:
+    """Vrai si AUCUN des fichiers de la cellule n'y porte de donnée. « Sans donnée » ne se devine jamais : il faut
+    un NoData déclaré ou un masque ; sinon la cellule est calculée (même règle que le contrôle des entrées). Le
+    trou d'une mosaïque virtuelle ou d'un GeoTIFF creux se voit sans lecture (``GetDataCoverageStatus``) ; le
+    reste se lit, sur la cellule exacte, sans la marge."""
+    import numpy as np
+    from osgeo import gdal
+
+    x0, y0, x1, y1 = emprise
+    for chemin in sources:
+        ds = gdal.Open(str(chemin))
+        if ds is None:
+            return False
+        gt = ds.GetGeoTransform()
+        if gt[2] or gt[4] or not gt[1] or not gt[5]:
+            return False
+        c0 = max(0, int(round((x0 - gt[0]) / gt[1])))
+        c1 = min(ds.RasterXSize, int(round((x1 - gt[0]) / gt[1])))
+        l0 = max(0, int(round((y1 - gt[3]) / gt[5])))
+        l1 = min(ds.RasterYSize, int(round((y0 - gt[3]) / gt[5])))
+        if c1 <= c0 or l1 <= l0:
+            continue
+        bande = ds.GetRasterBand(1)
+        try:
+            etat, _pct = bande.GetDataCoverageStatus(c0, l0, c1 - c0, l1 - l0)
+            if etat == gdal.GDAL_DATA_COVERAGE_STATUS_EMPTY:
+                continue
+        except Exception:  # noqa: BLE001 — pilote sans cette information : on lit
+            pass
+        nodata = bande.GetNoDataValue()
+        masque_propre = bool(bande.GetMaskFlags() & (gdal.GMF_PER_DATASET | gdal.GMF_ALPHA))
+        if nodata is None and not masque_propre:
+            return False
+        for ligne in range(l0, l1, 1024):     # par bandes de lignes : mémoire bornée quelle que soit la cellule
+            n = min(1024, l1 - ligne)
+            if masque_propre:
+                if bande.GetMaskBand().ReadAsArray(c0, ligne, c1 - c0, n).any():
+                    return False
+                continue
+            a = bande.ReadAsArray(c0, ligne, c1 - c0, n)
+            valide = np.isfinite(a) if a.dtype.kind == "f" else np.ones(a.shape, dtype=bool)
+            if not (nodata != nodata):      # NoData = NaN : déjà écarté par isfinite
+                valide &= a != nodata
+            if valide.any():
+                return False
+    return True
+
+
+def _retirer_traitement_d_un_bloc(
+    fichier: Path, emprise: Tuple[float, float, float, float], pas: float, *, temp_dir: Path, output_dir: Path,
+    products: Dict[str, bool], rvt_params: Dict[str, Any], crs: str, sources: Tuple[Path, ...], log: LogFn,
+) -> int:
+    """Un fichier désormais traité en dalles a pu l'être d'un seul tenant par un lancement précédent dans ce
+    dossier : ses images d'un bloc resteraient dans les mosaïques et seraient analysées une seconde fois. Elles
+    sont retirées (publication, image de détection, détections en cache, intermédiaires), avec les gardes de
+    ``retirer_publication_remplacee`` : rien dans un dossier source, rien d'un autre système de coordonnées.
+    Renvoie le nombre de publications retirées."""
+    from ..coords import extract_xy_from_tile_name
+    from ..ign.products.results import _supprimer, retirer_publication_remplacee
+    from ..ign.products.rvt_naming import get_rvt_folder_name, get_rvt_source_and_dest_filenames
+    from ..output_paths import indice_base_dir, indice_png_dir
+
+    nom_bloc = _large_tile_name_for(fichier, emprise, crs)
+    x, y = extract_xy_from_tile_name(nom_bloc)
+    suffixe = "_" + make_uid(fichier)
+    retires = 0
+    for produit, voulu in (products or {}).items():
+        if not voulu:
+            continue
+        try:
+            _src, dst = get_rvt_source_and_dest_filenames(produit, nom_bloc, x, y, rvt_params, name_suffix=suffixe,
+                                                         mnt_resolution=pas or 0.5, crs=crs)
+            dossier = get_rvt_folder_name(produit, rvt_params)
+        except Exception:  # noqa: BLE001 — produit sans nom de fichier (rien à retirer)
+            continue
+        nom = dst[:-4] if dst.lower().endswith(".tif") else dst
+        if retirer_publication_remplacee(nom, tif_dir=indice_base_dir(output_dir, dossier) / "tif",
+                                         png_dir=indice_png_dir(output_dir, dossier), output_dir=output_dir, crs=crs,
+                                         sources=sources, log=log, temp_dir=temp_dir):
+            retires += 1
+            _supprimer([temp_dir / dst, temp_dir / (dst + ".aux.xml")], sources, log)
+    if retires:
+        _supprimer(sorted(p for p in temp_dir.glob(f"{nom_bloc}_*") if p.is_file()), sources, log)
+    return retires
+
+
 def _process_single_mnt_tile(
     *,
     current_tile_name: str,
@@ -344,6 +442,7 @@ def _process_single_mnt_tile(
     name_suffix: str = "",
     crs: str = "EPSG:2154",
     sources: Tuple[Path, ...] = (),
+    emprise_cellule: Optional[Tuple[float, float, float, float]] = None,
 ) -> bool:
     """Exécute le flux RVT → crop (ou copie) → copie finale pour une dalle unique.
 
@@ -401,6 +500,7 @@ def _process_single_mnt_tile(
             name_suffix=name_suffix,
             mnt_resolution=mnt_resolution,
             crs=crs,
+            emprise=emprise_cellule,
         )
 
     if cancel_check is not None and cancel_check():
@@ -440,6 +540,7 @@ def run_existing_mnt(
     feedback: Optional[Any] = None,
     mnt_progress: Callable[[int, int, str], None] | None = None,
     crs: str = "EPSG:2154",
+    decoupe_log: LogFn | None = None,
 ) -> ExistingMntResult:
     # Canal d'erreur VISIBLE dans l'UI (reporter.error côté runner) : ``log``
     # émet à INFO=20, filtré par la fenêtre (seuil USER_INFO=25) — un échec
@@ -464,7 +565,6 @@ def run_existing_mnt(
     gdal_translate = trouver_executable("gdal_translate")
 
     processed = 0
-    total = len(mnt_files)
     # Filet anti-collision : garantit l'unicité des uid (donc des noms de sortie)
     # pour les dalles sub-km / hors-grille traitées par-dalle.
     seen_uids: set[str] = set()
@@ -473,7 +573,7 @@ def run_existing_mnt(
     warned_context: set[str] = set()
     # Halo des indices (audit Fable 2026-11-02, P2) : emprises lues une fois ; dalles STANDARD étendues / seules.
     tiles = {p: b for p in mnt_files if (b := get_raster_bounds(p)) is not None}
-    marge_dalles = {"etendues": 0, "sans_voisin": 0, "seuls": 0}
+    marge_dalles = {"etendues": 0, "sans_voisin": 0, "seuls": 0, "decoupees": 0}
     # Marge de CALCUL des indices (2026-11-18, coutures du MSTP en Bretagne) : le plus grand rayon des indices
     # demandés, au moins le halo de la détection. Fixe à 50 m, elle cousait déjà le MSTP par défaut (échelle large
     # 200 m). Les intermédiaires sont ensuite ramenés au halo (_ramener_au_halo) : la détection ne change pas.
@@ -483,8 +583,97 @@ def run_existing_mnt(
             f"{DEFAULT_HALO_MARGIN_M:g} m gardés pour la détection")
     from ..batch import process_items_isolated
 
-    def _process_one_mnt(idx: int, mnt_path: Path) -> None:
+    # Découpage (2026-12-17) : un raster au-dessus du seuil, ou des fichiers jointifs qui ne sont pas des dalles de
+    # 1 km de la grille, deviennent des dalles extraites de la mosaïque des MNT fournis avec leur marge, puis
+    # traitées par le chemin d'une dalle de 1 km (app.services.decoupe). Les autres fichiers ne changent pas.
+    specs = {p: s for p in mnt_files if (s := TileSpec.from_raster(p)) is not None}
+    plan = decoupe.plan([_source_de(p, s) for p, s in specs.items() if p in tiles and not is_degenerate_tile(s)])
+    decoupes = set(plan.decoupes)
+    unites: list = [p for p in mnt_files if p not in decoupes] + list(plan.cellules)
+    total = len(unites)
+    vides = 0
+    if plan.decoupe:
+        phrase = decoupe.phrase_decoupe(plan, [_source_de(p, specs[p]) for p in plan.decoupes])
+        (decoupe_log or log)(phrase[0].upper() + phrase[1:] + ".")
+        retirees = 0
+        for fichier in plan.decoupes:
+            retirees += _retirer_traitement_d_un_bloc(
+                fichier, tiles[fichier], _source_de(fichier, specs[fichier]).pas, temp_dir=temp_dir,
+                output_dir=output_dir, products=products, rvt_params=rvt_params, crs=crs,
+                sources=(existing_mnt_dir,), log=log)
+        if retirees:
+            (decoupe_log or log)("Les images du traitement précédent de ces fichiers, calculées d'un seul tenant, "
+                                 "sont remplacées par les dalles.")
+    # Une grille ASCII ne se lit pas par fenêtre : celle qui entre dans un découpage est convertie une fois.
+    lisibles: Dict[Path, Path] = {}
+
+    def _lisible(fichier: Path) -> Path:
+        if fichier.suffix.lower() != ".asc":
+            return fichier
+        if fichier not in lisibles:
+            cible = temp_dir / "sources" / f"{make_uid(fichier)}.tif"
+            cible.parent.mkdir(parents=True, exist_ok=True)
+            _copy_source_mnt_to_temp(source_path=fichier, temp_mnt_path=cible, gdal_translate=gdal_translate,
+                                     log=log, cancel_check=cancel_check)
+            lisibles[fichier] = cible
+        return lisibles[fichier]
+
+    def _traiter_cellule(idx: int, cellule: "decoupe.Cellule") -> None:
+        nonlocal processed, vides
+        import json
+
+        nom = decoupe.nom_de_travail(cellule)
+        if mnt_progress is not None:
+            try:
+                mnt_progress(idx, total, nom)
+            except Exception:
+                pass
+        log(f"── Dalle {idx}/{total} : {nom} (découpée dans {', '.join(p.name for p in cellule.sources)})")
+        if _cellule_vide(cellule.emprise, tuple(_lisible(p) for p in cellule.sources)):
+            vides += 1
+            log(f"Dalle {nom} sans donnée : sautée")
+            return
+        spec = specs[cellule.sources[0]]
+        fournies = list(tiles.values())
+        fenetre = decoupe.fenetre_de_cellule(cellule.emprise, _marge_au_pixel(spec, marge_calcul), fournies)
+        fx0, fy0, fx1, fy1 = fenetre
+        entrees = sorted(p for p, b in tiles.items() if b[0] < fx1 and b[2] > fx0 and b[1] < fy1 and b[3] > fy0)
+        temp_mnt_path = temp_dir / f"{nom}_MNT.tif"
+        sidecar = temp_mnt_path.with_suffix(".inputs.json")
+        attendu = {"decoupe": decoupe.DECOUPE, "marge_m": float(marge_calcul), "fenetre": [float(v) for v in fenetre],
+                   "voisins": sorted(p.name for p in entrees)}
+        lues = [_lisible(p) for p in entrees]
+        if not (temp_mnt_path.exists() and _is_fresh(temp_mnt_path, sidecar, attendu, lues)):
+            temp_mnt_path.unlink(missing_ok=True)
+            sidecar.unlink(missing_ok=True)
+            nodata = spec.nodata if spec.nodata is not None else -9999.0
+            _gdal_extract(lues, fenetre, temp_mnt_path, nodata=nodata)
+            sidecar.write_text(json.dumps(attendu), encoding="utf-8")
+        for msg in tiled_context_warnings(products, rvt_params, tile_overlap_percent=marge_calcul / 10.0,
+                                          mnt_resolution=abs(float(spec.pixel_size_x)) or 0.5):
+            if msg not in warned_context:
+                warned_context.add(msg)
+                warn(f"{nom} : {msg}")
+        marge_dalles["decoupees"] += 1
+        ok = _process_single_mnt_tile(
+            current_tile_name=nom, temp_dir=temp_dir, output_dir=output_dir, products=products,
+            output_structure=output_structure, output_formats=output_formats, rvt_params=rvt_params,
+            skip_crop=False, log=log, cancel_check=cancel_check, feedback=feedback,
+            name_suffix=decoupe.suffixe_de_nom(cellule), crs=crs, sources=(existing_mnt_dir,),
+            emprise_cellule=cellule.emprise,
+        )
+        if ok and marge_calcul > DEFAULT_HALO_MARGIN_M:
+            _ramener_au_halo(temp_dir, nom, products, rvt_params, decoupe.fenetre_de_cellule(
+                cellule.emprise, _marge_au_pixel(spec, DEFAULT_HALO_MARGIN_M), fournies), log)
+        if ok:
+            processed += 1
+
+    def _process_one_mnt(idx: int, mnt_path) -> None:
         nonlocal processed
+
+        if isinstance(mnt_path, decoupe.Cellule):
+            _traiter_cellule(idx, mnt_path)
+            return
 
         if mnt_progress is not None:
             try:
@@ -647,15 +836,18 @@ def run_existing_mnt(
         if ok:
             processed += 1
 
-    def _on_mnt_failure(idx: int, mnt_path: Path, exc: Exception) -> None:
-        err(f"⚠️ MNT {mnt_path.name} en échec, ignoré : {exc}")
+    def _on_mnt_failure(idx: int, mnt_path, exc: Exception) -> None:
+        if isinstance(mnt_path, decoupe.Cellule):
+            err(f"⚠️ Dalle {decoupe.nom_de_travail(mnt_path)} en échec, ignorée : {exc}")
+        else:
+            err(f"⚠️ MNT {mnt_path.name} en échec, ignoré : {exc}")
 
     # Isolation par MNT : un fichier illisible/corrompu (ex. .asc invalide,
     # gdal_translate en échec) n'avorte plus tout le lot — les autres MNT sont
     # traités et la finalisation a lieu (cf. AUDIT ROB-03). PipelineCancelled
     # reste propagée pour une annulation globale propre.
     _ok, failures = process_items_isolated(
-        mnt_files,
+        unites,
         _process_one_mnt,
         cancel=cancel_check,
         on_failure=_on_mnt_failure,
@@ -663,8 +855,12 @@ def run_existing_mnt(
     if cancel_check is not None and cancel_check():
         log("Annulation demandée, arrêt du traitement MNT.")
     if bilan := _bilan_marge(marge_dalles["etendues"], marge_dalles["sans_voisin"], marge_dalles["seuls"],
-                             marge_calcul):
+                             marge_calcul, marge_dalles["decoupees"], len(plan.decoupes), vides):
         log(bilan)
+    if vides:
+        (decoupe_log or log)(f"{vides} dalle{'s' if vides > 1 else ''} sans donnée "
+                             f"sautée{'s' if vides > 1 else ''}.")
+    total -= vides
 
     if failures:
         err(
@@ -677,4 +873,5 @@ def run_existing_mnt(
             f"(annulation ou erreur) — vérifiez le journal."
         )
 
-    return ExistingMntResult(total=processed, candidates=total)
+    return ExistingMntResult(total=processed, candidates=total, vides=vides, decoupes=len(plan.decoupes),
+                             dalles=len(plan.cellules))

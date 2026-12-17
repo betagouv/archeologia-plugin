@@ -49,10 +49,15 @@ def test_bilan_de_marge_compte_tout_le_lot():
     """Point 33 : « 0 dalle(s) étendue(s) de 50 m depuis leurs voisines, 1 sans voisin » pour un lot de 34 MNT dont
     33 fenêtres hors grille : la ligne ne comptait que les dalles standard."""
     assert _bilan_marge(0, 1, 33) == ("Marge inter-dalles : 1 dalle de 1 km sans voisine ; "
-                                      "33 MNT traités seuls (hors grille du km ou plus grands qu'une dalle)")
+                                      "33 MNT traités seuls (isolés, hors grille du km)")
     assert _bilan_marge(0, 0, 1) == ("Marge inter-dalles : aucune dalle de 1 km sur la grille ; "
-                                     "1 MNT traité seul (hors grille du km ou plus grand qu'une dalle)")
+                                     "1 MNT traité seul (isolé, hors grille du km)")
     assert _bilan_marge(4, 0, 0) == "Marge inter-dalles : 4 dalles étendues de 50 m depuis leurs voisines"
+    # Grand raster découpé (2026-12-17) : ses dalles et celles sautées faute de donnée sont comptées.
+    assert _bilan_marge(0, 0, 0, 50.0, 3, 1, 1) == ("Marge inter-dalles : 3 dalles découpées dans 1 fichier, "
+                                                   "1 sans donnée sautée")
+    assert _bilan_marge(2, 0, 0, 50.0, 4, 16) == ("Marge inter-dalles : 2 dalles étendues de 50 m depuis leurs "
+                                                 "voisines ; 4 dalles découpées dans 16 fichiers")
     assert _bilan_marge(1, 2, 0) == ("Marge inter-dalles : 1 dalle étendue de 50 m depuis ses voisines ; "
                                      "2 dalles de 1 km sans voisine")
     assert _bilan_marge(0, 0, 0) == ""

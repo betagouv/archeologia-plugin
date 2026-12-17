@@ -96,6 +96,16 @@ def resolve_uncropped_tif(
     cy0, cy1 = (xy.y_km - 1) * 1000.0, xy.y_km * 1000.0
 
     read_bounds = bounds_fn or get_raster_bounds
+    # La cellule à couvrir est l'emprise RÉELLE du TIF rogné quand elle se lit dans le kilomètre de son nom :
+    # une dalle découpée dans un grand raster peut être partielle (bord de zone) ou une sous-cellule (résolution
+    # très fine), son intermédiaire ne couvre alors pas le carré entier. Une dalle de 1 km : rien ne change.
+    try:
+        reelle = read_bounds(Path(cropped_tif)) if Path(cropped_tif).is_file() else None
+    except Exception:  # noqa: BLE001
+        reelle = None
+    if reelle is not None and reelle[0] >= cx0 - 60 and reelle[2] <= cx1 + 60 and reelle[1] >= cy0 - 60 \
+            and reelle[3] <= cy1 + 60:
+        cx0, cy0, cx1, cy1 = reelle
     tail = get_rvt_temp_filename(target_rvt, "", rvt_params or {})
     tol = _CELL_TOLERANCE_M
     cellule = f"_{xy.x_km:04d}_{xy.y_km:04d}_"   # pré-filtre par nom (audit Fable 2026-11-02, R3 : O(N²) sinon)

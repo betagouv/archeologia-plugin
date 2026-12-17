@@ -81,9 +81,17 @@ class ExistingMntRunner:
 
         feedback = create_cancellable_feedback(cancel.is_cancelled)
 
+        # Grand raster ou fichiers jointifs traités en dalles (app.services.decoupe) : annoncé une fois, puis la
+        # progression compte des dalles et non plus des fichiers.
+        en_dalles = {"oui": False}
+
+        def _annonce_decoupe(message: str) -> None:
+            en_dalles["oui"] = True
+            narrator.decoupe_annonce(message)
+
         def _on_mnt_progress(idx: int, total: int, name: str) -> None:
             reporter.progress(plan.at(plan.products, idx / max(1, total)))
-            narrator.mnt_progress(idx, total, name)
+            narrator.mnt_progress(idx, total, name, unite="dalles" if en_dalles["oui"] else "MNT")
 
         # Annulation = arrêt rapide du travail lourd, puis finalisation légère
         # (VRT + projet QGIS + chargement des couches déjà produites).
@@ -108,10 +116,11 @@ class ExistingMntRunner:
                 feedback=feedback,
                 mnt_progress=_on_mnt_progress,
                 crs=crs,
+                decoupe_log=_annonce_decoupe,
             )
             tiles_processed = res.total
             tiles_total = res.candidates
-            reporter.info(f"✅ {res.total} MNT traités")
+            reporter.info(f"✅ {res.total} {'dalles traitées' if en_dalles['oui'] else 'MNT traités'}")
 
             # Lancer la CV si activée
             if ctx.cv.enabled and not cancel.is_cancelled():
@@ -166,7 +175,7 @@ class ExistingMntRunner:
                 # None conserve l'ancien repli total=tiles_processed.
                 tiles_total=tiles_total or None,
                 active_products=active_products,
-                extra_label="MNT traités",
+                extra_label="Dalles traitées" if en_dalles["oui"] else "MNT traités",
                 ui_config=ctx.ui_config,
                 outcome=outcome,
                 cancel_check=cancel.is_cancelled,

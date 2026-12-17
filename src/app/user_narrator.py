@@ -271,18 +271,24 @@ class UserNarrator:
         )
         self._metric(index, total, "dalles")
 
-    def mnt_progress(self, index: int, total: int, mnt_name: str) -> None:
+    def mnt_progress(self, index: int, total: int, mnt_name: str, unite: str = "MNT") -> None:
         """Sous-progression du traitement des MNT existants (mode existing_mnt).
 
         Ligne unique réécrite à chaque MNT (canal transient) + compteur
-        structuré « i/n MNT » pour la timeline.
+        structuré « i/n MNT » pour la timeline. ``unite="dalles"`` quand un grand raster ou des fichiers
+        jointifs sont traités en dalles : on compte alors des dalles, plus des fichiers.
         """
         short = mnt_name if len(mnt_name) <= 30 else mnt_name[:27] + "…"
         self._user_info_transient(
-            f"   • MNT {index}/{total} : {short}",
+            f"   • {'Dalle' if unite == 'dalles' else 'MNT'} {index}/{total} : {short}",
             group="mnt_progress",
         )
-        self._metric(index, total, "MNT")
+        self._metric(index, total, unite)
+
+    def decoupe_annonce(self, message: str) -> None:
+        """Un grand raster, ou des fichiers jointifs, traités en dalles : le fait, dit une fois avant le calcul
+        (et les lignes qui suivent : images d'un ancien traitement remplacées, dalles sans donnée sautées)."""
+        self._r.user_info(f"✂ {message}")
 
     def rvt_prep_progress(self, index: int, total: int, image_name: str,
                           quoi: str = "Préparation des images", unite: str = "images") -> None:
