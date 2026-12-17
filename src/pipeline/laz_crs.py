@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Iterable, List, Mapping, Optional, Tuple
 
@@ -34,6 +34,9 @@ class InfoLaz:
     metrique: bool = True
     unite: str = ""
     bornes: Optional[Bornes] = None
+    taille: int = 0                    # octets du fichier (mise en dalles : espace à recopier, fraîcheur)
+    mtime_ns: int = 0
+    chemin: str = ""                   # chemin complet ; vide pour un InfoLaz construit hors disque
 
 
 @dataclass
@@ -99,7 +102,12 @@ def lire_laz(path: Path, cancel=None) -> Optional[InfoLaz]:
         r = run_subprocess_cancellable([pdal, "info", "--metadata", str(path)], cancel=cancel, timeout_s=120)
         if r.returncode != 0:
             return None
-        return depuis_metadata(Path(path).name, json.loads(r.stdout or "{}"))
+        info = depuis_metadata(Path(path).name, json.loads(r.stdout or "{}"))
+        try:
+            st = Path(path).stat()
+            return replace(info, taille=st.st_size, mtime_ns=st.st_mtime_ns, chemin=str(path))
+        except OSError:
+            return replace(info, chemin=str(path))
     except Exception:  # noqa: BLE001 — fichier illisible : rien à dire ici, la validation PDAL le signalera
         return None
 
