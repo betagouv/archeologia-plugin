@@ -520,7 +520,12 @@ def run_existing_rvt(
             return {"vide": True}
         stem = (f"{prefixe_dalle(f'{cellule.nom_xy[0]:04d}', f'{cellule.nom_xy[1]:04d}', crs or 'EPSG:2154')}"
                 f"_{target_rvt}{decoupe.suffixe_de_nom(cellule)}_dalle")
-        fenetre = decoupe.fenetre_de_cellule(cellule.emprise, float(halo_margin_m or 0.0), list(toutes_emprises.values()))
+        # La même fenêtre que pour une dalle de 1 km fournie avec ses voisines (``NeighborHalo`` : dalle + marge
+        # des quatre côtés, le hors-donnée laissé sans donnée puis écarté par ``valid_region_bounds``) : les
+        # fenêtres d'analyse tombent aux mêmes endroits, donc les mêmes objets que si les dalles avaient été
+        # fournies (banc du 2026-12-17 : une marge prise du seul côté couvert décalait la grille des fenêtres).
+        from .neighbor_halo import halo_window
+        fenetre = halo_window(cellule.emprise, float(halo_margin_m or 0.0))
         fx0, fy0, fx1, fy1 = fenetre
         entrees = sorted(p for p, b in toutes_emprises.items()
                          if b[0] < fx1 and b[2] > fx0 and b[1] < fy1 and b[3] > fy0)

@@ -80,11 +80,11 @@ def test_grand_indice_une_image_par_dalle(tmp_path, cv):
     cellules = appel["cell_bounds_by_stem"]
     assert cellules["LHD_FXX_0700_6601_LD_dalle"] == (700000.0, 6600000.0, 701000.0, 6601000.0)
     assert sorted(appel["valid_region_bounds"]) == sorted(cellules.values()) and len(cellules) == 4
-    # l'image est « dalle + 50 m » du côté intérieur seulement : origine au coin NW pour la dalle NW
-    assert appel["tif_transform_data"]["LHD_FXX_0700_6601_LD_dalle"] == (PAS, -PAS, 700000.0, 6601000.0)
+    # l'image est « dalle + 50 m » des quatre côtés, comme celle d'une dalle fournie avec ses voisines
+    assert appel["tif_transform_data"]["LHD_FXX_0700_6601_LD_dalle"] == (PAS, -PAS, 699950.0, 6601050.0)
     assert appel["tif_transform_data"]["LHD_FXX_0701_6600_LD_dalle"] == (PAS, -PAS, 700950.0, 6600050.0)
     halo = tmp_path / "out" / "technique" / "intermediaires" / "halo" / "RVT" / "LHD_FXX_0701_6600_LD_dalle.tif"
-    assert get_raster_bounds(halo) == pytest.approx((700950.0, 6599000.0, 702000.0, 6600050.0))
+    assert get_raster_bounds(halo) == pytest.approx((700950.0, 6598950.0, 702050.0, 6600050.0))
     # la publication reste le fichier fourni, entier
     (publie,) = (tmp_path / "out" / "livrable" / "indices" / "RVT" / "tif").glob("*.tif")
     assert publie.name == "grand_LD.tif" and get_raster_bounds(publie)[2] - get_raster_bounds(publie)[0] == 2000
@@ -166,3 +166,24 @@ def test_indice_fourni_en_vrt_publie_en_tif_et_analyse_par_dalle(tmp_path, cv):
     assert (b[2] - b[0], b[3] - b[1]) == (2000, 2000)
     _lancer(tmp_path / "src", tmp_path / "out")                    # relance : rien n'est réécrit
     assert not list((tmp_path / "out" / "livrable" / "indices" / "RVT" / "tif").glob("*.partiel"))
+
+
+def test_memes_images_que_les_dalles_de_1_km_fournies(tmp_path, cv):
+    """Les fenêtres d'analyse tombent aux mêmes endroits que si l'utilisateur avait fourni les dalles : même
+    emprise d'image, mêmes pixels (banc du 2026-12-17 : une marge du seul côté couvert donnait d'autres objets)."""
+    from PIL import Image
+
+    for i in range(2):
+        for j in range(2):
+            _indice(tmp_path / "dalles" / f"d{i}{j}_LD.tif", NW[0] + 1000 * i, NW[1] - 1000 * j, 1000)
+    _indice(tmp_path / "grand" / "grand_LD.tif", NW[0], NW[1], 2000)
+    _lancer(tmp_path / "dalles", tmp_path / "o_dalles")
+    _lancer(tmp_path / "grand", tmp_path / "o_grand")
+    ref, grand = cv
+    a = sorted((tmp_path / "o_dalles" / "technique" / "png" / "RVT").glob("*.png"))
+    b = sorted((tmp_path / "o_grand" / "technique" / "png" / "RVT").glob("*.png"))
+    assert len(a) == len(b) == 4
+    for x, y in zip(a, b):
+        assert ref["tif_transform_data"][x.stem] == grand["tif_transform_data"][y.stem]
+        assert np.array_equal(np.asarray(Image.open(x)), np.asarray(Image.open(y)))
+    assert sorted(ref["cell_bounds_by_stem"].values()) == sorted(grand["cell_bounds_by_stem"].values())
