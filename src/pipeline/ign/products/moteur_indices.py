@@ -324,8 +324,23 @@ def calculer_slrm(c: Couches, out: Path, *, rayon: int, ve: float, huit_bits: bo
     """rvt_slrm.py."""
     _verifier("SLRM", radius=rayon, ve_factor=ve)
     _, _, _, vis = _rvt()
-    arr = vis.slrm(dem=c.brut(), radius_cell=int(rayon), ve_factor=float(ve), no_data=c.no_data)
+    arr = slrm_tout_rayon(vis, c.brut(), int(rayon), float(ve), c.no_data)
     _publier(c, out, arr, huit_bits, "SIMPLE_LOCAL_RELIEF_MODEL")
+
+
+def slrm_tout_rayon(vis, dem, rayon: int, ve: float, no_data):
+    """``vis.slrm`` à tout rayon. La fonction de rvt refuse un rayon hors de 10 à 50 px, borne de son écran et
+    non de son calcul : un rayon de 10 m fait 100 px sur un MNT à 0,10 m et 5 px à 2 m, et la dalle entière
+    échouait (banc du 2026-12-17). Dans l'intervalle, c'est elle qui calcule (résultat inchangé au bit) ;
+    au-delà, les mêmes opérations, sur le même filtre moyen."""
+    import numpy as np
+
+    if 10 <= rayon <= 50:
+        return vis.slrm(dem=dem, radius_cell=rayon, ve_factor=ve, no_data=no_data)
+    if no_data is not None:
+        dem[dem == no_data] = np.nan
+    dem = dem.astype(np.float32) * ve
+    return dem - vis.mean_filter(dem=dem, kernel_radius=rayon)
 
 
 def composer_mhs_8bits(c: Couches, *, elevation: float, ve: float):
