@@ -469,6 +469,7 @@ def _ecrire_rapport_run(
     bilan: Any, rvt_params: Dict[str, Any], active_products: List[str], ui_config: Dict[str, Any],
     outcome: str, duree_s: float, tiles_processed: int, tiles_total: Optional[int], meta_date: str,
     reporter: Any = None, motif_detection: str = "", crs: str = "",
+    mise_en_dalles: Optional[Dict[str, Any]] = None,
 ) -> str:
     """Assemble et écrit ``rapport.html`` ; renvoie son nom. Thread worker (GDAL pour
     la vignette et la surface, aucun Qt). Rien ne situe la zone : ni nom de dalle, ni
@@ -584,6 +585,7 @@ def _ecrire_rapport_run(
         avertissements=tuple(avertissements), vignette=vignette, vignette_legende=legende,
         motif_detection=motif_detection,
         couleurs=couleurs, crs=crs, nom_analyse=nom_de_config(ui_config),
+        mise_en_dalles=dict(mise_en_dalles or {}),
         horodatage=journaux[-1].stem[len("pipeline_log_"):] if journaux else "",
     )
     ecrire_rapport(livrable_dir(Path(output_dir)), donnees)
@@ -726,6 +728,7 @@ def finalize_pipeline(
     fusion: str = "",
     crs: str = "EPSG:2154",
     cancel_check: Optional[Callable[[], bool]] = None,
+    mise_en_dalles: Optional[Dict[str, Any]] = None,
 ) -> bool:
     """
     Finalisation commune à tous les runners :
@@ -745,7 +748,9 @@ def finalize_pipeline(
     ``secondes``, chronométrées), pour le rapport de traitement ``rapport.html``.
     ``crs`` (2026-10-31) : CRS du run (``ingest_plan.crs_des_entrees`` pour les rasters
     fournis, EPSG:2154 pour le LiDAR HD) — repli des mosaïques sans CRS, écrit dans la
-    trace (``crs``) et le rapport.
+    trace (``crs``) et le rapport. ``mise_en_dalles`` (2026-12-17) : bilan de la mise en dalles des nuages
+    fournis (``methode``, ``nuages``, ``decoupes``, ``reunis``, ``dalles``, ``recouvrements`` — des nombres, aucun
+    nom de fichier), écrit dans la trace et dit en une phrase dans le rapport ; None = dossier déjà en dalles.
 
     Renvoie le verdict final (``True`` = succès annoncé ✅), remonté par les
     runners jusqu'au bandeau de fin de l'UI — sans quoi un run conclu « ❌ »
@@ -910,6 +915,8 @@ def finalize_pipeline(
             # version de PDAL et méthode de fusion égales.
             **({"pdal_version": pdal_version} if pdal_version else {}),
             **({"fusion_laz": fusion} if fusion else {}),
+            # Nuages fournis remis en dalles de 1 km (découpés, réunis) : des nombres, jamais un nom de fichier.
+            **({"mise_en_dalles": dict(mise_en_dalles)} if mise_en_dalles else {}),
             "active_products": active_products or [],
             # Réglages des seuls indices calculés (relance de_sh, 2026-11-02 : 13 sections pour 3 indices).
             "rvt_params": rvt_params_des_produits(rvt_params, active_products or []),
@@ -974,6 +981,7 @@ def finalize_pipeline(
                 motif_detection=cv_motif if cv_engine == "none" else "", duree_s=elapsed,
                 tiles_processed=tiles_processed,
                 tiles_total=tiles_total, meta_date=meta["date"], reporter=reporter, crs=crs,
+                mise_en_dalles=mise_en_dalles,
             )
         except Exception as _rap_e:  # noqa: BLE001 — jamais bloquant
             reporter.info(f"Note: rapport non écrit ({_rap_e})")

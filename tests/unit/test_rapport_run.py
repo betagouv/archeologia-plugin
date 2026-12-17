@@ -382,3 +382,20 @@ def test_legende_de_la_planche():
     h = construire_html(DonneesRapport(version="x", date="d", mode="m", vignette="v.png",
                                        vignette_legende="Les 33 fenêtres, côte à côte"))
     assert '<img class=vignette src="v.png"' in h and "Les 33 fenêtres, côte à côte" in h
+
+
+def test_la_mise_en_dalles_des_nuages_est_dite_dans_les_sources():
+    """2026-12-17 : des nuages fournis plus grands que 1 km, à cheval ou à plusieurs par carré sont remis en
+    dalles ; le rapport le dit en nombres (rien ne situe la zone), et se tait pour un dossier déjà en dalles."""
+    from app.services.rapport_run import phrase_mise_en_dalles
+
+    bilan = {"methode": "dalles-1", "nuages": 18, "decoupes": 2, "reunis": 16, "dalles": 8, "recouvrements": 0}
+    assert phrase_mise_en_dalles(bilan) == ("Mise en dalles : 2 nuages ont été découpés et 16 réunis en dalles de 1 km "
+                                            "par le plugin. Le traitement a porté sur 8 dalles de 1 km.")
+    assert phrase_mise_en_dalles({"decoupes": 1, "dalles": 4}).startswith("Mise en dalles : 1 nuage a été découpé en")
+    assert phrase_mise_en_dalles({"reunis": 16, "dalles": 4}).startswith("Mise en dalles : 16 nuages ont été réunis en")
+    assert "comptés deux fois" in phrase_mise_en_dalles({"decoupes": 1, "dalles": 4, "recouvrements": 3})
+    assert phrase_mise_en_dalles({}) == "" and phrase_mise_en_dalles({"decoupes": 0, "reunis": 0, "dalles": 4}) == ""
+    h = construire_html(DonneesRapport(version="x", date="d", mode="m", data_mode="local_laz", mise_en_dalles=bilan))
+    assert "2 nuages ont été découpés et 16 réunis" in h
+    assert "Mise en dalles" not in construire_html(DonneesRapport(version="x", date="d", mode="m", data_mode="local_laz"))
