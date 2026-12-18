@@ -1467,7 +1467,18 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3, image_manuel: b
                 # la coupe a un tronçon sans point sol, à défaut la première coupe rendue.
                 parlante = any("sans point sol" in fait for fait in panneau._faits)
                 if image_manuel and i == 0 and (parlante or not manuel_ecrit) and manuel_ecrit != "parlante":
+                    # Deux marques, comme un utilisateur qui mesure : le bord de la détection et son point le
+                    # plus haut (ou le plus bas) sur ce qui est dessiné ; retirées après la capture.
+                    vu = cp.redresse(p) if panneau._dessin.pente_retiree() else p
+                    dedans = [j for j, d in enumerate(vu.dedans) if d and vu.altitudes[j] == vu.altitudes[j]]
+                    if len(dedans) > 2:
+                        extreme = max(dedans, key=lambda j: abs(vu.altitudes[j] - vu.altitudes[dedans[0]]))
+                        panneau._dessin._poser_les_marques(sorted({dedans[0], extreme}))
+                        app.processEvents()
+                        log("  marques de l'image du manuel :", panneau._etat.texte())
                     panneau.grab().save(str(RACINE / "aide" / "img" / "coupe-detections.png"))
+                    panneau._dessin._poser_les_marques([])
+                    app.processEvents()
                     manuel_ecrit = "parlante" if parlante else "premiere"
                 log(f"  fid {fid} coupe {i} :", panneau._titre.texte(), "|", panneau._etat.texte(),
                     "| mesurée" if p is not None and p.mesure else "| SANS PROFIL")
