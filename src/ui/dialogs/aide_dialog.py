@@ -64,6 +64,7 @@ from ...app.services.aide import (
     slug,
 )
 from ..icons import colored_icon
+from ..theme import eclaircir, eclaircir_palette
 
 try:
     from ...app.plugin_metadata import get_plugin_version
@@ -155,6 +156,7 @@ class AideDialog(QDialog):
 
     def __init__(self, chapitres: Sequence[Chapitre], dossier: Path, parent=None):
         super().__init__(parent)
+        eclaircir(self)                   # QGIS sombre : la fenêtre reste claire, comme l'assistant
         self._chapitres = list(chapitres)
         self._dossier = Path(dossier)
         self._cle = ""
@@ -198,6 +200,7 @@ class AideDialog(QDialog):
 
         self._texte = _Texte()
         self._texte.setObjectName("AideTexte")
+        eclaircir_palette(self._texte)    # liens : rôle Link de la palette, bleu pâle en sombre
         self._texte.setFrameShape(QFrame.Shape.NoFrame)
         self._texte.setOpenLinks(False)
         self._texte.setOpenExternalLinks(False)

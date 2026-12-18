@@ -41,11 +41,26 @@ Dans chaque dossier `tif/`, la mosaïque `index_<PRODUIT>.vrt` assemble toutes l
 
 ## Le projet de validation
 
-`livrable/projet.qgs` est écrit à la fin de chaque traitement et constitue le point d'entrée pour valider les détections. Tout y est réuni dans un groupe au [nom de l'analyse](etape-1-source.md#nom-de-l-analyse), suivi de la date et de l'heure du traitement : « be_vl · indices — 01/11/2026 14:05 ». Le projet porte ce même titre (menu Projet ▸ Propriétés) ; il ne garde pas le nom de l'utilisateur du poste qui l'a écrit, pour être transmis tel quel. Dans ce groupe, de haut en bas : un groupe **Qualité de la donnée** quand elle a été mesurée (la couche des zones mal couvertes en tête, puis la couverture et la densité, décochées : cochez-les pour les voir), un groupe **Structures**, puis un groupe **Indices** avec les mosaïques des produits, nommées comme à l'étape 2, le modèle de terrain en dernier. Une seule mosaïque d'**Indices** s'affiche à la fois : cocher l'une décoche l'autre, et le LD est coché à l'ouverture (à défaut, la première de la liste). Le groupe **Structures** a une couche de détections stylée par structure, nommée comme elle : « Cratères », « Parcellaire ancien ». Une structure détectée en plusieurs classes a une couche par classe, « Talus et fossés · talus » ; un regroupement forme un sous-groupe avec ses zones et les détections qui les composent ; deux modèles comparés sur une même structure donnent deux couches, « Parcellaire ancien — Modèle A » et « Parcellaire ancien — Modèle B », dans un sous-groupe marqué « comparaison ». La couleur d'une couche est celle de sa structure, la même à l'étape 3, dans la légende et dans le rapport, et elle ne change pas d'un traitement à l'autre.
+`livrable/projet.qgs` est écrit à la fin de chaque traitement et constitue le point d'entrée pour valider les détections. Tout y est réuni dans un groupe au [nom de l'analyse](etape-1-source.md#nom-de-l-analyse), suivi de la date et de l'heure du traitement : « be_vl · indices — 01/11/2026 14:05 ». Le projet porte ce même titre (menu Projet ▸ Propriétés) ; il ne garde pas le nom de l'utilisateur du poste qui l'a écrit, pour être transmis tel quel. Dans ce groupe, de haut en bas : un groupe **Qualité de la donnée** quand elle a été mesurée (la couche des zones mal couvertes en tête, puis la couverture et la densité, décochées : cochez-les pour les voir), un groupe **Structures**, la couche des [courbes de niveau](#coupes-et-relief), décochée, puis un groupe **Indices** avec les mosaïques des produits, nommées comme à l'étape 2, le modèle de terrain en dernier. Une seule mosaïque d'**Indices** s'affiche à la fois : cocher l'une décoche l'autre, et le LD est coché à l'ouverture (à défaut, la première de la liste). Le groupe **Structures** a une couche de détections stylée par structure, nommée comme elle : « Cratères », « Parcellaire ancien ». Une structure détectée en plusieurs classes a une couche par classe, « Talus et fossés · talus » ; un regroupement forme un sous-groupe avec ses zones et les détections qui les composent ; deux modèles comparés sur une même structure donnent deux couches, « Parcellaire ancien — Modèle A » et « Parcellaire ancien — Modèle B », dans un sous-groupe marqué « comparaison ». La couleur d'une couche est celle de sa structure, la même à l'étape 3, dans la légende et dans le rapport, et elle ne change pas d'un traitement à l'autre.
 
 Les mêmes couches, dans le même groupe, sont chargées dans votre projet QGIS courant quand vous cliquez **Ajouter au projet QGIS courant** à la fin du traitement, une seule fois. Rien ne se charge sans ce clic ; le fichier `livrable/projet.qgs` s'ouvre comme tout projet QGIS, depuis le menu Projet ou l'explorateur de fichiers.
 
 Chaque traitement ajouté a son groupe, en haut du panneau des couches : deux analyses chargées côte à côte ne se mélangent pas. Ajouter de nouveau le même traitement, depuis l'étape **Résultats**, ne duplique rien : ses couches et son groupe sont repris, même si vous avez renommé le groupe. Au lancement d'un nouveau traitement dans le même dossier de sortie, les couches du précédent restent dans le projet : elles sont mises en attente le temps du calcul, puis rebranchées sur les nouveaux fichiers (voir [Relancer dans le même dossier](etape-5-traitement.md#relancer-dans-le-meme-dossier)) ; vos propres groupes ne sont jamais touchés.
+
+## Coupes et relief
+
+Dans le projet livré, le modèle de terrain est déclaré comme relief : les outils de QGIS le lisent sans réglage.
+
+- **Une coupe** : menu Vue ▸ Profil d'élévation, puis tracez un trait sur la carte avec l'outil « Capturer une courbe ». Le profil du terrain s'affiche sous la carte ; le survol donne l'altitude, et l'outil de mesure du panneau la distance et le dénivelé entre deux points. Une coupe en travers d'une détection dit ce que l'image ne dit pas : si c'est une bosse ou un creux, et de combien.
+- **Une vue en relief** : menu Vue ▸ Vues cartographiques 3D ▸ Nouvelle vue cartographique 3D. Le terrain y prend la forme du modèle de terrain, et l'indice coché s'y drape. L'exagération verticale se règle dans la configuration de la vue.
+
+- **Des courbes de niveau** : la couche « Courbes de niveau (0,25 m) », décochée à l'ouverture, se trouve juste au-dessus du groupe **Indices**. Cochez-la : elle se superpose à l'indice affiché, une courbe tous les 25 cm et une plus épaisse tous les mètres. Elle est tracée à la volée sur le modèle de terrain, sans fichier de plus dans le livrable. Pour un modèle de terrain à 1 m, l'équidistance est de 50 cm : la moitié de la résolution quand elle dépasse 25 cm. Une bosse s'y lit en courbes fermées ; un talus, en courbes resserrées.
+
+Ajoutées à votre projet courant par **Ajouter au projet QGIS courant**, les couches permettent la coupe de la même façon. Le terrain de votre projet, lui, n'est jamais modifié : c'est un réglage global qui vous appartient. Pour une vue 3D dans votre propre projet, choisissez le modèle de terrain de l'analyse dans Projet ▸ Propriétés ▸ Terrain.
+
+Pour la coupe d'une détection, toute prête et avec ses mesures, voir [Valider avec la coupe](resultats.md#valider-avec-la-coupe).
+
+Un traitement sans modèle de terrain dans son livrable (point de départ Indices de visualisation existants, ou produit MNT décoché à l'étape 2) n'a ni coupe ni relief : son projet garde un terrain plat. Voir aussi [Le profil d'élévation est vide](depannage.md#le-profil-d-elevation-est-vide).
 
 ## Revoir un résultat
 
@@ -86,7 +101,7 @@ La règle dépend de la structure détectée :
 | Enclos, enclos circulaires | des bâtiments qui recouvrent au moins 10 % de la détection, un plan d'eau aménagé qui en recouvre au moins 10 %, un rond-point qui en recouvre au moins 10 %, un réservoir, une station d'épuration ou une déchèterie, un terrain de sport, un parking qui en recouvre au moins 10 % |
 | Grandes dépressions | des bâtiments qui recouvrent au moins 10 % de la détection, un rond-point, un réservoir, une station d'épuration ou une déchèterie, un terrain de sport, un parking qui en recouvre au moins 10 %. Un étang ne fait qu'informer : la cuvette peut l'avoir précédé |
 | Charbonnières, fours, cratères | des bâtiments qui recouvrent au moins 10 % de la détection, un plan d'eau aménagé qui en recouvre au moins 10 %, un rond-point qui en recouvre au moins 10 %, un réservoir, une station d'épuration ou une déchèterie, un terrain de sport, un parking qui en recouvre au moins 10 % |
-| Talus, fossés, chemins creux, parcellaires, tranchées | **rien** : une structure linéaire longe et traverse le bâti, l'eau et les routes sans en être un leurre. Elles ne passent dans « Écartées » que par l'aire minimale (20 m² par défaut, mesurée après la fusion des fragments ; aucune pour les tranchées) ; ce qu'elles longent se lit dans `contexte_info` |
+| Talus, fossés, chemins creux, parcellaires, tranchées | **rien** : une structure linéaire longe et traverse le bâti, l'eau et les routes sans en être un leurre. Elles ne passent dans « Écartées » que par l'aire minimale (20 m² par défaut, 70 m² pour le parcellaire ancien, mesurée après la fusion des fragments ; aucune pour les tranchées) ; ce qu'elles longent se lit dans `contexte_info` |
 
 Leur niveau de fiabilité ne change pas : il reste dans le champ `fiabilite`, dans le bilan et dans le rapport.
 
@@ -147,21 +162,99 @@ Elles ont la couleur, la légende de fiabilité et les attributs de leur polygon
 | `contexte_part` | la part de la détection que cet objet recouvre, en pour cent |
 | `contexte_source` | les données citées, sous leur nom dans le Catalogue des flux (« Bâtiments · Cours d'eau »), leur base et leur date de lecture ; remplie même quand rien n'a été trouvé, avec les données consultées |
 | `aussi_vu_comme` | l'autre structure sous laquelle le même objet a été détecté, avec son niveau de fiabilité : « Charbonnières (probable, 68 %) » ; vide quand l'objet n'est vu qu'une fois |
+| `relief_m` | l'écart le plus fort de la détection au terrain qui l'entoure, en mètres : positif au-dessus, négatif au-dessous ; vide quand il n'est pas mesurable |
+| `forme` | **bosse**, **creux**, ou **bosse et creux** quand les deux ressortent (un cratère et son bourrelet, un fossé et son talus) ; vide quand le relief est trop faible pour trancher |
+| `relief_bruit_m` | l'irrégularité du terrain autour de la détection, en mètres : ce en dessous de quoi un relief ne se distingue pas du sol voisin |
+| `diametre_m` | le diamètre du disque de même surface, en mètres ; structures ponctuelles |
+| `largeur_m` | la largeur médiane, en mètres, mesurée en travers du tracé ; structures linéaires |
+| `sol_mesure_pct` | la part de la détection où le laser a réellement touché le sol, en pour cent ; présent quand le traitement a calculé la densité de points |
 | `corr_pred`, `validation` | deux champs vides, à votre usage pour corriger la classe et noter votre verdict |
+| `validation_raison`, `validation_note` | la raison d'un « non » et votre note ; ces deux champs n'existent qu'une fois remplis depuis le panneau de coupe (voir [Valider avec la coupe](resultats.md#valider-avec-la-coupe)) |
 
 Deux modèles peuvent détecter le même objet sous deux structures différentes : une charbonnière se retrouve aussi parmi les dépressions circulaires grandes. Les deux détections sont gardées, et chacune nomme l'autre dans `aussi_vu_comme`. Aucune n'est écartée d'office : la plus fiable des deux n'est pas toujours la bonne. Pour les revoir ensemble, filtrez la couche par l'expression `"aussi_vu_comme" IS NOT NULL`.
 
 Les zones issues d'un regroupement portent en plus le nombre de détections qu'elles contiennent, leur surface en mètres carrés, leur densité par hectare, le score que dépassent les 10 % de détections les mieux notées (`conf_p90`) et l'élongation médiane des détections (`elong_med`).
 
+## Le relief d'une détection
+
+Une image d'indice montre une forme, pas son sens : sur certains indices, une bosse et un creux se ressemblent. À la fin du traitement, le plugin mesure donc chaque détection sur le modèle de terrain et écrit le résultat dans ses attributs. L'infobulle d'une détection le résume : « Relief +0,71 m · bosse · diamètre 15 m · sol mesuré 100 % ».
+
+**Structures ponctuelles** (tumulus, charbonnières, fours, cratères, enclos, dépressions). Le plugin ajuste un plan sur une couronne de terrain autour de la détection, de 2 à 8 m de son bord : c'est le sol tel qu'il serait sans elle, pente comprise. Le relief est l'écart le plus fort de la détection à ce plan.
+
+**Structures linéaires** (talus, fossés, chemins creux, parcellaires, tranchées). Le plugin trace une coupe en travers tous les 5 m le long du tracé, compare chaque coupe au sol de part et d'autre, et garde la valeur médiane. Il faut au moins trois coupes : un tracé trop court pour les porter n'est pas mesuré.
+
+**La forme n'est écrite que si elle est nette** : le relief doit dépasser 10 cm et trois fois l'irrégularité du terrain voisin (`relief_bruit_m`) ; pour un linéaire, quatre coupes sur cinq doivent aller dans le même sens. En dessous, le champ `forme` reste vide. Une forme vide ne dit pas « pas de structure » : elle dit « relief trop faible pour trancher ». C'est le cas de la plupart des charbonnières, plateformes presque planes dont le relief tient en une vingtaine de centimètres.
+
+Ce que ces mesures ne sont pas :
+
+- **pas un tri** : aucune détection n'est écartée ni déclassée d'après son relief, et le niveau de fiabilité n'en dépend pas. Une dépression qui ressort en bosse mérite un coup d'œil, c'est tout ;
+- **pas une hauteur de fouille** : c'est le relief d'aujourd'hui, sur un modèle de terrain, d'une emprise dessinée par un modèle. Un tumulus arasé ou un fossé comblé mesurent peu ;
+- **pas une preuve** : une butte naturelle et un tumulus ont le même relief.
+
+Quand rien n'est écrit :
+
+- **le traitement n'a pas de modèle de terrain** (point de départ Indices de visualisation existants) : les champs n'existent pas ;
+- **la détection est au bord de la zone, ou sur une zone sans donnée** : le relief reste vide, les autres détections sont mesurées ;
+- **les zones de regroupement** ne sont pas mesurées : ce sont des ensembles, pas des objets.
+
+**Sol mesuré.** Sous un couvert dense, le laser n'atteint pas toujours le sol : le modèle de terrain y est alors calculé entre les points voisins, pas mesuré. `sol_mesure_pct` donne la part de la détection où le sol a vraiment été touché. En dessous de 50 %, l'infobulle ajoute « relief en partie interpolé » : la forme existe peut-être, mais le chiffre est fragile. Le champ n'existe que si le produit Densité a été calculé (points de départ Dalles IGN et Nuages LiDAR) ; sinon, la qualité n'est pas mesurée, et le plugin ne l'invente pas.
+
+Pour retrouver les détections qui contredisent leur structure, filtrez la couche : `"forme" = 'bosse'` sur des dépressions, `"forme" = 'creux'` sur des tumulus. Les axes et les centres portent les mêmes valeurs que leur polygone. Un traitement fait avant cette mesure ne la porte pas : relancez-le dans le même dossier (la détection déjà faite est réutilisée).
+
 ## Valider les détections
 
 Ouvrez le projet de validation, parcourez une couche de détections avec l'indice sur lequel le modèle a travaillé en dessous, et renseignez `validation` au fil de l'eau avec l'un des trois verdicts du formulaire : **oui** (vrai objet), **non** (fausse détection), **peut-être** (à revoir). Si la classe réelle est une autre, notez-la dans `corr_pred`. Ces verdicts servent ensuite : la fiche d'une classe (étape 3) affiche, à côté de la part de vrais objets mesurée au banc, la part observée **chez vous**, niveau par niveau, sur les traitements lancés depuis ce poste. Les détections **douteux** valent le coup d'œil mais rarement plus : en prospection, une fausse détection s'écarte en quelques secondes, une structure manquée ne se rattrape pas, c'est pourquoi le seuil par défaut laisse passer cette catégorie.
 
+Le panneau **Coupe des détections** fait ce parcours pour vous, détection après détection : voir [Valider avec la coupe](resultats.md#valider-avec-la-coupe).
+
 Pour une dalle, les détections de toutes les structures se superposent sans doublon aux bords : chaque dalle ne rapporte que les objets dont le centre est chez elle.
+
+## Valider avec la coupe
+
+Le panneau **Coupe des détections** s'ouvre par son icône dans la barre d'outils, par le menu Extensions ▸ Archéolog'IA, ou par le bouton de fin de traitement. Il s'ancre sous la carte et montre, pour la détection sélectionnée, ce que l'image d'un indice ne dit pas : le terrain en travers d'elle.
+
+[![Le panneau Coupe des détections : la coupe du terrain sous une dépression, deux marques et leur cote, les trois verdicts et le bouton Exporter](img/coupe-detections.png)](img/coupe-detections.png)
+
+**Lire la coupe.** La coupe se lit comme la carte : A, à gauche, est à l'ouest (au nord pour un trait nord-sud). La bande de couleur marque l'emprise de la détection, et la courbe y prend la couleur de la couche. Les tirets sont la ligne de sol : le terrain tel qu'il serait sans la structure. « Retirer la pente », cochée, montre les hauteurs par rapport à cette ligne plutôt que les altitudes : sur un versant, un relief de quelques décimètres redevient lisible. Sous la coupe, la bande « sol » donne le nombre de points sol par mètre carré, du plus clair au plus foncé ; un tronçon rouge surmonté d'un trait n'a aucun point sol : le terrain y est calculé entre les points voisins, pas mesuré. Le survol de la coupe donne la distance, l'altitude et l'écart au sol, et montre le point sur la carte.
+
+Le titre reprend le niveau de fiabilité et les mesures de la détection (voir [Le relief d'une détection](resultats.md#le-relief-d-une-detection)). La ligne sous la coupe ne porte que ce qui compte pour cette détection : une alerte, précédée de ⚠ (relief en partie interpolé, trait en partie sans donnée), puis les faits (longueur du trait sans point sol, nombre de points du nuage).
+
+**Choisir la coupe.** Deux coupes sont proposées pour une structure compacte (grand axe, petit axe), trois pour un linéaire (au quart, au milieu, aux trois quarts) ; « Libre » en trace une dans la direction et de la longueur de votre choix, centrée sur la détection. « Trait de coupe » retire le trait de la carte quand il gêne la lecture. Si les dalles du nuage sont encore dans le dossier technique, la liste « Nuage » pose sur la coupe les points situés à moins d'un mètre du trait.
+
+**Mesurer sur la coupe.** Un clic sur la coupe pose une marque sur le point le plus proche : son numéro s'inscrit au-dessus du tracé, et sa valeur près du point (l'altitude, ou la hauteur au-dessus de la ligne de sol quand « Retirer la pente » est cochée). Entre deux marques voisines, le dessin donne la distance et la différence : « 15,0 m · Δz +0,42 m » sur les altitudes, « Δh » sur les hauteurs au-dessus de la ligne de sol. La ligne sous la coupe détaille chaque marque (distance depuis A, altitude, écart au sol) et la pente entre deux marques voisines, calculée sur les altitudes. Six marques au plus ; un clic sur une marque la retire, et le clic droit › **Effacer les marques** les retire toutes. Elles restent quand on coche ou décoche « Retirer la pente » ou qu'on change le nuage, et s'effacent avec une autre coupe ou une autre détection. Exportée, la coupe garde ses marques.
+
+**Exporter la coupe.** Le bouton **Exporter ▾**, en haut à droite du panneau, ou un clic droit sur la coupe, l'exporte en image PNG, en SVG ou en PDF, ou la copie pour la coller ailleurs ; sans coupe affichée, le bouton est grisé. Le fichier montre la coupe telle qu'à l'écran, sans le survol, sous une ligne qui dit de quoi il s'agit : la structure, le niveau de fiabilité et les mesures, puis la coupe et son sens (« Grand axe · ouest → est »). Le nom proposé reprend la structure, le numéro de la détection et la coupe : `coupe_crateres_12_grand_axe.svg`. Le SVG et le PDF sont vectoriels : ils se retouchent dans un logiciel de dessin et s'impriment sans perte.
+
+**Donner un verdict.** Les boutons **Oui**, **Peut-être** et **Non** écrivent le champ `validation` de la détection, le même que le formulaire ; le verdict donné est coché et en gras, un second clic l'efface. Le panneau n'écrit que ce verdict et ses trois compléments ci-dessous. « Suivante » et « Précédente » parcourent les détections affichées par la légende, cadrent la carte sur chacune et rebouclent au bout de la couche ; ouvrir le panneau, ou choisir une autre structure dans sa liste, montre aussitôt une détection et cadre la carte dessus ; le compteur dit où vous en êtes et combien ont déjà un verdict. « Passer les détections déjà validées » saute celles qui en ont un ; « Passer à la suivante après le verdict » enchaîne d'elle-même.
+
+Au clavier (le « ⓘ » à côté des verdicts rappelle ces touches) :
+
+| Touche | Geste |
+|---|---|
+| O, P, N | Oui, Peut-être, Non (une touche ne retire jamais un verdict) |
+| M, V, A, R, X | Non, avec sa raison : aménagement moderne, végétation, artefact de l'image, relief naturel, autre |
+| Suppr | Efface le verdict |
+| Espace, Entrée | Détection suivante |
+| Maj+Espace, Maj+Entrée | Détection précédente |
+| 1, 2, 3, L | Les coupes proposées, la coupe libre |
+
+O, P, N et Entrée marchent aussi quand vous venez de cliquer sur la carte ou dans la vue 3D ; sur la carte, Espace reste le déplacement de QGIS. À la souris, un clic sur la coupe pose une marque pour mesurer, et un clic droit l'exporte (voir plus haut).
+
+**Préciser le verdict.** Trois compléments, tous facultatifs, sous les trois boutons :
+
+- **La raison d'un « non »** : aménagement moderne (chemin, fossé, terrassement ou bâti récent), végétation (chablis, souche, haie), artefact de l'image (bord de dalle, sol interpolé), relief naturel, autre. Choisir une raison donne aussi le verdict « non » ; au clavier, une seule touche fait les deux. Un verdict qui n'est plus « non » efface la raison. Elle s'écrit dans le champ `validation_raison`.
+- **Autre nature** : c'est un vrai objet, mais pas celui que la couche annonce. La liste propose les structures du traitement et écrit le champ `corr_pred`, celui du formulaire. La détection compte alors comme fausse pour la structure détectée, y compris avec le verdict « oui ».
+- **Une note** libre, sur une ligne, écrite dans le champ `validation_note` quand vous quittez la case ou passez à la détection suivante.
+
+Les champs `validation_raison` et `validation_note` sont ajoutés à la couche la première fois que vous en remplissez un : un traitement plus ancien les reçoit de la même façon.
+
+**Voir le relief en 3D.** Le bouton ouvre une vue 3D de QGIS autour de la détection, sur le modèle de terrain du traitement ; elle suit ensuite « Suivante », et le même bouton la recadre. Une rangée de réglages apparaît alors sous la coupe : l'exagération des hauteurs, ce qui est posé sur le relief (les couches affichées, le relief ombré et la direction de son soleil, la qualité du sol, ou l'une des images calculées), les contours des détections. Dans la vue, glisser tourne autour de la détection, la molette approche et le clic droit glissé déplace ; les boutons ↺ ↻ ▲ ▼ − + et « Dessus », au bout de la ligne sous la coupe, font de même depuis le panneau (touches ← → ↑ ↓ − + et 0). Décochez « Souris : tourner autour de la détection » pour retrouver les commandes de souris de QGIS. Le terrain de votre projet n'est pas modifié, et rien n'est ajouté à vos couches.
+
+La vue 3D demande le modèle de terrain du traitement dans le projet ; sans lui, le bouton est grisé et son infobulle le dit. Un traitement sans modèle de terrain n'a pas de coupe, mais les verdicts et le parcours restent.
 
 ## Les traces d'un traitement
 
-`livrable/traitement.json` résume le dernier traitement : version du plugin, date, nombre de dalles, système de coordonnées de toutes les couches (celui des données d'entrée, jamais reprojeté), version de PDAL qui a calculé le MNT et méthode de fusion des nuages, produits et leurs réglages, modèles lancés avec l'appareil qui a détecté (processeur ou carte graphique, et son nom), structures produites avec le chemin de leur GeoPackage, le bilan de fiabilité par structure, le moteur de détection employé ou, si la détection a été impossible, sa cause. Il ne porte aucun chemin de votre poste et se transmet avec le livrable.
+`livrable/traitement.json` résume le dernier traitement : version du plugin, date, nombre de dalles, système de coordonnées de toutes les couches (celui des données d'entrée, jamais reprojeté), version de PDAL qui a calculé le MNT et méthode de fusion des nuages, produits et leurs réglages, modèles lancés avec l'appareil qui a détecté (processeur ou carte graphique, et son nom), structures produites avec le chemin de leur GeoPackage, le bilan de fiabilité par structure, le nombre de détections dont le relief a été mesuré et la méthode de mesure, le moteur de détection employé ou, si la détection a été impossible, sa cause. Il ne porte aucun chemin de votre poste et se transmet avec le livrable.
 
 `technique/journaux/` garde, pour chaque lancement, le journal détaillé `pipeline_log_<date>.txt` et la trace complète `metadata_<date>.json`, avec la configuration entière de l'assistant, chemins de votre poste compris. C'est ce qu'il faut joindre à une demande d'aide.
 
@@ -179,6 +272,6 @@ Sur Windows, un dossier de sortie très profond ferait dépasser à certains fic
 
 ## Un dossier d'une version précédente
 
-Un dossier de sortie écrit avant cette organisation garde ses anciens dossiers à la racine : `indices/`, `detections/`, `intermediaires/`, `sources/`, les journaux et `metadata.json`. Au lancement d'un traitement dans ce dossier, le plugin propose de le réorganiser et attend votre accord : il montre ce qui sera déplacé, déplace sans copier, et retire du projet QGIS les couches chargées depuis les anciens emplacements, rechargées en fin de traitement. Ce qu'il ne reconnaît pas, par exemple un dossier que vous avez posé vous-même, ne bouge pas et vous est indiqué. Refusez, et le traitement n'est pas lancé : choisissez alors un autre dossier de sortie.
+Un dossier de sortie écrit avant cette organisation garde ses anciens dossiers à la racine : `indices/`, `detections/`, `intermediaires/`, `sources/`, les journaux et `metadata.json`. Au lancement d'un traitement dans ce dossier, le plugin propose de le réorganiser et attend votre accord : il montre ce qui sera déplacé, déplace sans copier, et retire du projet QGIS les couches chargées depuis les anciens emplacements, rechargées en fin de traitement. Ce qu'il ne reconnaît pas, par exemple un dossier que vous avez posé vous-même, ne bouge pas et vous est indiqué. Le fichier ou le dossier que vous avez désigné comme source du traitement ne bouge jamais non plus, même s'il porte un nom d'ancien fichier. Refusez, et le traitement n'est pas lancé : choisissez alors un autre dossier de sortie.
 
 Certains dossiers de produits d'une version précédente ne sont plus ceux que le plugin écrit : une sortie flottante sans `_F32` dans son nom, une pente « Pourcentage » sous `SLO_U1…` (qui donnait des radians), un MSTP à l'échelle large de rvt (`…_B223-2023…`), un M-HS 8 bits avec un autre nombre de directions que 16 dans son nom. Le plugin les laisse en place et écrit le nouveau dossier à côté ; le projet QGIS du traitement charge le nouveau. Supprimez les anciens à la main si vous n'en avez plus l'usage.

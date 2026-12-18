@@ -437,13 +437,17 @@ def crs_du_projet(authids_des_couches: List[str], crs_trace: Optional[str]) -> s
 def anonymiser_projet_qgs(qgs_path: Path) -> None:
     """Retire du ``.qgs`` écrit le nom de l'utilisateur du poste : attributs ``saveUser``/``saveUserFull`` de la
     racine et auteur des métadonnées du projet. QGIS (3.44 comme 4.0.3) les pose à chaque ``write()``, même avec un
-    auteur mis à vide avant ; ``livrable/projet.qgs`` se transmet. Le reste du fichier est laissé à l'octet près."""
+    auteur mis à vide avant ; ``livrable/projet.qgs`` se transmet. Le reste du fichier est laissé à l'octet près.
+
+    Le terrain du projet (2026-12-12) écrit le chemin ABSOLU du MNT dans ``<TerrainProvider layerSource="…">``,
+    quel que soit le réglage des chemins relatifs : vidé, QGIS retrouvant la couche par son identifiant."""
     import re
 
     texte = Path(qgs_path).read_bytes().decode("utf-8")
     texte = re.sub(r"<qgis\b[^>]*>", lambda m: re.sub(r'\s+saveUser(?:Full)?="[^"]*"', "", m.group(0)),
                    texte, count=1)
     texte = re.sub(r"(<projectMetadata>(?:(?!</projectMetadata>).)*?<author>)[^<]*(</author>)", r"\1\2", texte, count=1, flags=re.S)
+    texte = re.sub(r'(<TerrainProvider\b[^>]*\blayerSource=")[^"]*(")', r"\1\2", texte)
     Path(qgs_path).write_bytes(texte.encode("utf-8"))
 
 
@@ -664,6 +668,29 @@ def _contexte_moderne(det_dir, cv_cfg, cv_stats, outcome, crs, reporter, narrato
     return bilan
 
 
+def _relief_detections(output_dir, det_dir, outcome, reporter, narrator, cancel_check):
+    """Mesure le relief de chaque détection sur le MNT du traitement et l'écrit dans les GeoPackages
+    (2026-12-12) ; rend le bilan, ``None`` quand la mesure est sans objet (échec, annulation, pas de
+    détection, pas de MNT). Jamais bloquant : une erreur est dite au journal, les GeoPackages restent tels
+    quels. Fil de travail : GDAL et SQLite, ni QGIS ni Qt."""
+    if outcome != "success" or not Path(det_dir).is_dir():
+        return None
+    from . import relief_detections
+
+    try:
+        mnt, densite = relief_detections.rasters_du_traitement(output_dir)
+        if mnt is None:
+            reporter.info("Relief non mesuré : ce traitement n'a pas de modèle numérique de terrain.")
+            return None
+        bilan = relief_detections.ecrire(det_dir, mnt, densite, annule=cancel_check or (lambda: False))
+    except Exception as e:  # noqa: BLE001 — jamais bloquant : les détections sont là
+        reporter.info(f"Note: relief non mesuré ({type(e).__name__} : {e})")
+        return None
+    if bilan.phrase and not bilan.motif:
+        narrator.relief(bilan.phrase)
+    return bilan if (bilan.mesurees or bilan.non_mesurables) else None
+
+
 def _doublons_structures(det_dir, outcome, narrator):
     """Marque les objets détectés sous deux structures (champ ``aussi_vu_comme``) ; jamais bloquant."""
     if outcome != "success" or not Path(det_dir).is_dir():
@@ -800,6 +827,9 @@ def finalize_pipeline(
     contexte = _contexte_moderne(det_dir, cv_cfg, cv_stats, outcome, crs, reporter, narrator, cancel_check)
     # 2c. Un même objet sous deux structures (2026-11-12) : les deux sont gardés, chacun nomme l'autre.
     _doublons_structures(det_dir, outcome, narrator)
+    # 2c bis. Relief, forme et dimension de chaque détection (2026-12-12), mesurés sur le MNT : avant les
+    # axes et centres, qui recopient les attributs de leur polygone.
+    relief = _relief_detections(output_dir, det_dir, outcome, reporter, narrator, cancel_check)
     # 2d. Axes des linéaires et centres des ponctuelles (2026-12-01) : après le lissage, le croisement et les
     # doublons, pour en reprendre les attributs ; rangés à part (axes_centres.DOSSIER), jamais comptés.
     if outcome == "success" and Path(det_dir).is_dir():
@@ -930,6 +960,8 @@ def finalize_pipeline(
         }
         if contexte is not None:
             meta["contexte_moderne"] = contexte.en_dict()
+        if relief is not None:
+            meta["relief"] = relief.en_dict()
         # 4b. Rapport de traitement (2026-10-08) : HTML à la racine du dossier de
         # sortie, ouvert d'un clic depuis la vue d'exécution — tout vient du run
         # (journal, métadonnées, bilan, durées chronométrées) + une vignette GDAL.

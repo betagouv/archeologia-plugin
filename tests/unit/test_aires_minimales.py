@@ -10,7 +10,7 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parents[2]
 ATTENDUES = {
     "depression_circulaire_grande": 5, "charbonniere": 20, "four": 20, "enclos": 30, "enclos_circulaire": 40,
-    "chemin_creux": 20, "parcellaire": 20, "talus_fosse": 20,
+    "chemin_creux": 20, "parcellaire": 70, "talus_fosse": 20,     # parcellaire : 70 m², décision du 2026-12-11
 }
 
 

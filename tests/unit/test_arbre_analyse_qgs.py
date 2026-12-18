@@ -23,7 +23,8 @@ def _groupe(arbre, nom):
 def test_le_projet_ecrit_porte_l_arbre_voulu():
     texte = FIXTURE.read_text(encoding="utf-8")
     analyse = _groupe(na.arbre_du_qgs(texte), TITRE)
-    assert [e["nom"] for e in analyse["enfants"]] == ["Qualité de la donnée", "Structures", "Indices"]
+    assert [e["nom"] for e in analyse["enfants"]] == [
+        "Qualité de la donnée", "Structures", "Courbes de niveau (50 m)", "Indices"]   # MNT synthétique à 100 m
 
     indices = _groupe(analyse, "Indices")
     assert indices["exclusif"] and 'mutually-exclusive="1"' in texte

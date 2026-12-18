@@ -362,3 +362,58 @@ def test_les_appelants_donnent_le_dossier():
         assert "dossier_analyse=" in (src / f).read_text(encoding="utf-8"), f
     assert "trouver_groupe_analyse(QgsProject.instance().layerTreeRoot(), titre_du_livrable(out_dir), dossier=out_dir)" \
         in (src / "fonds_page.py").read_text(encoding="utf-8")
+
+
+# ── Courbes de niveau (2026-12-12) ──────────────────────────────────────────
+
+def test_pas_et_nom_des_courbes():
+    """Pas = le plus grand de 0,25 m et de la demi-résolution : un MNT à 1 m ne dessine pas du bruit."""
+    assert na.pas_des_courbes(0.5) == 0.25 and na.pas_des_courbes(0.25) == 0.25
+    assert na.pas_des_courbes(1.0) == 0.5 and na.pas_des_courbes(2.0) == 1.0
+    assert na.pas_des_courbes(0) == 0.25                      # résolution illisible : le pas par défaut
+    assert na.nom_des_courbes(0.25) == "Courbes de niveau (0,25 m)"
+    assert na.nom_des_courbes(0.5) == "Courbes de niveau (0,5 m)"
+    assert na.nom_des_courbes(1.0) == "Courbes de niveau (1 m)"
+
+
+def test_courbes_juste_au_dessus_des_indices():
+    """Une couche à plat dans le groupe de l'analyse, entre « Structures » et « Indices » : hors du groupe
+    exclusif (elle se superpose à l'indice affiché), dessinée par-dessus lui."""
+    root = _Noeud("")
+    parent = _charger(root, "A — 01/11/2026 14:05")
+    na.ranger_courbes(parent, _Couche("Courbes de niveau (0,25 m)"))
+    assert [n if isinstance(n, str) else n[0] for n in parent.arbre()] == [
+        "Qualité de la donnée", "Structures", "Courbes de niveau (0,25 m)", "Indices"]
+    racine = _Noeud("")                                       # sans titre : à plat, en fin d'arbre
+    racine.addLayer(_Couche("MNT · Relief nu"))
+    na.ranger_courbes(racine, _Couche("Courbes de niveau (0,25 m)"))
+    assert racine.arbre() == ["MNT · Relief nu", "Courbes de niveau (0,25 m)"]
+
+
+def _arbre(enfants):
+    return {"nom": "", "couche": False, "coche": True, "exclusif": False, "enfants": [
+        {"nom": "A", "couche": False, "coche": True, "exclusif": False, "enfants": enfants}]}
+
+
+def _g(nom, exclusif=False, enfants=()):
+    return {"nom": nom, "couche": False, "coche": True, "exclusif": exclusif, "enfants": list(enfants)}
+
+
+def _c(nom, coche=False):
+    return {"nom": nom, "couche": True, "coche": coche, "exclusif": False, "enfants": []}
+
+
+def test_arbre_conforme_avec_les_courbes_decochees_avant_les_indices():
+    indices = _g("Indices", True, [_c("LD · Structures en relief", True), _c("MNT · Relief nu")])
+    assert na.ecarts_arbre(_arbre([_g("Structures"), _c("Courbes de niveau (0,25 m)"), indices]), "A") == []
+    assert na.ecarts_arbre(_arbre([_g("Structures"), _c("Courbes de niveau (0,25 m)", True), indices]), "A") \
+        == ["« Courbes de niveau (0,25 m) » cochée"]
+    assert na.ecarts_arbre(_arbre([_c("Courbes de niveau (0,25 m)"), _g("Structures"), indices]), "A") \
+        == ["« Courbes de niveau (0,25 m) » pas juste au-dessus de « Indices »"]
+    assert na.ecarts_arbre(_arbre([_g("Structures"), _c("Autre"), indices]), "A") == ["couches hors des groupes : ['Autre']"]
+
+
+def test_les_courbes_aux_deux_chargements():
+    src = Path(__file__).resolve().parents[2] / "src" / "ui"
+    assert "ajouter_courbes(" in (src / "qgs_writer.py").read_text(encoding="utf-8")
+    assert (src / "layer_loader.py").read_text(encoding="utf-8").count("ajouter_courbes(") >= 2

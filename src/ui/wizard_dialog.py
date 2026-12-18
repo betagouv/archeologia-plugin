@@ -59,6 +59,7 @@ from .steps.step_2_indices import IndicesPage
 from .steps.step_3_detection import DetectionPage
 from .steps.step_4_launch import LaunchPage, RecapSection
 from .steps.step_6_resultats import ResultatsPage
+from .theme import eclaircir, habiller
 from .visualisation_tab import VisualisationTab
 from .widgets.barrette import Barrette
 from .widgets.card import build_card
@@ -337,6 +338,7 @@ class WizardDialog(QDialog):
         config_btn = QPushButton("Configuration")   # Qt dessine lui-même la flèche du menu
         config_btn.setObjectName("GhostButton")
         self._config_menu = QMenu(config_btn)
+        eclaircir(self._config_menu)
         self._config_menu.setToolTipsVisible(True)
         self._config_menu.aboutToShow.connect(self._rebuild_config_menu)
         config_btn.setMenu(self._config_menu)
@@ -484,16 +486,8 @@ class WizardDialog(QDialog):
         return zone
 
     def _apply_theme(self) -> None:
-        qss_path = Path(__file__).parent / "theme" / "v2.qss"
-        try:
-            if qss_path.is_file():
-                qss = qss_path.read_text(encoding="utf-8")
-                # Les url() du QSS sont relatives au cwd, pas au fichier : on
-                # substitue le jeton @ICONS@ par le chemin absolu des icônes.
-                icons_dir = (Path(__file__).parent / "theme" / "icons").as_posix()
-                self.setStyleSheet(qss.replace("@ICONS@", icons_dir))
-        except Exception:
-            pass
+        # La feuille v2.qss et, si QGIS est sombre, une palette claire (cf. theme/__init__.py).
+        habiller(self)
 
     # ------------------------------------------------------------------
     # Navigation

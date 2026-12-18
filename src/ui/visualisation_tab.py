@@ -41,6 +41,7 @@ from qgis.PyQt.QtWidgets import (
 )
 
 from ..app.services.aide import AIDE_DIRNAME, resoudre_cible
+from .theme import eclaircir_palette
 from ..app.services.visu_catalogue import (
     FAMILY_ORDER,
     Catalogue,
@@ -333,6 +334,7 @@ class VisualisationTab(QWidget):
         self._empty.setVisible(False)
         self._empty.setWordWrap(True)
         self._empty.linkActivated.connect(self._sur_lien)
+        eclaircir_palette(self._empty)    # liens lisibles quand QGIS est sombre
         lay.addWidget(self._empty)
         return wall
 

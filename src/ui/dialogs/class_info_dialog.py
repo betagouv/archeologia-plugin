@@ -44,6 +44,7 @@ from qgis.PyQt.QtWidgets import (
 from ...app.services.class_fiche import ClassFiche
 from ...app.services.fiabilite import pct
 from ..icons import colored_icon
+from ..theme import eclaircir
 from ..widgets.vignette import (
     ARDOISE,
     couleur_texte,
@@ -665,6 +666,7 @@ class FicheDialog(QDialog):
     def __init__(self, corps: QWidget, titre: str, nom_objet: str, parent=None,
                  taille=(900, 640)):
         super().__init__(parent)
+        eclaircir(self)                   # QGIS sombre : la fiche reste claire, comme l'assistant
         self.setObjectName(nom_objet)
         self.setWindowTitle(titre)
         self.setMinimumSize(560, 480)

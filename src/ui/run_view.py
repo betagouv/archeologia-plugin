@@ -481,6 +481,14 @@ class RunView(QWidget):
             "ancien), les données du contexte moderne sont lues en direct, rangées par famille")
         self._contexte_btn.setEnabled(False)
         self._contexte_btn.clicked.connect(self._ajouter_contexte_moderne)
+        # Le panneau « Coupe » de la fenêtre de QGIS (2026-12-12) : la suite du chargement, pour valider.
+        self._coupe_btn = QPushButton("Coupe et vue 3D")
+        self._coupe_btn.setObjectName("SecondButton")
+        self._coupe_btn.setToolTip(
+            "Ouvre dans la fenêtre de QGIS le panneau « Coupe » : la coupe du terrain sous la détection "
+            "sélectionnée, son relief, les points du nuage, la vue 3D du relief, et les verdicts Oui / Peut-être / Non")
+        self._coupe_btn.setEnabled(self._iface is not None)
+        self._coupe_btn.clicked.connect(self._ouvrir_coupe)
         # Le dossier de sortie, à côté du projet (demande utilisateur 2026-10-08).
         # Icônes SVG du thème (teintées, nettes) plutôt que des émojis couleur au
         # rendu hétérogène ; iconSize = taille de rendu (14 px), sinon upscale
@@ -511,6 +519,7 @@ class RunView(QWidget):
         # disparu : l'en-tête du tableau du bilan en tient lieu.
         actions_fin.addWidget(self._open_project_btn)
         actions_fin.addWidget(self._contexte_btn)
+        actions_fin.addWidget(self._coupe_btn)
         actions_fin.addStretch(1)
         actions_fin.addWidget(self._open_dir_btn)
         actions_fin.addWidget(self._open_report_btn)
@@ -685,7 +694,7 @@ class RunView(QWidget):
         # le VRT régénéré → les dalles ajoutées resteraient invisibles. Thread principal.
         # Dossier écrit par une version précédente (arborescence v2) : proposer la
         # réorganisation en livrable/ + technique/ (2026-10-08), jamais en silence.
-        plan = plan_migration(ctx.output_dir)
+        plan = plan_migration(ctx.output_dir, a_garder=[ctx.files.input_path_for_mode()])
         if plan:
             texte = decrire(plan, ctx.output_dir, non_reconnus(ctx.output_dir, plan))
             box = QMessageBox(self)
@@ -714,6 +723,9 @@ class RunView(QWidget):
         # Les couches du dossier de sortie restent dans le projet : détachées de leur fichier le temps du
         # calcul (sinon Windows le verrouille), rebranchées à la fin (_on_run_enabled).
         self._rattacher_couches()
+        from . import coupe_dock                    # le panneau Coupe et sa vue 3D tiennent aussi des fichiers
+
+        coupe_dock.liberer_les_fichiers()
         self._couches_detachees = detacher_couches_du_dossier(ctx.output_dir, self._logger)
         # Registre des runs connus (profil QGIS) : la fiche de classe y lira vos
         # verdicts (fiabilité observée, 2026-10-08). Jamais bloquant.
@@ -1189,6 +1201,11 @@ class RunView(QWidget):
                 entity_labels, derived_slugs, min_conf_by_slug, cov_thr,
             ),
         )
+
+    def _ouvrir_coupe(self) -> None:
+        from .coupe_dock import ouvrir
+
+        ouvrir(self._iface)
 
     def _ajouter_contexte_moderne(self) -> None:
         """Ajoute au projet les données vectorielles du contexte moderne de ce traitement : même logique que

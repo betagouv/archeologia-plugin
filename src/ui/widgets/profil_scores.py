@@ -52,6 +52,7 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
+from ..theme import eclaircir, eclaircir_palette
 from ...app.services.fiabilite import (
     STYLE_SPEC,
     Categorie,
@@ -160,6 +161,9 @@ class ProfilScoresWidget(QWidget):
         mini: bool = False,
     ):
         super().__init__(parent)
+        # L'image enregistrée ou copiée (cf. image) reçoit le fond de fenêtre de la palette du
+        # widget : sans palette claire, noir sous une encre foncée quand QGIS est sombre.
+        eclaircir_palette(self)
         self._p = profil
         self._base: RGB = couleur_base or _BLEU_DEFAUT
         self._mini = bool(mini)
@@ -382,6 +386,7 @@ class ProfilScoresWidget(QWidget):
 
     def contextMenuEvent(self, ev) -> None:  # noqa: N802 (signature Qt)
         menu = QMenu(self)
+        eclaircir(menu)
         enregistrer = menu.addAction("Enregistrer l'image…")
         copier = menu.addAction("Copier l'image")
         choix = menu.exec(ev.globalPos())
@@ -395,7 +400,7 @@ class ProfilScoresWidget(QWidget):
         pm = QPixmap(self.width() * echelle, self.height() * echelle)
         pm.setDevicePixelRatio(echelle)
         pm.fill(QColor("#ffffff"))
-        self.render(pm)
+        self.render(pm)      # pose le fond de fenêtre de la palette : claire, cf. __init__
         return pm
 
     def enregistrer_image(self) -> None:

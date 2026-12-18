@@ -1,0 +1,543 @@
+"""Le panneau « Coupe » (``ui/coupe_dock.py``) n'est pas importable sans QGIS : ses règles se lisent dans le
+source. Énumérations Qt scopées (Qt6), nuage jamais ajouté au projet, entrée de menu retirée au déchargement."""
+import sys
+from pathlib import Path
+
+RACINE = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(RACINE / "dev" / "hooks"))
+from enums_qt import enums_plats  # noqa: E402
+
+DOCK = (RACINE / "src" / "ui" / "coupe_dock.py").read_text(encoding="utf-8")
+MAIN = (RACINE / "main.py").read_text(encoding="utf-8")
+
+
+def test_aucune_enumeration_plate():
+    assert enums_plats(DOCK) == []
+
+
+def test_le_nuage_n_entre_jamais_dans_le_projet():
+    """Rien n'est chargé sans geste : le nuage sert à la coupe, il n'apparaît pas dans l'arbre des couches."""
+    assert "addMapLayer" not in DOCK and "QgsPointCloudLayer(" in DOCK
+    assert 'setSubsetString(f"Classification = {code}")' in DOCK
+
+
+def test_le_panneau_ne_touche_ni_au_terrain_ni_a_une_vue_3d():
+    assert "setTerrainProvider" not in DOCK and "Qgs3DMapCanvas" not in DOCK
+
+
+def test_les_trois_verdicts_sont_ceux_du_formulaire():
+    from src.app.services import coupe
+
+    assert coupe.VERDICTS == ("oui", "peut-être", "non") and "cp.VERDICTS" in DOCK
+
+
+def test_l_entree_de_menu_est_retiree_au_dechargement():
+    assert MAIN.count("self.coupe_action") >= 5 and "removePluginMenu(self.tr(\"Archéolog'IA\"), self.coupe_action)" in MAIN
+    assert "fermer(self.iface)" in MAIN
+
+
+# ── « Voir le relief en 3D » ─────────────────────────────────────────────────────────────────────────
+VUE = (RACINE / "src" / "ui" / "vue_3d.py").read_text(encoding="utf-8")
+
+
+def test_vue_3d_creee_par_qgis_et_terrain_du_projet_intact():
+    """Détruire une vue créée depuis Python fait tomber QGIS 4 ; le terrain du projet appartient à l'utilisateur."""
+    assert enums_plats(VUE) == []
+    assert "createNewMapCanvas3D(" in VUE and "Qgs3DMapCanvas(" not in VUE
+    assert "setTerrainProvider" not in VUE and "addMapLayer" not in VUE and "deleteLater" not in VUE
+    assert "setTerrainSettings(" in VUE
+    # Projet sans système de coordonnées (vu : projet écrit par QGIS 4, ouvert dans QGIS 3) : scène blanche sinon.
+    assert "reglages.setCrs(self._mnt.crs())" in VUE
+
+
+def test_vue_3d_disponibilite_et_produit_d_une_couche(tmp_path):
+    from src.app.services import vue_3d
+
+    assert not vue_3d.disponible(34000) and vue_3d.disponible(34200) and vue_3d.disponible(40003)
+    tif = tmp_path / "livrable" / "indices" / "SVF_R10_D16_V1_N0" / "tif" / "index_SVF.vrt"
+    assert vue_3d.produit_de(str(tif), tmp_path) == "SVF"
+    assert vue_3d.produit_de(str(tmp_path / "livrable" / "indices" / "MNT" / "tif" / "index_MNT.vrt"), tmp_path) == "MNT"
+    assert vue_3d.produit_de(str(tmp_path / "ailleurs" / "x.tif"), tmp_path) is None
+    assert vue_3d.cote_de_scene(10, 20) == 400.0 and vue_3d.cote_de_scene(300, 100) == 1200.0
+    assert vue_3d.borne(0) == 1.0 and vue_3d.borne(25) == 10.0 and vue_3d.borne(3) == 3.0
+    assert vue_3d.habillage_possible("ombre", {"MNT"}) and not vue_3d.habillage_possible("qualite", {"MNT", "SVF"})
+    assert vue_3d.habillage_possible("qualite", {"MNT", "COUVERTURE"})
+    assert [c for c, _l in vue_3d.HABILLAGES] == ["couches", "ombre", "qualite"]
+
+
+def test_le_module_3d_est_importe_avant_toute_vue_3d_recue_de_qgis():
+    """Recevoir en Python un ``Qgs3DMapCanvas`` (``createNewMapCanvas3D``, ``mapCanvases3D``) avant que
+    ``qgis._3d`` soit importé fait tomber QGIS 3.44 (violation d'accès dans sip, vu en séance le 2026-12-12) :
+    chaque fonction qui en reçoit un importe le module avant l'appel."""
+    import ast
+
+    arbre = ast.parse(VUE)
+    appels = 0
+    for fonction in (n for n in ast.walk(arbre) if isinstance(n, ast.FunctionDef)):
+        lignes_import = [n.lineno for n in ast.walk(fonction)
+                         if isinstance(n, (ast.Import, ast.ImportFrom)) and "qgis._3d" in ast.unparse(n)]
+        for appel in (n for n in ast.walk(fonction) if isinstance(n, ast.Attribute)
+                      and n.attr in ("createNewMapCanvas3D", "mapCanvases3D")):
+            appels += 1
+            assert lignes_import and min(lignes_import) < appel.lineno, (
+                f"{fonction.name}() reçoit une vue 3D sans avoir importé qgis._3d")
+    assert appels >= 2
+
+
+def test_le_terrain_de_la_vue_3d_a_un_maillage_fin():
+    """Créé depuis Python, le terrain d'une vue a 16 points par tuile : une structure de 30 m tombe entre
+    les mailles et l'exagération ne grossit que le bloc (vu en séance le 2026-12-12). Le maillage et la
+    hauteur des jupes sont posés à chaque réglage du terrain."""
+    from src.app.services import vue_3d
+
+    assert vue_3d.MAILLAGE_TERRAIN >= 128 and 0 < vue_3d.JUPE_M <= 1.0
+    assert "terrain.setResolution(v3.MAILLAGE_TERRAIN)" in VUE and "terrain.setSkirtHeight(v3.JUPE_M)" in VUE
+
+
+def test_la_selection_ne_remplit_pas_la_detection_dans_la_vue_3d():
+    """Drapée, la détection sélectionnée est remplie du jaune de la sélection et cache le relief qu'on veut
+    voir ; ``Qgs3DMapSettings.setSelectionColor`` n'y change rien (vu en séance le 2026-12-12). La vue drape
+    des copies sans sélection, gardées hors du projet."""
+    assert "def _sans_selection(" in VUE and ".clone()" in VUE and ".removeSelection()" in VUE
+    assert "self._sans_selection(c)" in VUE and "setSelectionColor" not in VUE and "addMapLayer" not in VUE
+
+
+def test_la_selection_est_en_contour_seul_sur_la_carte_tant_que_le_panneau_est_ouvert():
+    """Le jaune plein de la sélection cache la détection qu'on valide (décision de l'utilisateur, 2026-12-12) :
+    panneau ouvert, la couleur de sélection de la carte est transparente ; panneau rangé, celle d'avant
+    revient. La couleur de sélection du projet n'est jamais touchée."""
+    assert "def _alleger_la_selection(" in DOCK and "def _rendre_la_selection(" in DOCK
+    # Même teinte, opacité nulle : un noir transparent égale le fond transparent des symboles en contour seul,
+    # et QGIS donne alors au contour la couleur de sélection — la détection disparaît (vu en séance).
+    assert "transparente.setAlpha(0)" in DOCK and "QColor(0, 0, 0, 0)" not in DOCK
+    assert "self._canevas.setSelectionColor(self._couleur_selection)" in DOCK
+    assert "self._projet.setSelectionColor" not in DOCK and "instance().setSelectionColor" not in DOCK
+    ranger = DOCK[DOCK.index("    def ranger(self)"):]
+    assert "self._rendre_la_selection()" in ranger[:ranger.index("\nclass ")]
+
+
+def test_le_trait_de_coupe_se_masque_dans_la_vue_3d():
+    """Le trait de coupe peut gêner la lecture de la détection : une case du panneau le retire de la carte
+    et du relief de la vue 3D ; la coupe dessinée ne change pas."""
+    assert "def montrer_trait(" in VUE and "self.trait" in VUE
+    assert "self._trait_case = QCheckBox(" in DOCK and ".montrer_trait(" in DOCK
+    assert "self._bande.setVisible(self._trait_case.isChecked())" in DOCK
+
+
+def test_la_courbe_n_est_coloree_que_dans_l_emprise():
+    """La couleur de la structure s'arrête aux bords de la bande « détection » : pas d'échantillon voisin
+    colorié au-delà (vu en séance le 2026-12-12)."""
+    assert "pr.dedans[i - 1]" not in DOCK and "pr.dedans[i + 1]" not in DOCK
+
+
+def test_la_qualite_du_sol_montre_aussi_les_zones_mal_couvertes(tmp_path):
+    """« Qualité du sol » : la Densité (sinon la Couverture) et, par-dessus, les zones mal couvertes du
+    traitement si la couche est dans le projet (demande de l'utilisateur, 2026-12-12)."""
+    from src.app.services import vue_3d
+
+    zones = tmp_path / "livrable" / "indices" / "COUVERTURE" / "zones_mal_couvertes.gpkg"
+    assert vue_3d.est_zones_mal_couvertes(f"{zones}|layername=zones_mal_couvertes", tmp_path)
+    assert not vue_3d.est_zones_mal_couvertes(str(tmp_path / "livrable" / "detections" / "enclos" / "enclos.gpkg"), tmp_path)
+    assert not vue_3d.est_zones_mal_couvertes(str(tmp_path / "ailleurs" / "zones_mal_couvertes.gpkg"), tmp_path)
+    assert "v3.est_zones_mal_couvertes(" in VUE and "self._zones" in VUE
+
+
+def test_toutes_les_couches_calculees_sont_proposees_en_habillage():
+    """Sur le relief de la vue 3D, chaque image calculée par le traitement et présente dans le projet se
+    choisit dans la liste, après les trois habillages fixes (demande de l'utilisateur, 2026-12-16)."""
+    from src.app.services import vue_3d
+
+    liste = vue_3d.habillages([("id_ld", "LD · Structures en relief"), ("id_mnt", "MNT · Relief nu")])
+    assert liste[:3] == list(vue_3d.HABILLAGES)
+    assert liste[3:] == [("couche:id_ld", "LD · Structures en relief"), ("couche:id_mnt", "MNT · Relief nu")]
+    assert vue_3d.habillages([]) == list(vue_3d.HABILLAGES)
+    assert vue_3d.couche_de("couche:id_ld") == "id_ld" and vue_3d.couche_de("ombre") is None
+    # Une couche choisie puis retirée du projet (ou un autre traitement) : retour aux couches affichées.
+    assert vue_3d.habillage_possible("couche:id_ld", {"MNT"}, ["id_ld"])
+    assert not vue_3d.habillage_possible("couche:id_ld", {"MNT"}, ["autre"])
+    assert "def habillages(" in VUE and "v3.couche_de(self.habillage)" in VUE
+    assert "def _remplir_habillages(" in DOCK and "self._vue3d.habillages(" in DOCK
+
+
+def test_le_panneau_pilote_une_seule_vue_3d():
+    """La vue suit la détection : une vue réutilisée, réglée depuis la barre du panneau."""
+    assert VUE.count("createNewMapCanvas3D(") == 1 and "def ouverte(" in VUE
+    for reglage in ("regler_exageration", "regler_habillage", "regler_azimut", "montrer_detections", "tracer"):
+        assert f"def {reglage}(" in VUE and f".{reglage}(" in DOCK
+
+
+# ── Étude UI/UX du 2026-12-16 (D:/brouillons/etude_3d/ui_ux) : une proposition, un test ──────────────
+
+
+def test_p3_une_touche_donne_un_verdict_et_ne_l_efface_jamais():
+    """La touche d'un verdict déjà donné l'effaçait (bascule du bouton), et une touche maintenue écrivait et
+    effaçait en boucle. Les touches passent ``bascule=False`` ; Suppr et le second clic effacent."""
+    assert "self._raccourci(touche, b.click)" not in DOCK
+    assert "self._raccourci(touche, lambda v=verdict: self._donner_verdict(v, bascule=False))" in DOCK
+    assert "raccourci.setAutoRepeat(repete)" in DOCK and "repete: bool = False" in DOCK
+    assert 'self._raccourci("Delete", self._effacer_verdict)' in DOCK
+    assert "if actuel == verdict and not bascule:" in DOCK
+
+
+def test_p15_choisir_une_coupe_coche_son_bouton():
+    """Appelé sans clic (touche, script de rendu), ``_choisir_coupe`` laissait l'ancien bouton enfoncé : les
+    captures de recette montraient « Au milieu » sous une coupe libre."""
+    corps = DOCK[DOCK.index("    def _choisir_coupe("):DOCK.index("    def _segment(")]
+    assert "self._groupe_coupes.button(len(self._segments) if i < 0 else i)" in corps and "bouton.setChecked(True)" in corps
+
+
+def test_p1_passer_a_la_suivante_apres_le_verdict():
+    """Une case, décochée par défaut et gardée d'une session à l'autre : le verdict écrit amène la détection
+    suivante. Jamais après un effacement ni un échec d'écriture."""
+    assert 'self._enchainer = QCheckBox("Passer à la suivante après le verdict")' in DOCK
+    assert "self._enchainer.setChecked(self._reglage(CLE_ENCHAINER, False))" in DOCK
+    assert "if ok and enchainer and valeur is not None and self._enchainer.isChecked():" in DOCK
+    assert "QTimer.singleShot(DELAI_ENCHAINER_MS, lambda: self._aller(1))" in DOCK
+
+
+def test_p2_les_touches_marchent_depuis_la_carte():
+    """Les raccourcis du panneau meurent dès qu'on clique sur la carte : panneau visible, O, P, N et Entrée
+    tapés sur la carte sont lus (signal ``keyPressed`` du canevas, débranché quand le panneau se range).
+    Espace reste à QGIS. Le panneau prend la main à l'ouverture et après « Suivante »."""
+    assert "self._canevas.keyPressed.connect(self._touche_sur_la_carte)" in DOCK
+    assert "self._canevas.keyPressed.disconnect(self._touche_sur_la_carte)" in DOCK
+    ranger = DOCK[DOCK.index("    def ranger(self)"):]
+    assert "self._ecouter_la_carte(False)" in ranger[:ranger.index("\nclass ")]
+    touche = DOCK[DOCK.index("    def _touche_sur_la_carte("):DOCK.index("    def _cadrer(")]
+    assert "bascule=False" in touche and "Key_Space" not in DOCK and "_MODIFICATEURS_EXCLUS" in touche
+    assert DOCK.count("_suivante.setFocus()") >= 2
+    from src.app.services import coupe
+
+    assert "(touche Espace)" in coupe.VIDE_SELECTION
+
+
+def test_p14_raccourcis_des_coupes_et_de_precedente():
+    """Touches 1, 2, 3 pour les coupes proposées, L pour la coupe libre, Maj+Espace pour « Précédente » ;
+    chaque touche est écrite dans l'infobulle de son bouton."""
+    assert "self._raccourci(str(k + 1), lambda k=k: self._coupe_au_clavier(k))" in DOCK
+    assert 'self._raccourci("L", lambda: self._coupe_au_clavier(-1))' in DOCK
+    assert 'self._raccourci("Shift+Space", self._precedente.click)' in DOCK
+    assert "touche Maj+Espace" in DOCK and 'b.setToolTip(f"Touche {i + 1}")' in DOCK and "(touche L)" in DOCK
+
+
+def test_p10_verdict_donne_visible_et_compteur_de_ce_qui_reste():
+    """Le verdict donné se lit par une coche et la graisse (jamais par une couleur : elle se heurterait à
+    celles des couches) ; le compteur dit aussi combien de détections affichées ont un verdict, compte tenu
+    à jour par le signal ``attributeValueChanged`` de la couche (panneau, formulaire ou table)."""
+    assert 'b.setText(("✓ " if donne else "") + self._libelles[verdict])' in DOCK and "police.setBold(donne)" in DOCK
+    assert "avec verdict" in DOCK and "couche.attributeValueChanged.connect(" in DOCK
+    assert "def _valeur_changee(" in DOCK and "self._verdicts_donnes.clear()" in DOCK
+    assert "setStyleSheet" not in DOCK[DOCK.index("    def _activer_gestes("):DOCK.index("    def _texte_du_rang(")]
+
+
+def test_p11_ce_qui_ne_peut_rien_faire_est_grise():
+    """Sans coupe affichée, « Retirer la pente » et « Trait de coupe » sont grisées ; « Voir le relief en 3D »
+    ne s'active qu'avec une détection sélectionnée et le MNT du traitement dans le projet, et son infobulle
+    dit ce qui manque. La vue ne s'ouvre plus sur toute l'étendue de la carte."""
+    gestes = DOCK[DOCK.index("    def _activer_gestes("):DOCK.index("    def _texte_du_rang(")]
+    assert "self._pente.setEnabled(coupe_montree)" in gestes and "self._trait_case.setEnabled(coupe_montree)" in gestes
+    assert "self._bouton_3d.setEnabled(refus is None)" in gestes and "refus or self._infobulle_3d" in gestes
+    assert "def possible(" in VUE and "v3.SANS_DETECTION" in DOCK
+    assert "if self._vue3d is None or self._refus_3d() is not None:" in DOCK
+
+
+def test_p13_les_champs_de_la_coupe_libre_se_nomment():
+    """« 0 ° » et « 60 m » sans étiquette ne se devinaient pas : chaque champ porte son nom en préfixe, et
+    la direction s'écrit aussi en clair (« nord → sud », la même fonction que sous la coupe)."""
+    assert 'self._direction.setPrefix("direction ")' in DOCK and 'self._longueur.setPrefix("longueur ")' in DOCK
+    assert "self._sens_libre.setText(profil.orientation)" in DOCK
+
+
+def test_p5_titre_et_etat_elides_et_structure_ecrite_une_fois():
+    """Le titre et la ligne d'état étaient coupés net, au milieu d'un mot sous Qt6 : étiquettes élidées (points
+    de suspension, texte entier en infobulle). Le nom de la structure, déjà dans la liste voisine, quitte le titre."""
+    assert DOCK.count("EtiquetteElidee(") == 2 and "self._etat.setText(" not in DOCK and "self._titre.setText(" not in DOCK
+    assert 'cp.titre("", self._attributs, sol_d_abord=True)' in DOCK
+    elide = (RACINE / "src" / "ui" / "widgets" / "etiquette_elidee.py").read_text(encoding="utf-8")
+    assert enums_plats(elide) == [] and "ElideRight" in elide and "def texte(" in elide
+
+
+def test_p4_le_mode_d_emploi_quitte_la_ligne_d_etat():
+    """La ligne d'état ne reçoit plus que le message du dernier geste, les alertes et les faits de la détection
+    (``coupe.ligne_d_etat``) ; « tirets : ligne de sol » s'écrit dans le dessin, la phrase entière dans son
+    infobulle, qui ne s'ouvre pas sur le tracé (le survol y lit les valeurs)."""
+    assert "self._etat.set_texte(" in DOCK and DOCK.count("self._etat.set_texte(") == 1
+    assert "cp.ligne_d_etat(self._message, self._alertes, self._faits)" in DOCK
+    assert "cp.LEGENDE_SOL" in DOCK and "cp.AIDE_PENTE_RETIREE" in DOCK and "QEvent.Type.ToolTip" in DOCK
+    assert 'self._dire("erreur", "Le verdict n' in DOCK
+    assert "Hauteurs par rapport à la ligne de sol (tirets).\"" not in DOCK
+
+
+def test_p6_les_legendes_sont_dans_le_dessin():
+    """La légende des classes du nuage n'existait que dans la ligne d'état, où elle était coupée : elle est
+    dessinée (pastille et nom par classe présente). L'unité s'écrit sur la graduation du haut ; un tronçon sans
+    point sol porte un trait au-dessus de la bande (pas la seule teinte) ; l'infobulle explique la bande."""
+    from src.app.services import coupe
+
+    assert "for _code_las, nom, couleur in cp.CLASSES_NUAGE if couleur in vues" in DOCK
+    assert "LARGEUR_LEGENDE_NUAGE" in DOCK and 'valeur += " m"' in DOCK and "échelle du nuage" in DOCK
+    assert "if rang == 0:" in DOCK and "cp.AIDE_BANDE" in DOCK
+    assert '"vert clair"' not in DOCK
+    assert "moins de 2" in coupe.AIDE_BANDE and "16 et plus" in coupe.AIDE_BANDE and "aucun" in coupe.AIDE_BANDE
+
+
+def test_p12_contrastes_du_dessin_et_lisere_du_trait_sur_la_carte():
+    """Textes discrets plus opaques (≈ 4,6:1), « détection » dans la couleur du texte, liseré de la couleur
+    du fond sous la courbe quand la couleur de la couche contraste trop peu, trait de coupe de la carte noir
+    sur liseré blanc comme dans la vue 3D."""
+    assert "OPACITE_DISCRET = 165" in DOCK and "discret.setAlpha(OPACITE_DISCRET)" in DOCK
+    assert "cp.contraste(self._couleur.getRgb(), fond.getRgb()) < cp.CONTRASTE_MINIMAL" in DOCK
+    assert "self._lisere = QgsRubberBand(" in DOCK and "self._lisere.setVisible(self._trait_case.isChecked())" in DOCK
+    assert "for element in (self._bande, self._lisere, self._marqueur):" in DOCK
+
+
+def test_p8_la_barre_3d_est_repliee_tant_que_la_vue_est_fermee():
+    """Vue fermée, la rangée de réglages 3D prenait sa hauteur au dessin pour des réglages sans effet : seule
+    reste « Voir le relief en 3D », dans la colonne des gestes. Vue ouverte, la rangée apparaît (« Vue 3D : »,
+    « Sur le relief : », « Soleil : sud-est » pour le seul relief ombré) et le bouton recadre. Une veille d'une
+    seconde, panneau visible, replie la rangée quand la vue est fermée à la main."""
+    from src.app.services import vue_3d
+
+    assert "self._barre_3d.setVisible(ouverte)" in DOCK and "self._barre_3d.setVisible(True)" not in DOCK
+    assert "self._veille_3d.timeout.connect(self._suivre_la_vue)" in DOCK
+    assert "self._veille_3d.start()" in DOCK and "self._veille_3d.stop()" in DOCK
+    assert 'QLabel("Vue 3D :")' in DOCK and 'QLabel("Sur le relief :")' in DOCK
+    assert "recadrer=self._vue3d.ouverte()" in DOCK and "recadrer: bool = False" in VUE
+    assert vue_3d.direction(135) == "sud-est" and vue_3d.direction(0) == "nord" and vue_3d.direction(359) == "nord"
+    assert vue_3d.direction(315) == "nord-ouest" and vue_3d.direction(15) == "nord-nord-est"
+    assert (vue_3d.OUVRIR, vue_3d.RECADRER) == ("Voir le relief en 3D", "Recadrer la vue 3D")
+
+
+def test_la_ligne_d_etat_suit_un_changement_de_theme():
+    """Vu au rendu en palette sombre (2026-12-16) : la ligne d'état gardait le gris du thème clair."""
+    assert "evenement.type() == QEvent.Type.PaletteChange" in DOCK
+
+
+def test_p9_tourner_autour_de_la_detection_depuis_le_panneau():
+    """Sept commandes de caméra dans la rangée « Vue 3D : » (boutons, et touches quand le panneau a la main),
+    qui visent toujours la détection par l'appel déjà éprouvé (``_viser``) : aucun événement de QGIS n'est
+    intercepté. Vue fermée, les touches sont rendues aux listes et aux curseurs."""
+    from src.app.services import vue_3d
+
+    assert vue_3d.pose(100, 40, 0, "gauche") == (100, 40, 30) and vue_3d.pose(100, 40, 10, "droite") == (100, 40, 340)
+    assert vue_3d.pose(100, 5, 0, "haut") == (100, 0, 0) and vue_3d.pose(100, 75, 0, "bas") == (100, 80, 0)
+    assert vue_3d.pose(100, 40, 0, "pres") == (80, 40, 0) and vue_3d.pose(5, 40, 0, "pres") == (5, 40, 0)
+    assert vue_3d.pose(80, 40, 0, "loin")[0] == 100 and vue_3d.pose(100, 40, 77, "dessus") == (100, 0, 0)
+    assert [c[0] for c in vue_3d.COMMANDES_CAMERA] == ["gauche", "droite", "haut", "bas", "loin", "pres", "dessus"]
+    assert "def bouger(" in VUE and "self._viser(*v3.pose(" in VUE
+    assert "for geste, libelle, touche, infobulle in v3.COMMANDES_CAMERA:" in DOCK
+    assert "raccourci.setEnabled(ouverte)" in DOCK and "installEventFilter" not in DOCK
+
+
+def test_p16_la_souris_de_la_vue_3d_est_celle_de_la_demonstration():
+    """Demande de l'utilisateur (2026-12-16) : la navigation de la démonstration de l'étude — glisser tourne
+    autour du point visé, la molette approche, le clic droit glissé déplace. Un filtre d'événements sur la vue
+    de QGIS, retiré avant que l'extension la lâche ; aucune exception n'en sort (elle ferait tomber QGIS)."""
+    import pytest
+
+    from src.app.services import vue_3d
+
+    assert vue_3d.orbite(40, 0, 10, 0) == (40, 357) and vue_3d.orbite(40, 0, 0, 10) == (37, 0)
+    assert vue_3d.orbite(1, 0, 0, 100)[0] == 0 and vue_3d.orbite(80, 0, 0, -100)[0] == 88        # ni dessous, ni à l'horizon
+    # Cap au nord : glisser à droite amène le relief à droite (le point visé part à l'ouest) ; vers le bas, au nord.
+    x, y = vue_3d.glisse(0, 0, 100, 0, 10, 0, 500)
+    assert x < 0 and y == pytest.approx(0)
+    x, y = vue_3d.glisse(0, 0, 100, 0, 0, 10, 500)
+    assert x == pytest.approx(0) and y > 0
+    assert vue_3d.glisse(0, 0, 200, 0, 10, 0, 500)[0] == pytest.approx(2 * vue_3d.glisse(0, 0, 100, 0, 10, 0, 500)[0])
+    assert vue_3d.molette(100, 1) == pytest.approx(90) and vue_3d.molette(100, -1) > 100 and vue_3d.molette(5, 3) == 5
+    assert "class _Souris(QObject):" in VUE and "installEventFilter(self._filtre)" in VUE
+    assert "removeEventFilter(filtre)" in VUE and "setInputHandlersEnabled(True)" in VUE
+    oublier = VUE[VUE.index("    def oublier(self)"):]
+    assert "self._retirer_la_souris()" in oublier
+    filtre = VUE[VUE.index("    def eventFilter("):VUE.index("    def _position(")]
+    assert "except Exception" in filtre and "return False" in filtre
+    assert "vue.regler_souris(self._souris_3d.isChecked())" in DOCK and "vue.sur_touche = self._touche_sur_la_carte" in DOCK
+
+
+def test_p17_le_panneau_s_ouvre_depuis_la_barre_d_outils():
+    """Une icône à côté de celle de l'assistant : une case qui suit la visibilité du panneau, retirée de la
+    barre d'outils au déchargement."""
+    assert "self.iface.addToolBarIcon(self.coupe_action)" in MAIN and "self.iface.removeToolBarIcon(self.coupe_action)" in MAIN
+    assert "self.coupe_action.setCheckable(True)" in MAIN and "icon_coupe.svg" in MAIN
+    assert (RACINE / "data" / "icon_coupe.svg").is_file()
+    assert 'NOM_ACTION = "ArcheologiaCoupeAction"' in DOCK and 'setObjectName("ArcheologiaCoupeAction")' in MAIN
+    assert "self._action.setChecked(not self.isHidden())" in DOCK and "def masquer(" in DOCK
+
+
+def test_p7_le_manuel_decrit_le_panneau():
+    """Règle du projet : toute fonctionnalité visible a son chapitre. Le panneau a sa section dans « Vos
+    résultats dans QGIS », avec son image et ses touches."""
+    chapitre = (RACINE / "aide" / "08-resultats.md").read_text(encoding="utf-8")
+    assert "## Valider avec la coupe" in chapitre and "img/coupe-detections.png" in chapitre
+    assert (RACINE / "aide" / "img" / "coupe-detections.png").is_file()
+    for mot in ("Passer à la suivante après le verdict", "Souris : tourner autour de la détection", "Suppr", "Maj+Espace", "Recadre"):
+        assert mot.lower() in chapitre.lower(), mot
+
+
+def test_un_i_montre_les_raccourcis_du_panneau():
+    """Demande de l'utilisateur (2026-12-16) : un petit « ⓘ » à côté des verdicts liste les raccourcis, au
+    survol et au clic. Chaque raccourci branché dans le panneau y figure, et le manuel dit les mêmes."""
+    from src.app.services import coupe
+
+    html = coupe.raccourcis_html()
+    for touche in ("O · P · N", "Suppr", "Maj+Espace", "1 · 2 · 3 · L", "←"):
+        assert touche in html
+    assert 'QPushButton("ⓘ")' in DOCK and "cp.raccourcis_html()" in DOCK and "Qt.FocusPolicy.NoFocus" in DOCK
+    manuel = (RACINE / "aide" / "08-resultats.md").read_text(encoding="utf-8")
+    assert "ⓘ" in manuel[manuel.index("## Valider avec la coupe"):manuel.index("## Les traces d'un traitement")]
+
+
+def test_la_coupe_libre_s_allonge_devant_une_detection_plus_grande():
+    assert "cp.longueur_libre_minimale(self._geometrie, (c.x, c.y), self._direction.value())" in DOCK
+    assert "if self._longueur.value() < besoin:" in DOCK
+
+
+def test_l_action_du_panneau_est_detruite_au_dechargement():
+    """Vu en séance le 2026-12-16 : après un rechargement de l'extension, l'ancienne action (enfant de la
+    fenêtre de QGIS) survivait sous le même nom ; le panneau et le clic retrouvaient la morte."""
+    decharger = MAIN[MAIN.index("    def unload(self)"):]
+    assert "self.coupe_action.deleteLater()" in decharger
+    assert decharger.index("self.coupe_action.deleteLater()") < decharger.index("self.coupe_action = None")
+
+
+def test_la_fenetre_de_la_vue_3d_s_ouvre_a_une_taille_lisible():
+    """Demande de l'utilisateur (2026-12-16) : la vue 3D s'ouvrait trop petite. On agrandit à l'ouverture
+    seulement, sans dépasser l'écran, et sans réduire une fenêtre déjà plus grande."""
+    from src.app.services import vue_3d
+
+    assert vue_3d.taille_de_fenetre(400, 300, 1920, 1040) == (1000, 760)
+    assert vue_3d.taille_de_fenetre(1400, 300, 1920, 1040) == (1400, 760)      # on n'ôte rien
+    assert vue_3d.taille_de_fenetre(1000, 760, 1920, 1040) is None
+    assert vue_3d.taille_de_fenetre(1200, 900, 1920, 1040) is None
+    assert vue_3d.taille_de_fenetre(400, 300, 1000, 700) == (900, 630)         # petit écran : 90 %
+    assert "self._agrandir()" in VUE and "v3.taille_de_fenetre(" in VUE
+
+
+def test_la_vue_3d_reprend_ses_couches_quand_la_carte_change_les_siennes():
+    """Vu sous QGIS 4 (2026-12-16) : à chaque changement des couches de la carte, QGIS redonne à la vue 3D
+    les couches du projet, et la détection sélectionnée revient remplie de jaune. La vue écoute la carte et
+    repose ses copies sans sélection juste après, tant qu'elle est ouverte ; l'écoute s'arrête au déchargement."""
+    assert "mapCanvas().layersChanged" in VUE and "def _carte_changee(" in VUE
+    reposer = VUE[VUE.index("    def _reposer_les_couches("):]
+    reposer = reposer[:reposer.index("\n    def ", 10)]
+    assert "self.ouverte()" in reposer and "self._couches()" in reposer
+    assert "QTimer.singleShot(0, self._reposer_les_couches)" in VUE          # après la remise de QGIS
+    oublier = VUE[VUE.index("    def oublier("):]
+    assert "self._ecouter_la_carte(False)" in oublier[:oublier.index("\n    def ", 10) if "\n    def " in oublier[10:] else len(oublier)]
+    assert "self._ecouter_la_carte(True)" in VUE
+
+
+def test_choisir_une_structure_montre_sa_premiere_detection():
+    """Demande de l'utilisateur (2026-12-16) : changer de structure dans la liste laissait le panneau vide
+    jusqu'au clic sur « Suivante ». Le choix fait à la main (``activated``, jamais le remplissage de la liste)
+    montre la première détection à valider, sauf si la couche en a déjà une de sélectionnée."""
+    assert "self._combo.activated.connect(self._structure_choisie)" in DOCK
+    choisie = DOCK[DOCK.index("    def _structure_choisie("):]
+    choisie = choisie[:choisie.index("\n    def ", 10)]
+    assert "selectedFeatureCount()" in choisie and "self._fid = None" in choisie and "self._aller(1)" in choisie
+    # La couche garde sa détection déjà sélectionnée, mais la carte s'y cadre aussi (vu en séance : la coupe
+    # changeait, la carte restait sur l'ancienne structure).
+    assert "self._cadrer(self._couche, self._fid)" in choisie
+
+
+def test_le_panneau_porte_la_raison_la_nature_et_la_note():
+    """Les trois compléments du verdict (2026-12-16), facultatifs. Une raison donne le « non » d'une seule
+    touche et n'empêche pas d'enchaîner ; un verdict qui n'est plus « non » efface la raison ; la note part
+    vers SA détection, même si Entrée a déjà fait passer à la suivante ; une colonne absente est créée à la
+    première écriture, jamais à l'ouverture."""
+    for nom in ("def _donner_raison(", "def _donner_nature(", "def _ecrire_la_note(", "def _ecrire_champ(",
+                "def _ajouter_champ(", "def _poser_les_complements("):
+        assert nom in DOCK, nom
+    raison = DOCK[DOCK.index("    def _donner_raison("):]
+    raison = raison[:raison.index("\n    def ", 10)]
+    assert 'self._donner_verdict("non", bascule=False, enchainer=False)' in raison
+    assert "self._enchainer.isChecked()" in raison
+    verdict = DOCK[DOCK.index("    def _donner_verdict("):]
+    verdict = verdict[:verdict.index("\n    def ", 10)]
+    assert 'valeur != "non"' in verdict and "self._ecrire_champ(cp.CHAMP_RAISON, None)" in verdict
+    poser = DOCK[DOCK.index("    def _poser_les_complements("):]
+    poser = poser[:poser.index("\n    def ", 10)]
+    assert poser.index("self._note_cle = cle") < poser.index("self._ecrire_la_note(ancienne)")
+    champ = DOCK[DOCK.index("    def _ecrire_champ("):]
+    champ = champ[:champ.index("\n    def ", 10)]
+    assert "if valeur is None:" in champ and "self._ajouter_champ(" in champ      # rien à effacer : rien à créer
+    assert "QMetaType.Type.QString" in DOCK and "QVariant.Type.String" in DOCK     # QGIS 4 et QGIS 3.34
+    assert "for touche, valeur, exemples in cp.RAISONS" in DOCK and "_TOUCHES_RAISON" in DOCK
+
+
+def test_ouvrir_le_panneau_montre_une_detection_et_cadre_la_carte():
+    """Demande de l'utilisateur (2026-12-16) : le clic sur l'icône du panneau montre aussitôt une détection
+    (celle déjà sélectionnée, sinon la première à valider) et cadre la carte dessus. Seulement à ce clic :
+    un panneau que QGIS rouvre au démarrage ne déplace pas la carte."""
+    ouvrir_ = DOCK[DOCK.index("\ndef ouvrir("):DOCK.index("\ndef masquer(")]
+    assert "_dock.panneau.commencer()" in ouvrir_
+    afficher = DOCK[DOCK.index("    def afficher(self)"):DOCK.index("    def _ecouter_la_carte(")]
+    assert "commencer" not in afficher and "_structure_choisie" not in afficher
+    commencer = DOCK[DOCK.index("    def commencer(self)"):]
+    assert "self._structure_choisie(" in commencer[:commencer.index("\n    def ", 10)]
+
+
+def test_un_lancement_libere_les_fichiers_que_le_panneau_et_la_vue_3d_tiennent():
+    """Vu en recette (2026-12-17) : relancer un traitement dans le même dossier échouait sur chaque modèle
+    (« ce fichier est utilisé par un autre processus ») — la vue 3D, même fermée, gardait hors du projet ses
+    copies sans sélection des couches de détections, donc leurs GeoPackages ouverts. Le lancement détache les
+    couches du projet ; il fait aussi lâcher ces copies, le relief ombré et les rasters lus par le panneau.
+    Une vue fermée à la main les lâche d'elle-même."""
+    vue_run = (RACINE / "src" / "ui" / "run_view.py").read_text(encoding="utf-8")
+    assert vue_run.index("liberer_les_fichiers()") < vue_run.index("detacher_couches_du_dossier(ctx.output_dir")
+    liberer = DOCK[DOCK.index("\ndef liberer_les_fichiers("):]
+    assert "_rasters.clear()" in liberer and "_vue3d.liberer()" in liberer
+    lacher = VUE[VUE.index("    def liberer(self)"):]
+    lacher = lacher[:lacher.index("\n    def ", 10)]
+    assert "self._copies, self._a_lacher = {}, []" in lacher and "self._ombre = None" in lacher and "setLayers(" in lacher
+    ouverte = VUE[VUE.index("    def ouverte(self)"):VUE.index("    def produits(self)")]
+    assert "self._copies" in ouverte and "self._ombre = None" in ouverte
+
+
+def _corps(source: str, classe: str, methode: str) -> str:
+    import ast
+
+    arbre = ast.parse(source)
+    for noeud in ast.walk(arbre):
+        if isinstance(noeud, ast.ClassDef) and noeud.name == classe:
+            for f in noeud.body:
+                if isinstance(f, ast.FunctionDef) and f.name == methode:
+                    return ast.get_source_segment(source, f)
+    raise AssertionError(f"{classe}.{methode} introuvable")
+
+
+def test_vue_3d_ne_detruit_jamais_une_couche_que_la_scene_montre():
+    """2026-12-18, QGIS 3.44 : « Voir en 3D » sur une vue ouverte vidait ``_copies`` avant ``setLayers`` ; les
+    copies détruites, la scène se débranchait d'adresses mortes (access violation dans setLayers)."""
+    montrer = _corps(VUE, "Vue3D", "montrer")
+    assert "self._copies = {}" not in montrer and "self._ombre = None" not in montrer
+    assert "self._lacher_les_copies()" in montrer and "self._lacher_l_ombre()" in montrer
+    couches = _corps(VUE, "Vue3D", "_couches")
+    assert couches.index("setLayers(couches)") < couches.index("self._a_lacher = []")
+    oublier = _corps(VUE, "Vue3D", "oublier")
+    assert oublier.index("setLayers([])") < oublier.index("self._copies")
+    liberer = _corps(VUE, "Vue3D", "liberer")
+    assert liberer.index("setLayers(garde)") < liberer.index("self._copies, self._a_lacher = {}, []")
+
+
+def test_la_coupe_s_exporte_en_png_svg_et_pdf_par_le_clic_droit():
+    menu = _corps(DOCK, "ProfilWidget", "menu_export")
+    assert "cp.FORMATS_EXPORT" in menu and "eclaircir(menu)" in menu
+    assert "self.menu_export().actions()" in _corps(DOCK, "ProfilWidget", "contextMenuEvent")
+    # Le petit bouton du panneau ouvre le même menu, grisé tant qu'aucune coupe n'est dessinée.
+    assert "self._bouton_export.setMenu(self._dessin.menu_export())" in DOCK
+    assert "self._dessin.exportable.connect(self._bouton_export.setEnabled)" in DOCK
+    ecrire = _corps(DOCK, "ProfilWidget", "_ecrire")
+    assert "QSvgGenerator" in ecrire and "QPdfWriter" in ecrire and "self.image().save(chemin, \"PNG\")" in ecrire
+    assert "self._dessin.dit.connect(self._dire)" in DOCK and "self._dessin.decrire(" in DOCK
+
+
+def test_des_marques_se_posent_d_un_clic_sur_la_coupe():
+    clic = _corps(DOCK, "ProfilWidget", "mousePressEvent")
+    assert "Qt.MouseButton.LeftButton" in clic and "cp.basculer_marque(" in clic
+    assert "cp.marques_gardees(" in _corps(DOCK, "ProfilWidget", "montrer")
+    assert "self._marques = []" in _corps(DOCK, "ProfilWidget", "dire")
+    assert "cp.EFFACER_MARQUES" in _corps(DOCK, "ProfilWidget", "contextMenuEvent")
+    dessin = _corps(DOCK, "ProfilWidget", "_dessiner_les_marques")
+    assert "cp.cote_entre(" in dessin
