@@ -1668,3 +1668,9 @@ Automatique : `tests/unit/test_theme_sombre.py` (palette claire, feuille d'isole
 - [ ] **108.4 Bascule fenêtre ouverte** (QGIS 4) : assistant ouvert, passer Windows de clair à sombre puis l'inverse → l'assistant reste clair, sans zone noire.
 - [ ] **108.5 Clair inchangé** : Windows clair, thème par défaut → l'assistant est celui d'avant.
 - [ ] **108.6 Barrette et image du profil** : assistant réduit pendant un traitement → la barrette « Rouvrir » est lisible ; clic droit sur un profil des scores › « Copier l'image » → fond clair une fois collée.
+
+## 109. Panneau Coupe : vue 3D recliquée, export, marques (2026-12-18) ⭐ P1
+
+Le plantage ne se reproduit qu'avec une vraie vue 3D : pas de contrôle hors écran.
+
+- [ ] **109.4** Plantage du 2026-12-18 (QGIS 3.44, `setLayers`) : vue 3D ouverte, recliquer « Voir le relief en 3D » plusieurs fois, sur la même détection puis sur une autre, avec l'habillage « Couches » puis « Relief ombré » ; changer de traitement ; décharger l'extension vue ouverte puis bouger la carte → aucun plantage.

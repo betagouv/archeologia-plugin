@@ -490,6 +490,33 @@ def test_un_lancement_libere_les_fichiers_que_le_panneau_et_la_vue_3d_tiennent()
     assert "_rasters.clear()" in liberer and "_vue3d.liberer()" in liberer
     lacher = VUE[VUE.index("    def liberer(self)"):]
     lacher = lacher[:lacher.index("\n    def ", 10)]
-    assert "self._copies = {}" in lacher and "self._ombre = None" in lacher and "setLayers(" in lacher
+    assert "self._copies, self._a_lacher = {}, []" in lacher and "self._ombre = None" in lacher and "setLayers(" in lacher
     ouverte = VUE[VUE.index("    def ouverte(self)"):VUE.index("    def produits(self)")]
     assert "self._copies" in ouverte and "self._ombre = None" in ouverte
+
+
+def _corps(source: str, classe: str, methode: str) -> str:
+    import ast
+
+    arbre = ast.parse(source)
+    for noeud in ast.walk(arbre):
+        if isinstance(noeud, ast.ClassDef) and noeud.name == classe:
+            for f in noeud.body:
+                if isinstance(f, ast.FunctionDef) and f.name == methode:
+                    return ast.get_source_segment(source, f)
+    raise AssertionError(f"{classe}.{methode} introuvable")
+
+
+def test_vue_3d_ne_detruit_jamais_une_couche_que_la_scene_montre():
+    """2026-12-18, QGIS 3.44 : « Voir en 3D » sur une vue ouverte vidait ``_copies`` avant ``setLayers`` ; les
+    copies détruites, la scène se débranchait d'adresses mortes (access violation dans setLayers)."""
+    montrer = _corps(VUE, "Vue3D", "montrer")
+    assert "self._copies = {}" not in montrer and "self._ombre = None" not in montrer
+    assert "self._lacher_les_copies()" in montrer and "self._lacher_l_ombre()" in montrer
+    couches = _corps(VUE, "Vue3D", "_couches")
+    assert couches.index("setLayers(couches)") < couches.index("self._a_lacher = []")
+    oublier = _corps(VUE, "Vue3D", "oublier")
+    assert oublier.index("setLayers([])") < oublier.index("self._copies")
+    liberer = _corps(VUE, "Vue3D", "liberer")
+    assert liberer.index("setLayers(garde)") < liberer.index("self._copies, self._a_lacher = {}, []")
+

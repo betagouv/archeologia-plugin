@@ -129,6 +129,9 @@ class Vue3D:
         self._trait = None            # trait de coupe et repère, hors projet
         self._zones = None            # « Zones mal couvertes » du traitement, si elle est dans le projet
         self._copies: dict = {}       # détections sans sélection, hors projet (id de la couche → copie)
+        # Couches hors projet remplacées, gardées en vie jusqu'au prochain ``setLayers`` : la scène 3D tient
+        # leurs adresses et s'en débranche à ce moment-là ; détruites avant, QGIS tombe (2026-12-18, QGIS 3.44).
+        self._a_lacher: list = []
         self._segment = None
         self._repere = None
         self.exageration = v3.EXAGERATION
@@ -153,6 +156,7 @@ class Vue3D:
             pass
         self._vue = self._filtre = None             # fermée à la main : Qt a retiré le filtre avec elle
         self._copies, self._zones = {}, None        # et plus rien ne tient les fichiers du traitement ouverts
+        self._a_lacher = []                         # la scène est partie avec la vue
         self._ombre = None
         return False
 
@@ -166,7 +170,11 @@ class Vue3D:
                 self._vue.mapSettings().setLayers(garde)
         except Exception as e:  # noqa: BLE001 — jamais d'erreur au lancement d'un traitement
             logger.warning(f"Vue 3D : couches non retirées avant le traitement ({e})")
-        self._copies = {}
+            self._lacher_les_copies()               # la scène les montre peut-être encore : pas de destruction
+            self._lacher_l_ombre()
+            self._zones = None
+            return
+        self._copies, self._a_lacher = {}, []
         self._ombre = None
         self._zones = None
 
@@ -258,9 +266,9 @@ class Vue3D:
             self._agrandir()
             self._ecouter_la_carte(True)
         if rasters["MNT"] is not self._mnt:
-            self._ombre = None                      # autre traitement : autre relief ombré
+            self._lacher_l_ombre()                  # autre traitement : autre relief ombré
         self._mnt, self._rasters = rasters["MNT"], rasters
-        self._copies = {}                       # autre détection : style, filtre et verdicts relus
+        self._lacher_les_copies()               # autre détection : style, filtre et verdicts relus
         self._zones = next((c for c in QgsProject.instance().mapLayers().values()
                             if c.isValid() and v3.est_zones_mal_couvertes(c.source(), dossier)), None)
         if not v3.habillage_possible(self.habillage, rasters,
@@ -439,6 +447,17 @@ class Vue3D:
         if self._trait is not None and self.trait:
             couches.insert(0, self._trait)
         self._vue.mapSettings().setLayers(couches)
+        self._a_lacher = []                         # la scène s'en est débranchée : elles peuvent partir
+
+    def _lacher_les_copies(self) -> None:
+        """Oublie les copies sans sélection, sans les détruire tant que la scène les montre."""
+        self._a_lacher.extend(self._copies.values())
+        self._copies = {}
+
+    def _lacher_l_ombre(self) -> None:
+        if self._ombre is not None:
+            self._a_lacher.append(self._ombre)
+        self._ombre = None
 
     # -- trait de coupe et repère sur le relief
     def tracer(self, segment, repere=None) -> None:
@@ -494,5 +513,10 @@ class Vue3D:
         self._retirer_la_souris()
         self._ecouter_la_carte(False)
         self.sur_touche = None
+        try:
+            if self.ouverte():                      # la vue reste à QGIS : elle ne doit plus montrer nos couches
+                self._vue.mapSettings().setLayers([])
+        except Exception as e:  # noqa: BLE001 — déchargement : rien ne doit en sortir
+            logger.warning(f"Vue 3D : couches non retirées au déchargement ({e})")
         self._vue = self._mnt = self._ombre = self._trait = self._zones = None
-        self._rasters, self._copies = {}, {}
+        self._rasters, self._copies, self._a_lacher = {}, {}, []
