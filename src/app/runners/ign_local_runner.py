@@ -368,9 +368,14 @@ class IgnOrLocalRunner:
                     )
                     reporter.progress(strategy.products_progress_for_tile(i, total_mnt))
 
+                from ..services.nuage_filtre import est_sans_point, resume_sans_point
+                sans_point: list = []
+
                 def _on_tile_failure(i: int, merged_path: Path, exc: Exception) -> None:
                     label = merged_path.name.replace(".copc.laz", "").replace(".laz", "")
                     reporter.error(f"Dalle {label} en échec, ignorée : {exc}")
+                    if est_sans_point(str(exc)):
+                        sans_point.append(label)
 
                 # Isolation par dalle : une dalle illisible/échouée n'avorte plus
                 # tout le lot — les autres dalles sont traitées, la finalisation a
@@ -382,7 +387,10 @@ class IgnOrLocalRunner:
                     on_failure=_on_tile_failure,
                 )
                 tiles_total = total_mnt
-                if failed:
+                if failed and len(sans_point) == len(failed):
+                    # Nuages non classés : la cause est le filtre, pas PDAL ni la mémoire (rapport 2026-12-18).
+                    reporter.error(resume_sans_point(len(failed), total_mnt))
+                elif failed:
                     reporter.error(
                         f"⚠️ {len(failed)} dalle(s) sur {total_mnt} en échec "
                         "— voir le journal pour le détail."

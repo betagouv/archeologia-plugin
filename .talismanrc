@@ -1,4 +1,10 @@
 fileignoreconfig:
+- filename: tests/unit/test_nuage_sans_point.py
+  checksum: e81dc91c184fdab3e8d1b2d75854b143cb13fe795c17aaf548a3d9c58ff3c62a
+- filename: src/pipeline/ign/products/qgis_processing.py
+  checksum: b4f4c25b3b85fdef38f666e1b127b45509e09b7d96e87f3954ec9a968e1cc24a
+- filename: src/app/services/aide.py
+  checksum: e6610e45e3f0743ba93866840d3b6bec78c9a3cce8d4afff4fcc3a89d0cf2305
 - filename: src/ui/coupe_dock.py
   checksum: cd3bd048fbaed5d2f1490f4a0d0f75db5c821eea268b0f8ebc15a3f349493601
 - filename: tests/unit/test_relief_finalize.py
@@ -478,11 +484,11 @@ fileignoreconfig:
 - filename: tests/unit/test_opns.py
   checksum: c90bbdb89d9295a4e2854febfa8ee182435cf9389ada7067a5da2078b8d0707a
 - filename: metadata.txt
-  checksum: 80f3840a0f0ff3aed5c2615726d8c7c54079e7084ec3e8d8bfbd44946f172a10
+  checksum: eaf94e62812d903c97b3f3ed32992d15c8571a60d5b47857cf980c5f3cd301e0
 - filename: tests/unit/test_mnt_chien_de_garde.py
   checksum: 4bf501abc588dc6a09fb493a1ad28ea88e03e38fb7c6f51632cfcbbf2edf0fce
 - filename: src/pipeline/ign/products/mnt.py
-  checksum: 0b7e0c40e7efaa8b57e9b57e249efcf501e81bc0498b5459613a062287ffb8e7
+  checksum: fdcb026c9fe5739b44fe56174d0d56383100e32b39daa67ae6753474a3ecce0d
 - filename: tests/unit/test_neighbor_halo.py
   checksum: 0a887ff031c3c6b87b65e06881633d2e18f176873938040b485b5d1252bb3fa5
 - filename: tests/unit/test_merge_inputs_freshness.py
@@ -498,7 +504,7 @@ fileignoreconfig:
 - filename: CLAUDE.md
   checksum: 8dcba906ab3b004fcf95d9304213317aef6e6501679cf969bca1d365d8e8184c
 - filename: README.md
-  checksum: 9f038f5fc2bea87bd9c0bdeccffb9186c573fc3e90eb5ad91a86e95a3a9f71ca
+  checksum: 4c14d239f01614c7ae326a89e93561161dd04f967efcd952268ebf782a00ea8f
 - filename: dev/docs/documentation_utilisateur_v1.docx
   checksum: 9984314b88553c8aa0de31f28403d664eba5a2426681c22a6b1c29e5c787cc5e
 - filename: dev/docs/specs/2026-06-11-produit-couverture-design.md
@@ -558,7 +564,7 @@ fileignoreconfig:
 - filename: src/pipeline/ign/downloader.py
   checksum: 3e9b3d74856a35df02f9b4ac3952f6ddb2d5f8cfb67d638b766c82750613c84b
 - filename: src/pipeline/ign/pdal_validation.py
-  checksum: 88c8421a2941b9859d24e6d3b0f15c3ce8cb63dfd46db65070f468f9754229d4
+  checksum: 62466cc92122b54cbab50d22b5e298350b471d77ab148e1ea54d8c95671a94c1
 - filename: src/pipeline/ign/preprocess.py
   checksum: 444892be84ddf8c1fcb5e2bebf6ee3b414224c168a983bbbf8569447ae2299da
 - filename: src/pipeline/ign/products/indices.py
@@ -598,7 +604,7 @@ fileignoreconfig:
 - filename: src/ui/wizard_dialog.py
   checksum: c7c4b0e830bc195af149aa9b96ff16ecdc3d8ead8b721c92cfc49a4febaaaa63
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: 384f919454b5df52ce3165937127ee2b88c16d26b855db7501125174fc08959c
+  checksum: 50c396d4ea5b5b57cf95e550c163c0e0eb8f764016cb9eaef3297459d944d47b
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py
@@ -724,7 +730,7 @@ fileignoreconfig:
 - filename: aide/04-etape-2-produits.md
   checksum: 41ba52e39c0cebb20a59dc75f59894c8aa562b51ea94988f43d96083df076fc7
 - filename: aide/09-depannage.md
-  checksum: 7d9b6baa4a4504c853c6215d1d047466bac1754813f9a8dfc7db640389c95308
+  checksum: 9a633735737ccb06692a07d3303d32ebb064a7ae6b28072f5c55f473ae2a62bb
 - filename: src/ui/widgets/carte_zones.py
   checksum: acb325e398a8bb1c2e2480257b1bc967a563693f9c8c2f0a02f6204b5209f874
 - filename: tests/unit/test_aide.py
