@@ -1,4 +1,10 @@
 fileignoreconfig:
+- filename: tests/unit/test_nuage_sans_point.py
+  checksum: e81dc91c184fdab3e8d1b2d75854b143cb13fe795c17aaf548a3d9c58ff3c62a
+- filename: src/pipeline/ign/products/qgis_processing.py
+  checksum: b4f4c25b3b85fdef38f666e1b127b45509e09b7d96e87f3954ec9a968e1cc24a
+- filename: src/app/services/aide.py
+  checksum: e6610e45e3f0743ba93866840d3b6bec78c9a3cce8d4afff4fcc3a89d0cf2305
 - filename: src/ui/coupe_dock.py
   checksum: cd3bd048fbaed5d2f1490f4a0d0f75db5c821eea268b0f8ebc15a3f349493601
 - filename: tests/unit/test_relief_finalize.py
