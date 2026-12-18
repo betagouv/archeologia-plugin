@@ -457,3 +457,46 @@ def suivante(fids: Sequence[int], courant: Optional[int], sens: int = 1, boucle:
     if boucle:
         return fids[i % len(fids)]
     return fids[i] if 0 <= i < len(fids) else None
+
+
+# ── Exporter la coupe (menu du clic droit sur le dessin, 2026-12-18) ────────────────────────────────────
+#: (extension, entrée du menu, filtre de la fenêtre d'enregistrement) : une image, et deux formats vectoriels
+#: qui se retouchent ou s'impriment sans perte.
+FORMATS_EXPORT = (
+    ("png", "Exporter la coupe en image PNG…", "Image PNG (*.png)"),
+    ("svg", "Exporter la coupe en SVG…", "Image vectorielle SVG (*.svg)"),
+    ("pdf", "Exporter la coupe en PDF…", "Document PDF (*.pdf)"),
+)
+COPIER_IMAGE = "Copier l'image de la coupe"
+BOUTON_EXPORT = "Exporter ▾"
+AIDE_EXPORT = "Exporter la coupe en image PNG, en SVG ou en PDF, ou la copier (aussi par un clic droit sur la coupe)."
+CLE_DOSSIER_EXPORT = "archeologia/coupe/dossier_export"   # QgsSettings : le dossier du dernier export
+
+
+def _slug(texte: str) -> str:
+    import unicodedata
+
+    ascii_ = unicodedata.normalize("NFKD", str(texte)).encode("ascii", "ignore").decode("ascii").lower()
+    mots = "".join(c if c.isalnum() else " " for c in ascii_).split()
+    return "_".join(mots)
+
+
+def nom_d_export(structure: str, fid, coupe: str, extension: str) -> str:
+    """Le nom proposé à l'enregistrement : « coupe_crateres_12_grand_axe.svg ». Que des lettres sans accent,
+    chiffres et soulignés : le fichier se transmet sans surprise d'un poste à l'autre."""
+    morceaux = ["coupe"] + [m for m in (_slug(structure), "" if fid is None else str(fid), _slug(coupe)) if m]
+    return "_".join(morceaux) + "." + extension.lstrip(".").lower()
+
+
+def avec_extension(chemin: str, extension: str) -> str:
+    """Le chemin choisi, avec l'extension du format choisi s'il ne la porte pas déjà."""
+    ext = "." + extension.lstrip(".").lower()
+    return chemin if chemin.lower().endswith(ext) else chemin + ext
+
+
+def entete_d_export(titre: str, coupe: str, orientation: str) -> str:
+    """La ligne écrite au-dessus de la coupe exportée : la détection, puis la coupe et son sens. Une coupe
+    sortie du panneau doit dire d'elle-même ce qu'elle montre."""
+    precision = " · ".join(m for m in (coupe, orientation) if m)
+    return " — ".join(m for m in (titre.strip(), precision) if m)
+

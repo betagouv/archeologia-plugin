@@ -233,3 +233,19 @@ def test_complements_du_verdict_raison_nature_note():
     assert len(coupe.note_propre("x" * 900)) == coupe.NOTE_MAX
     assert any("M · V · A · R · X" == t for t, _g in coupe.RACCOURCIS)
     assert [t for t, _v, _e in coupe.RAISONS] == ["M", "V", "A", "R", "X"]      # l'ordre des touches du panneau
+
+
+# ── Exporter la coupe (2026-12-18) ──────────────────────────────────────────────────────────────────────
+def test_exporter_la_coupe_en_image_svg_et_pdf():
+    from src.app.services import coupe
+
+    assert [e for e, _l, _f in coupe.FORMATS_EXPORT] == ["png", "svg", "pdf"]
+    assert all(f"*.{e}" in f for e, _l, f in coupe.FORMATS_EXPORT)
+    assert coupe.nom_d_export("Cratères", 12, "Grand axe", "svg") == "coupe_crateres_12_grand_axe.svg"
+    assert coupe.nom_d_export("Talus et fossés · talus", None, "Libre", ".PDF") == "coupe_talus_et_fosses_talus_libre.pdf"
+    assert coupe.avec_extension("C:/x/ma coupe", "png") == "C:/x/ma coupe.png"
+    assert coupe.avec_extension("C:/x/ma coupe.SVG", "svg") == "C:/x/ma coupe.SVG"
+    assert coupe.entete_d_export("Cratères · probable", "Grand axe", "ouest → est") == \
+        "Cratères · probable — Grand axe · ouest → est"
+    assert coupe.entete_d_export("Cratères", "", "") == "Cratères"
+

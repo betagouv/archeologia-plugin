@@ -1671,6 +1671,10 @@ Automatique : `tests/unit/test_theme_sombre.py` (palette claire, feuille d'isole
 
 ## 109. Panneau Coupe : vue 3D recliquée, export, marques (2026-12-18) ⭐ P1
 
-Le plantage ne se reproduit qu'avec une vraie vue 3D : pas de contrôle hors écran.
+L'écriture des trois fichiers est vérifiée hors écran sous QGIS 3.44 et 4.0.3 (PNG, SVG vectoriel, PDF à texte sélectionnable) ; restent le geste et la fenêtre d'enregistrement, et le plantage, qui ne se reproduit qu'avec une vraie vue 3D.
 
+- [ ] **109.1** Clic droit sur la coupe d'une détection : « Exporter la coupe en image PNG… », « … en SVG… », « … en PDF… », « Copier l'image de la coupe ». Nom proposé `coupe_<structure>_<n°>_<coupe>.<ext>`, dans le dossier du traitement la première fois, puis dans le dernier dossier choisi. La ligne d'état dit « Coupe exportée : … ».
+- [ ] **109.2** Ouvrir chaque fichier : la coupe telle qu'à l'écran, sans le fil du survol, sous la ligne « structure · fiabilité · mesures — coupe · sens ». Le SVG s'ouvre dans un navigateur ou Inkscape, le PDF à la taille de la coupe. Coupe libre : « Libre » dans le nom et l'en-tête.
+- [ ] **109.1 bis** Bouton « Exporter ▾ » en haut à droite du panneau : il ouvre le même menu ; le titre se raccourcit pour lui laisser la place, le panneau ne s'élargit pas.
+- [ ] **109.3** Sans coupe (rien de sélectionné, traitement sans MNT) : le clic droit n'ouvre aucun menu et « Exporter ▾ » est grisé.
 - [ ] **109.4** Plantage du 2026-12-18 (QGIS 3.44, `setLayers`) : vue 3D ouverte, recliquer « Voir le relief en 3D » plusieurs fois, sur la même détection puis sur une autre, avec l'habillage « Couches » puis « Relief ombré » ; changer de traitement ; décharger l'extension vue ouverte puis bouger la carte → aucun plantage.

@@ -520,3 +520,15 @@ def test_vue_3d_ne_detruit_jamais_une_couche_que_la_scene_montre():
     liberer = _corps(VUE, "Vue3D", "liberer")
     assert liberer.index("setLayers(garde)") < liberer.index("self._copies, self._a_lacher = {}, []")
 
+
+def test_la_coupe_s_exporte_en_png_svg_et_pdf_par_le_clic_droit():
+    menu = _corps(DOCK, "ProfilWidget", "menu_export")
+    assert "cp.FORMATS_EXPORT" in menu and "eclaircir(menu)" in menu
+    assert "self.menu_export().actions()" in _corps(DOCK, "ProfilWidget", "contextMenuEvent")
+    # Le petit bouton du panneau ouvre le même menu, grisé tant qu'aucune coupe n'est dessinée.
+    assert "self._bouton_export.setMenu(self._dessin.menu_export())" in DOCK
+    assert "self._dessin.exportable.connect(self._bouton_export.setEnabled)" in DOCK
+    ecrire = _corps(DOCK, "ProfilWidget", "_ecrire")
+    assert "QSvgGenerator" in ecrire and "QPdfWriter" in ecrire and "self.image().save(chemin, \"PNG\")" in ecrire
+    assert "self._dessin.dit.connect(self._dire)" in DOCK and "self._dessin.decrire(" in DOCK
+
