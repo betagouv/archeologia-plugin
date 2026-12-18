@@ -111,7 +111,7 @@ class ProfilWidget(QWidget):
     sol du nuage, bande « points sol par m² ». Le survol émet la distance le long du trait (−1 en sortant)."""
 
     survol = pyqtSignal(float)
-    dit = pyqtSignal(str, str)                      # (niveau, texte) pour la ligne d'état : l'issue d'un export
+    dit = pyqtSignal(str, str)                      # (niveau, texte) pour la ligne d'état : export, marques
     exportable = pyqtSignal(bool)                   # une coupe est-elle dessinée ? (le bouton « Exporter » suit)
 
     def __init__(self, parent=None):
@@ -124,13 +124,16 @@ class ProfilWidget(QWidget):
         self._i_survol: Optional[int] = None
         self._redresse = False
         self._export = ("", None, "", "", None)     # structure, détection, coupe, en-tête, dossier du traitement
+        self._marques: List[int] = []               # échantillons marqués d'un clic, de A à B
         self.setMouseTracking(True)
         self.setMinimumSize(320, 130)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
     # -- données
     def montrer(self, profil: cp.Profil, couleur: QColor, points: Optional[list] = None, bande_absente: str = "") -> None:
+        marques = cp.marques_gardees(self._marques, self._profil, profil)   # même coupe redessinée : elles restent
         self._profil, self._couleur, self._points = profil, QColor(couleur), list(points or [])
+        self._poser_les_marques(marques, dire=marques != self._marques)
         self._bande_absente, self._message, self._i_survol = bande_absente, "", None
         self.update()
         self.exportable.emit(self.a_une_coupe())
@@ -156,6 +159,7 @@ class ProfilWidget(QWidget):
     def dire(self, message: str) -> None:
         """État vide : un message à la place de la coupe."""
         self._profil, self._points, self._message, self._i_survol = None, [], message, None
+        self._marques = []
         self.update()
         self.exportable.emit(False)
 
@@ -188,7 +192,48 @@ class ProfilWidget(QWidget):
         menu = QMenu(self)
         eclaircir(menu)
         menu.addActions(self.menu_export().actions())
+        if self._marques:
+            menu.addSeparator()
+            menu.addAction(f"{cp.EFFACER_MARQUES} ({len(self._marques)})").triggered.connect(
+                lambda _c=False: self._poser_les_marques([]))
         menu.exec(event.globalPos())
+
+    # -- marques
+    def marques(self) -> List[int]:
+        return list(self._marques)
+
+    def _poser_les_marques(self, marques: List[int], dire: bool = True) -> None:
+        self._marques = list(marques)
+        self.update()
+        if dire:
+            self.dit.emit("info", cp.texte_des_marques(self._profil, self._marques) if self._profil is not None else "")
+
+    def _indice_a(self, x: float) -> Optional[int]:
+        """L'échantillon le plus proche de l'abscisse ``x`` du dessin ; ``None`` hors du tracé."""
+        zone = self._zone()
+        if self._profil is None or not self._profil.mesure or not (zone.left() <= x <= zone.right()):
+            return None
+        d = (x - zone.left()) / zone.width() * self._profil.longueur
+        return min(range(len(self._profil.distances)), key=lambda k: abs(self._profil.distances[k] - d))
+
+    def mousePressEvent(self, event):  # noqa: N802 — Qt
+        """Clic gauche : une marque sur l'échantillon visé ; sur une marque (à 6 px près), la retire."""
+        if event.button() != Qt.MouseButton.LeftButton:
+            return super().mousePressEvent(event)
+        x = event.pos().x()
+        i = self._indice_a(x)
+        if i is None:
+            return
+        zone, longueur = self._zone(), self._profil.longueur or 1.0
+        proche = min(self._marques, key=lambda m: abs(zone.left() + self._profil.distances[m] / longueur * zone.width() - x),
+                     default=None)
+        if proche is not None and abs(zone.left() + self._profil.distances[proche] / longueur * zone.width() - x) <= 6:
+            i = proche
+        marques, refus = cp.basculer_marque(self._marques, i)
+        if refus:
+            self.dit.emit("alerte", refus)
+            return
+        self._poser_les_marques(marques)
 
     def _hauteur_entete(self) -> int:
         return QFontMetrics(self.font()).height() + 12 if self._export[3] else 0
@@ -283,8 +328,9 @@ class ProfilWidget(QWidget):
     def _zone(self) -> QRectF:
         fm = QFontMetrics(self.font())
         bande = 16 if (self._profil is not None and (self._profil.densite or self._bande_absente)) else 0
-        return QRectF(MARGE_AXE, 8, max(self.width() - MARGE_AXE - 14, 10),
-                      max(self.height() - 8 - fm.height() - 8 - bande, 10))
+        rangee = fm.height() + 6 if self._marques else 0     # la rangée des marques, au-dessus du tracé
+        return QRectF(MARGE_AXE, 8 + rangee, max(self.width() - MARGE_AXE - 14, 10),
+                      max(self.height() - 8 - rangee - fm.height() - 8 - bande, 10))
 
     def _echelle(self):
         zone = self._zone()
@@ -456,6 +502,10 @@ class ProfilWidget(QWidget):
             p.setPen(discret)
             p.drawText(QRectF(zone.left(), y_bande - 3, zone.width(), 16), int(Qt.AlignmentFlag.AlignLeft), self._bande_absente)
 
+        # Marques : un fil, un point sur la courbe, son numéro et sa valeur ; entre deux voisines, la cote.
+        if self._marques:
+            self._dessiner_les_marques(p, pr, zone, X, Y, fm, texte, fond, retiree)
+
         # Survol : un fil vertical ; la lecture en clair prend la place de la légende de l'axe.
         if self._i_survol is not None:
             i = self._i_survol
@@ -468,6 +518,57 @@ class ProfilWidget(QWidget):
                 p.drawEllipse(QPointF(X(d), Y(z)), 3, 3)
                 p.setBrush(Qt.BrushStyle.NoBrush)
         p.end()
+
+    def _dessiner_les_marques(self, p, pr, zone, X, Y, fm, texte, fond, retiree) -> None:
+        voile = QColor(fond)
+        voile.setAlpha(220)
+
+        def etiquette(cadre: QRectF, mot: str, gras: bool = False) -> None:
+            p.fillRect(cadre, voile)
+            police = QFont(self.font())
+            police.setBold(gras)
+            p.setFont(police)
+            p.setPen(texte)
+            p.drawText(cadre, int(Qt.AlignmentFlag.AlignCenter), mot)
+            p.setFont(self.font())
+
+        # Chaque marque : son numéro dans la rangée réservée au-dessus du tracé (``_zone``), un fil pointillé
+        # jusqu'à l'axe, un point sur la courbe et sa valeur : au-dessus du point, ou dessous quand elle
+        # toucherait le mot « détection » en haut du tracé.
+        y_numero = zone.top() - fm.height() - 3
+        bas_rangee = zone.top()
+        plafond = zone.top() + fm.height() + 2
+        for i in self._marques:
+            x, z = X(pr.distances[i]), pr.altitudes[i]
+            p.setPen(QPen(texte, 1, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(x, bas_rangee), QPointF(x, zone.bottom()))
+            if z != z:
+                continue
+            p.setPen(QPen(fond, 1.5))
+            p.setBrush(texte)
+            p.drawEllipse(QPointF(x, Y(z)), 3.5, 3.5)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            valeur = (_ecart(z) if retiree else _nombre(z, 2)) + " m"
+            largeur = fm.horizontalAdvance(valeur) + 8
+            gauche = x + 6 if x + 6 + largeur <= zone.right() else x - 6 - largeur
+            haut = Y(z) - fm.height() - 2 if Y(z) - fm.height() - 2 >= plafond else Y(z) + 4
+            etiquette(QRectF(gauche, haut, largeur, fm.height()), valeur)
+        # La rangée des numéros : entre deux voisins, un trait et la cote, lue sur ce qui est dessiné.
+        y_trait = y_numero + fm.height() / 2
+        for a, b in zip(self._marques, self._marques[1:]):
+            xa, xb = X(pr.distances[a]), X(pr.distances[b])
+            p.setPen(QPen(texte, 1))
+            p.drawLine(QPointF(xa, y_trait), QPointF(xb, y_trait))
+            cote = cp.cote_entre(pr, a, b, ecarts=retiree)
+            for mot in (cote, cote.split(" · ")[0]):
+                largeur = fm.horizontalAdvance(mot) + 8
+                if largeur <= xb - xa - 24:            # la place des deux numéros
+                    etiquette(QRectF((xa + xb - largeur) / 2, y_numero, largeur, fm.height()), mot)
+                    break
+        for k, i in enumerate(self._marques):
+            numero = str(k + 1)
+            cote = fm.horizontalAdvance(numero) + 8
+            etiquette(QRectF(X(pr.distances[i]) - cote / 2, y_numero, cote, fm.height()), numero, gras=True)
 
     def _lecture(self, i: int) -> str:
         """« à 15,0 m de A · altitude 151,69 m · +0,41 m par rapport au sol · 10 points sol par m² »."""
@@ -504,8 +605,8 @@ class ProfilWidget(QWidget):
         if not (zone.left() <= x <= zone.right()):
             self._quitter()
             return
-        d = (x - zone.left()) / zone.width() * self._profil.longueur
-        i = min(range(len(self._profil.distances)), key=lambda k: abs(self._profil.distances[k] - d))
+        self.setCursor(Qt.CursorShape.CrossCursor)      # un clic pose une marque
+        i = self._indice_a(x)
         if i != self._i_survol:
             self._i_survol = i
             self.update()
@@ -515,6 +616,7 @@ class ProfilWidget(QWidget):
         self._quitter()
 
     def _quitter(self) -> None:
+        self.unsetCursor()
         if self._i_survol is not None:
             self._i_survol = None
             self.update()
@@ -998,8 +1100,8 @@ class CoupePanel(QWidget):
 
     def _dire(self, niveau: str, texte: str) -> None:
         """Le message d'un geste (``erreur``, ``alerte`` ou ``info``) : en tête de la ligne d'état, jusqu'au
-        geste suivant de l'utilisateur."""
-        self._message = (niveau, texte)
+        geste suivant de l'utilisateur. Un texte vide efface le message (marques toutes retirées)."""
+        self._message = (niveau, texte) if texte else None
         self._composer_etat()
 
     def _composer_etat(self) -> None:
@@ -1339,6 +1441,7 @@ class CoupePanel(QWidget):
             aide.append(cp.AIDE_BANDE)
         self._alertes, self._faits = alertes, faits
         self._composer_etat()
+        aide.append(cp.AIDE_MARQUES)
         aide.append(cp.AIDE_EXPORT)
         self._dessin.setToolTip("\n".join(aide))
 

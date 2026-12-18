@@ -249,3 +249,52 @@ def test_exporter_la_coupe_en_image_svg_et_pdf():
         "Cratères · probable — Grand axe · ouest → est"
     assert coupe.entete_d_export("Cratères", "", "") == "Cratères"
 
+
+# ── Marques sur la coupe (2026-12-18) ───────────────────────────────────────────────────────────────────
+def _profil_marques():
+    from src.app.services import coupe
+
+    return coupe.Profil(distances=[0.0, 5.0, 10.0, 15.0, 20.0], altitudes=[100.0, 100.5, float("nan"), 101.0, 100.0],
+                        dedans=[False, True, True, True, False], sol=[100.0] * 5, orientation="ouest → est")
+
+
+def test_poser_et_retirer_une_marque():
+    from src.app.services import coupe
+
+    m, msg = coupe.basculer_marque([], 3)
+    m, msg = coupe.basculer_marque(m, 1)
+    assert m == [1, 3] and msg is None                  # rangées de A à B, quel que soit l'ordre des clics
+    assert coupe.basculer_marque(m, 3) == ([1], None)   # un clic sur une marque la retire
+    pleines = list(range(coupe.MARQUES_MAX))
+    assert coupe.basculer_marque(pleines, 9) == (pleines, coupe.MARQUES_PLEINES)
+
+
+def test_mesures_entre_deux_marques():
+    from src.app.services import coupe
+
+    p = _profil_marques()
+    dd, dz, pente = coupe.ecart_entre(p, 1, 3)
+    assert dd == 10.0 and abs(dz - 0.5) < 1e-9 and abs(pente - 5.0) < 1e-9
+    assert coupe.ecart_entre(p, 1, 2) == (5.0, None, None)          # une marque sans donnée : distance seule
+    assert coupe.cote_entre(p, 1, 3) == "10,0 m · Δz +0,50 m"
+    assert coupe.cote_entre(p, 3, 4) == "5,0 m · Δz −1,00 m"
+    # Pente retirée : la cote se lit sur les hauteurs dessinées, au-dessus d'une ligne de sol en pente.
+    pente = coupe.Profil(distances=[0.0, 10.0, 20.0], altitudes=[100.0, 101.5, 101.0], dedans=[False, True, False],
+                         sol=[100.0, 100.5, 101.0])
+    assert coupe.cote_entre(coupe.redresse(pente), 0, 1, ecarts=True) == "10,0 m · Δh +1,00 m"
+    assert coupe.cote_entre(pente, 0, 1) == "10,0 m · Δz +1,50 m"
+    assert coupe.lecture_marque(p, 1) == "à 5,0 m de A · altitude 100,50 m · +0,50 m par rapport au sol"
+    assert coupe.lecture_marque(p, 2) == "à 10,0 m de A · sans donnée"
+    texte = coupe.texte_des_marques(p, [1, 3])
+    assert texte.startswith("Marque 1 à 5,0 m de A") and "1 → 2 : 10,0 m, Δz +0,50 m, pente +5,0 %" in texte
+    assert coupe.texte_des_marques(p, []) == ""
+
+
+def test_les_marques_suivent_la_meme_coupe_seulement():
+    from src.app.services import coupe
+
+    p = _profil_marques()
+    assert coupe.marques_gardees([1, 3], p, _profil_marques()) == [1, 3]
+    autre = coupe.Profil(distances=[0.0, 5.0, 10.0], altitudes=[1.0, 2.0, 3.0], dedans=[False] * 3)
+    assert coupe.marques_gardees([1, 3], p, autre) == []
+    assert coupe.marques_gardees([1], None, p) == []

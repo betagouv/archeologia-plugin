@@ -532,3 +532,12 @@ def test_la_coupe_s_exporte_en_png_svg_et_pdf_par_le_clic_droit():
     assert "QSvgGenerator" in ecrire and "QPdfWriter" in ecrire and "self.image().save(chemin, \"PNG\")" in ecrire
     assert "self._dessin.dit.connect(self._dire)" in DOCK and "self._dessin.decrire(" in DOCK
 
+
+def test_des_marques_se_posent_d_un_clic_sur_la_coupe():
+    clic = _corps(DOCK, "ProfilWidget", "mousePressEvent")
+    assert "Qt.MouseButton.LeftButton" in clic and "cp.basculer_marque(" in clic
+    assert "cp.marques_gardees(" in _corps(DOCK, "ProfilWidget", "montrer")
+    assert "self._marques = []" in _corps(DOCK, "ProfilWidget", "dire")
+    assert "cp.EFFACER_MARQUES" in _corps(DOCK, "ProfilWidget", "contextMenuEvent")
+    dessin = _corps(DOCK, "ProfilWidget", "_dessiner_les_marques")
+    assert "cp.cote_entre(" in dessin

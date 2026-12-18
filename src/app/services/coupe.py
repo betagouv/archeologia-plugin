@@ -311,6 +311,7 @@ RACCOURCIS = (
     ("Espace · Entrée", "Détection suivante"),
     ("Maj+Espace · Maj+Entrée", "Détection précédente"),
     ("1 · 2 · 3 · L", "Les coupes proposées, la coupe libre"),
+    ("Clic sur la coupe", "Pose une marque (jusqu'à six) ; un clic sur une marque la retire ; clic droit › Effacer les marques"),
     ("← → ↑ ↓ · − + · 0", "Vue 3D ouverte : tourner, incliner, éloigner ou approcher, vue de dessus"),
 )
 RACCOURCIS_NOTE = ("O, P, N, les raisons et Entrée marchent aussi après un clic sur la carte ou dans la vue 3D ; "
@@ -500,3 +501,89 @@ def entete_d_export(titre: str, coupe: str, orientation: str) -> str:
     precision = " · ".join(m for m in (coupe, orientation) if m)
     return " — ".join(m for m in (titre.strip(), precision) if m)
 
+
+# ── Marques sur la coupe (2026-12-18) ───────────────────────────────────────────────────────────────────
+#: Un clic pose une marque sur l'échantillon le plus proche ; entre deux marques voisines, le dessin donne la
+#: distance et la différence d'altitude. Au-delà de six, le dessin ne se lit plus.
+MARQUES_MAX = 6
+MARQUES_PLEINES = "Six marques au plus : cliquez sur une marque pour la retirer, ou clic droit › Effacer les marques."
+EFFACER_MARQUES = "Effacer les marques"
+AIDE_MARQUES = "Clic sur la coupe : une marque, pour lire une position et mesurer entre deux marques ; clic sur une marque : la retirer."
+
+
+def _f(v: float, decimales: int) -> str:
+    return f"{v:.{decimales}f}".replace(".", ",")
+
+
+def _signe(v: float, decimales: int = 2) -> str:
+    """« +0,41 », « −0,20 », « 0 »."""
+    if abs(v) < 0.5 * 10 ** -decimales:
+        return "0"
+    return f"{'+' if v > 0 else '−'}{_f(abs(v), decimales)}"
+
+
+def basculer_marque(marques: Sequence[int], i: int) -> Tuple[List[int], Optional[str]]:
+    """Pose une marque sur l'échantillon ``i``, ou la retire si elle y est. Rend les marques triées de A à B
+    et, si la marque n'a pas pu être posée, la phrase qui dit pourquoi."""
+    actuelles = sorted(set(marques))
+    if i in actuelles:
+        return [m for m in actuelles if m != i], None
+    if len(actuelles) >= MARQUES_MAX:
+        return actuelles, MARQUES_PLEINES
+    return sorted(actuelles + [i]), None
+
+
+def marques_gardees(marques: Sequence[int], avant: Optional[Profil], apres: Profil) -> List[int]:
+    """Les marques restent quand la coupe redessinée est la même (pente retirée ou non, nuage) ; une autre
+    coupe ou une autre détection les efface : leurs positions n'y voudraient plus rien dire."""
+    if avant is None or not marques:
+        return []
+    meme = (avant.distances == apres.distances and avant.orientation == apres.orientation
+            and [z for z in avant.altitudes if z == z] == [z for z in apres.altitudes if z == z])
+    return [m for m in marques if m < len(apres.distances)] if meme else []
+
+
+def ecart_entre(p: Profil, i: int, j: int) -> Tuple[float, Optional[float], Optional[float]]:
+    """De la marque ``i`` à la marque ``j`` : distance (m), différence d'altitude (m) et pente (%) ; ``None``
+    quand l'une des deux est sans donnée."""
+    dd = p.distances[j] - p.distances[i]
+    zi, zj = p.altitudes[i], p.altitudes[j]
+    if zi != zi or zj != zj:
+        return dd, None, None
+    dz = zj - zi
+    return dd, dz, (dz / dd * 100 if dd else None)
+
+
+def lecture_marque(p: Profil, i: int) -> str:
+    """« à 15,0 m de A · altitude 151,69 m · +0,41 m par rapport au sol »."""
+    texte = f"à {_f(p.distances[i], 1)} m de A"
+    z = p.altitudes[i]
+    if z != z:
+        return texte + " · sans donnée"
+    texte += f" · altitude {_f(z, 2)} m"
+    ecart = p.ecart_au_sol(i)
+    return texte + (f" · {_signe(ecart)} m par rapport au sol" if ecart is not None else "")
+
+
+def cote_entre(p: Profil, i: int, j: int, ecarts: bool = False) -> str:
+    """Ce que le dessin écrit entre deux marques voisines, d'après ce qu'il montre : « 12,5 m · Δz +0,42 m »
+    sur les altitudes ; « Δh » sur les hauteurs au-dessus de la ligne de sol (``ecarts``, pente retirée,
+    ``p`` = :func:`redresse`), pour que la cote se lise sur les valeurs dessinées."""
+    dd, dz, _pente = ecart_entre(p, i, j)
+    return f"{_f(dd, 1)} m" + (f" · {'Δh' if ecarts else 'Δz'} {_signe(dz)} m" if dz is not None else "")
+
+
+def texte_des_marques(p: Profil, marques: Sequence[int]) -> str:
+    """La ligne d'état : chaque marque, puis chaque écart entre deux marques voisines (avec la pente)."""
+    if not marques:
+        return ""
+    parties = [f"Marque {k + 1} {lecture_marque(p, i)}" for k, i in enumerate(marques)]
+    for k in range(len(marques) - 1):
+        dd, dz, pente = ecart_entre(p, marques[k], marques[k + 1])
+        ecart = f"{k + 1} → {k + 2} : {_f(dd, 1)} m"
+        if dz is not None:
+            ecart += f", Δz {_signe(dz)} m"
+            if pente is not None:
+                ecart += f", pente {_signe(pente, 1)} %"
+        parties.append(ecart)
+    return " ; ".join(parties)
