@@ -9,7 +9,7 @@ name=Archéolog'IA
 qgisMinimumVersion=3.34
 qgisMaximumVersion=4.99
 description=Détection de sites archéologiques par réseaux de neurones
-version=0.24.0
+version=0.24.1
 author=Valentin VIEUX
 email=valentin.vieux.pro@outlook.com
 about=Plugin pour automatiser la production d'indices de visualisation (avec la bibliothèque Relief Visualization Toolbox du ZRC SAZU et de l'Université de Ljubljana, intégrée sous licence Apache 2.0) à partir de données LiDAR ou de MNT et pour détecter des sites archéologiques à l'aide de réseaux de neurones (YOLO, RF-DETR détection ou segmentation)
@@ -21,7 +21,10 @@ repository=https://github.com/betagouv/archeologia-plugin
 #
 
 hasProcessingProvider=no
-changelog=0.24.0 (2026-12-18)
+changelog=0.24.1 (2026-12-18)
+    * LiDAR local : des nuages dont aucun point ne passe le filtre des points de l'étape 2 (le plus souvent des nuages non classés, sans classe sol) échouaient sur « fichier non créé » avec un renvoi à « Erreur PDAL ou mémoire ». Le journal dit maintenant, pour chaque dalle, qu'aucun point ne passe le filtre (cité), et renvoie à la nouvelle rubrique « Aucun point ne passe le filtre des points » du Dépannage, qui explique comment lire les classes d'un nuage dans QGIS.
+    * Quand un calcul de PDAL se termine sans écrire son fichier, le journal reprend la fin de ce que l'outil a dit.
+    0.24.0 (2026-12-18)
     * Nouveau panneau « Coupe des détections », sous la carte (icône de la barre d'outils, menu Extensions, ou bouton de fin de traitement) : pour la détection sélectionnée, la coupe du terrain en travers d'elle, son emprise, la ligne de sol (le terrain tel qu'il serait sans la structure), « Retirer la pente » pour lire un relief de quelques décimètres sur un versant, la bande des points sol par m² et, si les dalles sont encore là, les points du nuage. Le verdict Oui, Peut-être ou Non se donne d'un clic ou d'une touche, avec si besoin la raison d'un « non », une autre nature et une note ; « Suivante » passe à la détection d'après. Le « ⓘ » liste les raccourcis.
     * Coupe : deux ou trois coupes proposées par détection, ou une coupe libre (direction et longueur au choix). Un clic pose une marque ; entre deux marques, la distance et la différence de hauteur, et la pente dans la ligne d'état. Le bouton « Exporter ▾ » (ou un clic droit) l'enregistre en image PNG, en SVG ou en PDF, marques comprises.
     * Vue 3D autour d'une détection (QGIS 3.42 et suivants), depuis le panneau : hauteurs exagérées au choix, relief ombré, qualité du sol ou l'une des images du traitement posée sur le relief, contours des détections, trait de coupe ; glisser tourne autour de la détection. Elle suit « Suivante ». Le terrain de votre projet n'est jamais modifié.
