@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
-from ..pdal_validation import validate_las_or_laz_with_pdal
+from ..pdal_validation import points_du_laz, validate_las_or_laz_with_pdal
 from .qgis_processing import run_qgis_algorithm
 from .results import needs_refresh
 from ...tilespec import assign_crs_if_missing
@@ -109,12 +109,14 @@ def _run_under_watchdog(
     start = getattr(feedback, "start_watchdog", None)
     stop = getattr(feedback, "stop_watchdog", None)
     if start is None or stop is None:
-        run_qgis_algorithm(algorithm_id, parameters, feedback=feedback, context=context)
+        run_qgis_algorithm(algorithm_id, parameters, feedback=feedback, context=context,
+                           sortie_attendue=Path(parameters["OUTPUT"]))
         return
 
     start(timeout_s)
     try:
-        run_qgis_algorithm(algorithm_id, parameters, feedback=feedback, context=context)
+        run_qgis_algorithm(algorithm_id, parameters, feedback=feedback, context=context,
+                           sortie_attendue=Path(parameters["OUTPUT"]))
     finally:
         # Le dépassement prime sur l'exception que QGIS lève en tuant le
         # sous-processus : c'est lui la cause, et son message est le seul
@@ -125,6 +127,18 @@ def _run_under_watchdog(
                 f"sur {tile_name} — dalle abandonnée (entrée LAZ probablement "
                 "corrompue : PDAL boucle sans fin sur une zone illisible)."
             )
+
+
+def refuser_un_nuage_vide(input_laz_path: Path, tile_name: str, filter_expression: str) -> None:
+    """Lève si le nuage fusionné n'a aucun point (rapport du 2026-12-18) : la fusion n'a gardé que les classes
+    du filtre, et sur des nuages non classés il ne reste rien. PDAL se terminerait « avec succès » sans écrire
+    de fichier ; le dire avant, en citant le filtre. Un compte illisible ne bloque rien."""
+    try:  # fallback standalone (tests : src/ sur le path)
+        from ....app.services.nuage_filtre import message_sans_point
+    except ImportError:  # pragma: no cover
+        from app.services.nuage_filtre import message_sans_point
+    if points_du_laz(input_laz_path) == 0:
+        raise RuntimeError(message_sans_point(tile_name.replace("_merged", ""), filter_expression))
 
 
 def create_terrain_model(
@@ -159,6 +173,7 @@ def create_terrain_model(
         log(f"MNT réutilisé (cache intermédiaire) : {output_file}")
         return TerrainModelResult(mnt_path=output_path)
 
+    refuser_un_nuage_vide(input_laz_path, current_tile_name, filter_expression)
     temp_dir.mkdir(parents=True, exist_ok=True)
 
     margin_percent = float(tile_overlap_percent) / 100.0

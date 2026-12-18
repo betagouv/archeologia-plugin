@@ -160,6 +160,22 @@ def validate_las_or_laz_with_pdal(
     return True, "ok"
 
 
+def points_du_laz(path: Path, timeout_s: int = 120) -> Optional[int]:
+    """Nombre de points du nuage (en-tête, ``pdal info --metadata``) ; ``None`` si PDAL ne le donne pas."""
+    try:  # fallback standalone (tests : src/ sur le path)
+        from ...app.services.nuage_filtre import points_du_nuage
+    except ImportError:  # pragma: no cover
+        from app.services.nuage_filtre import points_du_nuage
+    pdal = trouver_executable("pdal")
+    if not pdal:
+        return None
+    try:
+        r = run_pdal_command([pdal, "info", "--metadata", str(path)], timeout_s=timeout_s)
+    except Exception:
+        return None
+    return points_du_nuage(r.stdout or "") if r.returncode == 0 else None
+
+
 def require_valid_las_or_laz_with_pdal(path: Path, timeout_s: int = 60) -> None:
     ok, msg = validate_las_or_laz_with_pdal(path, timeout_s=timeout_s)
     if not ok:

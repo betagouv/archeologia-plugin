@@ -90,6 +90,12 @@ Le journal dit « N dalle(s) non fusionnée(s) », « Dalle … en échec, ignor
 
 Quand le calcul du MNT d'une dalle plante deux fois de suite, le plugin le calcule sans interpolation entre les points sol : la dalle peut garder quelques pixels vides là où le sol n'a pas été touché par le laser, et ses indices en héritent. Le journal le dit par « MNT de la dalle … calculé sans interpolation ». Relancez dans le même dossier, de préférence avec moins de programmes ouverts : ce MNT est recalculé, les autres sont réutilisés.
 
+## Aucun point ne passe le filtre des points
+
+Le journal dit « Dalle … en échec, ignorée : aucun point ne passe le filtre des points » pour chaque dalle, juste après une fusion réussie, et aucun produit n'est calculé. Le filtre des points de l'étape 2 (réglages du MNT) ne garde que certaines classes de points, le sol (classe 2) en tête : le nuage fusionné de la dalle est vide. Presque toujours, vos nuages ne sont pas classés, ou le sont avec d'autres numéros de classes : c'est le cas de certains semis de points régionaux ou d'acquisitions brutes, alors que les nuages LiDAR HD de l'IGN le sont tous.
+
+Pour voir les classes d'un nuage, ouvrez-le dans QGIS, puis **Propriétés de la couche › Statistiques** : la liste des classes et leur nombre de points s'y affichent. S'il n'y a qu'une classe 0 ou 1 (non classé), le sol doit d'abord être classé dans un autre logiciel ; si le sol porte un autre numéro, écrivez-le dans le filtre des points de l'étape 2, puis relancez dans le même dossier.
+
 ## Le filtre des points n'est pas reconnu
 
 Le journal dit « Filtre des points non reconnu … : fusion sans filtre » ou « Filtre des points refusé par PDAL … : fusion sans filtre ». Dans le premier cas, le filtre de l'étape 2 est écrit dans une syntaxe que le plugin ne sait pas traduire pour ne garder que ces points dès la fusion des dalles : comparaisons d'une dimension à un nombre (`Classification = 2`, `Z >= 10`), reliées par `AND`, `OR`, `NOT` et des parenthèses. Dans le second, la syntaxe est bonne mais l'outil de fusion la refuse, le plus souvent pour une dimension mal orthographiée ; la fin du message cite sa raison. Le traitement n'est pas en cause : le nuage fusionné garde tous les points, et le MNT comme la densité appliquent le filtre eux-mêmes, comme dans les versions précédentes, en plus lent. Ramenez le filtre à cette syntaxe, ou au défaut par le bouton ↺ des réglages de la carte, pour retrouver la fusion filtrée.

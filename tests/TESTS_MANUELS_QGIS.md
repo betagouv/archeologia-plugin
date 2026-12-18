@@ -1710,3 +1710,10 @@ L'écriture des trois fichiers est vérifiée hors écran sous QGIS 3.44 et 4.0.
 - [ ] **111.5 Marques** : sur la coupe, le curseur devient une croix ; un clic pose « 1 », un second « 2 » : la cote « … m · Δh … m » (pente retirée) ou « Δz » (décochée) s'inscrit entre eux, la ligne d'état détaille les deux marques et leur pente. Un clic sur une marque la retire ; une septième est refusée en le disant ; clic droit › « Effacer les marques (n) ».
 - [ ] **111.6** Les marques restent en cochant ou décochant « Retirer la pente » et en changeant « Nuage » ; elles partent avec une autre coupe (1, 2, 3, L) ou « Suivante ». Une coupe exportée les montre.
 - [ ] **111.4** Plantage du 2026-12-18 (QGIS 3.44, `setLayers`) : vue 3D ouverte, recliquer « Voir le relief en 3D » plusieurs fois, sur la même détection puis sur une autre, avec l'habillage « Couches » puis « Relief ombré » ; changer de traitement ; décharger l'extension vue ouverte puis bouger la carte → aucun plantage.
+
+## 112. Nuages non classés : message clair au lieu de « fichier non créé » (2026-12-18) ⭐ P1
+
+Rapport d'un collègue (QGIS 3.44.16, v0.23.1, LiDAR local, six nuages `Semis_2026_…_LA93_IGN69.laz`) : fusion réussie, puis chaque dalle « Échec création MNT: fichier non créé » et un renvoi à « Erreur PDAL ou mémoire ». Cause : aucun point ne passe le filtre des points, PDAL se termine « avec succès » sans écrire le MNT.
+
+- [ ] **112.1** LiDAR local sur un nuage non classé (ou filtre des points de l'étape 2 réduit à `Classification = 99`) : chaque dalle dit « Dalle … en échec, ignorée : aucun point ne passe le filtre des points (« … ») sur la dalle … » en quelques instants, sans tentative de repli ; le résumé dit « ⚠️ N dalle(s) sur N : aucun point ne passe le filtre des points de l'étape 2 … » ; le renvoi mène à Manuel › Dépannage › « Aucun point ne passe le filtre des points ».
+- [ ] **112.2** Le même traitement avec le filtre par défaut sur des dalles IGN : rien ne change (MNT et densité calculés, aucun message nouveau).

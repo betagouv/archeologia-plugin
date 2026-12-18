@@ -277,6 +277,8 @@ _RUBRIQUES_DEPANNAGE: Tuple[Tuple[str, str], ...] = (
     (r"mise en dalles —", "Un nuage est ignoré à la mise en dalles"),
     (r"abandonn", "Une dalle est abandonnée"),
     (r"m[ée]thode de calcul mise [àa] jour|param[èe]tres de traitement modifi", "Méthode de calcul mise à jour"),
+    # Avant « Erreur PDAL ou mémoire » : « Dalle … en échec, ignorée : aucun point ne passe le filtre… ».
+    (r"aucun point ne passe le filtre des points", "Aucun point ne passe le filtre des points"),
     # Les messages réels de la fusion et du MNT (ign_local_runner, existing_mnt) ; « en échec » seul
     # serait trop large (runs de détection), d'où les ancres dalle(s) / Dalle / MNT.
     (r"PDAL a crash|moins de workers|max_workers|non fusionn|sans interpolation|dalle\(s\).*en [ée]chec|\bDalle .* en [ée]chec|\bMNT .* en [ée]chec",

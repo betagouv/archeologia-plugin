@@ -47,6 +47,7 @@ def create_density_map(
     if not ok:
         raise IOError(f"Fichier d'entrée densité illisible/corrompu via PDAL: {input_laz_path} ({msg})")
 
+    _mnt.refuser_un_nuage_vide(input_laz_path, current_tile_name, filter_expression)
     temp_dir.mkdir(parents=True, exist_ok=True)
 
     margin_percent = float(tile_overlap_percent) / 100.0
@@ -80,7 +81,8 @@ def create_density_map(
     else:
         log("⚠️ Densité : bornes du nuage illisibles — grille de PDAL sans calage (décalage possible d'un demi-pixel)")
 
-    run_qgis_algorithm("pdal:density", parameters, feedback=feedback, context=context)
+    run_qgis_algorithm("pdal:density", parameters, feedback=feedback, context=context,
+                       sortie_attendue=output_path)
 
     if not output_path.exists():
         raise RuntimeError(f"Échec création densité: fichier non créé: {output_path}")
