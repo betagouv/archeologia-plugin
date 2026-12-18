@@ -1,6 +1,6 @@
 fileignoreconfig:
 - filename: src/ui/coupe_dock.py
-  checksum: e4330506bd0802bd2f1cd6518d6b545aae8a7651a4dba96c4e4fd803c7b7fac0
+  checksum: cd3bd048fbaed5d2f1490f4a0d0f75db5c821eea268b0f8ebc15a3f349493601
 - filename: tests/unit/test_relief_finalize.py
   checksum: 4a75871c0575f61e931826e5971621fb1814669d5a4ff185d5ca79cb22941590
 - filename: src/app/services/relief_detections.py
@@ -478,7 +478,7 @@ fileignoreconfig:
 - filename: tests/unit/test_opns.py
   checksum: c90bbdb89d9295a4e2854febfa8ee182435cf9389ada7067a5da2078b8d0707a
 - filename: metadata.txt
-  checksum: 3f5519fe94d793e1555bcb26fba2b528d64ccdec19e882dd3a60d70d9818c6db
+  checksum: 80f3840a0f0ff3aed5c2615726d8c7c54079e7084ec3e8d8bfbd44946f172a10
 - filename: tests/unit/test_mnt_chien_de_garde.py
   checksum: 4bf501abc588dc6a09fb493a1ad28ea88e03e38fb7c6f51632cfcbbf2edf0fce
 - filename: src/pipeline/ign/products/mnt.py
@@ -498,7 +498,7 @@ fileignoreconfig:
 - filename: CLAUDE.md
   checksum: 8dcba906ab3b004fcf95d9304213317aef6e6501679cf969bca1d365d8e8184c
 - filename: README.md
-  checksum: 28fef7c8a418fbff7b50da15ff3989ae4e55f86bde5b297c440e7fb2dc0a9984
+  checksum: 9f038f5fc2bea87bd9c0bdeccffb9186c573fc3e90eb5ad91a86e95a3a9f71ca
 - filename: dev/docs/documentation_utilisateur_v1.docx
   checksum: 9984314b88553c8aa0de31f28403d664eba5a2426681c22a6b1c29e5c787cc5e
 - filename: dev/docs/specs/2026-06-11-produit-couverture-design.md
@@ -598,7 +598,7 @@ fileignoreconfig:
 - filename: src/ui/wizard_dialog.py
   checksum: c7c4b0e830bc195af149aa9b96ff16ecdc3d8ead8b721c92cfc49a4febaaaa63
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: 08ff3ab0db8191bd3f9f34996d836c604b1893b01cf9450f8114c45ceb2ef5fd
+  checksum: 384f919454b5df52ce3165937127ee2b88c16d26b855db7501125174fc08959c
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py
@@ -720,7 +720,7 @@ fileignoreconfig:
 - filename: .claude/commands/livraison.md
   checksum: 3ffb87527ea8bdae68ce69deb769d0ca1e9e9473e9e821277c882b1fdcc72667
 - filename: aide/08-resultats.md
-  checksum: 926ba9c0e52923637c56cf8899cf28b53e031f386fb0d7970a217a76756b9a39
+  checksum: 714b121a0d3a339c07f952500450b249d36ce1a205f0d59d7e567664cd77d415
 - filename: aide/04-etape-2-produits.md
   checksum: 41ba52e39c0cebb20a59dc75f59894c8aa562b51ea94988f43d96083df076fc7
 - filename: aide/09-depannage.md
@@ -760,7 +760,7 @@ fileignoreconfig:
 - filename: data/third_party/cv_runner_onnx/windows/build_info.json
   checksum: fc11b1821ad924476c921a789302af786df5ca51c07700209d2f31f1958052b0
 - filename: dev/rendu_hors_ecran.py
-  checksum: 23d2080ff79ac728ee049583083a7e586b9ad406080345419c38f21f25b868ec
+  checksum: 4a215aabe1c4b75950156193c33d2b6ba3a03202d5516e47c5db048a21996ac5
 - filename: aide/img/etape2-produits.png
   checksum: 6c97d807eae3352c67b2610a8138317b54f3f1beabfba31144e5c8f96fda7a1d
 - filename: aide/img/etape4-verifications.png
@@ -876,7 +876,7 @@ fileignoreconfig:
 - filename: tests/unit/test_lexique_ui.py
   checksum: 3b73c95fb67d91b39ddbce3e9b2c1430911a976a081fe124539d0232d6d7baf0
 - filename: aide/10-glossaire.md
-  checksum: 01ce0db19f17e408fa664cb1ebd86e4da5774066b50efe6a959f2e843e77df68
+  checksum: 5e2bfd1f4e5e21c638d76721c6816ccf5e806f1ae2be27f1afe4ab73ac9af5bd
 - filename: dev/recette_auto.py
   checksum: eb91f605abbe8b79c0731a791d541074538374bf32e5285d3d658e307cae4f05
 - filename: aide/img/etape6-resultats.png
@@ -916,7 +916,7 @@ fileignoreconfig:
 - filename: src/app/services/vue_3d.py
   checksum: a88fea0c28badeedf47f91995f5d72fba1d16f501f5517f54e0e4e1c801399ef
 - filename: src/app/services/coupe.py
-  checksum: 156cba35dca98c0173803e00a06b7b2769dd5022646626a724b23dd0d989d9f3
+  checksum: 9eb4d8472e91311b31b470844ffa8f51aaea6bea1e2edf4403a41239d9309b7a
 - filename: tests/unit/test_coupe_dock_ast.py
-  checksum: 130d08f2e26590b56761fc4b8646738f591b075d7e6e858d68dd52318764a137
+  checksum: d0bf6f3535c1f47cdf454264baf7997e23b4d747b0bdda5cd210362fd4366969
 version: '1.0'

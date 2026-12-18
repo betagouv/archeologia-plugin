@@ -22,6 +22,7 @@
 | LiDAR HD | Programme de l'IGN de couverture de la France par télémétrie laser aéroportée à haute densité |
 | Livrable, technique | Les deux racines du dossier de sortie : `livrable/` se garde et se transmet (projet, rapport, mosaïques, détections), `technique/` se supprime (sources, intermédiaires, images, journaux) |
 | Marge | Bande ajoutée autour d'une dalle, prise sur ses voisines, pour que les images se raccordent et que les objets en bordure soient vus entiers |
+| Marque (coupe) | Point posé d'un clic sur la coupe d'une détection, pour lire une position ; entre deux marques voisines, la coupe donne la distance et la différence de hauteur : Δz sur les altitudes, Δh sur les hauteurs au-dessus de la ligne de sol quand « Retirer la pente » est cochée |
 | MNT | Modèle numérique de terrain : raster de l'altitude du sol nu ; « Relief nu » à l'étape 2 |
 | Modèle | Réseau de neurones entraîné à reconnaître une ou plusieurs classes sur un indice de visualisation donné |
 | Morphologie | Famille de formes qui groupe les structures : circulaires, linéaires, zones |

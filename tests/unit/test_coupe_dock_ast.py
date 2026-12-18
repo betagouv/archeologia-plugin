@@ -490,6 +490,54 @@ def test_un_lancement_libere_les_fichiers_que_le_panneau_et_la_vue_3d_tiennent()
     assert "_rasters.clear()" in liberer and "_vue3d.liberer()" in liberer
     lacher = VUE[VUE.index("    def liberer(self)"):]
     lacher = lacher[:lacher.index("\n    def ", 10)]
-    assert "self._copies = {}" in lacher and "self._ombre = None" in lacher and "setLayers(" in lacher
+    assert "self._copies, self._a_lacher = {}, []" in lacher and "self._ombre = None" in lacher and "setLayers(" in lacher
     ouverte = VUE[VUE.index("    def ouverte(self)"):VUE.index("    def produits(self)")]
     assert "self._copies" in ouverte and "self._ombre = None" in ouverte
+
+
+def _corps(source: str, classe: str, methode: str) -> str:
+    import ast
+
+    arbre = ast.parse(source)
+    for noeud in ast.walk(arbre):
+        if isinstance(noeud, ast.ClassDef) and noeud.name == classe:
+            for f in noeud.body:
+                if isinstance(f, ast.FunctionDef) and f.name == methode:
+                    return ast.get_source_segment(source, f)
+    raise AssertionError(f"{classe}.{methode} introuvable")
+
+
+def test_vue_3d_ne_detruit_jamais_une_couche_que_la_scene_montre():
+    """2026-12-18, QGIS 3.44 : « Voir en 3D » sur une vue ouverte vidait ``_copies`` avant ``setLayers`` ; les
+    copies détruites, la scène se débranchait d'adresses mortes (access violation dans setLayers)."""
+    montrer = _corps(VUE, "Vue3D", "montrer")
+    assert "self._copies = {}" not in montrer and "self._ombre = None" not in montrer
+    assert "self._lacher_les_copies()" in montrer and "self._lacher_l_ombre()" in montrer
+    couches = _corps(VUE, "Vue3D", "_couches")
+    assert couches.index("setLayers(couches)") < couches.index("self._a_lacher = []")
+    oublier = _corps(VUE, "Vue3D", "oublier")
+    assert oublier.index("setLayers([])") < oublier.index("self._copies")
+    liberer = _corps(VUE, "Vue3D", "liberer")
+    assert liberer.index("setLayers(garde)") < liberer.index("self._copies, self._a_lacher = {}, []")
+
+
+def test_la_coupe_s_exporte_en_png_svg_et_pdf_par_le_clic_droit():
+    menu = _corps(DOCK, "ProfilWidget", "menu_export")
+    assert "cp.FORMATS_EXPORT" in menu and "eclaircir(menu)" in menu
+    assert "self.menu_export().actions()" in _corps(DOCK, "ProfilWidget", "contextMenuEvent")
+    # Le petit bouton du panneau ouvre le même menu, grisé tant qu'aucune coupe n'est dessinée.
+    assert "self._bouton_export.setMenu(self._dessin.menu_export())" in DOCK
+    assert "self._dessin.exportable.connect(self._bouton_export.setEnabled)" in DOCK
+    ecrire = _corps(DOCK, "ProfilWidget", "_ecrire")
+    assert "QSvgGenerator" in ecrire and "QPdfWriter" in ecrire and "self.image().save(chemin, \"PNG\")" in ecrire
+    assert "self._dessin.dit.connect(self._dire)" in DOCK and "self._dessin.decrire(" in DOCK
+
+
+def test_des_marques_se_posent_d_un_clic_sur_la_coupe():
+    clic = _corps(DOCK, "ProfilWidget", "mousePressEvent")
+    assert "Qt.MouseButton.LeftButton" in clic and "cp.basculer_marque(" in clic
+    assert "cp.marques_gardees(" in _corps(DOCK, "ProfilWidget", "montrer")
+    assert "self._marques = []" in _corps(DOCK, "ProfilWidget", "dire")
+    assert "cp.EFFACER_MARQUES" in _corps(DOCK, "ProfilWidget", "contextMenuEvent")
+    dessin = _corps(DOCK, "ProfilWidget", "_dessiner_les_marques")
+    assert "cp.cote_entre(" in dessin

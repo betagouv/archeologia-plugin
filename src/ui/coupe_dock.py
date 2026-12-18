@@ -21,8 +21,19 @@ import math
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from qgis.PyQt.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, pyqtSignal
-from qgis.PyQt.QtGui import QColor, QFont, QFontMetrics, QKeySequence, QPainter, QPalette, QPen, QPolygonF
+from qgis.PyQt.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, QSizeF, Qt, QTimer, pyqtSignal
+from qgis.PyQt.QtGui import (
+    QColor,
+    QFont,
+    QFontMetrics,
+    QKeySequence,
+    QPainter,
+    QPalette,
+    QPen,
+    QPixmap,
+    QPolygonF,
+    QRegion,
+)
 from qgis.PyQt.QtWidgets import (
     QAction,
     QApplication,
@@ -30,14 +41,17 @@ from qgis.PyQt.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDockWidget,
+    QFileDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
     QPushButton,
     QShortcut,
     QSizePolicy,
     QSlider,
     QSpinBox,
+    QToolButton,
     QToolTip,
     QVBoxLayout,
     QWidget,
@@ -46,6 +60,7 @@ from qgis.PyQt.QtWidgets import (
 from ..app.services import coupe as cp
 from ..app.services import relief_detections as rd
 from ..app.services import vue_3d as v3
+from .theme import eclaircir
 from .widgets.etiquette_elidee import EtiquetteElidee
 
 logger = logging.getLogger("archeologia_pipeline")
@@ -96,6 +111,8 @@ class ProfilWidget(QWidget):
     sol du nuage, bande « points sol par m² ». Le survol émet la distance le long du trait (−1 en sortant)."""
 
     survol = pyqtSignal(float)
+    dit = pyqtSignal(str, str)                      # (niveau, texte) pour la ligne d'état : export, marques
+    exportable = pyqtSignal(bool)                   # une coupe est-elle dessinée ? (le bouton « Exporter » suit)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -106,15 +123,20 @@ class ProfilWidget(QWidget):
         self._bande_absente = ""
         self._i_survol: Optional[int] = None
         self._redresse = False
+        self._export = ("", None, "", "", None)     # structure, détection, coupe, en-tête, dossier du traitement
+        self._marques: List[int] = []               # échantillons marqués d'un clic, de A à B
         self.setMouseTracking(True)
         self.setMinimumSize(320, 130)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
     # -- données
     def montrer(self, profil: cp.Profil, couleur: QColor, points: Optional[list] = None, bande_absente: str = "") -> None:
+        marques = cp.marques_gardees(self._marques, self._profil, profil)   # même coupe redessinée : elles restent
         self._profil, self._couleur, self._points = profil, QColor(couleur), list(points or [])
+        self._poser_les_marques(marques, dire=marques != self._marques)
         self._bande_absente, self._message, self._i_survol = bande_absente, "", None
         self.update()
+        self.exportable.emit(self.a_une_coupe())
 
     def retirer_la_pente(self, oui: bool) -> None:
         self._redresse = bool(oui)
@@ -137,17 +159,178 @@ class ProfilWidget(QWidget):
     def dire(self, message: str) -> None:
         """État vide : un message à la place de la coupe."""
         self._profil, self._points, self._message, self._i_survol = None, [], message, None
+        self._marques = []
         self.update()
+        self.exportable.emit(False)
 
     def profil(self) -> Optional[cp.Profil]:
         return self._profil
+
+    def decrire(self, structure: str, fid, coupe: str, entete: str, dossier=None) -> None:
+        """Ce qu'un export dira de la coupe : le nom de fichier proposé et la ligne écrite au-dessus."""
+        self._export = (structure, fid, coupe, entete, dossier)
+
+    # -- exporter (clic droit)
+    def a_une_coupe(self) -> bool:
+        return self._profil is not None and self._profil.mesure
+
+    def menu_export(self) -> QMenu:
+        """Le menu d'export, le même au clic droit et sous le bouton « Exporter » du panneau."""
+        if getattr(self, "_menu_export", None) is None:
+            menu = QMenu(self)
+            eclaircir(menu)
+            for ext, libelle, _filtre in cp.FORMATS_EXPORT:
+                menu.addAction(libelle).triggered.connect(lambda _c=False, e=ext: self.exporter(e))
+            menu.addSeparator()
+            menu.addAction(cp.COPIER_IMAGE).triggered.connect(lambda _c=False: QApplication.clipboard().setPixmap(self.image()))
+            self._menu_export = menu
+        return self._menu_export
+
+    def contextMenuEvent(self, event):  # noqa: N802 — Qt
+        if not self.a_une_coupe():
+            return
+        menu = QMenu(self)
+        eclaircir(menu)
+        menu.addActions(self.menu_export().actions())
+        if self._marques:
+            menu.addSeparator()
+            menu.addAction(f"{cp.EFFACER_MARQUES} ({len(self._marques)})").triggered.connect(
+                lambda _c=False: self._poser_les_marques([]))
+        menu.exec(event.globalPos())
+
+    # -- marques
+    def marques(self) -> List[int]:
+        return list(self._marques)
+
+    def _poser_les_marques(self, marques: List[int], dire: bool = True) -> None:
+        self._marques = list(marques)
+        self.update()
+        if dire:
+            self.dit.emit("info", cp.texte_des_marques(self._profil, self._marques) if self._profil is not None else "")
+
+    def _indice_a(self, x: float) -> Optional[int]:
+        """L'échantillon le plus proche de l'abscisse ``x`` du dessin ; ``None`` hors du tracé."""
+        zone = self._zone()
+        if self._profil is None or not self._profil.mesure or not (zone.left() <= x <= zone.right()):
+            return None
+        d = (x - zone.left()) / zone.width() * self._profil.longueur
+        return min(range(len(self._profil.distances)), key=lambda k: abs(self._profil.distances[k] - d))
+
+    def mousePressEvent(self, event):  # noqa: N802 — Qt
+        """Clic gauche : une marque sur l'échantillon visé ; sur une marque (à 6 px près), la retire."""
+        if event.button() != Qt.MouseButton.LeftButton:
+            return super().mousePressEvent(event)
+        x = event.pos().x()
+        i = self._indice_a(x)
+        if i is None:
+            return
+        zone, longueur = self._zone(), self._profil.longueur or 1.0
+        proche = min(self._marques, key=lambda m: abs(zone.left() + self._profil.distances[m] / longueur * zone.width() - x),
+                     default=None)
+        if proche is not None and abs(zone.left() + self._profil.distances[proche] / longueur * zone.width() - x) <= 6:
+            i = proche
+        marques, refus = cp.basculer_marque(self._marques, i)
+        if refus:
+            self.dit.emit("alerte", refus)
+            return
+        self._poser_les_marques(marques)
+
+    def _hauteur_entete(self) -> int:
+        return QFontMetrics(self.font()).height() + 12 if self._export[3] else 0
+
+    def _peindre_l_export(self, p: QPainter) -> None:
+        """L'en-tête (la détection, la coupe et son sens), puis la coupe telle qu'à l'écran, sans le survol."""
+        fond = self.palette().color(QPalette.ColorRole.Base)
+        haut = self._hauteur_entete()
+        p.fillRect(QRectF(0, 0, self.width(), self.height() + haut), fond)
+        if haut:
+            police = QFont(self.font())
+            police.setBold(True)
+            p.setFont(police)
+            p.setPen(self.palette().color(QPalette.ColorRole.Text))
+            p.drawText(QRectF(10, 4, self.width() - 20, haut - 4),
+                       int(Qt.AlignmentFlag.AlignLeft) | int(Qt.AlignmentFlag.AlignVCenter), self._export[3])
+        survol, self._i_survol = self._i_survol, None
+        try:
+            self.render(p, QPoint(0, haut), QRegion(), QWidget.RenderFlag.DrawChildren)
+        finally:
+            self._i_survol = survol
+
+    def image(self, echelle: int = 2) -> QPixmap:
+        """La coupe et son en-tête, en double résolution."""
+        largeur, hauteur = self.width(), self.height() + self._hauteur_entete()
+        pm = QPixmap(largeur * echelle, hauteur * echelle)
+        pm.setDevicePixelRatio(echelle)
+        pm.fill(self.palette().color(QPalette.ColorRole.Base))
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self._peindre_l_export(p)
+        p.end()
+        return pm
+
+    def _ecrire(self, chemin: str, extension: str) -> bool:
+        """Écrit la coupe dans ``chemin`` : PNG en double résolution, SVG et PDF en vectoriel, à la taille
+        de l'écran (même résolution que le widget : le texte garde la place que le dessin lui a faite)."""
+        largeur, hauteur = self.width(), self.height() + self._hauteur_entete()
+        dpi = max(int(self.logicalDpiX()), 1)
+        if extension == "png":
+            return self.image().save(chemin, "PNG")
+        if extension == "svg":
+            from qgis.PyQt.QtSvg import QSvgGenerator
+
+            appareil = QSvgGenerator()
+            appareil.setFileName(chemin)
+            appareil.setResolution(dpi)
+            appareil.setSize(QSize(largeur, hauteur))
+            appareil.setViewBox(QRectF(0, 0, largeur, hauteur))
+            appareil.setTitle(self._export[3] or "Coupe")
+        else:
+            from qgis.PyQt.QtCore import QMarginsF
+            from qgis.PyQt.QtGui import QPageLayout, QPageSize, QPdfWriter
+
+            appareil = QPdfWriter(chemin)
+            appareil.setResolution(dpi)
+            appareil.setTitle(self._export[3] or "Coupe")
+            appareil.setPageLayout(QPageLayout(
+                QPageSize(QSizeF(largeur * 72 / dpi, hauteur * 72 / dpi), QPageSize.Unit.Point),
+                QPageLayout.Orientation.Portrait, QMarginsF(0, 0, 0, 0)))
+        p = QPainter()
+        if not p.begin(appareil):
+            return False
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self._peindre_l_export(p)
+        return p.end()
+
+    def exporter(self, extension: str) -> None:
+        """Demande où écrire la coupe, puis l'écrit ; l'issue va à la ligne d'état du panneau."""
+        from qgis.core import QgsSettings
+
+        structure, fid, coupe, _entete, dossier = self._export
+        filtre = next(f for e, _l, f in cp.FORMATS_EXPORT if e == extension)
+        depart = QgsSettings().value(cp.CLE_DOSSIER_EXPORT, "", type=str) or (str(dossier) if dossier else str(Path.home()))
+        chemin, _f = QFileDialog.getSaveFileName(self, "Exporter la coupe",
+                                                 str(Path(depart) / cp.nom_d_export(structure, fid, coupe, extension)), filtre)
+        if not chemin:
+            return
+        chemin = cp.avec_extension(chemin, extension)
+        try:
+            ok = self._ecrire(chemin, extension)
+        except Exception as e:  # noqa: BLE001 — un export raté ne doit pas fermer le panneau
+            logger.warning(f"Coupe non exportée ({e})")
+            ok = False
+        if ok:
+            QgsSettings().setValue(cp.CLE_DOSSIER_EXPORT, str(Path(chemin).parent))
+            self.dit.emit("info", f"Coupe exportée : {Path(chemin).name}")
+        else:
+            self.dit.emit("erreur", f"La coupe n'a pas pu être écrite dans {chemin}.")
 
     # -- géométrie du dessin
     def _zone(self) -> QRectF:
         fm = QFontMetrics(self.font())
         bande = 16 if (self._profil is not None and (self._profil.densite or self._bande_absente)) else 0
-        return QRectF(MARGE_AXE, 8, max(self.width() - MARGE_AXE - 14, 10),
-                      max(self.height() - 8 - fm.height() - 8 - bande, 10))
+        rangee = fm.height() + 6 if self._marques else 0     # la rangée des marques, au-dessus du tracé
+        return QRectF(MARGE_AXE, 8 + rangee, max(self.width() - MARGE_AXE - 14, 10),
+                      max(self.height() - 8 - rangee - fm.height() - 8 - bande, 10))
 
     def _echelle(self):
         zone = self._zone()
@@ -319,6 +502,10 @@ class ProfilWidget(QWidget):
             p.setPen(discret)
             p.drawText(QRectF(zone.left(), y_bande - 3, zone.width(), 16), int(Qt.AlignmentFlag.AlignLeft), self._bande_absente)
 
+        # Marques : un fil, un point sur la courbe, son numéro et sa valeur ; entre deux voisines, la cote.
+        if self._marques:
+            self._dessiner_les_marques(p, pr, zone, X, Y, fm, texte, fond, retiree)
+
         # Survol : un fil vertical ; la lecture en clair prend la place de la légende de l'axe.
         if self._i_survol is not None:
             i = self._i_survol
@@ -331,6 +518,57 @@ class ProfilWidget(QWidget):
                 p.drawEllipse(QPointF(X(d), Y(z)), 3, 3)
                 p.setBrush(Qt.BrushStyle.NoBrush)
         p.end()
+
+    def _dessiner_les_marques(self, p, pr, zone, X, Y, fm, texte, fond, retiree) -> None:
+        voile = QColor(fond)
+        voile.setAlpha(220)
+
+        def etiquette(cadre: QRectF, mot: str, gras: bool = False) -> None:
+            p.fillRect(cadre, voile)
+            police = QFont(self.font())
+            police.setBold(gras)
+            p.setFont(police)
+            p.setPen(texte)
+            p.drawText(cadre, int(Qt.AlignmentFlag.AlignCenter), mot)
+            p.setFont(self.font())
+
+        # Chaque marque : son numéro dans la rangée réservée au-dessus du tracé (``_zone``), un fil pointillé
+        # jusqu'à l'axe, un point sur la courbe et sa valeur : au-dessus du point, ou dessous quand elle
+        # toucherait le mot « détection » en haut du tracé.
+        y_numero = zone.top() - fm.height() - 3
+        bas_rangee = zone.top()
+        plafond = zone.top() + fm.height() + 2
+        for i in self._marques:
+            x, z = X(pr.distances[i]), pr.altitudes[i]
+            p.setPen(QPen(texte, 1, Qt.PenStyle.DashLine))
+            p.drawLine(QPointF(x, bas_rangee), QPointF(x, zone.bottom()))
+            if z != z:
+                continue
+            p.setPen(QPen(fond, 1.5))
+            p.setBrush(texte)
+            p.drawEllipse(QPointF(x, Y(z)), 3.5, 3.5)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            valeur = (_ecart(z) if retiree else _nombre(z, 2)) + " m"
+            largeur = fm.horizontalAdvance(valeur) + 8
+            gauche = x + 6 if x + 6 + largeur <= zone.right() else x - 6 - largeur
+            haut = Y(z) - fm.height() - 2 if Y(z) - fm.height() - 2 >= plafond else Y(z) + 4
+            etiquette(QRectF(gauche, haut, largeur, fm.height()), valeur)
+        # La rangée des numéros : entre deux voisins, un trait et la cote, lue sur ce qui est dessiné.
+        y_trait = y_numero + fm.height() / 2
+        for a, b in zip(self._marques, self._marques[1:]):
+            xa, xb = X(pr.distances[a]), X(pr.distances[b])
+            p.setPen(QPen(texte, 1))
+            p.drawLine(QPointF(xa, y_trait), QPointF(xb, y_trait))
+            cote = cp.cote_entre(pr, a, b, ecarts=retiree)
+            for mot in (cote, cote.split(" · ")[0]):
+                largeur = fm.horizontalAdvance(mot) + 8
+                if largeur <= xb - xa - 24:            # la place des deux numéros
+                    etiquette(QRectF((xa + xb - largeur) / 2, y_numero, largeur, fm.height()), mot)
+                    break
+        for k, i in enumerate(self._marques):
+            numero = str(k + 1)
+            cote = fm.horizontalAdvance(numero) + 8
+            etiquette(QRectF(X(pr.distances[i]) - cote / 2, y_numero, cote, fm.height()), numero, gras=True)
 
     def _lecture(self, i: int) -> str:
         """« à 15,0 m de A · altitude 151,69 m · +0,41 m par rapport au sol · 10 points sol par m² »."""
@@ -367,8 +605,8 @@ class ProfilWidget(QWidget):
         if not (zone.left() <= x <= zone.right()):
             self._quitter()
             return
-        d = (x - zone.left()) / zone.width() * self._profil.longueur
-        i = min(range(len(self._profil.distances)), key=lambda k: abs(self._profil.distances[k] - d))
+        self.setCursor(Qt.CursorShape.CrossCursor)      # un clic pose une marque
+        i = self._indice_a(x)
         if i != self._i_survol:
             self._i_survol = i
             self.update()
@@ -378,6 +616,7 @@ class ProfilWidget(QWidget):
         self._quitter()
 
     def _quitter(self) -> None:
+        self.unsetCursor()
         if self._i_survol is not None:
             self._i_survol = None
             self.update()
@@ -513,12 +752,23 @@ class CoupePanel(QWidget):
         for k in range(3):                          # touches 1, 2, 3 : les coupes proposées ; L : la coupe libre
             self._raccourci(str(k + 1), lambda k=k: self._coupe_au_clavier(k))
         self._raccourci("L", lambda: self._coupe_au_clavier(-1))
+        # Exporter la coupe : le menu du clic droit, à portée de bouton.
+        self._bouton_export = QToolButton()
+        self._bouton_export.setText(cp.BOUTON_EXPORT)
+        self._bouton_export.setToolTip(cp.AIDE_EXPORT)
+        self._bouton_export.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self._bouton_export.setStyleSheet("QToolButton::menu-indicator { image: none; width: 0px; }")   # « ▾ » dans le texte : la flèche de Qt mordait sur le mot
+        self._bouton_export.setEnabled(False)       # menu et état : branchés au dessin, plus bas
+        haut.addWidget(self._bouton_export)
         racine.addLayout(haut)
 
         corps = QHBoxLayout()
         corps.setSpacing(10)
         self._dessin = ProfilWidget()
         self._dessin.survol.connect(self._survol)
+        self._dessin.dit.connect(self._dire)
+        self._bouton_export.setMenu(self._dessin.menu_export())
+        self._dessin.exportable.connect(self._bouton_export.setEnabled)
         corps.addWidget(self._dessin, 1)
 
         gestes = QVBoxLayout()
@@ -850,8 +1100,8 @@ class CoupePanel(QWidget):
 
     def _dire(self, niveau: str, texte: str) -> None:
         """Le message d'un geste (``erreur``, ``alerte`` ou ``info``) : en tête de la ligne d'état, jusqu'au
-        geste suivant de l'utilisateur."""
-        self._message = (niveau, texte)
+        geste suivant de l'utilisateur. Un texte vide efface le message (marques toutes retirées)."""
+        self._message = (niveau, texte) if texte else None
         self._composer_etat()
 
     def _composer_etat(self) -> None:
@@ -1162,6 +1412,10 @@ class CoupePanel(QWidget):
         classes = cp.classes_du_nuage(self._nuage.currentData()) if self._nuage.isEnabled() else ()
         points = self._points_du_nuage(dossier, segment, classes) if classes else []
         self._dessin.montrer(profil, _couleur_de(self._couche), points, "" if densite is not None else cp.DENSITE_ABSENTE)
+        coupe = "Libre" if self._libre else cp.nom_de_coupe(self._i_coupe, len(self._segments), self._est_lineaire())
+        self._dessin.decrire(self._couche.name(), self._fid, coupe,
+                             cp.entete_d_export(" · ".join(m for m in (self._couche.name(), self._titre.texte()) if m),
+                                                coupe, profil.orientation), dossier)
         self._montrer_trait(segment)
         self._sens_libre.setText(profil.orientation)
         self._tracer_3d()
@@ -1187,6 +1441,8 @@ class CoupePanel(QWidget):
             aide.append(cp.AIDE_BANDE)
         self._alertes, self._faits = alertes, faits
         self._composer_etat()
+        aide.append(cp.AIDE_MARQUES)
+        aide.append(cp.AIDE_EXPORT)
         self._dessin.setToolTip("\n".join(aide))
 
     # -- nuage de points

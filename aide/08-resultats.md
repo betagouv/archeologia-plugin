@@ -214,13 +214,17 @@ Pour une dalle, les détections de toutes les structures se superposent sans dou
 
 Le panneau **Coupe des détections** s'ouvre par son icône dans la barre d'outils, par le menu Extensions ▸ Archéolog'IA, ou par le bouton de fin de traitement. Il s'ancre sous la carte et montre, pour la détection sélectionnée, ce que l'image d'un indice ne dit pas : le terrain en travers d'elle.
 
-[![Le panneau Coupe des détections : la coupe du terrain sous une détection, ses mesures, les trois verdicts](img/coupe-detections.png)](img/coupe-detections.png)
+[![Le panneau Coupe des détections : la coupe du terrain sous une dépression, deux marques et leur cote, les trois verdicts et le bouton Exporter](img/coupe-detections.png)](img/coupe-detections.png)
 
 **Lire la coupe.** La coupe se lit comme la carte : A, à gauche, est à l'ouest (au nord pour un trait nord-sud). La bande de couleur marque l'emprise de la détection, et la courbe y prend la couleur de la couche. Les tirets sont la ligne de sol : le terrain tel qu'il serait sans la structure. « Retirer la pente », cochée, montre les hauteurs par rapport à cette ligne plutôt que les altitudes : sur un versant, un relief de quelques décimètres redevient lisible. Sous la coupe, la bande « sol » donne le nombre de points sol par mètre carré, du plus clair au plus foncé ; un tronçon rouge surmonté d'un trait n'a aucun point sol : le terrain y est calculé entre les points voisins, pas mesuré. Le survol de la coupe donne la distance, l'altitude et l'écart au sol, et montre le point sur la carte.
 
 Le titre reprend le niveau de fiabilité et les mesures de la détection (voir [Le relief d'une détection](resultats.md#le-relief-d-une-detection)). La ligne sous la coupe ne porte que ce qui compte pour cette détection : une alerte, précédée de ⚠ (relief en partie interpolé, trait en partie sans donnée), puis les faits (longueur du trait sans point sol, nombre de points du nuage).
 
 **Choisir la coupe.** Deux coupes sont proposées pour une structure compacte (grand axe, petit axe), trois pour un linéaire (au quart, au milieu, aux trois quarts) ; « Libre » en trace une dans la direction et de la longueur de votre choix, centrée sur la détection. « Trait de coupe » retire le trait de la carte quand il gêne la lecture. Si les dalles du nuage sont encore dans le dossier technique, la liste « Nuage » pose sur la coupe les points situés à moins d'un mètre du trait.
+
+**Mesurer sur la coupe.** Un clic sur la coupe pose une marque sur le point le plus proche : son numéro s'inscrit au-dessus du tracé, et sa valeur près du point (l'altitude, ou la hauteur au-dessus de la ligne de sol quand « Retirer la pente » est cochée). Entre deux marques voisines, le dessin donne la distance et la différence : « 15,0 m · Δz +0,42 m » sur les altitudes, « Δh » sur les hauteurs au-dessus de la ligne de sol. La ligne sous la coupe détaille chaque marque (distance depuis A, altitude, écart au sol) et la pente entre deux marques voisines, calculée sur les altitudes. Six marques au plus ; un clic sur une marque la retire, et le clic droit › **Effacer les marques** les retire toutes. Elles restent quand on coche ou décoche « Retirer la pente » ou qu'on change le nuage, et s'effacent avec une autre coupe ou une autre détection. Exportée, la coupe garde ses marques.
+
+**Exporter la coupe.** Le bouton **Exporter ▾**, en haut à droite du panneau, ou un clic droit sur la coupe, l'exporte en image PNG, en SVG ou en PDF, ou la copie pour la coller ailleurs ; sans coupe affichée, le bouton est grisé. Le fichier montre la coupe telle qu'à l'écran, sans le survol, sous une ligne qui dit de quoi il s'agit : la structure, le niveau de fiabilité et les mesures, puis la coupe et son sens (« Grand axe · ouest → est »). Le nom proposé reprend la structure, le numéro de la détection et la coupe : `coupe_crateres_12_grand_axe.svg`. Le SVG et le PDF sont vectoriels : ils se retouchent dans un logiciel de dessin et s'impriment sans perte.
 
 **Donner un verdict.** Les boutons **Oui**, **Peut-être** et **Non** écrivent le champ `validation` de la détection, le même que le formulaire ; le verdict donné est coché et en gras, un second clic l'efface. Le panneau n'écrit que ce verdict et ses trois compléments ci-dessous. « Suivante » et « Précédente » parcourent les détections affichées par la légende, cadrent la carte sur chacune et rebouclent au bout de la couche ; ouvrir le panneau, ou choisir une autre structure dans sa liste, montre aussitôt une détection et cadre la carte dessus ; le compteur dit où vous en êtes et combien ont déjà un verdict. « Passer les détections déjà validées » saute celles qui en ont un ; « Passer à la suivante après le verdict » enchaîne d'elle-même.
 
@@ -235,7 +239,7 @@ Au clavier (le « ⓘ » à côté des verdicts rappelle ces touches) :
 | Maj+Espace, Maj+Entrée | Détection précédente |
 | 1, 2, 3, L | Les coupes proposées, la coupe libre |
 
-O, P, N et Entrée marchent aussi quand vous venez de cliquer sur la carte ou dans la vue 3D ; sur la carte, Espace reste le déplacement de QGIS.
+O, P, N et Entrée marchent aussi quand vous venez de cliquer sur la carte ou dans la vue 3D ; sur la carte, Espace reste le déplacement de QGIS. À la souris, un clic sur la coupe pose une marque pour mesurer, et un clic droit l'exporte (voir plus haut).
 
 **Préciser le verdict.** Trois compléments, tous facultatifs, sous les trois boutons :
 

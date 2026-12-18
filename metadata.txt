@@ -9,7 +9,7 @@ name=Archéolog'IA
 qgisMinimumVersion=3.34
 qgisMaximumVersion=4.99
 description=Détection de sites archéologiques par réseaux de neurones
-version=0.23.1
+version=0.24.0
 author=Valentin VIEUX
 email=valentin.vieux.pro@outlook.com
 about=Plugin pour automatiser la production d'indices de visualisation (avec la bibliothèque Relief Visualization Toolbox du ZRC SAZU et de l'Université de Ljubljana, intégrée sous licence Apache 2.0) à partir de données LiDAR ou de MNT et pour détecter des sites archéologiques à l'aide de réseaux de neurones (YOLO, RF-DETR détection ou segmentation)
@@ -21,7 +21,15 @@ repository=https://github.com/betagouv/archeologia-plugin
 #
 
 hasProcessingProvider=no
-changelog=0.23.1 (2026-12-09)
+changelog=0.24.0 (2026-12-18)
+    * Nouveau panneau « Coupe des détections », sous la carte (icône de la barre d'outils, menu Extensions, ou bouton de fin de traitement) : pour la détection sélectionnée, la coupe du terrain en travers d'elle, son emprise, la ligne de sol (le terrain tel qu'il serait sans la structure), « Retirer la pente » pour lire un relief de quelques décimètres sur un versant, la bande des points sol par m² et, si les dalles sont encore là, les points du nuage. Le verdict Oui, Peut-être ou Non se donne d'un clic ou d'une touche, avec si besoin la raison d'un « non », une autre nature et une note ; « Suivante » passe à la détection d'après. Le « ⓘ » liste les raccourcis.
+    * Coupe : deux ou trois coupes proposées par détection, ou une coupe libre (direction et longueur au choix). Un clic pose une marque ; entre deux marques, la distance et la différence de hauteur, et la pente dans la ligne d'état. Le bouton « Exporter ▾ » (ou un clic droit) l'enregistre en image PNG, en SVG ou en PDF, marques comprises.
+    * Vue 3D autour d'une détection (QGIS 3.42 et suivants), depuis le panneau : hauteurs exagérées au choix, relief ombré, qualité du sol ou l'une des images du traitement posée sur le relief, contours des détections, trait de coupe ; glisser tourne autour de la détection. Elle suit « Suivante ». Le terrain de votre projet n'est jamais modifié.
+    * Chaque détection reçoit son relief mesuré sur le modèle de terrain : hauteur ou profondeur, forme (bosse ou creux, seulement quand elle est nette), diamètre ou largeur, et la part de son emprise où le sol a vraiment été touché.
+    * Projet livré : prêt pour le profil d'élévation et la vue 3D de QGIS sans réglage, et une couche de courbes de niveau, décochée, au-dessus des indices.
+    * QGIS en thème sombre (QGIS 4 sous un Windows sombre, ou thème « Night Mapping ») : l'assistant, ses fiches et le manuel restent clairs et lisibles.
+    * Corrigé : relancer un traitement dans le même dossier échouait quand le panneau Coupe ou la vue 3D avaient servi ; une liste de dalles choisie comme source dans le dossier de sortie y était déplacée ; recliquer « Voir le relief en 3D » vue ouverte pouvait fermer QGIS 3.44.
+ 0.23.1 (2026-12-09)
     * Étape 3 : décocher une structure incluse dans un regroupement (« Cratères » avec « Regroupement de cratères ») décoche aussi le regroupement, et un message le dit. Avant, le clic ne faisait rien.
     * Manuel : le chapitre « Installer » décrit l'installation sous macOS pas à pas, et dit pourquoi une commande est à lancer.
  0.23.0 (2026-12-08)
