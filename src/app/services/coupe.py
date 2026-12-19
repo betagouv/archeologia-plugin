@@ -105,6 +105,7 @@ class Profil:
     enveloppe: Optional[Tuple[List[float], List[float]]] = None   # coupe en bande : mini et maxi de la bande
     empilees: Optional[List[List[float]]] = None        # coupes empilées d'un linéaire : chaque coupe, en écarts au sol
     traits: Optional[List[Segment]] = None              # … et le trait de chacune sur la carte
+    sol_d_ensemble: bool = False                        # la « ligne de sol » est la pente d'ensemble d'un trait tracé
 
     @property
     def en_ecarts(self) -> bool:
@@ -225,7 +226,7 @@ def redresse(p: Profil) -> Profil:
         enveloppe = ([z - s for z, s in zip(p.enveloppe[0], p.sol)], [z - s for z, s in zip(p.enveloppe[1], p.sol)])
     return Profil(distances=p.distances, altitudes=[z - s for z, s in zip(p.altitudes, p.sol)], dedans=p.dedans,
                   sol=[0.0] * len(p.sol), densite=p.densite, orientation=p.orientation, xy=p.xy,
-                  enveloppe=enveloppe, empilees=p.empilees, traits=p.traits)
+                  enveloppe=enveloppe, empilees=p.empilees, traits=p.traits, sol_d_ensemble=p.sol_d_ensemble)
 
 
 def _bande_densite(densite: rd.Raster, segment: Segment, longueur: float) -> list:
@@ -364,6 +365,7 @@ AIDE_ALTITUDES = "Tirets : la ligne de sol, le terrain tel qu'il serait sans la 
 AIDE_BANDE = (f"Bande « sol » : points sol par m², du plus clair ({CLASSES_DENSITE[1][1]}) au plus foncé "
               f"({CLASSES_DENSITE[-1][1]}) ; rouge surmonté d'un trait : {CLASSES_DENSITE[0][1]}.")
 LEGENDE_SOL = "tirets : ligne de sol"            # écrit dans le dessin, au bout de la ligne de sol
+LEGENDE_PENTE_D_ENSEMBLE = "tirets : pente d'ensemble du trait"
 
 
 def ligne_d_etat(message, alertes: Sequence[str], faits: Sequence[str]) -> Tuple[str, str]:

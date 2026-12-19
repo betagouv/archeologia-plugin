@@ -397,6 +397,24 @@ def controler(racine: Path, log) -> list:
     verdict("trait tracé de deux points", panneau._mode == "trait" and p is not None and abs(p.longueur - 80) < 1
             and panneau._combo.currentText() == cs.NOM_TRAIT, panneau._titre.texte())
     capture("11_trait_trace")
+    # Retirer la pente d'un trait tracé : pente d'ensemble, puis structure désignée par deux marques.
+    verdict("trait tracé : pente d'ensemble, « Retirer la pente » active", p.sol is not None and p.sol_d_ensemble
+            and panneau._pente.isEnabled())
+    panneau._mesurer()
+    verdict("trait tracé sans structure : les mesures automatiques disent comment faire", "désignez d'abord la structure" in etat(), etat())
+    sommet_ensemble = max(z - s for z, s in zip(p.altitudes, p.sol))
+    indice = lambda d: min(range(len(p.distances)), key=lambda k: abs(p.distances[k] - d))    # noqa: E731
+    panneau._dessin._poser_les_marques([indice(28.0), indice(52.0)])
+    panneau._designer_la_structure()
+    p = panneau._dessin.profil()
+    panneau._mesurer()
+    verdict("structure désignée entre deux marques : ligne de sol, mesures, relief mieux mesuré",
+            p.sol is not None and not p.sol_d_ensemble and p.emprise() is not None and "Hauteur max" in etat()
+            and max(z - s for z, s in zip(p.altitudes, p.sol)) > sommet_ensemble + 0.1,
+            f"sommet {sommet_ensemble:.2f} m sur la pente d'ensemble | {etat()[:110]}")
+    capture("11b_trait_structure_designee")
+    panneau._designer_la_structure(oublier=True)
+    verdict("structure oubliée : retour à la pente d'ensemble", panneau._dessin.profil().sol_d_ensemble)
     panneau.montrer_trait([(X0 + 20, Y1 - COTE + 20), (X0 + 60, Y1 - COTE + 20), (X0 + 60, Y1 - COTE + 60)], l93)
     verdict("trait brisé", "tronçons" in panneau._titre.texte() and abs(panneau._dessin.profil().longueur - 80) < 1, panneau._titre.texte())
     panneau.montrer_trait([(900000.0, 6000000.0), (900100.0, 6000000.0)], l93)

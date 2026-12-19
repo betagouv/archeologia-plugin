@@ -651,3 +651,19 @@ def test_les_reglages_de_la_coupe_sont_reunis_sous_elle():
     actualiser = _corps(DOCK, "CoupePanel", "_actualiser")
     assert actualiser.index("!= self._objet_montre") < actualiser.index("self._position = None")
     assert "setTracking(not self._nuage.currentData())" in construire
+
+
+def test_on_peut_retirer_la_pente_d_un_trait_trace():
+    """Retour de l'utilisateur (2026-12-19) : « pourquoi quand je trace une coupe moi-même, je ne peux pas
+    retirer la pente ? », puis « fais les deux ». Sans structure désignée : la pente d'ensemble du trait, et le
+    dessin le dit (ce n'est pas une ligne de sol). Deux marques désignent la structure : vraie ligne de sol."""
+    courante = _corps(DOCK, "CoupePanel", "_coupe_courante")
+    assert "cm.avec_structure_entre(profil, *self._structure_du_trait, mnt.resolution)" in courante
+    assert "cm.avec_pente_d_ensemble(profil)" in courante
+    dessin = _corps(DOCK, "ProfilWidget", "paintEvent")
+    assert "cp.LEGENDE_PENTE_D_ENSEMBLE if pr.sol_d_ensemble else cp.LEGENDE_SOL" in dessin
+    assert "pente d'ensemble retirée" in dessin
+    designer = _corps(DOCK, "CoupePanel", "_designer_la_structure")
+    assert 'if self._mode != "trait":' in designer and "len(marques) < 2" in designer
+    assert "self._structure_du_trait = None" in _corps(DOCK, "CoupePanel", "montrer_trait")
+    assert "cm.MESURES_SANS_STRUCTURE" in _corps(DOCK, "CoupePanel", "_mesurer")

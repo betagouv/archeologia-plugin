@@ -289,3 +289,31 @@ def test_point_du_trace_pour_centrer_la_coupe_libre():
 def test_nom_de_la_coupe_en_travers():
     assert cm.nom_en_travers(0.5, 140.0) == "Au milieu" and cm.nom_en_travers(0.25, 140.0) == "Au quart"
     assert cm.nom_en_travers(0.9, 140.0) == "En travers à 126 m"
+
+
+# ── retirer la pente d'un trait tracé ────────────────────────────────────────────────────────────────
+
+def test_un_trait_trace_recoit_sa_pente_d_ensemble(mnt):
+    """Retour de l'utilisateur (2026-12-19) : « pourquoi quand je trace une coupe moi-même, je ne peux pas
+    retirer la pente ? ». Sans structure désignée, la pente retirée est celle de tout le trait, et c'est dit."""
+    p = cm.avec_pente_d_ensemble(cm.profil_le_long(mnt, [(20.0, 20.0), (80.0, 20.0)]))      # versant nu, 5 %
+    assert p.sol is not None and p.sol_d_ensemble and not any(p.dedans)
+    assert max(abs(z - s) for z, s in zip(p.altitudes, p.sol)) < 0.01                       # un plan : rien ne dépasse
+    assert (p.sol[-1] - p.sol[0]) / p.longueur == pytest.approx(0.05, abs=1e-3)
+    assert cp.redresse(p).sol_d_ensemble and cm.mesures_auto(p) is None                     # pas de mesure sans structure
+
+
+def test_la_structure_designee_entre_deux_marques_donne_une_vraie_ligne_de_sol(mnt):
+    """Sur la butte de 1 m : la pente d'ensemble, tirée vers la butte, sous-estime son relief ; la structure
+    désignée de part et d'autre le retrouve, et les mesures automatiques deviennent possibles."""
+    trait = [(75.0, 100.1), (125.0, 100.1)]
+    ensemble = cm.avec_pente_d_ensemble(cm.profil_le_long(mnt, trait))
+    sommet_ensemble = max(z - s for z, s in zip(ensemble.altitudes, ensemble.sol))
+    designee = cm.avec_structure_entre(cm.profil_le_long(mnt, trait), 13.0, 37.0, RES)
+    assert designee.sol is not None and not designee.sol_d_ensemble and designee.emprise() == pytest.approx((13.0, 37.0))
+    mesures = cm.mesures_auto(designee)
+    assert mesures.hauteur == pytest.approx(1.0, abs=0.06)
+    assert sommet_ensemble < mesures.hauteur - 0.15                                         # sous-estimé d'au moins 15 cm
+    # Les bornes dans l'autre sens, et une structure collée au bout du trait : pas de ligne de sol, sans erreur.
+    assert cm.avec_structure_entre(cm.profil_le_long(mnt, trait), 37.0, 13.0, RES).emprise() == pytest.approx((13.0, 37.0))
+    assert cm.avec_structure_entre(cm.profil_le_long(mnt, trait), 0.0, 37.0, RES).sol is None

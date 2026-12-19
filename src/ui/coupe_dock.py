@@ -602,7 +602,8 @@ class ProfilWidget(QWidget):
 
         # « tirets : ligne de sol » : le mode d'emploi est dans le dessin, plus dans la ligne d'état. Au bout
         # droit de la ligne, sur un fond : la courbe passe souvent là.
-        largeur = fm.horizontalAdvance(cp.LEGENDE_SOL)
+        legende_sol = cp.LEGENDE_PENTE_D_ENSEMBLE if pr.sol_d_ensemble else cp.LEGENDE_SOL
+        largeur = fm.horizontalAdvance(legende_sol)
         if pr.sol is not None and zone.width() > 3 * largeur:
             y = Y(pr.sol[-1]) - fm.height() - 3
             if y < zone.top() + fm.height() + 6:    # sous la ligne, plutôt que dans la légende du haut
@@ -612,7 +613,7 @@ class ProfilWidget(QWidget):
             fond_sol.setAlpha(204)
             p.fillRect(cadre_sol, fond_sol)
             p.setPen(discret)
-            p.drawText(cadre_sol, int(Qt.AlignmentFlag.AlignCenter), cp.LEGENDE_SOL)
+            p.drawText(cadre_sol, int(Qt.AlignmentFlag.AlignCenter), legende_sol)
 
         # Légende des classes du nuage présentes : en haut à droite, sur un fond qui laisse deviner la courbe.
         if points and zone.width() >= LARGEUR_LEGENDE_NUAGE:
@@ -645,7 +646,7 @@ class ProfilWidget(QWidget):
         if pr.empilees:
             milieu += f" · {len(pr.empilees)} coupes empilées, médiane en gras"
         elif retiree:
-            milieu += " · pente retirée"
+            milieu += " · pente d'ensemble retirée" if pr.sol_d_ensemble else " · pente retirée"
         if pr.enveloppe is not None:
             milieu += " · moyenne de la bande"
         if len({c for _d, _z, c in points}) > 1:    # toutes les classes : la canopée fixe l'échelle, le terrain s'écrase
@@ -780,7 +781,7 @@ class ProfilWidget(QWidget):
         lecture += f" · altitude {_nombre(z, 2)} m"
         ecart = vrai.ecart_au_sol(i)
         if ecart is not None:
-            lecture += f" · {_ecart(ecart)} m par rapport au sol"
+            lecture += f" · {_ecart(ecart)} m par rapport " + ("à la pente d'ensemble" if vrai.sol_d_ensemble else "au sol")
         if vrai.densite:
             v = next((v for de, a, v in vrai.densite if de <= d <= a), None)
             lecture += (" · hors de la densité" if v is None else
@@ -933,6 +934,7 @@ class CoupePanel(QWidget):
         self._outil = self._outil_precedent = None
         self._volume = None
         self._trop_grande: set = set()              # couches de l'utilisateur trop grandes pour le parcours
+        self._structure_du_trait = None             # (de, à) : la structure désignée sur le trait tracé, entre deux marques
         self._position = None                       # part (0 à 1) du tracé où passe la coupe en travers ; ``None`` : une des trois proposées
         self._objet_montre = None                   # (couche, objet) montré : en changer efface le message du geste précédent
         self._construire()
@@ -1221,7 +1223,14 @@ class CoupePanel(QWidget):
         menu = QMenu(self._bouton_mesurer)
         eclaircir(menu)
         menu.addAction("Mesures automatiques (hauteur, largeur à mi-hauteur, flancs)").triggered.connect(
-            lambda _c=False: self._dessin.mesurer())
+            lambda _c=False: self._mesurer())
+        self._action_structure = menu.addAction(cm.STRUCTURE_ENTRE_LES_MARQUES)
+        self._action_structure.setToolTip("Sur un trait tracé : les deux marques posées de part et d'autre de la structure en "
+                                          "deviennent l'emprise ; ligne de sol, « Retirer la pente » et mesures automatiques suivent")
+        self._action_structure.triggered.connect(lambda _c=False: self._designer_la_structure())
+        self._action_sans_structure = menu.addAction(cm.OUBLIER_LA_STRUCTURE)
+        self._action_sans_structure.triggered.connect(lambda _c=False: self._designer_la_structure(oublier=True))
+        self._action_sans_structure.setEnabled(False)
         menu.addAction("Garder cette coupe dans la couche « Coupes gardées »").triggered.connect(
             lambda _c=False: self._garder_la_coupe())
         menu.addSeparator()
@@ -2053,9 +2062,15 @@ class CoupePanel(QWidget):
             points = self._trait_terrain
             if len(points) < 2:
                 return None
-            if len(points) == 2 and self._bande_m:
-                return cm.profil_en_bande(mnt, (points[0], points[1]), None, self._bande_m, densite), points, "Trait"
-            return cm.profil_le_long(mnt, points, None, densite), points, "Trait"
+            profil = (cm.profil_en_bande(mnt, (points[0], points[1]), None, self._bande_m, densite)
+                      if len(points) == 2 and self._bande_m else cm.profil_le_long(mnt, points, None, densite))
+            # Pas d'emprise sur un trait tracé : la pente retirée est celle de tout le trait, sauf si
+            # l'utilisateur a désigné la structure entre deux marques (alors une vraie ligne de sol).
+            if self._structure_du_trait is not None:
+                profil = cm.avec_structure_entre(profil, *self._structure_du_trait, mnt.resolution)
+            else:
+                profil = cm.avec_pente_d_ensemble(profil)
+            return profil, points, "Trait"
         if self._geometrie is None or not self._segments:
             return None
         if self._speciale == "empilees":
@@ -2100,7 +2115,7 @@ class CoupePanel(QWidget):
         points = self._points_du_nuage(self._dossier, segment, classes) if classes else []
         image = self._image_sous(segment) if droit and self._action_image.isChecked() else None
         couleur = _couleur_de(self._couche) if self._mode != "trait" else QColor("#b05a00")
-        self._dessin.mot_emprise = "détection" if self._mode == "detections" else "objet"
+        self._dessin.mot_emprise = {"detections": "détection", "trait": "structure"}.get(self._mode, "objet")
         sans_bande = cp.DENSITE_ABSENTE if (self._densite is None and self._dossier is not None and droit) else ""
         self._dessin.montrer(profil, couleur, points, sans_bande, image=image)
         objet = cs.NOM_TRAIT if self._mode == "trait" else self._couche.name()
@@ -2124,6 +2139,8 @@ class CoupePanel(QWidget):
         if profil.sol is None and any(profil.dedans):
             alertes.append("Pas de ligne de sol : trop peu de terrain mesuré de part et d'autre de "
                            + ("la détection." if self._mode == "detections" else "l'objet."))
+        elif profil.sol_d_ensemble:
+            aide.append(cm.AIDE_PENTE_D_ENSEMBLE)
         elif profil.sol is not None and not profil.en_ecarts:
             aide.append(cp.AIDE_PENTE_RETIREE if self._dessin.pente_retiree() else cp.AIDE_ALTITUDES)
         if profil.empilees:
@@ -2625,9 +2642,38 @@ class CoupePanel(QWidget):
     def montrer_trait(self, points, crs) -> None:
         """Montre la coupe du trait ``points`` (deux points au moins), donné dans le système ``crs``."""
         self._trait = (list(points), crs)
+        self._structure_du_trait = None             # un autre trait : la structure désignée sur le précédent n'y est plus
         self._mode = "trait"
         self._lister_couches()
         self._actualiser()
+
+    # -- la structure d'un trait tracé
+    def _mesurer(self) -> None:
+        """Les mesures automatiques ; sur un trait tracé sans structure désignée, dit comment la désigner."""
+        if self._mode == "trait" and self._structure_du_trait is None:
+            self._dire("alerte", cm.MESURES_SANS_STRUCTURE)
+            return
+        self._dessin.mesurer()
+
+    def _designer_la_structure(self, oublier: bool = False) -> None:
+        """Sur un trait tracé, l'intervalle entre les deux marques extrêmes devient l'emprise de la structure :
+        la ligne de sol s'ajuste de part et d'autre, comme pour une détection. ``oublier`` : retour à la pente
+        d'ensemble du trait."""
+        if self._mode != "trait":
+            self._dire("alerte", cm.STRUCTURE_SEULEMENT_SUR_UN_TRAIT)
+            return
+        profil, marques = self._dessin.profil(), self._dessin.marques()
+        if oublier:
+            self._structure_du_trait = None
+        elif profil is None or len(marques) < 2:
+            self._dire("alerte", cm.DEUX_MARQUES_D_ABORD)
+            return
+        else:
+            self._structure_du_trait = (profil.distances[min(marques)], profil.distances[max(marques)])
+        self._action_sans_structure.setEnabled(self._structure_du_trait is not None)
+        self._tracer()
+        if not oublier:
+            self._dire("info", cm.STRUCTURE_DESIGNEE)
 
     # -- garder une coupe
     def _garder_la_coupe(self) -> None:

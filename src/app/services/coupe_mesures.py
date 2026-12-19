@@ -97,6 +97,49 @@ def mesures_auto(p: cp.Profil) -> Optional[MesuresAuto]:
     return MesuresAuto(k, ig, id_, round(h, 2), round(dd - dg, 1), pente(pg), pente(pd))
 
 
+# ── Retirer la pente d'un trait tracé ────────────────────────────────────────────────────────────────
+
+AIDE_PENTE_D_ENSEMBLE = ("Hauteurs par rapport à la pente d'ensemble du trait (tirets), ajustée sur tout le trait : une "
+                         "structure qui en occupe une bonne part la tire vers elle, et son relief est sous-estimé. "
+                         "Désignez la structure avec deux marques pour une vraie ligne de sol.")
+STRUCTURE_ENTRE_LES_MARQUES = "La structure est entre les marques"
+OUBLIER_LA_STRUCTURE = "Oublier la structure désignée"
+DEUX_MARQUES_D_ABORD = ("Posez d'abord deux marques sur la coupe, de part et d'autre de la structure, puis "
+                        "« Mesurer ▾ › La structure est entre les marques ».")
+STRUCTURE_SEULEMENT_SUR_UN_TRAIT = "Désigner la structure vaut pour un trait tracé : une détection ou un objet a déjà son emprise."
+STRUCTURE_DESIGNEE = "Structure désignée entre les marques : ligne de sol ajustée de part et d'autre."
+MESURES_SANS_STRUCTURE = ("Mesures automatiques : désignez d'abord la structure. Posez deux marques de part et d'autre, "
+                          "puis « Mesurer ▾ › La structure est entre les marques ».")
+
+
+def avec_pente_d_ensemble(p: cp.Profil) -> cp.Profil:
+    """``p`` (un trait sans emprise), muni de sa pente d'ensemble comme ligne de sol : la droite des moindres
+    carrés sur tout le terrain mesuré du trait. Inchangé s'il a déjà une ligne de sol, ou moins de quatre
+    points mesurés."""
+    import numpy as np
+
+    if p.sol is not None or p.en_ecarts:
+        return p
+    d, alt = np.asarray(p.distances, dtype="float64"), np.asarray(p.altitudes, dtype="float64")
+    fini = np.isfinite(alt)
+    if fini.sum() < 4:
+        return p
+    p.sol = [float(v) for v in np.polyval(np.polyfit(d[fini], alt[fini], 1), d)]
+    p.sol_d_ensemble = True
+    return p
+
+
+def avec_structure_entre(p: cp.Profil, de: float, a: float, resolution: float) -> cp.Profil:
+    """``p`` (un trait sans emprise), où l'utilisateur a désigné la structure entre les distances ``de`` et
+    ``a`` : cet intervalle devient son emprise, et la ligne de sol s'ajuste de part et d'autre, comme pour une
+    détection (``None`` s'il reste moins de quatre points mesurés d'un côté)."""
+    de, a = min(de, a), max(de, a)
+    p.dedans = [de <= d <= a for d in p.distances]
+    p.sol = cp.ligne_de_sol(p.distances, p.altitudes, p.dedans, resolution)
+    p.sol_d_ensemble = False
+    return p
+
+
 # ── Lecture du terrain le long de positions quelconques ──────────────────────────────────────────────
 
 def _lire(mnt: rd.Raster, xs, ys):
