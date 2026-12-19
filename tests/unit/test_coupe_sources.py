@@ -80,8 +80,13 @@ def test_une_geometrie_vide_n_a_pas_de_coupe():
     assert cs.geometrie_de_coupe(None) == (None, None, False)
 
 
-def test_chemins_des_mesures_et_des_ajouts_hors_des_detections(tmp_path):
-    mesures, ajouts = cs.chemin_des_mesures(tmp_path), cs.chemin_des_ajouts(tmp_path)
+def test_chemin_des_coupes_gardees_hors_des_detections(tmp_path):
+    mesures = cs.chemin_des_mesures(tmp_path)
     assert mesures.parent.parent.name == "livrable" and "detections" not in mesures.parts
-    assert cs.est_un_ajout_ou_une_mesure(f"{ajouts}|layername=ajouts") and cs.est_un_ajout_ou_une_mesure(str(mesures))
-    assert not cs.est_un_ajout_ou_une_mesure(str(tmp_path / "livrable" / "detections" / "t" / "t.gpkg"))
+    assert cs.est_une_coupe_gardee(f"{mesures}|layername=coupes")
+    assert not cs.est_une_coupe_gardee(str(tmp_path / "livrable" / "detections" / "t" / "t.gpkg"))
+
+
+def test_plus_d_ajout_de_structure():
+    """Retiré à la demande de l'utilisateur (2026-12-19) : le panneau coupe et mesure, il ne crée pas de structure."""
+    assert not hasattr(cs, "chemin_des_ajouts") and not hasattr(cs, "CHAMPS_AJOUTS")

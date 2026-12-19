@@ -1,9 +1,8 @@
-"""Ce que le panneau « Coupe » écrit hors des détections (2026-12-19) : les coupes gardées et les structures
-ajoutées par l'archéologue.
+"""Ce que le panneau « Coupe » écrit hors des détections (2026-12-19) : les coupes gardées.
 
-Un fichier à part sous ``livrable/`` du traitement (``mesures/`` et ``ajouts/``) : une relance ne réécrit que
-``detections/``, et les comptes de détections restent ceux du modèle. Sans traitement (terrain = une couche
-d'altitude quelconque), une couche temporaire du projet, que l'utilisateur enregistre s'il veut la garder.
+Un fichier à part sous ``livrable/mesures/`` du traitement : une relance ne réécrit que ``detections/``. Sans
+traitement (terrain = une couche d'altitude quelconque), une couche temporaire du projet, que l'utilisateur
+enregistre s'il veut la garder.
 """
 from __future__ import annotations
 
@@ -15,7 +14,7 @@ from ..app.services import coupe_sources as cs
 
 logger = logging.getLogger("archeologia_pipeline")
 
-GROUPE = "Mesures et ajouts"
+GROUPE = "Mesures"
 
 
 def _champ(nom: str, sorte: str):
@@ -40,9 +39,9 @@ def _meme_fichier(source: str, chemin: Path, table: str) -> bool:
 
 
 def couche(projet, chemin: Optional[Path], table: str, nom: str, champs: Sequence[Tuple[str, str]], geometrie: str, crs):
-    """La couche où écrire, déjà dans le projet ou ajoutée à lui (groupe « Mesures et ajouts ») : le GeoPackage
+    """La couche où écrire, déjà dans le projet ou ajoutée à lui (groupe « Mesures ») : le GeoPackage
     ``chemin`` (créé s'il manque), ou une couche temporaire quand ``chemin`` est ``None``. ``geometrie`` :
-    « LineString » ou « Polygon ». ``None`` si elle ne peut pas être créée."""
+    « LineString ». ``None`` si elle ne peut pas être créée."""
     from qgis.core import QgsVectorFileWriter, QgsVectorLayer
 
     for existante in projet.mapLayers().values():
@@ -108,7 +107,3 @@ def couche_des_mesures(projet, dossier, crs):
     chemin = cs.chemin_des_mesures(dossier) if dossier is not None else None
     return couche(projet, chemin, cs.COUCHE_MESURES, cs.NOM_COUCHE_MESURES, cs.CHAMPS_MESURES, "LineString", crs)
 
-
-def couche_des_ajouts(projet, dossier, crs):
-    chemin = cs.chemin_des_ajouts(dossier) if dossier is not None else None
-    return couche(projet, chemin, cs.COUCHE_AJOUTS, cs.NOM_COUCHE_AJOUTS, cs.CHAMPS_AJOUTS, "Polygon", crs)

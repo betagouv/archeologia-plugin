@@ -41,11 +41,8 @@ from qgis.PyQt.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
-    QDialog,
-    QDialogButtonBox,
     QDockWidget,
     QFileDialog,
-    QFormLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -87,7 +84,7 @@ CLE_TRAIT = "__trait__"                         # la donnée de l'entrée « Tra
 CLE_COUCHE = "couche:"                          # préfixe de la clé d'un terrain qui est une couche d'altitude du projet
 PARCOURS_MAX = 20000                            # au-delà, une couche de l'utilisateur ne se parcourt pas (grille, cadastre…)
 VIDE_SELECTION_COUCHE = "Sélectionnez un objet de cette couche sur la carte pour voir sa coupe."
-VIDE_TRAIT = "Tracez un trait sur la carte : « Tracer ▾ », puis les points du trait et un clic droit."
+VIDE_TRAIT = "Tracez un trait sur la carte : « Tracer une coupe », puis les points du trait et un clic droit."
 HAUTEUR_IMAGE = 26                              # la carte sous le trait, alignée sur la coupe
 COULEURS_DENSITE = ("#c62828", "#cfe3f3", "#9cc5e6", "#5f9fd3", "#2f78b7", "#124f86")
 
@@ -846,7 +843,7 @@ def couches_de_detections(projet) -> list:
 
 def couches_de_l_utilisateur(projet) -> list:
     """Les autres couches que le panneau sait couper, dans l'ordre de l'arbre : polygones, lignes et points de
-    l'archéologue (sites connus, relevés, structures ajoutées). Ni les détections, ni leurs axes et centres,
+    l'archéologue (sites connus, relevés, polygones dessinés). Ni les détections, ni leurs axes et centres,
     ni les coupes gardées."""
     from qgis.core import QgsVectorLayer, QgsWkbTypes
 
@@ -952,14 +949,12 @@ class CoupePanel(QWidget):
         racine.setSpacing(4)
 
         haut = QHBoxLayout()
-        self._bouton_tracer = self._bouton_a_menu("Tracer ▾", "Tracer un trait de coupe sur la carte, n'importe où sur un "
-                                                  "modèle de terrain, ou ajouter une structure que le modèle a manquée")
-        menu = QMenu(self._bouton_tracer)
-        eclaircir(menu)
-        menu.addAction("Tracer une coupe sur la carte").triggered.connect(lambda _c=False: self._prendre_l_outil("ligne"))
-        menu.addAction("Ajouter une structure que le modèle a manquée…").triggered.connect(
-            lambda _c=False: self._prendre_l_outil("polygone"))
-        self._bouton_tracer.setMenu(menu)
+        # Un seul geste : un bouton, pas un menu.
+        self._bouton_tracer = QToolButton()
+        self._bouton_tracer.setText("Tracer une coupe")
+        self._bouton_tracer.setToolTip("Tracer un trait de coupe sur la carte, n'importe où sur un modèle de terrain : "
+                                       "cliquez les points du trait, puis clic droit pour terminer")
+        self._bouton_tracer.clicked.connect(lambda _c=False: self._prendre_l_outil())
         self._bouton_tracer.setEnabled(self._canevas is not None)
         haut.addWidget(self._bouton_tracer)
         self._combo = QComboBox()
@@ -1887,7 +1882,7 @@ class CoupePanel(QWidget):
         l'utilisateur), ils sont calculés à la volée par la même fonction (jamais écrits ici)."""
         champs = self._couche.fields()
         attributs = {}
-        for nom in ("fiabilite", "validation", cp.CHAMP_RAISON, cp.CHAMP_NATURE, cp.CHAMP_NOTE, "nature", "note", *rd.CHAMPS):
+        for nom in ("fiabilite", "validation", cp.CHAMP_RAISON, cp.CHAMP_NATURE, cp.CHAMP_NOTE, *rd.CHAMPS):
             if champs.indexFromName(nom) >= 0:
                 v = entite[nom]
                 attributs[nom] = None if v is None or str(v) == "NULL" else v
@@ -2578,20 +2573,20 @@ class CoupePanel(QWidget):
             QTimer.singleShot(DELAI_ENCHAINER_MS, lambda: self._aller(1))
 
     # -- sur la carte : le trait de coupe et le point survolé
-    # -- tracer sur la carte : un trait de coupe, ou une structure que le modèle a manquée
-    def _prendre_l_outil(self, sorte: str) -> None:
+    # -- tracer un trait de coupe sur la carte
+    def _prendre_l_outil(self) -> None:
         if self._canevas is None:
             return
-        from .map_tools.tracer_tool import INVITES, TracerMapTool
+        from .map_tools.tracer_tool import INVITE, TracerMapTool
 
         self._lacher_l_outil()
         self._outil_precedent = self._canevas.mapTool()
-        self._outil = TracerMapTool(self._canevas, sorte)
-        self._outil.fini.connect(lambda points, s=sorte: self._outil_fini(points, s))
+        self._outil = TracerMapTool(self._canevas)
+        self._outil.fini.connect(self._outil_fini)
         self._outil.abandonne.connect(self._lacher_l_outil)
         self._canevas.setMapTool(self._outil)
         self._canevas.setFocus()
-        self._dire("info", INVITES[sorte])
+        self._dire("info", INVITE)
 
     def _lacher_l_outil(self) -> None:
         """Rend à la carte l'outil qu'elle avait avant le tracé."""
@@ -2609,14 +2604,11 @@ class CoupePanel(QWidget):
         except RuntimeError:                        # carte ou outil détruits côté C++
             pass
 
-    def _outil_fini(self, points, sorte: str) -> None:
+    def _outil_fini(self, points) -> None:
         crs_carte = self._canevas.mapSettings().destinationCrs()
         self._lacher_l_outil()
         self._message = None
-        if sorte == "ligne":
-            self.montrer_trait([(q.x(), q.y()) for q in points], crs_carte)
-        else:
-            self._ajouter_la_structure(points, crs_carte)
+        self.montrer_trait([(q.x(), q.y()) for q in points], crs_carte)
 
     def montrer_trait(self, points, crs) -> None:
         """Montre la coupe du trait ``points`` (deux points au moins), donné dans le système ``crs``."""
@@ -2624,70 +2616,6 @@ class CoupePanel(QWidget):
         self._mode = "trait"
         self._lister_couches()
         self._actualiser()
-
-    def _demander_la_nature(self):
-        """``(nature, note)`` de la structure ajoutée ; ``None`` si l'utilisateur renonce."""
-        dialogue = QDialog(self)
-        dialogue.setWindowTitle("Ajouter une structure")
-        formulaire = QFormLayout(dialogue)
-        nature = QComboBox()
-        nature.setEditable(True)
-        nature.addItems([c.name() for c in couches_de_detections(self._projet)])
-        nature.setCurrentText("")
-        nature.setToolTip("Ce que vous voyez : une des structures du traitement, ou un autre mot")
-        note = QLineEdit()
-        note.setMaxLength(cp.NOTE_MAX)
-        formulaire.addRow("Nature", nature)
-        formulaire.addRow("Note", note)
-        boutons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        boutons.accepted.connect(dialogue.accept)
-        boutons.rejected.connect(dialogue.reject)
-        formulaire.addRow(boutons)
-        if dialogue.exec() != QDialog.DialogCode.Accepted:
-            return None
-        return nature.currentText().strip(), cp.note_propre(note.text()) or ""
-
-    def _ajouter_la_structure(self, points, crs_carte, reponse=None) -> None:
-        """Écrit le polygone tracé dans la couche « Ajouts de l'archéologue » du traitement qui couvre l'endroit,
-        avec sa nature, sa note et ses mesures de relief, puis montre sa coupe. ``reponse`` : (nature, note)
-        déjà connues (appel sans dialogue)."""
-        from datetime import date
-
-        from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsGeometry
-        from shapely import wkb
-
-        polygone = QgsGeometry.fromPolygonXY([list(points)])
-        terrain, _complet = self._trouver_terrain(polygone.boundingBox(), crs_carte)
-        mnt, densite = self._ouvrir(terrain) if terrain is not None else (None, None)
-        if mnt is None:
-            self._dire("erreur", cs.AUCUN_TERRAIN)
-            return
-        reponse = reponse if reponse is not None else self._demander_la_nature()
-        if reponse is None:
-            return
-        crs = QgsCoordinateReferenceSystem(terrain.crs)
-        if crs.isValid() and crs_carte.isValid() and crs != crs_carte:
-            polygone.transform(QgsCoordinateTransform(crs_carte, crs, self._projet))
-        valeurs = {"nature": reponse[0], "note": reponse[1], "date": date.today().isoformat()}
-        try:
-            emprise, axe, lineaire = cs.geometrie_de_coupe(wkb.loads(bytes(polygone.asWkb())))
-            mesure = rd.mesurer(emprise, lineaire, mnt, densite, (lambda _g: axe) if axe is not None else None)
-            valeurs.update({nom: getattr(mesure, nom, None) for nom in rd.CHAMPS})
-        except Exception as e:  # noqa: BLE001 — l'ajout reste, sans ses mesures
-            logger.warning(f"Coupe : structure ajoutée non mesurée ({e})")
-        cible = ce.couche_des_ajouts(self._projet, Path(terrain.dossier) if terrain.dossier else None, crs)
-        fid = ce.ajouter(cible, polygone, valeurs) if cible is not None else None
-        if fid is None:
-            self._dire("erreur", "La structure n'a pas pu être écrite dans la couche des ajouts.")
-            return
-        self._mode, self._couche = "couche", cible
-        self._fids_visibles.pop(cible.id(), None)
-        self._lister_couches()
-        cible.selectByIds([fid])
-        if self._canevas is None or not self.isVisible():
-            self._actualiser()
-        ou = "du traitement" if terrain.dossier else "temporaire du projet : enregistrez-la pour la garder"
-        self._dire("info", f"Structure ajoutée à la couche « {cs.NOM_COUCHE_AJOUTS} » ({ou}).")
 
     # -- garder une coupe
     def _garder_la_coupe(self) -> None:

@@ -1,4 +1,4 @@
-"""Outil-carte du panneau « Coupe » : tracer un trait de coupe ou le contour d'une structure (2026-12-19).
+"""Outil-carte du panneau « Coupe » : tracer un trait de coupe sur la carte (2026-12-19).
 
 Clic gauche : un point ; clic droit, double-clic ou Entrée : terminer ; Retour arrière : retirer le dernier
 point ; Échap : abandonner. Module importé au runtime seulement (jamais hors QGIS).
@@ -10,28 +10,25 @@ from qgis.gui import QgsMapTool, QgsRubberBand
 from qgis.PyQt.QtCore import Qt, pyqtSignal
 from qgis.PyQt.QtGui import QColor, QCursor
 
-LIGNE, POLYGONE = "ligne", "polygone"
 
 
 def _code(touche) -> int:
     return int(getattr(touche, "value", touche))
 
 
-INVITES = {
-    LIGNE: "Coupe : cliquez les points du trait sur la carte, puis clic droit (ou Entrée) pour terminer. Échap abandonne.",
-    POLYGONE: "Structure : cliquez son contour sur la carte, puis clic droit (ou Entrée) pour terminer. Échap abandonne.",
-}
+INVITE = ("Coupe : cliquez les points du trait sur la carte, puis clic droit (ou Entrée) pour terminer. "
+          "Échap abandonne.")
 
 
 class TracerMapTool(QgsMapTool):
-    """Trace une ligne brisée ou un polygone, dans le système de coordonnées de la carte."""
+    """Trace une ligne brisée, dans le système de coordonnées de la carte."""
 
-    fini = pyqtSignal(list)         # les points (``QgsPointXY``), deux au moins pour une ligne, trois pour un polygone
+    fini = pyqtSignal(list)         # les points (``QgsPointXY``), deux au moins
     abandonne = pyqtSignal()
 
-    def __init__(self, canevas, sorte: str = LIGNE):
+    def __init__(self, canevas):
         super().__init__(canevas)
-        self._canevas, self._sorte = canevas, sorte
+        self._canevas = canevas
         self._points: list = []
         self._bande = None
 
@@ -52,25 +49,15 @@ class TracerMapTool(QgsMapTool):
                 pass
             self._bande = None
 
-    def _minimum(self) -> int:
-        return 3 if self._sorte == POLYGONE else 2
-
-    def _sorte_geo(self):
-        return (QgsWkbTypes.GeometryType.PolygonGeometry if self._sorte == POLYGONE
-                else QgsWkbTypes.GeometryType.LineGeometry)
-
     def _dessiner(self, curseur=None) -> None:
         if self._bande is None:
-            self._bande = QgsRubberBand(self._canevas, self._sorte_geo())
+            self._bande = QgsRubberBand(self._canevas, QgsWkbTypes.GeometryType.LineGeometry)
             self._bande.setColor(QColor(20, 20, 20, 220))
-            self._bande.setFillColor(QColor(255, 255, 255, 60))
             self._bande.setWidth(2)
             self._bande.setLineStyle(Qt.PenStyle.DashLine)
         points = list(self._points) + ([curseur] if curseur is not None else [])
         if len(points) < 2:
-            self._bande.reset(self._sorte_geo())
-        elif self._sorte == POLYGONE and len(points) >= 3:
-            self._bande.setToGeometry(QgsGeometry.fromPolygonXY([points]), None)
+            self._bande.reset(QgsWkbTypes.GeometryType.LineGeometry)
         else:
             self._bande.setToGeometry(QgsGeometry.fromPolylineXY(points), None)
 
@@ -108,7 +95,7 @@ class TracerMapTool(QgsMapTool):
         event.accept()
 
     def _terminer(self) -> None:
-        if len(self._points) < self._minimum():
+        if len(self._points) < 2:
             return
         points = list(self._points)
         self.effacer()

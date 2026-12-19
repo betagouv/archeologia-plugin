@@ -10,7 +10,7 @@ Le script fabrique dans ``--sortie`` un dossier de traitement (un versant portan
 densité, ses détections), des couches « de l'archéologue » (points en degrés, ligne, polygone hors traitement)
 et une couche d'altitude sans traitement, puis joue chaque fonction du panneau : mesures automatiques, bande,
 échelle, volume, carte sous la coupe, comparaison, profil type, coupe gardée, planches, exports, coupes
-empilées et profil en long, parcours, couches de l'utilisateur, trait tracé, structure ajoutée, terrain choisi.
+empilées et profil en long, parcours, couches de l'utilisateur, trait tracé, terrain choisi.
 
 Sortie : ``verdicts.json`` (un verdict par contrôle), ``controles.txt`` (``RESULTAT : OK`` ou ``ECHEC``) et
 des captures PNG à regarder. Rien n'est écrit hors de ``--sortie``.
@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import shutil
 import sys
 from pathlib import Path
@@ -393,17 +392,6 @@ def controler(racine: Path, log) -> list:
     verdict("trait brisé", "tronçons" in panneau._titre.texte() and abs(panneau._dessin.profil().longueur - 80) < 1, panneau._titre.texte())
     panneau.montrer_trait([(900000.0, 6000000.0), (900100.0, 6000000.0)], l93)
     verdict("trait hors de tout terrain : dit, sans coupe", not panneau._dessin.a_une_coupe() and panneau._dessin._message == cs.AUCUN_TERRAIN)
-    # ── structure ajoutée ───────────────────────────────────────────────────────────────────────────
-    cx, cy = X0 + 100, Y1 - COTE + 160
-    contour = [QgsPointXY(cx + 8 * math.cos(a), cy + 8 * math.sin(a)) for a in (k * math.pi / 8 for k in range(16))]
-    panneau._ajouter_la_structure(contour, l93, reponse=("tumulus", "vu sur le relief ombré"))
-    ajouts = [c for c in projet.mapLayers().values() if c.name() == cs.NOM_COUCHE_AJOUTS]
-    ecrit = next(ajouts[0].getFeatures(), None) if ajouts else None
-    verdict("structure ajoutée dans livrable/ajouts, mesurée et montrée",
-            cs.chemin_des_ajouts(sortie).is_file() and ecrit is not None and ecrit["nature"] == "tumulus"
-            and ecrit["relief_m"] is not None and panneau._couche is ajouts[0] and panneau._dessin.a_une_coupe(),
-            f"relief {ecrit['relief_m'] if ecrit is not None else None} | {etat()}")
-    capture("12_structure_ajoutee")
     # ── terrain sans traitement ─────────────────────────────────────────────────────────────────────
     altitude = charger(QgsRasterLayer(str(racine / "altitude_sans_traitement.tif"), "MNT du département"))
     zone = QgsVectorLayer("Polygon?crs=EPSG:2154", "Mes polygones", "memory")

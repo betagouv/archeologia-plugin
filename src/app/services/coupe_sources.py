@@ -2,7 +2,7 @@
 
 Jusqu'à la 0.24, le panneau ne connaissait que les détections d'un traitement : le chemin de leur fichier
 donnait le dossier du traitement, donc son modèle de terrain. Ce module ouvre l'outil : un trait tracé sur la
-carte, une couche de l'archéologue (polygones, lignes, points), une structure ajoutée à la main. Le terrain
+carte, une couche de l'archéologue (polygones, lignes, points). Le terrain
 se trouve par l'**emprise** : parmi les terrains connus du projet, le plus récent qui couvre la géométrie.
 
 Module pur : pas de QGIS ni de Qt ; shapely dans les fonctions de géométrie.
@@ -31,9 +31,7 @@ RAYONS_M = (2, 5, 10, 20)
 LARGEURS_M = (1, 2, 5, 10)
 
 DOSSIER_MESURES, FICHIER_MESURES, COUCHE_MESURES = "mesures", "mesures.gpkg", "coupes"
-DOSSIER_AJOUTS, FICHIER_AJOUTS, COUCHE_AJOUTS = "ajouts", "ajouts.gpkg", "ajouts"
 NOM_COUCHE_MESURES = "Coupes gardées"
-NOM_COUCHE_AJOUTS = "Ajouts de l'archéologue"
 NOM_TRAIT = "Trait tracé sur la carte"
 
 
@@ -160,20 +158,13 @@ def chemin_des_mesures(dossier) -> Path:
     return Path(dossier) / "livrable" / DOSSIER_MESURES / FICHIER_MESURES
 
 
-def chemin_des_ajouts(dossier) -> Path:
-    return Path(dossier) / "livrable" / DOSSIER_AJOUTS / FICHIER_AJOUTS
-
-
-def est_un_ajout_ou_une_mesure(source: str) -> bool:
-    """La couche des coupes gardées ou celle des ajouts : jamais des détections du modèle."""
+def est_une_coupe_gardee(source: str) -> bool:
+    """La couche des coupes gardées : jamais des détections du modèle."""
     parts = [p.lower() for p in Path(str(source).split("|")[0]).parts]
-    return any(parts[i] == "livrable" and parts[i + 1] in (DOSSIER_MESURES, DOSSIER_AJOUTS)
+    return any(parts[i] == "livrable" and parts[i + 1] == DOSSIER_MESURES
                for i in range(len(parts) - 1))
 
 
 #: Champs d'une coupe gardée (nom, type « texte » ou « réel »).
 CHAMPS_MESURES = (("objet", "texte"), ("coupe", "texte"), ("longueur_m", "réel"), ("denivele_m", "réel"),
                   ("mesures", "texte"), ("marques", "texte"), ("note", "texte"), ("date", "texte"))
-#: Champs d'une structure ajoutée ; les mesures de relief portent les noms des détections.
-CHAMPS_AJOUTS = (("nature", "texte"), ("note", "texte"), ("date", "texte"), ("relief_m", "réel"), ("forme", "texte"),
-                 ("relief_bruit_m", "réel"), ("diametre_m", "réel"), ("largeur_m", "réel"), ("sol_mesure_pct", "réel"))

@@ -595,9 +595,8 @@ def lignes_de_planche(structure: str, numero, attributs, mesures: str = "", volu
         lignes.append(f"Verdict : {texte('validation')}{raison}")
     if texte(cp.CHAMP_NATURE):
         lignes.append(f"Autre nature : {texte(cp.CHAMP_NATURE)}")
-    for cle, mot in ((cp.CHAMP_NOTE, "Note"), ("nature", "Nature"), ("note", "Note")):
-        if texte(cle):
-            lignes.append(f"{mot} : {texte(cle)}")
+    if texte(cp.CHAMP_NOTE):
+        lignes.append(f"Note : {texte(cp.CHAMP_NOTE)}")
     if centre is not None:
         lignes.append(f"Centre : {_fr(centre[0], 0)} ; {_fr(centre[1], 0)}" + (f" ({crs})" if crs else ""))
     return lignes

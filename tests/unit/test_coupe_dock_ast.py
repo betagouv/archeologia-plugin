@@ -555,12 +555,13 @@ def test_le_panneau_n_ecrit_jamais_dans_une_couche_de_l_utilisateur():
     assert "for element in self._bloc_verdict" in activer and "element.setVisible(detections)" in activer
 
 
-def test_ajouts_et_coupes_gardees_vont_dans_leur_propre_fichier():
-    """Jamais dans le GeoPackage des détections : une relance ne les écrase pas, les comptes restent ceux du modèle."""
+def test_les_coupes_gardees_vont_dans_leur_propre_fichier():
+    """Jamais dans le GeoPackage des détections : une relance ne les écrase pas. L'ajout d'une structure a été
+    retiré à la demande de l'utilisateur (2026-12-19) : il ne doit pas revenir par un autre chemin."""
     ecritures = (RACINE / "src" / "ui" / "coupe_ecritures.py").read_text(encoding="utf-8")
-    assert "cs.chemin_des_mesures(dossier)" in ecritures and "cs.chemin_des_ajouts(dossier)" in ecritures
+    assert "cs.chemin_des_mesures(dossier)" in ecritures and "ajouts" not in ecritures
+    assert "_ajouter_la_structure" not in DOCK and "QDialog" not in DOCK
     assert "detections" not in ecritures.split('"""', 2)[2]                          # le code, sans la note d'en-tête
-    assert "ce.couche_des_ajouts(" in _corps(DOCK, "CoupePanel", "_ajouter_la_structure")
     assert "ce.couche_des_mesures(" in _corps(DOCK, "CoupePanel", "_garder_la_coupe")
     # La couche des coupes gardées n'est pas proposée à la coupe (on couperait en travers de ses propres traits).
     assert "cs.NOM_COUCHE_MESURES" in DOCK.split("def couches_de_l_utilisateur")[1].split("\nclass ")[0]
@@ -600,7 +601,7 @@ def test_les_menus_gardent_la_largeur_du_panneau_et_marchent_sous_qt6():
     for libelle in ("Mesurer ▾", "Affichage ▾"):
         assert libelle in menus
     assert "bas.addWidget(self._bouton_parcours)" in menus     # dans la colonne des verdicts, il rognait le compteur
-    assert "cm.FORMATS_PLANCHE" in menus and "Tracer ▾" in _corps(DOCK, "CoupePanel", "_construire")
+    assert "cm.FORMATS_PLANCHE" in menus and '"Tracer une coupe"' in _corps(DOCK, "CoupePanel", "_construire")
 
 
 def test_rien_ne_bouge_quand_on_pose_une_marque_ou_qu_on_regle_la_coupe_libre():
