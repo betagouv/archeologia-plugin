@@ -429,8 +429,9 @@ class ProfilWidget(QWidget):
         if impose is not None:                            # exagération choisie : la plage en découle, le dessin est rogné
             bas, haut, exag = impose[0], impose[1], float(self._exag)
         elif zs and self._profil.longueur:
-            marge = 0.05 * max(haut - bas, 0.5)
-            bas, haut = min(bas, min(zs) - marge), max(haut, max(zs) + marge)
+            etendue = max(max(zs) - min(zs), haut - bas, 0.5)
+            # En haut, la même marge que pour le terrain (15 %) : la place du mot écrit sur l'emprise.
+            bas, haut = min(bas, min(zs) - 0.05 * etendue), max(haut, max(zs) + 0.15 * etendue)
             exag = (zone.height() / (haut - bas)) / (zone.width() / self._profil.longueur)
         longueur = self._profil.longueur or 1.0
         return (zone, bas, haut, exag,
