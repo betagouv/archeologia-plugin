@@ -317,3 +317,15 @@ def test_la_structure_designee_entre_deux_marques_donne_une_vraie_ligne_de_sol(m
     # Les bornes dans l'autre sens, et une structure collée au bout du trait : pas de ligne de sol, sans erreur.
     assert cm.avec_structure_entre(cm.profil_le_long(mnt, trait), 37.0, 13.0, RES).emprise() == pytest.approx((13.0, 37.0))
     assert cm.avec_structure_entre(cm.profil_le_long(mnt, trait), 0.0, 37.0, RES).sol is None
+
+
+def test_contour_de_la_bande_autour_du_trait():
+    """Retour de l'utilisateur (2026-12-19) : montrer sur la carte la largeur de la coupe en bande."""
+    from shapely.geometry import Polygon
+
+    coins = cm.contour_de_la_bande(((0.0, 0.0), (40.0, 30.0)), 10.0)           # trait de 50 m
+    bande = Polygon(coins)
+    assert len(coins) == 4 and bande.area == pytest.approx(500.0)
+    assert bande.centroid.coords[0] == pytest.approx((20.0, 15.0))
+    assert LineString([(0.0, 0.0), (40.0, 30.0)]).hausdorff_distance(bande.exterior) == pytest.approx(5.0)
+    assert cm.contour_de_la_bande(((0.0, 0.0), (40.0, 30.0)), 0) == [] and cm.contour_de_la_bande(((1.0, 1.0), (1.0, 1.0)), 5) == []

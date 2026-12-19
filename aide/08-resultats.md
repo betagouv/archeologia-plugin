@@ -273,7 +273,7 @@ Le panneau **Coupe** ne sert pas qu'à valider : il coupe le terrain partout où
 **Affichage ▾** règle ce que montre le dessin :
 
 - **Hauteurs** : ajustées au dessin, sans exagération, ou exagérées deux, cinq, dix ou vingt fois. L'exagération en cours est toujours écrite sous la coupe (« hauteurs × 5 »).
-- **Coupe en bande** : le terrain est moyenné sur 2, 5 ou 10 m autour du trait, et un voile montre le plus bas et le plus haut de la bande. Un relief de quelques décimètres ressort du bruit.
+- **Coupe en bande** : le terrain est moyenné sur 2, 5 ou 10 m autour du trait, et un voile montre le plus bas et le plus haut de la bande. Un relief de quelques décimètres ressort du bruit. Sur la carte, la bande se dessine autour du trait, à sa largeur réelle.
 - **Carte sous la coupe** : une bande de la carte le long du trait, alignée sur la coupe, pour relier ce que montre l'image au relief mesuré.
 - **Nuage : distance au trait** : jusqu'où les points du nuage sont pris de part et d'autre du trait. Avec toutes les classes, la ligne sous la coupe donne la hauteur de la végétation.
 

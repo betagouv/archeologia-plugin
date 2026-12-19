@@ -290,7 +290,7 @@ def test_p12_contrastes_du_dessin_et_lisere_du_trait_sur_la_carte():
     assert "OPACITE_DISCRET = 165" in DOCK and "discret.setAlpha(OPACITE_DISCRET)" in DOCK
     assert "cp.contraste(self._couleur.getRgb(), fond.getRgb()) < cp.CONTRASTE_MINIMAL" in DOCK
     assert "self._lisere = QgsRubberBand(" in DOCK and "self._lisere.setVisible(self._trait_case.isChecked())" in DOCK
-    assert "for element in (self._bande, self._lisere, self._marqueur):" in DOCK
+    assert "for element in (self._bande, self._lisere, self._emprise_bande, self._marqueur):" in DOCK
 
 
 def test_p8_la_barre_3d_est_repliee_tant_que_la_vue_est_fermee():
@@ -616,7 +616,7 @@ def test_rien_ne_bouge_quand_on_pose_une_marque():
 def test_la_carte_montre_ce_qui_est_coupe():
     """Retour de l'utilisateur (2026-12-19) : « Empilées » et « En long » dessinaient le même trait sur la carte
     (l'axe). Les coupes empilées y dessinent leur peigne de coupes en travers."""
-    assert "self._montrer_trait(trait, peigne=profil.traits)" in _corps(DOCK, "CoupePanel", "_tracer")
+    assert "self._montrer_trait(trait, peigne=profil.traits, " in _corps(DOCK, "CoupePanel", "_tracer")
     assert "fromMultiPolylineXY" in _corps(DOCK, "CoupePanel", "_montrer_trait")
 
 
@@ -667,3 +667,23 @@ def test_on_peut_retirer_la_pente_d_un_trait_trace():
     assert 'if self._mode != "trait":' in designer and "len(marques) < 2" in designer
     assert "self._structure_du_trait = None" in _corps(DOCK, "CoupePanel", "montrer_trait")
     assert "cm.MESURES_SANS_STRUCTURE" in _corps(DOCK, "CoupePanel", "_mesurer")
+
+
+def test_la_carte_montre_la_largeur_de_la_coupe_en_bande():
+    """Retour de l'utilisateur (2026-12-19) : « pour la coupe en bande, peux-tu afficher la largeur autour du
+    trait de coupe ? ». La bande moyennée se dessine sur la carte, sous le trait, et suit la case du trait."""
+    assert "largeur=self._bande_m if profil.enveloppe is not None else 0" in _corps(DOCK, "CoupePanel", "_tracer")
+    montrer = _corps(DOCK, "CoupePanel", "_montrer_trait")
+    assert "cm.contour_de_la_bande(" in montrer and "self._emprise_bande.setToGeometry(" in montrer
+    assert montrer.index("self._emprise_bande.reset(") < montrer.index("if segment is None:")     # effacée à chaque trait
+    assert "self._emprise_bande.setVisible(self._trait_case.isChecked())" in _corps(DOCK, "CoupePanel", "_trait_change")
+    assert "self._emprise_bande" in _corps(DOCK, "CoupePanel", "ranger")
+
+
+def test_la_carte_sous_la_coupe_suit_un_changement_de_fond():
+    """Retour de l'utilisateur (2026-12-19) : « pour l'affichage de la carte sous la coupe, ça ne s'actualise
+    pas si je change de fond ». Le changement des couches affichées refait la bande, après un court délai."""
+    debut = _corps(DOCK, "CoupePanel", "__init__")
+    assert "canevas.layersChanged.connect(self._minuteur_carte.start)" in debut and "setSingleShot(True)" in debut
+    refaire = _corps(DOCK, "CoupePanel", "_rafraichir_la_carte_sous_la_coupe")
+    assert "self._action_image.isChecked()" in refaire and "self._dessin.poser_l_image(self._image_sous(" in refaire

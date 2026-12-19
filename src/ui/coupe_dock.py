@@ -217,6 +217,14 @@ class ProfilWidget(QWidget):
     def largeur_du_trace(self) -> int:
         return int(self._zone().width())
 
+    def poser_l_image(self, image: Optional[QImage]) -> None:
+        """Remplace la carte sous le trait, sans rien recalculer de la coupe."""
+        self._image = image
+        self.update()
+
+    def image_sous_la_coupe(self) -> Optional[QImage]:
+        return self._image
+
     def decrire(self, structure: str, fid, coupe: str, entete: str, dossier=None) -> None:
         """Ce qu'un export dira de la coupe : le nom de fichier proposé et la ligne écrite au-dessus."""
         self._export = (structure, fid, coupe, entete, dossier)
@@ -901,6 +909,7 @@ class CoupePanel(QWidget):
         self._couches_suivies: set = set()          # couches dont le style et les verdicts sont écoutés
         self._bande = None
         self._lisere = None                         # liseré blanc sous le trait de coupe de la carte
+        self._emprise_bande = None                  # la bande moyennée par la coupe en bande, autour du trait
         self._marqueur = None
         self._attributs: dict = {}
         self._points_gardes: tuple = (None, [])
@@ -940,6 +949,13 @@ class CoupePanel(QWidget):
         self._construire()
         if canevas is not None:
             canevas.selectionChanged.connect(self._selection_changee)
+            # Les couches affichées changent (un autre fond coché) : la carte sous la coupe suit, une fois les
+            # changements passés (cocher un groupe en émet plusieurs).
+            self._minuteur_carte = QTimer(self)
+            self._minuteur_carte.setSingleShot(True)
+            self._minuteur_carte.setInterval(200)
+            self._minuteur_carte.timeout.connect(self._rafraichir_la_carte_sous_la_coupe)
+            canevas.layersChanged.connect(self._minuteur_carte.start)
         # Au signal, la couche n'est pas encore dans l'arbre : la liste se refait au retour à la boucle d'événements.
         projet.layersAdded.connect(lambda _c: QTimer.singleShot(0, self._lister_couches))
         projet.layersRemoved.connect(lambda _c: self._lister_couches())
@@ -1507,6 +1523,7 @@ class CoupePanel(QWidget):
         if self._bande is not None:
             self._bande.setVisible(self._trait_case.isChecked())
             self._lisere.setVisible(self._trait_case.isChecked())
+            self._emprise_bande.setVisible(self._trait_case.isChecked())
         self._regler_3d()
 
     def changeEvent(self, evenement):  # noqa: N802 — Qt
@@ -2122,7 +2139,8 @@ class CoupePanel(QWidget):
         self._dessin.decrire(objet, self._fid, coupe,
                              cp.entete_d_export(" · ".join(m for m in (objet, self._titre.texte()) if m),
                                                 coupe, profil.orientation), self._dossier)
-        self._montrer_trait(trait, peigne=profil.traits)   # coupes empilées : chaque coupe en travers, pas l'axe
+        # Coupes empilées : chaque coupe en travers, pas l'axe ; coupe en bande : la largeur moyennée, autour du trait.
+        self._montrer_trait(trait, peigne=profil.traits, largeur=self._bande_m if profil.enveloppe is not None else 0)
         self._direction.setToolTip(f"{AIDE_DIRECTION} Ici : {profil.orientation}." if profil.orientation else AIDE_DIRECTION)
         self._tracer_3d()
         # La ligne d'état : les alertes de cet objet, puis ses faits. Le mode d'emploi (« tirets : ligne de
@@ -2810,6 +2828,14 @@ class CoupePanel(QWidget):
             logger.warning(f"Coupe : carte sous le trait non rendue ({e})")
             return None
 
+    def _rafraichir_la_carte_sous_la_coupe(self) -> None:
+        """Les couches affichées ont changé : la bande de carte sous la coupe est refaite (retour de
+        l'utilisateur, 2026-12-19 : « ça ne s'actualise pas si je change de fond »)."""
+        if not (self.isVisible() and self._action_image.isChecked() and self._dessin.a_une_coupe()):
+            return
+        if len(self._trait_montre) == 2 and not self._speciale:
+            self._dessin.poser_l_image(self._image_sous((self._trait_montre[0], self._trait_montre[1])))
+
     def _image_de_carte(self, cote: int = 640) -> Optional[QImage]:
         """L'extrait de carte d'une planche : l'objet au centre, quatre fois sa taille (120 m au moins), son
         contour et les traits de ses coupes par-dessus."""
@@ -2950,15 +2976,21 @@ class CoupePanel(QWidget):
             pass
         return point
 
-    def _montrer_trait(self, segment, peigne=None) -> None:
+    def _montrer_trait(self, segment, peigne=None, largeur: float = 0) -> None:
         """Le trait de la coupe montrée, sur la carte. ``peigne`` : les traits des coupes empilées, dessinés à la
-        place de ``segment`` — la carte montre ce qui est réellement coupé."""
+        place de ``segment`` ; ``largeur`` : celle d'une coupe en bande, dessinée autour du trait — la carte
+        montre ce qui est réellement coupé."""
         if self._canevas is None:
             return
         from qgis.core import QgsGeometry, QgsWkbTypes
         from qgis.gui import QgsRubberBand
 
         if self._bande is None:
+            # Sous le trait : la bande que moyenne une coupe en bande, en voile clair cerné d'un trait fin.
+            self._emprise_bande = QgsRubberBand(self._canevas, QgsWkbTypes.GeometryType.PolygonGeometry)
+            self._emprise_bande.setFillColor(QColor(255, 255, 255, 70))
+            self._emprise_bande.setStrokeColor(QColor(20, 20, 20, 200))
+            self._emprise_bande.setWidth(1)
             # Noir sur liseré blanc, comme sur le relief de la vue 3D : le trait reste lisible sur un indice sombre.
             self._lisere = QgsRubberBand(self._canevas, QgsWkbTypes.GeometryType.LineGeometry)
             self._lisere.setColor(QColor(255, 255, 255, 200))
@@ -2967,11 +2999,16 @@ class CoupePanel(QWidget):
             self._bande.setColor(QColor(20, 20, 20, 220))
             self._bande.setWidth(2)
             self._bande.setLineStyle(Qt.PenStyle.DashLine)
+        self._emprise_bande.reset(QgsWkbTypes.GeometryType.PolygonGeometry)
         if segment is None:
             for bande in (self._lisere, self._bande):
                 bande.reset(QgsWkbTypes.GeometryType.LineGeometry)
             self._survol(-1.0)
             return
+        coins = cm.contour_de_la_bande((segment[0], segment[1]), largeur) if largeur and len(segment) == 2 and not peigne else []
+        if coins:
+            self._emprise_bande.setToGeometry(QgsGeometry.fromPolygonXY([[self._vers_carte(x, y) for x, y in coins]]), None)
+            self._emprise_bande.setVisible(self._trait_case.isChecked())
         if peigne:
             trait = QgsGeometry.fromMultiPolylineXY([[self._vers_carte(x, y) for x, y in coupe] for coupe in peigne])
         else:
@@ -3064,12 +3101,12 @@ class CoupePanel(QWidget):
         if self._canevas is not None:
             try:
                 scene = self._canevas.scene()
-                for element in (self._bande, self._lisere, self._marqueur):
+                for element in (self._bande, self._lisere, self._emprise_bande, self._marqueur):
                     if element is not None:
                         scene.removeItem(element)
             except Exception:  # noqa: BLE001
                 pass
-        self._bande = self._lisere = self._marqueur = None
+        self._bande = self._lisere = self._emprise_bande = self._marqueur = None
         self._nuages.clear()
         self._points_gardes = (None, [])
         self._rasters.clear()

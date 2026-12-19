@@ -161,6 +161,17 @@ AIDE_BANDE = ("Coupe en bande : le terrain est moyenné sur cette largeur autour
               "bas et le plus haut de la bande. Un relief de quelques décimètres ressort du bruit.")
 
 
+def contour_de_la_bande(segment: cp.Segment, largeur: float) -> List[Tuple[float, float]]:
+    """Les quatre coins de la bande de ``largeur`` mètres autour de ``segment`` (le rectangle que la coupe en
+    bande moyenne), dans l'ordre du tour ; vide pour une largeur ou un trait nuls."""
+    (x0, y0), (x1, y1) = segment
+    longueur = math.hypot(x1 - x0, y1 - y0)
+    if largeur <= 0 or longueur <= 0:
+        return []
+    nx, ny = -(y1 - y0) / longueur * largeur / 2, (x1 - x0) / longueur * largeur / 2
+    return [(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)]
+
+
 def profil_en_bande(mnt: rd.Raster, segment: cp.Segment, emprise, largeur: float,
                     densite: Optional[rd.Raster] = None) -> cp.Profil:
     """Le profil de :func:`coupe.profil`, où chaque altitude est la moyenne des traits parallèles pris tous
