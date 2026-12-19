@@ -184,6 +184,46 @@ def profil_le_long(mnt: rd.Raster, points: Sequence[Tuple[float, float]], empris
     return p
 
 
+# ── Coupe en travers déplacée le long d'un tracé ─────────────────────────────────────────────────────
+
+POSITIONS_RAPIDES = (0.25, 0.5, 0.75)       # « Au quart », « Au milieu », « Aux trois quarts »
+AIDE_GLISSIERE = ("Déplace la coupe en travers le long du tracé, d'un bout à l'autre ; « Au quart », « Au milieu » et "
+                  "« Aux trois quarts » en sont trois positions.")
+
+
+def longueur_du_trace(axe) -> float:
+    """La longueur du plus long tronçon de ``axe`` : celui que parcourent les coupes en travers ; 0 sans axe."""
+    lignes = rd._lignes(axe) if axe is not None else []
+    return max((ligne.length for ligne in lignes), default=0.0)
+
+
+def coupe_en_travers(emprise, axe, part: float, resolution: float,
+                     origine: Tuple[float, float] = (0.0, 0.0)) -> Optional[cp.Segment]:
+    """La coupe en travers du plus long tronçon de ``axe``, à la ``part`` (0 à 1) de sa longueur : la même
+    que celles de :func:`relief_detections.coupes_d_une_emprise`, qui en sont les positions 0,25, 0,5 et 0,75.
+    Tenue à 1 m des deux bouts ; ``None`` sans tracé."""
+    lignes = rd._lignes(axe) if axe is not None else []
+    if not lignes:
+        return None
+    ligne = max(lignes, key=lambda li: li.length)
+    s = min(max(part * ligne.length, min(1.0, ligne.length / 2)), max(ligne.length - 1.0, ligne.length / 2))
+    a, b, c = ligne.interpolate(max(s - 1, 0)), ligne.interpolate(min(s + 1, ligne.length)), ligne.interpolate(s)
+    norme = math.hypot(b.x - a.x, b.y - a.y)
+    if norme == 0:
+        return None
+    demi = max(15.0, emprise.area / max(emprise.length, 1e-9) + 10.0)
+    nx, ny = -(b.y - a.y) / norme, (b.x - a.x) / norme
+    return rd.hors_limite_de_pixel(((c.x - demi * nx, c.y - demi * ny), (c.x + demi * nx, c.y + demi * ny)), resolution, origine)
+
+
+def nom_en_travers(part: float, longueur: float) -> str:
+    """« Au milieu » pour une position rapide ; sinon « En travers à 34 m »."""
+    for rapide, nom in zip(POSITIONS_RAPIDES, ("Au quart", "Au milieu", "Aux trois quarts")):
+        if abs(part - rapide) < 5e-4:
+            return nom
+    return f"En travers à {_fr(part * longueur, 0)} m"
+
+
 # ── Coupes empilées d'un linéaire (A3) ───────────────────────────────────────────────────────────────
 
 PAS_EMPILEES_M = 5.0

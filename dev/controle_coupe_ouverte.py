@@ -326,8 +326,25 @@ def controler(racine: Path, log) -> list:
     panneau.montrer_entite(talus, next(talus.getFeatures()).id())
     verdict("linéaire : trois coupes, Libre, Empilées, En long", len(panneau._groupe_coupes.buttons()) == 6,
             ", ".join(b.text() for b in panneau._groupe_coupes.buttons()))
+    # La glissière : la coupe en travers se déplace le long du tracé ; les trois boutons en sont des positions.
+    verdict("glissière montrée sur un tracé, rangée au milieu", panneau._glissiere.isVisible() and panneau._glissiere.value() == 500,
+            panneau._ou.text())
+    milieu = panneau._trait_montre[0][0]
+    panneau._glissiere.setValue(900)
+    QApplication.processEvents()
+    coches = [b.text() for b in panneau._groupe_coupes.buttons() if b.isChecked()]
+    verdict("glissière à 90 % : la coupe a glissé vers l'est, aucun bouton coché",
+            panneau._trait_montre[0][0] - milieu > 50 and not coches and "En travers à" in panneau._dessin._export[2],
+            f"{panneau._dessin._export[2]} | {panneau._ou.text()} | cochés {coches}")
+    capture("08a_glissiere")
+    panneau._glissiere.setValue(250)
+    coches = [b.text() for b in panneau._groupe_coupes.buttons() if b.isChecked()]
+    verdict("glissière sur une position rapide : son bouton se coche", coches == ["Au quart"], str(coches))
+    panneau._choisir_coupe(1)
+    verdict("bouton « Au milieu » : la glissière s'y range", panneau._glissiere.value() == 500)
     panneau._choisir_speciale("empilees")
     p = panneau._dessin.profil()
+    verdict("glissière cachée pour les coupes empilées", not panneau._glissiere.isVisible())
     verdict("coupes empilées", p is not None and p.empilees is not None and len(p.empilees) >= 20 and "coupes" in etat(), etat())
     capture("08_coupes_empilees")
     panneau.montrer_entite(talus, sorted(f.id() for f in talus.getFeatures())[1])    # le talus variable
@@ -411,6 +428,7 @@ def controler(racine: Path, log) -> list:
     verdict("retour aux détections : verdict et 3D rendus", panneau._mode == "detections" and panneau._question.isVisible()
             and panneau._dessin.a_une_coupe())
     verdict("largeur du panneau tenue", panneau.minimumSizeHint().width() <= 1280, f"{panneau.minimumSizeHint().width()} px")
+    verdict("glissière cachée hors d'un tracé", not panneau._glissiere.isVisible())
     capture("14_retour_detections")
     panneau.ranger()
     return verdicts

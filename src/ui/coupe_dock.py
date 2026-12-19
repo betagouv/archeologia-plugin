@@ -935,6 +935,7 @@ class CoupePanel(QWidget):
         self._outil = self._outil_precedent = None
         self._volume = None
         self._trop_grande: set = set()              # couches de l'utilisateur trop grandes pour le parcours
+        self._position = None                       # part (0 à 1) du tracé où passe la coupe en travers ; ``None`` : une des trois proposées
         self._objet_montre = None                   # (couche, objet) montré : en changer efface le message du geste précédent
         self._construire()
         if canevas is not None:
@@ -1004,6 +1005,20 @@ class CoupePanel(QWidget):
         for champ in (self._direction, self._sens_libre, self._longueur):
             champ.setVisible(False)
             haut.addWidget(champ)
+        # Un tracé : la glissière déplace la coupe en travers d'un bout à l'autre ; les trois boutons en sont
+        # des positions rapides. Largeurs fixes, à gauche des boutons : rien ne bouge quand elle apparaît.
+        self._glissiere = QSlider(Qt.Orientation.Horizontal)
+        self._glissiere.setRange(0, 1000)
+        self._glissiere.setPageStep(50)
+        self._glissiere.setFixedWidth(150)
+        self._glissiere.setToolTip(cm.AIDE_GLISSIERE)
+        self._glissiere.valueChanged.connect(self._position_changee)
+        self._ou = QLabel("")                        # « à 34 m sur 137 »
+        self._ou.setEnabled(False)
+        self._ou.setFixedWidth(QFontMetrics(self._ou.font()).horizontalAdvance("à 0000 m sur 0000") + 6)
+        for element in (self._glissiere, self._ou):
+            element.setVisible(False)
+            haut.addWidget(element)
         # Les boutons de coupe après les champs de la coupe libre : ancrés à droite, ils ne bougent pas quand
         # ces champs apparaissent (c'est le titre, élidé, qui leur cède la place).
         haut.addLayout(self._ligne_coupes)
@@ -1163,6 +1178,8 @@ class CoupePanel(QWidget):
         for cle, libelle in cp.NUAGES:
             self._nuage.addItem(libelle, cle)
         self._nuage.currentIndexChanged.connect(lambda _i: self._tracer())
+        # Nuage montré : chaque trait le relit ; la glissière ne retrace alors qu'au relâcher.
+        self._nuage.currentIndexChanged.connect(lambda _i: self._glissiere.setTracking(not self._nuage.currentData()))
         bas.addWidget(self._nuage)
         self._construire_menus(bas)
         self._etat = EtiquetteElidee("")
@@ -1683,8 +1700,9 @@ class CoupePanel(QWidget):
         if entite is None or entite.geometry() is None or entite.geometry().isEmpty():
             self._vider(cp.VIDE_SELECTION if detections else VIDE_SELECTION_COUCHE)
             return
-        if (self._couche.id(), ids[0]) != self._objet_montre:    # un autre objet : le message du geste précédent s'en va
+        if (self._couche.id(), ids[0]) != self._objet_montre:    # un autre objet : le message du geste précédent s'en va,
             self._objet_montre, self._message = (self._couche.id(), ids[0]), None
+            self._position = None                               # et la coupe en travers repart du milieu du tracé
         if detections:
             terrain, complet = self._terrain_du_dossier(cp.dossier_du_traitement(self._couche.source())), True
         else:
@@ -1717,7 +1735,7 @@ class CoupePanel(QWidget):
                 return
         self._geometrie, self._axe, self._lineaire = geometrie, axe, lineaire
         if not lineaire:
-            self._speciale = ""
+            self._speciale, self._position = "", None
         self._segments = [cp.de_gauche_a_droite(s) for s in rd.coupes_d_une_emprise(
             self._geometrie, mnt.resolution, (mnt.origine_x, mnt.origine_y), axe=axe)]
         self._i_coupe = min(self._i_coupe, max(len(self._segments) - 1, 0)) if not lineaire else min(1, len(self._segments) - 1)
@@ -1893,7 +1911,7 @@ class CoupePanel(QWidget):
             b = QPushButton(cp.nom_de_coupe(i, len(self._segments), lineaire))
             b.setToolTip(f"Touche {i + 1}")
             b.setCheckable(True)
-            b.setChecked(i == self._i_coupe and not self._speciale)
+            b.setChecked(i == self._i_coupe and not self._speciale and self._position is None)
             b.clicked.connect(lambda _coche=False, k=i: self._choisir_coupe(k))
             self._groupe_coupes.addButton(b, i)
             self._ligne_coupes.addWidget(b)
@@ -1918,6 +1936,7 @@ class CoupePanel(QWidget):
                 self._ligne_coupes.addWidget(b)
         for champ in (self._direction, self._sens_libre, self._longueur):
             champ.setVisible(self._libre and bool(self._segments) and not self._speciale)
+        self._regler_la_glissiere()
 
     def _coupe_au_clavier(self, i: int) -> None:
         if self._segments and i < len(self._segments):
@@ -1937,11 +1956,52 @@ class CoupePanel(QWidget):
         self._message = None
         if i >= 0:
             self._i_coupe = i
+            self._position = None                   # une des coupes proposées : la glissière s'y range
         bouton = self._groupe_coupes.button(len(self._segments) if i < 0 else i)
         if bouton is not None:                      # appelé sans clic (touche, script) : le bouton suit
             bouton.setChecked(True)
         for champ in (self._direction, self._sens_libre, self._longueur):
             champ.setVisible(self._libre)
+        self._regler_la_glissiere()
+        self._tracer()
+
+    def _part_du_trace(self) -> Optional[float]:
+        """La part du tracé (0 à 1) où passe la coupe en travers montrée ; ``None`` hors d'un tracé."""
+        if not (self._lineaire and self._axe is not None and self._segments):
+            return None
+        if self._position is not None:
+            return self._position
+        return cm.POSITIONS_RAPIDES[self._i_coupe] if len(self._segments) == 3 and self._i_coupe < 3 else 0.5
+
+    def _regler_la_glissiere(self) -> None:
+        """La glissière et sa lecture suivent la coupe en travers montrée ; cachées hors d'un tracé, pour la
+        coupe libre, les coupes empilées et le profil en long."""
+        part = self._part_du_trace()
+        visible = part is not None and not self._libre and not self._speciale
+        for element in (self._glissiere, self._ou):
+            element.setVisible(visible)
+        if part is None:
+            return
+        longueur = cm.longueur_du_trace(self._axe)
+        self._glissiere.blockSignals(True)
+        self._glissiere.setValue(int(round(part * 1000)))
+        self._glissiere.blockSignals(False)
+        self._ou.setText(f"à {_nombre(part * longueur, 0)} m sur {_nombre(longueur, 0)}")
+
+    def _position_changee(self, valeur: int) -> None:
+        """La glissière a bougé : la coupe en travers se déplace le long du tracé."""
+        if self._part_du_trace() is None:
+            return
+        self._position = valeur / 1000.0
+        self._libre, self._speciale, self._message = False, "", None
+        rapide = next((k for k, r in enumerate(cm.POSITIONS_RAPIDES) if abs(self._position - r) < 5e-4), None)
+        if rapide is not None and len(self._segments) == 3:    # pile sur une position rapide : son bouton se coche
+            self._i_coupe, self._position = rapide, None
+        self._groupe_coupes.setExclusive(False)
+        for k, bouton in enumerate(self._groupe_coupes.buttons()):
+            bouton.setChecked(rapide is not None and self._groupe_coupes.id(bouton) == rapide)
+        self._groupe_coupes.setExclusive(True)
+        self._regler_la_glissiere()
         self._tracer()
 
     def _choisir_speciale(self, sorte: str) -> None:
@@ -1954,11 +2014,18 @@ class CoupePanel(QWidget):
             bouton.setChecked(True)
         for champ in (self._direction, self._sens_libre, self._longueur):
             champ.setVisible(False)
+        self._regler_la_glissiere()
         self._tracer()
 
     def _segment(self):
-        """Le trait de coupe affiché : une des coupes proposées, ou la coupe libre."""
+        """Le trait de coupe affiché : une des coupes proposées, la coupe en travers posée par la glissière,
+        ou la coupe libre."""
         if not self._libre:
+            if self._position is not None and self._lineaire and self._axe is not None:
+                glissee = cm.coupe_en_travers(self._geometrie, self._axe, self._position, self._mnt.resolution,
+                                              (self._mnt.origine_x, self._mnt.origine_y))
+                if glissee is not None:
+                    return cp.de_gauche_a_droite(glissee)
             return self._segments[self._i_coupe]
         c = self._geometrie.centroid
         if not self._geometrie.contains(c):
@@ -1999,7 +2066,12 @@ class CoupePanel(QWidget):
         segment = self._segment()
         profil = (cm.profil_en_bande(mnt, segment, self._geometrie, self._bande_m, densite) if self._bande_m
                   else cp.profil(mnt, segment, self._geometrie, densite))
-        nom = "Libre" if self._libre else cp.nom_de_coupe(self._i_coupe, len(self._segments), self._lineaire)
+        if self._libre:
+            nom = "Libre"
+        elif self._position is not None and self._lineaire:
+            nom = cm.nom_en_travers(self._position, cm.longueur_du_trace(self._axe))
+        else:
+            nom = cp.nom_de_coupe(self._i_coupe, len(self._segments), self._lineaire)
         return profil, [segment[0], segment[1]], nom
 
     def _tracer(self) -> None:

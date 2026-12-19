@@ -259,3 +259,27 @@ def test_lignes_de_planche_sans_champ_vide():
     assert "Verdict : non (végétation)" in lignes and not any(ligne.startswith("Note") for ligne in lignes)
     assert lignes[-1] == "Centre : 605123 ; 6843988 (EPSG:2154)"
     assert cm.lignes_de_planche("Trait", None, {}) == ["Trait"]
+
+
+# ── coupe en travers déplacée le long du tracé ───────────────────────────────────────────────────────
+
+def test_la_coupe_en_travers_glisse_le_long_du_trace(mnt):
+    """Retour de l'utilisateur (2026-12-19) : « pour talus et fossé, il faut que je puisse déplacer le plan de
+    coupe le long ». Les trois coupes proposées en sont les positions 0,25, 0,5 et 0,75."""
+    axe = LineString([(30.0, 40.0), (170.0, 40.0)])
+    emprise = axe.buffer(3.0, cap_style=2)
+    proposees = rd.coupes_d_une_emprise(emprise, RES, (0.0, 200.0), axe=axe)
+    for part, attendue in zip(cm.POSITIONS_RAPIDES, proposees):
+        assert cm.coupe_en_travers(emprise, axe, part, RES, (0.0, 200.0)) == attendue
+    (x0, y0), (x1, y1) = cm.coupe_en_travers(emprise, axe, 0.9, RES, (0.0, 200.0))
+    assert x0 == pytest.approx(30.0 + 0.9 * 140.0, abs=0.2) and x1 == pytest.approx(x0)   # un quart de pixel d'écart au plus and abs(y1 - y0) >= 30.0
+    # Aux deux bouts, la coupe reste à 1 m du bout : elle a toujours une direction.
+    assert cm.coupe_en_travers(emprise, axe, 0.0, RES)[0][0] == pytest.approx(31.0, abs=0.2)
+    assert cm.coupe_en_travers(emprise, axe, 1.0, RES)[0][0] == pytest.approx(169.0, abs=0.2)
+    assert cm.coupe_en_travers(emprise, None, 0.5, RES) is None
+    assert cm.longueur_du_trace(axe) == pytest.approx(140.0) and cm.longueur_du_trace(None) == 0.0
+
+
+def test_nom_de_la_coupe_en_travers():
+    assert cm.nom_en_travers(0.5, 140.0) == "Au milieu" and cm.nom_en_travers(0.25, 140.0) == "Au quart"
+    assert cm.nom_en_travers(0.9, 140.0) == "En travers à 126 m"

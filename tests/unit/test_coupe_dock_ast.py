@@ -627,3 +627,17 @@ def test_la_coupe_de_comparaison_reste_dans_le_cadre():
     echelle = _corps(DOCK, "ProfilWidget", "_echelle")
     assert "self._fantome_dessine()" in echelle and echelle.index("_fantome_dessine") < echelle.index("impose is not None")
     assert "self._fantome_dessine()" in _corps(DOCK, "ProfilWidget", "paintEvent")
+
+
+def test_la_coupe_en_travers_se_deplace_le_long_d_un_trace():
+    """Retour de l'utilisateur (2026-12-19) : « pour talus et fossé, il faut que je puisse déplacer le plan de
+    coupe le long ». Une glissière, à gauche des boutons de coupe (rien ne bouge quand elle apparaît), à
+    largeur fixe ; les trois boutons en sont des positions ; un autre objet la remet au milieu."""
+    construire = _corps(DOCK, "CoupePanel", "_construire")
+    assert "self._glissiere.setFixedWidth(" in construire and "self._ou.setFixedWidth(" in construire
+    assert construire.index("haut.addWidget(element)") < construire.index("haut.addLayout(self._ligne_coupes)")
+    assert "cm.coupe_en_travers(" in _corps(DOCK, "CoupePanel", "_segment")
+    assert "self._position = None" in _corps(DOCK, "CoupePanel", "_choisir_coupe")
+    actualiser = _corps(DOCK, "CoupePanel", "_actualiser")
+    assert actualiser.index("!= self._objet_montre") < actualiser.index("self._position = None")
+    assert "setTracking(not self._nuage.currentData())" in construire          # nuage montré : au relâcher seulement
