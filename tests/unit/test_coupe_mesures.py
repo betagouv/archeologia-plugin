@@ -140,6 +140,12 @@ def test_volume_dans_le_bruit_n_est_pas_chiffre():
     assert "non mesurable" in cm.Volume(2.0, 1.0, 5.0).texte()
 
 
+def test_volume_jamais_sans_marge():
+    assert cm.Volume(96.0, 0.0, 0.2).texte() == "Volume ≈ 96 m³ au-dessus du sol (± moins de 1)"
+    assert cm.Volume(96.0, 0.0, 12.0).texte() == "Volume ≈ 96 m³ au-dessus du sol (± 12)"
+    assert cm.Volume(0.0, 4.2, 0.6).texte() == "Volume ≈ 4,2 m³ au-dessous du sol (± 0,6)"
+
+
 # ── parcours ─────────────────────────────────────────────────────────────────────────────────────────
 
 FICHES = [cm.Fiche(1, 0, 0, "probable", 0.7, 0.2, "", "bosse"), cm.Fiche(2, 100, 0, "douteux", 0.15, 1.2, "peut-être", ""),
@@ -217,3 +223,25 @@ def test_dxf_porte_les_trois_calques(mnt, butte):
     for calque in ("TERRAIN", "SOL", "EMPRISE"):
         assert f"8\n{calque}\n" in dxf
     assert dxf.count("POLYLINE") == dxf.count("SEQEND") == 4
+
+
+# ── nuage, planche ───────────────────────────────────────────────────────────────────────────────────
+
+def test_hauteur_de_vegetation_au_dessus_du_terrain(mnt, butte):
+    p = _coupe(mnt, butte)
+    terrain = p.altitudes[10]
+    points = [(p.distances[10], terrain + 12.4, "#ef6c00"), (p.distances[10], terrain, "#2e7d32"),
+              (p.distances[20], p.altitudes[20] + 3.0, "#9ccc65")]
+    assert cm.hauteur_de_vegetation(p, points, "#2e7d32") == pytest.approx(12.4, abs=0.05)
+    assert cm.hauteur_de_vegetation(p, points[1:2], "#2e7d32") is None
+
+
+def test_lignes_de_planche_sans_champ_vide():
+    lignes = cm.lignes_de_planche("Tumulus", 12, {"fiabilite": "probable", "relief_m": 0.71, "forme": "bosse",
+                                                   "diametre_m": 15.0, "validation": "non",
+                                                   cp.CHAMP_RAISON: "végétation", cp.CHAMP_NOTE: None},
+                                  mesures="Hauteur max +0,71 m", centre=(605123.4, 6843987.6), crs="EPSG:2154")
+    assert lignes[0] == "Tumulus · n° 12" and "Fiabilité : probable" in lignes
+    assert "Verdict : non (végétation)" in lignes and not any(ligne.startswith("Note") for ligne in lignes)
+    assert lignes[-1] == "Centre : 605123 ; 6843988 (EPSG:2154)"
+    assert cm.lignes_de_planche("Trait", None, {}) == ["Trait"]

@@ -541,3 +541,59 @@ def test_des_marques_se_posent_d_un_clic_sur_la_coupe():
     assert "cp.EFFACER_MARQUES" in _corps(DOCK, "ProfilWidget", "contextMenuEvent")
     dessin = _corps(DOCK, "ProfilWidget", "_dessiner_les_marques")
     assert "cp.cote_entre(" in dessin
+
+
+# ── coupe ouverte (2026-12-19) : au-delà des détections ──────────────────────────────────────────────
+
+def test_le_panneau_n_ecrit_jamais_dans_une_couche_de_l_utilisateur():
+    """Décision du 2026-12-19 : devant une couche de l'archéologue, le panneau mesure et n'écrit rien. Les
+    touches O, P, N restent des raccourcis du panneau : chaque geste d'écriture refuse hors des détections."""
+    ecrire = _corps(DOCK, "CoupePanel", "_ecrire_champ")
+    assert "not est_couche_de_detections(couche)" in ecrire and ecrire.index("est_couche_de_detections") < ecrire.index("indexFromName")
+    assert 'self._mode != "detections"' in _corps(DOCK, "CoupePanel", "_donner_verdict").split("idx")[0]
+    activer = _corps(DOCK, "CoupePanel", "_activer_gestes")
+    assert "for element in self._bloc_verdict" in activer and "element.setVisible(detections)" in activer
+
+
+def test_ajouts_et_coupes_gardees_vont_dans_leur_propre_fichier():
+    """Jamais dans le GeoPackage des détections : une relance ne les écrase pas, les comptes restent ceux du modèle."""
+    ecritures = (RACINE / "src" / "ui" / "coupe_ecritures.py").read_text(encoding="utf-8")
+    assert "cs.chemin_des_mesures(dossier)" in ecritures and "cs.chemin_des_ajouts(dossier)" in ecritures
+    assert "detections" not in ecritures.split('"""', 2)[2]                          # le code, sans la note d'en-tête
+    assert "ce.couche_des_ajouts(" in _corps(DOCK, "CoupePanel", "_ajouter_la_structure")
+    assert "ce.couche_des_mesures(" in _corps(DOCK, "CoupePanel", "_garder_la_coupe")
+    # La couche des coupes gardées n'est pas proposée à la coupe (on couperait en travers de ses propres traits).
+    assert "cs.NOM_COUCHE_MESURES" in DOCK.split("def couches_de_l_utilisateur")[1].split("\nclass ")[0]
+
+
+def test_l_outil_de_trace_rend_la_carte():
+    """Le tracé prend l'outil de la carte : il le rend à la fin, à l'abandon, et quand le panneau se range."""
+    assert "self._lacher_l_outil()" in _corps(DOCK, "CoupePanel", "ranger")
+    assert "self._lacher_l_outil()" in _corps(DOCK, "CoupePanel", "_outil_fini")
+    lacher = _corps(DOCK, "CoupePanel", "_lacher_l_outil")
+    assert "setMapTool(precedent)" in lacher and "RuntimeError" in lacher
+    outil = (RACINE / "src" / "ui" / "map_tools" / "tracer_tool.py").read_text(encoding="utf-8")
+    assert "int(event.key())" in outil and "_code(Qt.Key.Key_Escape)" in outil      # Qt6 : Qt.Key n'est plus un entier
+
+
+def test_une_grande_couche_de_l_utilisateur_ne_se_parcourt_pas():
+    """La grille IGN (525 000 dalles) dans le projet ne doit pas être lue en entier à chaque objet montré."""
+    fids = _corps(DOCK, "CoupePanel", "_fids_de")
+    assert "couche.featureCount() > PARCOURS_MAX" in fids and fids.index("PARCOURS_MAX") < fids.index("getFeatures")
+    assert 'if self._mode != "detections":' in _corps(DOCK, "CoupePanel", "_structure_choisie")
+
+
+def test_le_terrain_se_trouve_par_l_emprise_et_une_couche_d_altitude_ne_se_prend_que_choisie():
+    trouver = _corps(DOCK, "CoupePanel", "_trouver_terrain")
+    assert "cs.choisir(" in trouver and "t.dossier is not None or t.cle == self._terrain_impose" in trouver
+    assert "isGeographic()" in _corps(DOCK, "CoupePanel", "_terrains")              # jamais un terrain en degrés
+    assert "self._crs" in _corps(DOCK, "CoupePanel", "_vers_carte")                 # le trait vit dans le CRS du terrain
+
+
+def test_les_menus_gardent_la_largeur_du_panneau_et_marchent_sous_qt6():
+    choix = _corps(DOCK, "CoupePanel", "_choix")
+    assert "from qgis.PyQt.QtGui import QActionGroup" in choix and "from qgis.PyQt.QtWidgets import QActionGroup" in choix
+    menus = _corps(DOCK, "CoupePanel", "_construire_menus")
+    for libelle in ("Mesurer ▾", "Affichage ▾"):
+        assert libelle in menus
+    assert "cm.FORMATS_PLANCHE" in menus and "Tracer ▾" in _corps(DOCK, "CoupePanel", "_construire")

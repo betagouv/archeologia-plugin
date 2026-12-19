@@ -205,15 +205,15 @@ Pour retrouver les détections qui contredisent leur structure, filtrez la couch
 
 Ouvrez le projet de validation, parcourez une couche de détections avec l'indice sur lequel le modèle a travaillé en dessous, et renseignez `validation` au fil de l'eau avec l'un des trois verdicts du formulaire : **oui** (vrai objet), **non** (fausse détection), **peut-être** (à revoir). Si la classe réelle est une autre, notez-la dans `corr_pred`. Ces verdicts servent ensuite : la fiche d'une classe (étape 3) affiche, à côté de la part de vrais objets mesurée au banc, la part observée **chez vous**, niveau par niveau, sur les traitements lancés depuis ce poste. Les détections **douteux** valent le coup d'œil mais rarement plus : en prospection, une fausse détection s'écarte en quelques secondes, une structure manquée ne se rattrape pas, c'est pourquoi le seuil par défaut laisse passer cette catégorie.
 
-Le panneau **Coupe des détections** fait ce parcours pour vous, détection après détection : voir [Valider avec la coupe](resultats.md#valider-avec-la-coupe).
+Le panneau **Coupe** fait ce parcours pour vous, détection après détection : voir [Valider avec la coupe](resultats.md#valider-avec-la-coupe).
 
 Pour une dalle, les détections de toutes les structures se superposent sans doublon aux bords : chaque dalle ne rapporte que les objets dont le centre est chez elle.
 
 ## Valider avec la coupe
 
-Le panneau **Coupe des détections** s'ouvre par son icône dans la barre d'outils, par le menu Extensions ▸ Archéolog'IA, ou par le bouton de fin de traitement. Il s'ancre sous la carte et montre, pour la détection sélectionnée, ce que l'image d'un indice ne dit pas : le terrain en travers d'elle.
+Le panneau **Coupe** s'ouvre par son icône dans la barre d'outils, par le menu Extensions ▸ Archéolog'IA, ou par le bouton de fin de traitement. Il s'ancre sous la carte et montre, pour la détection sélectionnée, ce que l'image d'un indice ne dit pas : le terrain en travers d'elle.
 
-[![Le panneau Coupe des détections : la coupe du terrain sous une dépression, deux marques et leur cote, les trois verdicts et le bouton Exporter](img/coupe-detections.png)](img/coupe-detections.png)
+[![Le panneau Coupe : la coupe du terrain sous une dépression, deux marques et leur cote, les trois verdicts et le bouton Exporter](img/coupe-detections.png)](img/coupe-detections.png)
 
 **Lire la coupe.** La coupe se lit comme la carte : A, à gauche, est à l'ouest (au nord pour un trait nord-sud). La bande de couleur marque l'emprise de la détection, et la courbe y prend la couleur de la couche. Les tirets sont la ligne de sol : le terrain tel qu'il serait sans la structure. « Retirer la pente », cochée, montre les hauteurs par rapport à cette ligne plutôt que les altitudes : sur un versant, un relief de quelques décimètres redevient lisible. Sous la coupe, la bande « sol » donne le nombre de points sol par mètre carré, du plus clair au plus foncé ; un tronçon rouge surmonté d'un trait n'a aucun point sol : le terrain y est calculé entre les points voisins, pas mesuré. Le survol de la coupe donne la distance, l'altitude et l'écart au sol, et montre le point sur la carte.
 
@@ -251,6 +251,41 @@ Les champs `validation_raison` et `validation_note` sont ajoutés à la couche l
 **Voir le relief en 3D.** Le bouton ouvre une vue 3D de QGIS autour de la détection, sur le modèle de terrain du traitement ; elle suit ensuite « Suivante », et le même bouton la recadre. Une rangée de réglages apparaît alors sous la coupe : l'exagération des hauteurs, ce qui est posé sur le relief (les couches affichées, le relief ombré et la direction de son soleil, la qualité du sol, ou l'une des images calculées), les contours des détections. Dans la vue, glisser tourne autour de la détection, la molette approche et le clic droit glissé déplace ; les boutons ↺ ↻ ▲ ▼ − + et « Dessus », au bout de la ligne sous la coupe, font de même depuis le panneau (touches ← → ↑ ↓ − + et 0). Décochez « Souris : tourner autour de la détection » pour retrouver les commandes de souris de QGIS. Le terrain de votre projet n'est pas modifié, et rien n'est ajouté à vos couches.
 
 La vue 3D demande le modèle de terrain du traitement dans le projet ; sans lui, le bouton est grisé et son infobulle le dit. Un traitement sans modèle de terrain n'a pas de coupe, mais les verdicts et le parcours restent.
+
+## Couper ailleurs que sur les détections
+
+Le panneau **Coupe** ne sert pas qu'à valider : il coupe le terrain partout où un modèle de terrain est chargé dans le projet. La liste en haut à gauche dit ce qu'il montre : une couche de détections, une autre couche du projet, ou le trait que vous avez tracé.
+
+**Tracer un trait.** Le bouton **Tracer ▾ › Tracer une coupe sur la carte** prend la main sur la carte : cliquez les points du trait, puis clic droit (ou Entrée) pour terminer ; Retour arrière retire le dernier point, Échap abandonne. Deux points donnent une coupe droite ; davantage, une coupe le long d'un trait brisé. La coupe s'affiche aussitôt, avec les marques, « Mesurer ▾ » et « Exporter ▾ ». Sans structure désignée, il n'y a ni emprise ni ligne de sol : la coupe montre les altitudes.
+
+**Vos couches.** Toute couche de polygones, de lignes ou de points du projet figure dans la liste, sous les couches de détections : sites connus, relevés de terrain, polygones dessinés. Sélectionnez un objet sur la carte, le panneau le coupe comme une détection et affiche les mêmes mesures de relief, calculées à l'instant. Un point devient un disque et une ligne un ruban, dont le rayon et la largeur se règlent dans **Affichage ▾ › Couches de points et de lignes** ; une ligne, ou un polygone au moins cinq fois plus long que large, se coupe en travers comme un talus. Devant ces couches, les boutons de verdict disparaissent : **le panneau n'écrit rien dans vos couches**, il mesure. Une couche de plus de vingt mille objets ne se parcourt pas par « Suivante » : sélectionnez sur la carte.
+
+**Le terrain lu.** Pour un objet de vos couches ou un trait, le panneau prend le modèle de terrain du traitement le plus récent du projet qui couvre tout l'objet ; s'il n'en couvre qu'une partie, la ligne sous la coupe le dit. **Affichage ▾ › Terrain** permet d'en imposer un autre : un traitement précis, ou n'importe quelle couche d'altitude du projet à une seule bande et en mètres, jamais prise d'office. Avec une telle couche, il n'y a ni bande « sol », ni nuage, ni vue 3D : ces informations viennent d'un traitement.
+
+**Ajouter ce que le modèle a manqué.** **Tracer ▾ › Ajouter une structure que le modèle a manquée** : cliquez son contour sur la carte, terminez par un clic droit, puis donnez sa nature et une note. La structure est écrite, avec ses mesures de relief, dans la couche **Ajouts de l'archéologue** (groupe « Mesures et ajouts » du projet), et sa coupe s'affiche. Cette couche vit dans le dossier `livrable/ajouts/` du traitement, à part des détections : relancer le traitement ne l'efface pas, et les comptes de détections restent ceux du modèle. Sans traitement sous le tracé, la couche est temporaire : enregistrez-la pour la garder.
+
+## Mesurer, comparer et documenter
+
+**Mesurer ▾**, sous la coupe :
+
+- **Mesures automatiques** pose trois marques (les deux points à mi-hauteur et le point extrême) et écrit dans la ligne sous la coupe la hauteur ou la profondeur maximale, la largeur à mi-hauteur et la pente de chaque flanc. Elles demandent une ligne de sol, donc une structure désignée.
+- **Garder cette coupe** écrit le trait, ses marques et ses mesures dans la couche **Coupes gardées** (dossier `livrable/mesures/` du traitement, ou couche temporaire sans traitement).
+- **Épingler cette coupe** la laisse en tirets-points derrière les suivantes, centrée sur leur emprise : deux structures voisines, ou la même sur deux axes. **Comparer au profil type** dessine de la même façon la médiane des coupes des détections que vous avez validées « oui » dans la couche ; il en faut cinq au moins.
+
+**Affichage ▾** règle ce que montre le dessin :
+
+- **Hauteurs** : ajustées au dessin, sans exagération, ou exagérées deux, cinq, dix ou vingt fois. L'exagération en cours est toujours écrite sous la coupe (« hauteurs × 5 »).
+- **Coupe en bande** : le terrain est moyenné sur 2, 5 ou 10 m autour du trait, et un voile montre le plus bas et le plus haut de la bande. Un relief de quelques décimètres ressort du bruit.
+- **Carte sous la coupe** : une bande de la carte le long du trait, alignée sur la coupe, pour relier ce que montre l'image au relief mesuré.
+- **Nuage : distance au trait** : jusqu'où les points du nuage sont pris de part et d'autre du trait. Avec toutes les classes, la ligne sous la coupe donne la hauteur de la végétation.
+
+**Un tracé : coupes empilées et profil en long.** Pour un linéaire (talus, fossé, chemin creux, ou une ligne de vos couches), deux boutons s'ajoutent aux coupes proposées. **Empilées** superpose toutes les coupes en travers, une tous les 5 m, chacune ramenée à sa ligne de sol ; le trait épais est leur médiane, et la ligne sous la coupe dit entre quelles valeurs le relief varie d'une coupe à l'autre. **En long** montre le terrain le long de l'axe, d'un bout à l'autre.
+
+**Le volume.** Pour une structure compacte, la ligne sous la coupe donne le volume entre le terrain et le plan de sol ajusté autour d'elle, avec sa marge : « Volume ≈ 96 m³ au-dessus du sol (± 12) ». La marge vient de l'irrégularité du terrain voisin ; quand le relief n'en sort pas, le panneau l'écrit au lieu d'un chiffre. Un bourrelet de labour au pied d'un tertre fausse le plan : lisez ce volume comme un ordre de grandeur.
+
+**Choisir le parcours.** **Parcours ▾**, à côté du compteur, règle l'ordre de « Suivante » (celui de la couche, du plus douteux au plus sûr, du relief le plus fort au plus faible, de proche en proche sur la carte) et le lot parcouru : toutes les détections affichées, les seuls « douteux », les « peut-être » à revoir, ou celles dont la forme n'a pas pu être tranchée.
+
+**Exporter les valeurs et les planches.** Le menu **Exporter ▾** écrit aussi la coupe en tableau CSV (une ligne par point : distance, position, altitude, ligne de sol, écart au sol, points sol), qui s'ouvre tel quel dans un tableur, et en dessin DXF (terrain, ligne de sol et limites de l'emprise sur trois calques). Une image, un SVG ou un PDF exportés portent deux barres d'échelle, l'une pour les distances, l'autre pour les hauteurs. **Planche de cette structure** écrit une page PDF : un extrait de carte, chaque coupe proposée, les mesures, le verdict et la note ; **Planches de toutes les validées « oui »** en écrit une par détection validée de la couche, deux cents au plus.
 
 ## Les traces d'un traitement
 

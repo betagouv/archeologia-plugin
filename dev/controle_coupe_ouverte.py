@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+"""Contrôle hors écran de la coupe ouverte (2026-12-19) : le panneau « Coupe » sur un traitement synthétique.
+
+À lancer avec le Python de QGIS, **sous les deux QGIS** (les largeurs de texte diffèrent) :
+
+    C:/OSGeo4W/bin/python-qgis.bat dev/controle_coupe_ouverte.py --sortie <dossier>
+    "C:/Program Files/QGIS 4.0.3/bin/python-qgis.bat" dev/controle_coupe_ouverte.py --sortie <dossier>
+
+Le script fabrique dans ``--sortie`` un dossier de traitement (un versant portant six buttes et un talus, sa
+densité, ses détections), des couches « de l'archéologue » (points en degrés, ligne, polygone hors traitement)
+et une couche d'altitude sans traitement, puis joue chaque fonction du panneau : mesures automatiques, bande,
+échelle, volume, carte sous la coupe, comparaison, profil type, coupe gardée, planches, exports, coupes
+empilées et profil en long, parcours, couches de l'utilisateur, trait tracé, structure ajoutée, terrain choisi.
+
+Sortie : ``verdicts.json`` (un verdict par contrôle), ``controles.txt`` (``RESULTAT : OK`` ou ``ECHEC``) et
+des captures PNG à regarder. Rien n'est écrit hors de ``--sortie``.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import shutil
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rendu_hors_ecran as rhe  # noqa: E402
+
+X0, Y1, RES, COTE = 600000.0, 6800200.0, 0.5, 200.0     # coin nord-ouest, pas, côté du terrain synthétique
+BUTTES = [(100, 100, 1.0, 4.0), (40, 160, 0.6, 3.0), (160, 160, 0.5, 3.0), (40, 100, 0.7, 3.5), (160, 100, 0.4, 3.0),
+          (100, 160, 0.8, 3.5)]                           # x, y (m depuis le coin sud-ouest), hauteur, écart-type
+
+
+def _ecrire_tif(chemin: Path, z, x0: float, y1: float, res: float, epsg: int = 2154) -> None:
+    from osgeo import gdal, osr
+
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    ds = gdal.GetDriverByName("GTiff").Create(str(chemin), z.shape[1], z.shape[0], 1, gdal.GDT_Float32)
+    ds.SetGeoTransform((x0, res, 0, y1, 0, -res))
+    srs = osr.SpatialReference()
+    srs.ImportFromEPSG(epsg)
+    ds.SetProjection(srs.ExportToWkt())
+    ds.GetRasterBand(1).WriteArray(z)
+    ds.GetRasterBand(1).SetNoDataValue(-9999.0)
+    ds = None
+
+
+def _ecrire_gpkg(chemin: Path, table: str, objets: list) -> None:
+    """``objets`` : (géométrie shapely, {champ: valeur})."""
+    from osgeo import ogr, osr
+
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    srs = osr.SpatialReference()
+    srs.ImportFromEPSG(2154)
+    ds = ogr.GetDriverByName("GPKG").CreateDataSource(str(chemin))
+    couche = ds.CreateLayer(table, srs, ogr.wkbPolygon)
+    for nom, sorte in (("fiabilite", ogr.OFTString), ("confidence", ogr.OFTReal), ("validation", ogr.OFTString)):
+        couche.CreateField(ogr.FieldDefn(nom, sorte))
+    for geometrie, valeurs in objets:
+        f = ogr.Feature(couche.GetLayerDefn())
+        f.SetGeometry(ogr.CreateGeometryFromWkb(geometrie.wkb))
+        for nom, valeur in valeurs.items():
+            if valeur is not None:
+                f.SetField(nom, valeur)
+        couche.CreateFeature(f)
+    ds = None
+
+
+def fabriquer(racine: Path) -> Path:
+    """Le dossier de traitement synthétique ; rend son chemin."""
+    import numpy as np
+    from osgeo import gdal
+    from shapely.geometry import LineString, Point
+
+    sortie = racine / "traitement_synthetique"
+    if sortie.exists():
+        shutil.rmtree(sortie)
+    n = int(COTE / RES)
+    X, Y = np.meshgrid((np.arange(n) + 0.5) * RES, COTE - (np.arange(n) + 0.5) * RES)
+    z = 50.0 + 0.05 * X
+    for x, y, h, s in BUTTES:
+        z += h * np.exp(-((X - x) ** 2 + (Y - y) ** 2) / (2 * s ** 2))
+    z += 0.5 * np.exp(-((Y - 40.0) ** 2) / (2 * 1.5 ** 2)) * ((X > 20) & (X < 180))
+    mnt = sortie / "livrable" / "indices" / "MNT" / "tif"
+    _ecrire_tif(mnt / "dalle_MNT.tif", z.astype("float32"), X0, Y1, RES)
+    gdal.BuildVRT(str(mnt / "index_MNT.vrt"), [str(mnt / "dalle_MNT.tif")])
+    alea = np.random.default_rng(3)
+    densite = alea.integers(3, 12, (int(COTE), int(COTE))).astype("float32")
+    densite[95:105, 108:114] = 0                          # un trou dans le sol, à l'est de la grande butte
+    dens = sortie / "livrable" / "indices" / "DENSITE" / "tif"
+    _ecrire_tif(dens / "dalle_densite.tif", densite, X0, Y1, 1.0)
+    gdal.BuildVRT(str(dens / "index_DENSITE.vrt"), [str(dens / "dalle_densite.tif")])
+    # Une image : sa valeur croît vers l'est (contrôle du sens de la carte sous la coupe).
+    _ecrire_tif(sortie / "livrable" / "indices" / "SVF" / "tif" / "dalle_SVF.tif", (X / COTE * 255).astype("float32"), X0, Y1, RES)
+    fiab = ("probable", "douteux", "douteux", "possible", "douteux", "probable")
+    conf = (0.8, 0.22, 0.12, 0.45, 0.18, 0.7)
+    _ecrire_gpkg(sortie / "livrable" / "detections" / "tumulus" / "tumulus.gpkg", "tumulus",
+                 [(Point(X0 + x, Y1 - COTE + y).buffer(2.5 * s), {"fiabilite": fiab[i], "confidence": conf[i],
+                                                                "validation": "oui" if i != 2 else None})
+                  for i, (x, y, _h, s) in enumerate(BUTTES)])
+    talus = LineString([(X0 + 30, Y1 - COTE + 40), (X0 + 170, Y1 - COTE + 40)]).buffer(3.0, cap_style=2)
+    _ecrire_gpkg(sortie / "livrable" / "detections" / "talus_fosses" / "talus.gpkg", "talus",
+                 [(talus, {"fiabilite": "probable", "confidence": 0.6, "validation": None})])
+    (sortie / "livrable" / "traitement.json").write_text(json.dumps({"crs": "EPSG:2154", "arborescence": 3}), encoding="utf-8")
+    # Une couche d'altitude sans traitement, 100 km plus à l'est : un plan et une butte.
+    Xa, Ya = np.meshgrid((np.arange(200) + 0.5) * 1.0, 200.0 - (np.arange(200) + 0.5) * 1.0)
+    autre = 120.0 + 0.02 * Ya + 1.5 * np.exp(-((Xa - 100) ** 2 + (Ya - 100) ** 2) / (2 * 6.0 ** 2))
+    _ecrire_tif(racine / "altitude_sans_traitement.tif", autre.astype("float32"), 700000.0, 6800200.0, 1.0)
+    return sortie
+
+
+def controler(racine: Path, log) -> list:
+    from archeo.src.app.services import coupe_mesures as cm
+    from archeo.src.app.services import coupe_sources as cs
+    from archeo.src.ui import coupe_dock as cd
+    from qgis.core import (
+        QgsCoordinateReferenceSystem,
+        QgsCoordinateTransform,
+        QgsFeature,
+        QgsGeometry,
+        QgsPointXY,
+        QgsProject,
+        QgsRasterLayer,
+        QgsVectorLayer,
+    )
+    from qgis.PyQt.QtWidgets import QApplication
+
+    sortie = fabriquer(racine)
+    projet = QgsProject.instance()
+    projet.clear()
+    l93 = QgsCoordinateReferenceSystem("EPSG:2154")
+    projet.setCrs(l93)
+    verdicts: list = []
+
+    def verdict(nom: str, ok: bool, detail: str = "") -> None:
+        verdicts.append({"controle": nom, "ok": bool(ok), "detail": str(detail)[:300]})
+        log(("ok   " if ok else "ECHEC"), nom, "|", detail)
+
+    def charger(couche):
+        projet.addMapLayer(couche)
+        return couche
+
+    liv = sortie / "livrable"
+    image = charger(QgsRasterLayer(str(liv / "indices" / "SVF" / "tif" / "dalle_SVF.tif"), "index_SVF"))
+    mnt = charger(QgsRasterLayer(str(liv / "indices" / "MNT" / "tif" / "index_MNT.vrt"), "index_MNT"))
+    projet.layerTreeRoot().findLayer(mnt.id()).setItemVisibilityChecked(False)       # l'image seule sous la coupe
+    tumulus = charger(QgsVectorLayer(f"{liv / 'detections' / 'tumulus' / 'tumulus.gpkg'}|layername=tumulus", "Tumulus", "ogr"))
+    talus = charger(QgsVectorLayer(f"{liv / 'detections' / 'talus_fosses' / 'talus.gpkg'}|layername=talus", "Talus et fossés", "ogr"))
+    verdict("données synthétiques chargées", all(c.isValid() for c in (image, mnt, tumulus, talus)))
+
+    panneau = cd.CoupePanel(projet, None)
+    panneau.resize(1280, 330)
+    panneau.show()
+    QApplication.processEvents()
+
+    def capture(nom: str) -> None:
+        QApplication.processEvents()
+        panneau.grab().save(str(racine / f"{nom}.png"))
+
+    def etat() -> str:
+        return panneau._etat.texte()
+
+    fids = sorted(f.id() for f in tumulus.getFeatures())
+    # ── détection compacte ──────────────────────────────────────────────────────────────────────────
+    panneau.montrer_entite(tumulus, fids[0])
+    p = panneau._dessin.profil()
+    verdict("détection : coupe et ligne de sol", p is not None and p.mesure and p.sol is not None, panneau._titre.texte())
+    verdict("volume dans la ligne d'état", "Volume ≈" in etat(), etat())
+    capture("01_detection")
+    panneau._dessin.mesurer()
+    verdict("mesures automatiques : trois marques", len(panneau._dessin.marques()) == 3 and "Hauteur max" in etat(), etat())
+    capture("02_mesures_automatiques")
+    panneau._bande_choisie(5)
+    verdict("coupe en bande", panneau._dessin.profil().enveloppe is not None)
+    capture("03_bande")
+    panneau._bande_choisie(0)
+    panneau._dessin.regler_hauteurs(5)
+    verdict("hauteurs × 5", abs(panneau._dessin._echelle()[3] - 5.0) < 1e-6)
+    capture("04_hauteurs_x5")
+    panneau._dessin.regler_hauteurs(0)
+    panneau._action_image.setChecked(True)
+    bande = panneau._dessin._image
+    if bande is not None:
+        g, d = bande.pixelColor(3, bande.height() // 2).lightness(), bande.pixelColor(bande.width() - 4, bande.height() // 2).lightness()
+        verdict("carte sous la coupe : A à gauche (ouest sombre, est clair)", g < d, f"gauche {g} droite {d}")
+    else:
+        verdict("carte sous la coupe : A à gauche (ouest sombre, est clair)", False, "pas d'image")
+    capture("05_carte_sous_la_coupe")
+    panneau._choisir_coupe(-1)                            # coupe libre du nord au sud : l'est doit être en haut de la bande
+    panneau._direction.setValue(0)
+    bande = panneau._dessin._image
+    if bande is not None:
+        haut, bas = bande.pixelColor(bande.width() // 2, 1).lightness(), bande.pixelColor(bande.width() // 2, bande.height() - 2).lightness()
+        verdict("carte sous la coupe : sans miroir (nord → sud, l'est en haut)", haut > bas, f"haut {haut} bas {bas}")
+    else:
+        verdict("carte sous la coupe : sans miroir (nord → sud, l'est en haut)", False, "pas d'image")
+    panneau._action_image.setChecked(False)
+    panneau._choisir_coupe(0)
+    # ── comparer, profil type ───────────────────────────────────────────────────────────────────────
+    panneau._epingler()
+    panneau.montrer_entite(tumulus, fids[1])
+    verdict("coupe épinglée derrière la suivante", panneau._dessin.comparaison() is not None and "n° " in panneau._dessin.comparaison()[2])
+    capture("06_comparaison")
+    panneau._montrer_le_profil_type()
+    verdict("profil type des « oui »", panneau._dessin.comparaison() is not None and "profil type" in panneau._dessin.comparaison()[2], etat())
+    capture("07_profil_type")
+    panneau._comparer(None)
+    # ── garder, exporter, planches ──────────────────────────────────────────────────────────────────
+    panneau.montrer_entite(tumulus, fids[0])
+    panneau._dessin.mesurer()
+    panneau._garder_la_coupe()
+    gardees = [c for c in projet.mapLayers().values() if c.name() == cs.NOM_COUCHE_MESURES]
+    verdict("coupe gardée dans livrable/mesures", cs.chemin_des_mesures(sortie).is_file() and len(gardees) == 1
+            and gardees[0].featureCount() == 1 and panneau._combo.findText(cs.NOM_COUCHE_MESURES) < 0, etat())
+    for ext in ("png", "svg", "pdf"):
+        chemin = racine / f"export_coupe.{ext}"
+        verdict(f"export {ext} avec barres d'échelle", panneau._dessin._ecrire(str(chemin), ext) and chemin.stat().st_size > 500)
+    lignes = cm.csv_du_profil(panneau._dessin.profil()).strip().split("\n")
+    verdict("tableau CSV", len(lignes) == len(panneau._dessin.profil().distances) + 1 and lignes[0].startswith("distance_m;x;y"))
+    verdict("dessin DXF", "TERRAIN" in cm.dxf_du_profil(panneau._dessin.affiche()))
+    verdict("planche de la structure", panneau.ecrire_des_planches(str(racine / "planche.pdf")) == 1
+            and (racine / "planche.pdf").stat().st_size > 2000)
+    n = panneau.ecrire_des_planches(str(racine / "planches_oui.pdf"), True)
+    verdict("planches des validées « oui »", n == 5, f"{n} planches")
+    # ── parcours ────────────────────────────────────────────────────────────────────────────────────
+    panneau._ordre_choisi("douteux")
+    verdict("parcours du plus douteux au plus sûr", panneau._fids_de(tumulus)[0] == fids[2], str(panneau._fids_de(tumulus)))
+    panneau._lot_choisi("douteux")
+    verdict("lot « douteux »", len(panneau._fids_de(tumulus)) == 3, panneau._rang.text())
+    panneau._ordre_choisi("proche")
+    panneau._lot_choisi("toutes")
+    verdict("parcours de proche en proche", len(panneau._fids_de(tumulus)) == 6, str(panneau._fids_de(tumulus)))
+    panneau._ordre_choisi("couche")
+    # ── linéaire : coupes empilées, profil en long ──────────────────────────────────────────────────
+    panneau.montrer_entite(talus, next(talus.getFeatures()).id())
+    verdict("linéaire : trois coupes, Libre, Empilées, En long", len(panneau._groupe_coupes.buttons()) == 6,
+            ", ".join(b.text() for b in panneau._groupe_coupes.buttons()))
+    panneau._choisir_speciale("empilees")
+    p = panneau._dessin.profil()
+    verdict("coupes empilées", p is not None and p.empilees is not None and len(p.empilees) >= 20 and "coupes" in etat(), etat())
+    capture("08_coupes_empilees")
+    panneau._choisir_speciale("long")
+    p = panneau._dessin.profil()
+    verdict("profil en long", p is not None and p.empilees is None and 100 < p.longueur < 150, f"{p.longueur:.0f} m")
+    capture("09_profil_en_long")
+    # ── couches de l'archéologue ────────────────────────────────────────────────────────────────────
+    vers_degres = QgsCoordinateTransform(l93, QgsCoordinateReferenceSystem("EPSG:4326"), projet)
+    points = QgsVectorLayer("Point?crs=EPSG:4326&field=nom:string", "Sites connus", "memory")
+    f = QgsFeature(points.fields())
+    f.setGeometry(QgsGeometry.fromPointXY(vers_degres.transform(QgsPointXY(X0 + 100, Y1 - COTE + 100))))
+    f["nom"] = "tertre"
+    points.dataProvider().addFeatures([f])
+    charger(points)
+    panneau.montrer_entite(points, next(points.getFeatures()).id())
+    p = panneau._dessin.profil()
+    verdict("couche de points en degrés : disque coupé sur le terrain du traitement",
+            panneau._mode == "couche" and p is not None and p.sol is not None and "relief" in panneau._titre.texte().lower(), panneau._titre.texte())
+    verdict("verdict caché hors des détections", not panneau._question.isVisible() and not panneau._verdicts["oui"].isVisible()
+            and not panneau._bouton_3d.isEnabled())
+    capture("10_couche_de_points")
+    lignes_u = QgsVectorLayer("LineString?crs=EPSG:2154", "Relevé de talus", "memory")
+    f = QgsFeature(lignes_u.fields())
+    f.setGeometry(QgsGeometry.fromPolylineXY([QgsPointXY(X0 + 30, Y1 - COTE + 40), QgsPointXY(X0 + 170, Y1 - COTE + 40)]))
+    lignes_u.dataProvider().addFeatures([f])
+    charger(lignes_u)
+    panneau.montrer_entite(lignes_u, next(lignes_u.getFeatures()).id())
+    panneau._choisir_speciale("empilees")
+    p = panneau._dessin.profil()
+    verdict("couche de lignes : coupée en travers et empilée", panneau._lineaire and p is not None and p.empilees is not None)
+    # ── trait tracé ─────────────────────────────────────────────────────────────────────────────────
+    panneau.montrer_trait([(X0 + 60, Y1 - COTE + 100), (X0 + 140, Y1 - COTE + 100)], l93)
+    p = panneau._dessin.profil()
+    verdict("trait tracé de deux points", panneau._mode == "trait" and p is not None and abs(p.longueur - 80) < 1
+            and panneau._combo.currentText() == cs.NOM_TRAIT, panneau._titre.texte())
+    capture("11_trait_trace")
+    panneau.montrer_trait([(X0 + 20, Y1 - COTE + 20), (X0 + 60, Y1 - COTE + 20), (X0 + 60, Y1 - COTE + 60)], l93)
+    verdict("trait brisé", "tronçons" in panneau._titre.texte() and abs(panneau._dessin.profil().longueur - 80) < 1, panneau._titre.texte())
+    panneau.montrer_trait([(900000.0, 6000000.0), (900100.0, 6000000.0)], l93)
+    verdict("trait hors de tout terrain : dit, sans coupe", not panneau._dessin.a_une_coupe() and panneau._dessin._message == cs.AUCUN_TERRAIN)
+    # ── structure ajoutée ───────────────────────────────────────────────────────────────────────────
+    cx, cy = X0 + 100, Y1 - COTE + 160
+    contour = [QgsPointXY(cx + 8 * math.cos(a), cy + 8 * math.sin(a)) for a in (k * math.pi / 8 for k in range(16))]
+    panneau._ajouter_la_structure(contour, l93, reponse=("tumulus", "vu sur le relief ombré"))
+    ajouts = [c for c in projet.mapLayers().values() if c.name() == cs.NOM_COUCHE_AJOUTS]
+    ecrit = next(ajouts[0].getFeatures(), None) if ajouts else None
+    verdict("structure ajoutée dans livrable/ajouts, mesurée et montrée",
+            cs.chemin_des_ajouts(sortie).is_file() and ecrit is not None and ecrit["nature"] == "tumulus"
+            and ecrit["relief_m"] is not None and panneau._couche is ajouts[0] and panneau._dessin.a_une_coupe(),
+            f"relief {ecrit['relief_m'] if ecrit is not None else None} | {etat()}")
+    capture("12_structure_ajoutee")
+    # ── terrain sans traitement ─────────────────────────────────────────────────────────────────────
+    altitude = charger(QgsRasterLayer(str(racine / "altitude_sans_traitement.tif"), "MNT du département"))
+    zone = QgsVectorLayer("Polygon?crs=EPSG:2154", "Mes polygones", "memory")
+    f = QgsFeature(zone.fields())
+    f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(700100.0, 6800100.0)).buffer(12.0, 16))
+    zone.dataProvider().addFeatures([f])
+    charger(zone)
+    panneau.montrer_entite(zone, next(zone.getFeatures()).id())
+    verdict("hors de tout traitement : terrain à choisir, c'est dit", not panneau._dessin.a_une_coupe()
+            and panneau._dessin._message == cs.AUCUN_TERRAIN)
+    panneau._terrain_choisi(cd.CLE_COUCHE + altitude.id())
+    p = panneau._dessin.profil()
+    verdict("couche d'altitude choisie comme terrain", p is not None and p.sol is not None and panneau._dossier is None
+            and not panneau._nuage.isEnabled(), panneau._titre.texte())
+    capture("13_terrain_sans_traitement")
+    panneau._garder_la_coupe()
+    temporaires = [c for c in projet.mapLayers().values() if c.name() == cs.NOM_COUCHE_MESURES and c.providerType() == "memory"]
+    verdict("sans traitement : coupe gardée dans une couche temporaire", len(temporaires) == 1 and temporaires[0].featureCount() == 1, etat())
+    panneau._terrain_choisi(None)
+    # ── retour aux détections : rien n'a bougé ──────────────────────────────────────────────────────
+    panneau.montrer_entite(tumulus, fids[0])
+    verdict("retour aux détections : verdict et 3D rendus", panneau._mode == "detections" and panneau._question.isVisible()
+            and panneau._dessin.a_une_coupe())
+    verdict("largeur du panneau tenue", panneau.minimumSizeHint().width() <= 1280, f"{panneau.minimumSizeHint().width()} px")
+    capture("14_retour_detections")
+    panneau.ranger()
+    return verdicts
+
+
+def main() -> int:
+    analyse = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    analyse.add_argument("--sortie", required=True, help="dossier où fabriquer les données et écrire verdicts et captures")
+    args = analyse.parse_args()
+    racine = Path(args.sortie).resolve()
+    racine.mkdir(parents=True, exist_ok=True)
+    journal = (racine / "controles.txt").open("w", encoding="utf-8")
+
+    def log(*morceaux) -> None:
+        journal.write(" ".join(str(m) for m in morceaux) + "\n")
+        journal.flush()
+
+    app = rhe._app(1)
+    try:
+        from qgis.core import Qgis
+
+        log("QGIS", Qgis.QGIS_VERSION)
+        verdicts = controler(racine, log)
+    except Exception:  # noqa: BLE001 — le contrôle rend toujours un verdict
+        import traceback
+
+        log(traceback.format_exc())
+        verdicts = [{"controle": "le script va au bout", "ok": False, "detail": "exception, voir controles.txt"}]
+    (racine / "verdicts.json").write_text(json.dumps(verdicts, ensure_ascii=False, indent=1), encoding="utf-8")
+    ko = [v for v in verdicts if not v["ok"]]
+    log(f"{len(verdicts) - len(ko)} contrôles sur {len(verdicts)} réussis")
+    log("RESULTAT :", "OK" if not ko else "ECHEC")
+    journal.close()
+    del app
+    return 1 if ko else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

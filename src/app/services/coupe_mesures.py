@@ -263,8 +263,10 @@ class Volume:
         if principal <= self.incertitude_m3:
             return "Volume non mesurable : le relief ne sort pas de l'irrégularité du terrain"
         chiffres = 0 if principal >= 10 else 1
-        return (f"Volume ≈ {_fr(principal, chiffres)} m³ {'au-dessus' if haut else 'au-dessous'} du sol "
-                f"(± {_fr(self.incertitude_m3, chiffres)})")
+        plancher = 1.0 if chiffres == 0 else 0.1
+        marge = (f"± {_fr(self.incertitude_m3, chiffres)}" if self.incertitude_m3 >= plancher / 2
+                 else f"± moins de {_fr(plancher, chiffres)}")        # jamais « ± 0 » : une mesure a toujours une marge
+        return f"Volume ≈ {_fr(principal, chiffres)} m³ {'au-dessus' if haut else 'au-dessous'} du sol ({marge})"
 
 
 AIDE_VOLUME = ("Volume entre le terrain et le plan de sol ajusté sur la couronne autour de la structure. La fourchette "
@@ -491,3 +493,66 @@ def dxf_du_profil(p: cp.Profil, exageration: float = 1.0) -> str:
 
 FORMATS_VALEURS = (("csv", "Exporter les valeurs en tableau CSV…", "Tableau CSV (*.csv)"),
                    ("dxf", "Exporter le dessin en DXF…", "Dessin DXF (*.dxf)"))
+
+
+# ── Nuage : hauteur de la végétation (A9) ────────────────────────────────────────────────────────────
+
+TOLERANCES_M = (0.5, 1.0, 2.0, 5.0)     # distance au trait des points du nuage montrés
+
+
+def libelle_tolerance(t: float) -> str:
+    return f"Points du nuage à moins de {_fr(t, 1).replace(',0', '')} m du trait"
+
+
+def hauteur_de_vegetation(p: cp.Profil, points: Sequence[Tuple[float, float, str]], couleur_sol: str) -> Optional[float]:
+    """La plus grande hauteur, au-dessus du terrain de la coupe, d'un point du nuage qui n'est pas du sol ;
+    ``None`` sans un tel point."""
+    if p.en_ecarts or not p.distances:
+        return None
+    pas = (p.distances[-1] - p.distances[0]) / max(len(p.distances) - 1, 1) or 1.0
+    haut = None
+    for d, z, couleur in points:
+        if couleur == couleur_sol:
+            continue
+        i = min(max(int(round((d - p.distances[0]) / pas)), 0), len(p.distances) - 1)
+        terrain = p.altitudes[i]
+        if terrain == terrain and (haut is None or z - terrain > haut):
+            haut = z - terrain
+    return None if haut is None or haut <= 0 else round(haut, 1)
+
+
+# ── Planche d'une structure (A12) ────────────────────────────────────────────────────────────────────
+
+PLANCHES_MAX = 200
+FORMATS_PLANCHE = (("une", "Planche de cette structure (PDF)…"),
+                   ("oui", "Planches de toutes les validées « oui » (PDF)…"))
+
+
+def lignes_de_planche(structure: str, numero, attributs, mesures: str = "", volume: str = "",
+                      centre: Optional[Tuple[float, float]] = None, crs: str = "") -> List[str]:
+    """Le texte d'une planche, une information par ligne ; rien pour ce qui n'est pas renseigné."""
+    def texte(cle: str) -> str:
+        v = attributs.get(cle)
+        return "" if v is None or v != v or str(v) in ("", "NULL") else str(v)
+
+    lignes = [f"{structure} · n° {numero}" if numero is not None else structure]
+    if texte("fiabilite"):
+        lignes.append(f"Fiabilité : {texte('fiabilite')}")
+    relief = " · ".join(rd.formate(attributs))
+    if relief:
+        lignes.append(relief[:1].upper() + relief[1:])
+    if mesures:
+        lignes.append(mesures)
+    if volume:
+        lignes.append(volume)
+    if texte("validation"):
+        raison = f" ({texte(cp.CHAMP_RAISON)})" if texte(cp.CHAMP_RAISON) else ""
+        lignes.append(f"Verdict : {texte('validation')}{raison}")
+    if texte(cp.CHAMP_NATURE):
+        lignes.append(f"Autre nature : {texte(cp.CHAMP_NATURE)}")
+    for cle, mot in ((cp.CHAMP_NOTE, "Note"), ("nature", "Nature"), ("note", "Note")):
+        if texte(cle):
+            lignes.append(f"{mot} : {texte(cle)}")
+    if centre is not None:
+        lignes.append(f"Centre : {_fr(centre[0], 0)} ; {_fr(centre[1], 0)}" + (f" ({crs})" if crs else ""))
+    return lignes
