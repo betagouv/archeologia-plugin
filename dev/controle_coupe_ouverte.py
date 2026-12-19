@@ -110,6 +110,87 @@ def fabriquer(racine: Path) -> Path:
     return sortie
 
 
+def visite(racine: Path, log) -> Path:
+    """Un projet QGIS de démonstration, prêt à ouvrir : le traitement synthétique, trois couches « de
+    l'archéologue » (points en degrés, ligne, polygone hors traitement) et une couche d'altitude sans
+    traitement. Rend le chemin du projet."""
+    from qgis.core import (
+        QgsCoordinateReferenceSystem,
+        QgsCoordinateTransform,
+        QgsFeature,
+        QgsFillSymbol,
+        QgsGeometry,
+        QgsHillshadeRenderer,
+        QgsPointXY,
+        QgsProject,
+        QgsRasterLayer,
+        QgsRectangle,
+        QgsReferencedRectangle,
+        QgsSingleSymbolRenderer,
+        QgsVectorFileWriter,
+        QgsVectorLayer,
+    )
+
+    sortie = fabriquer(racine)
+    projet = QgsProject.instance()
+    projet.clear()
+    l93 = QgsCoordinateReferenceSystem("EPSG:2154")
+    projet.setCrs(l93)
+    liv = sortie / "livrable"
+
+    def fichier(memoire, nom: str):
+        """Écrit une couche temporaire dans ``vos_couches.gpkg`` et rend la couche du fichier."""
+        chemin = racine / "vos_couches.gpkg"
+        options = QgsVectorFileWriter.SaveVectorOptions()
+        options.driverName, options.layerName = "GPKG", nom
+        if chemin.is_file():
+            options.actionOnExistingFile = QgsVectorFileWriter.ActionOnExistingFile.CreateOrOverwriteLayer
+        QgsVectorFileWriter.writeAsVectorFormatV3(memoire, str(chemin), projet.transformContext(), options)
+        return QgsVectorLayer(f"{chemin}|layername={nom}", memoire.name(), "ogr")
+
+    if (racine / "vos_couches.gpkg").is_file():
+        (racine / "vos_couches.gpkg").unlink()
+    vers_degres = QgsCoordinateTransform(l93, QgsCoordinateReferenceSystem("EPSG:4326"), projet)
+    points = QgsVectorLayer("Point?crs=EPSG:4326&field=nom:string", "Sites connus (points)", "memory")
+    for nom, x, y in (("grand tertre", 100, 100), ("tertre nord-ouest", 40, 160), ("point sans relief", 150, 70)):
+        f = QgsFeature(points.fields())
+        f.setGeometry(QgsGeometry.fromPointXY(vers_degres.transform(QgsPointXY(X0 + x, Y1 - COTE + y))))
+        f["nom"] = nom
+        points.dataProvider().addFeatures([f])
+    lignes = QgsVectorLayer("LineString?crs=EPSG:2154&field=nom:string", "Relevé de talus (ligne)", "memory")
+    f = QgsFeature(lignes.fields())
+    f.setGeometry(QgsGeometry.fromPolylineXY([QgsPointXY(X0 + 30, Y1 - COTE + 40), QgsPointXY(X0 + 170, Y1 - COTE + 40)]))
+    f["nom"] = "talus sud"
+    lignes.dataProvider().addFeatures([f])
+    zones = QgsVectorLayer("Polygon?crs=EPSG:2154&field=nom:string", "Mes polygones (hors traitement)", "memory")
+    f = QgsFeature(zones.fields())
+    f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(700100.0, 6800100.0)).buffer(12.0, 16))
+    f["nom"] = "butte du département"
+    zones.dataProvider().addFeatures([f])
+
+    altitude = QgsRasterLayer(str(racine / "altitude_sans_traitement.tif"), "MNT du département (sans traitement)")
+    mnt = QgsRasterLayer(str(liv / "indices" / "MNT" / "tif" / "index_MNT.vrt"), "index_MNT")
+    for relief in (mnt, altitude):
+        relief.setRenderer(QgsHillshadeRenderer(relief.dataProvider(), 1, 315, 35))
+    tumulus = QgsVectorLayer(f"{liv / 'detections' / 'tumulus' / 'tumulus.gpkg'}|layername=tumulus", "Tumulus", "ogr")
+    talus = QgsVectorLayer(f"{liv / 'detections' / 'talus_fosses' / 'talus.gpkg'}|layername=talus", "Talus et fossés", "ogr")
+    for couche, couleur in ((tumulus, "#d32f2f"), (talus, "#ef6c00"), (zones, "#1565c0")):
+        couche.setRenderer(QgsSingleSymbolRenderer(QgsFillSymbol.createSimple(
+            {"style": "no", "outline_color": couleur, "outline_width": "0.7"})))
+    couches = [fichier(points, "sites_connus"), fichier(lignes, "releve_de_talus"), tumulus, talus,
+               fichier(zones, "mes_polygones"), mnt, altitude]
+    couches[4].setRenderer(zones.renderer().clone())
+    for couche in couches:
+        log("visite :", couche.name(), "valide" if couche.isValid() else "INVALIDE")
+        projet.addMapLayer(couche, False)
+        projet.layerTreeRoot().addLayer(couche)
+    projet.viewSettings().setDefaultViewExtent(QgsReferencedRectangle(
+        QgsRectangle(X0 - 20, Y1 - COTE - 20, X0 + COTE + 20, Y1 + 20), l93))
+    chemin = racine / "visite_coupe.qgs"
+    projet.write(str(chemin))
+    return chemin
+
+
 def controler(racine: Path, log) -> list:
     from archeo.src.app.services import coupe_mesures as cm
     from archeo.src.app.services import coupe_sources as cs
@@ -321,6 +402,8 @@ def controler(racine: Path, log) -> list:
 def main() -> int:
     analyse = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     analyse.add_argument("--sortie", required=True, help="dossier où fabriquer les données et écrire verdicts et captures")
+    analyse.add_argument("--visite", action="store_true",
+                         help="ne rien contrôler : fabriquer les données et un projet QGIS de démonstration, visite_coupe.qgs")
     args = analyse.parse_args()
     racine = Path(args.sortie).resolve()
     racine.mkdir(parents=True, exist_ok=True)
@@ -335,7 +418,11 @@ def main() -> int:
         from qgis.core import Qgis
 
         log("QGIS", Qgis.QGIS_VERSION)
-        verdicts = controler(racine, log)
+        if args.visite:
+            projet = visite(racine, log)
+            verdicts = [{"controle": "projet de démonstration écrit", "ok": projet.is_file(), "detail": str(projet)}]
+        else:
+            verdicts = controler(racine, log)
     except Exception:  # noqa: BLE001 — le contrôle rend toujours un verdict
         import traceback
 
