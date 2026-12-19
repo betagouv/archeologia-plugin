@@ -286,6 +286,10 @@ def controler(racine: Path, log) -> list:
     panneau._montrer_le_profil_type()
     verdict("profil type des « oui »", panneau._dessin.comparaison() is not None and "profil type" in panneau._dessin.comparaison()[2], etat())
     capture("07_profil_type")
+    _zone, bas, haut, *_reste = panneau._dessin._echelle()
+    dessine = [v for _d, v in panneau._dessin._fantome_dessine() if v == v]
+    verdict("coupe de comparaison dans le cadre", bool(dessine) and bas <= min(dessine) and max(dessine) <= haut,
+            f"comparaison de {min(dessine):.2f} à {max(dessine):.2f} m, cadre de {bas:.2f} à {haut:.2f} m" if dessine else "rien de dessiné")
     panneau._comparer(None)
     # ── garder, exporter, planches ──────────────────────────────────────────────────────────────────
     panneau.montrer_entite(tumulus, fids[0])

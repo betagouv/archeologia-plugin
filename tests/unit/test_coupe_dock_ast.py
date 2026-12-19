@@ -616,3 +616,11 @@ def test_la_carte_montre_ce_qui_est_coupe():
     (l'axe). Les coupes empilées y dessinent leur peigne de coupes en travers."""
     assert "self._montrer_trait(trait, peigne=profil.traits)" in _corps(DOCK, "CoupePanel", "_tracer")
     assert "fromMultiPolylineXY" in _corps(DOCK, "CoupePanel", "_montrer_trait")
+
+
+def test_la_coupe_de_comparaison_reste_dans_le_cadre():
+    """Retour de l'utilisateur (2026-12-19) : un profil type plus haut que la détection montrée sortait du
+    cadre par le haut. L'échelle ajustée tient compte de la coupe de comparaison, comme des points du nuage."""
+    echelle = _corps(DOCK, "ProfilWidget", "_echelle")
+    assert "self._fantome_dessine()" in echelle and echelle.index("_fantome_dessine") < echelle.index("impose is not None")
+    assert "self._fantome_dessine()" in _corps(DOCK, "ProfilWidget", "paintEvent")

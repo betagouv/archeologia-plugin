@@ -423,16 +423,36 @@ class ProfilWidget(QWidget):
         bas, haut, exag = cp.exageration(self._affiche(), zone.width(), zone.height())
         points = self._points_affiches()
         impose = cm.plage_a_exageration(self._affiche(), zone.width(), zone.height(), self._exag) if self._exag else None
+        # Ce qui doit rester dans le cadre en plus du terrain : les points du nuage, la coupe de comparaison
+        # (retour de l'utilisateur, 2026-12-19 : un profil type plus haut que la détection sortait par le haut).
+        zs = [z for _d, z, _c in points] + [v for _d, v in self._fantome_dessine() if v == v]
         if impose is not None:                            # exagération choisie : la plage en découle, le dessin est rogné
             bas, haut, exag = impose[0], impose[1], float(self._exag)
-        elif points:                                      # les points du nuage restent dans le cadre
-            zs = [z for _d, z, _c in points]
-            bas, haut = min(bas, min(zs) - 0.05), max(haut, max(zs) + 0.05)
+        elif zs and self._profil.longueur:
+            marge = 0.05 * max(haut - bas, 0.5)
+            bas, haut = min(bas, min(zs) - marge), max(haut, max(zs) + marge)
             exag = (zone.height() / (haut - bas)) / (zone.width() / self._profil.longueur)
         longueur = self._profil.longueur or 1.0
         return (zone, bas, haut, exag,
                 lambda d: zone.left() + d / longueur * zone.width(),
                 lambda z: zone.bottom() - (z - bas) / (haut - bas) * zone.height())
+
+    def _fantome_dessine(self) -> list:
+        """La coupe de comparaison dans le repère du dessin : ``(distance depuis A, valeur)``, sur la longueur
+        du trait ; ``nan`` là où elle n'est pas mesurée. Centrée sur l'emprise ; en altitudes, posée sur la
+        ligne de sol (à défaut, sur l'altitude médiane)."""
+        if self._fantome is None or self._profil is None:
+            return []
+        pr, (distances, valeurs, _legende) = self._affiche(), self._fantome
+        c = cm.centre(pr)
+        decalage = 0.0
+        if not self.en_ecarts():
+            if pr.sol is not None:
+                decalage = pr.sol[min(range(len(pr.distances)), key=lambda i: abs(pr.distances[i] - c))]
+            else:
+                finis = sorted(z for z in pr.altitudes if z == z)
+                decalage = finis[len(finis) // 2] if finis else 0.0
+        return [(c + d, v + decalage) for d, v in zip(distances, valeurs) if 0 <= c + d <= pr.longueur]
 
     # -- dessin
     def paintEvent(self, _event):  # noqa: N802 — Qt
@@ -540,23 +560,13 @@ class ProfilWidget(QWidget):
                         ligne = QPolygonF()
                 if len(ligne):
                     p.drawPolyline(ligne)
-        # Coupe de comparaison : en tirets gris, centrée sur l'emprise ; en altitudes, posée sur la ligne de sol.
+        # Coupe de comparaison : en tirets-points gris, centrée sur l'emprise (``_fantome_dessine``).
         if self._fantome is not None:
-            distances, valeurs, _legende = self._fantome
-            c = cm.centre(pr)
-            decalage = 0.0
-            if not retiree:
-                if pr.sol is not None:
-                    k = min(range(len(pr.distances)), key=lambda i: abs(pr.distances[i] - c))
-                    decalage = pr.sol[k]
-                else:
-                    finis = sorted(z for z in pr.altitudes if z == z)
-                    decalage = finis[len(finis) // 2] if finis else 0.0
             p.setPen(QPen(discret, 1.6, Qt.PenStyle.DashDotLine))
             ligne = QPolygonF()
-            for d, v in zip(distances, valeurs):
-                if v == v and 0 <= c + d <= pr.longueur:
-                    ligne.append(QPointF(X(c + d), Y(v + decalage)))
+            for d, v in self._fantome_dessine():
+                if v == v:
+                    ligne.append(QPointF(X(d), Y(v)))
                 elif len(ligne):
                     p.drawPolyline(ligne)
                     ligne = QPolygonF()
