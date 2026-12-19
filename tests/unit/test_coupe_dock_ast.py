@@ -596,4 +596,16 @@ def test_les_menus_gardent_la_largeur_du_panneau_et_marchent_sous_qt6():
     menus = _corps(DOCK, "CoupePanel", "_construire_menus")
     for libelle in ("Mesurer ▾", "Affichage ▾"):
         assert libelle in menus
+    assert "bas.addWidget(self._bouton_parcours)" in menus     # dans la colonne des verdicts, il rognait le compteur
     assert "cm.FORMATS_PLANCHE" in menus and "Tracer ▾" in _corps(DOCK, "CoupePanel", "_construire")
+
+
+def test_rien_ne_bouge_quand_on_pose_une_marque_ou_qu_on_regle_la_coupe_libre():
+    """Retour de l'utilisateur (2026-12-19) : la première marque faisait descendre la courbe (rangée des
+    numéros réservée seulement une fois posée), et le sens de la coupe libre, de largeur variable, poussait
+    ses voisins ; ses champs apparaissaient entre les boutons de coupe et « Exporter »."""
+    zone = _corps(DOCK, "ProfilWidget", "_zone")
+    assert "rangee = fm.height() + 6\n" in zone and "if self._marques" not in zone
+    construire = _corps(DOCK, "CoupePanel", "_construire")
+    assert "self._sens_libre.setFixedWidth(" in construire
+    assert construire.index("haut.addWidget(champ)") < construire.index("haut.addLayout(self._ligne_coupes)")

@@ -412,7 +412,9 @@ class ProfilWidget(QWidget):
         fm = QFontMetrics(self.font())
         bande = 16 if (self._profil is not None and (self._profil.densite or self._bande_absente)) else 0
         image = HAUTEUR_IMAGE + 4 if self._image is not None else 0
-        rangee = fm.height() + 6 if self._marques else 0     # la rangée des marques, au-dessus du tracé
+        # La rangée des marques, au-dessus du tracé : toujours réservée, pour que la première marque posée ne
+        # fasse pas descendre la courbe (retour de l'utilisateur, 2026-12-19).
+        rangee = fm.height() + 6
         return QRectF(MARGE_AXE, 8 + rangee, max(self.width() - MARGE_AXE - 14, 10),
                       max(self.height() - 8 - rangee - fm.height() - 8 - bande - image, 10))
 
@@ -922,6 +924,7 @@ class CoupePanel(QWidget):
         self._outil = self._outil_precedent = None
         self._volume = None
         self._trop_grande: set = set()              # couches de l'utilisateur trop grandes pour le parcours
+        self._objet_montre = None                   # (couche, objet) montré : en changer efface le message du geste précédent
         self._construire()
         if canevas is not None:
             canevas.selectionChanged.connect(self._selection_changee)
@@ -965,7 +968,6 @@ class CoupePanel(QWidget):
         self._ligne_coupes.setSpacing(2)
         self._groupe_coupes = QButtonGroup(self)
         self._groupe_coupes.setExclusive(True)
-        haut.addLayout(self._ligne_coupes)
         self._direction = QSpinBox()
         self._direction.setRange(0, 175)
         self._direction.setSingleStep(5)
@@ -983,11 +985,17 @@ class CoupePanel(QWidget):
         self._longueur.setToolTip("Longueur de la coupe libre, centrée sur la détection")
         self._sens_libre = QLabel("")                # « nord → sud » : la direction choisie, en clair
         self._sens_libre.setEnabled(False)
+        # Largeur du plus long des sens : le texte change avec la direction, ses voisins ne doivent pas bouger.
+        self._sens_libre.setFixedWidth(QFontMetrics(self._sens_libre.font()).horizontalAdvance("nord-ouest → sud-est") + 6)
+        self._sens_libre.setAlignment(Qt.AlignmentFlag.AlignCenter)
         for champ in (self._direction, self._longueur):
             champ.valueChanged.connect(lambda _v: self._tracer())
         for champ in (self._direction, self._sens_libre, self._longueur):
             champ.setVisible(False)
             haut.addWidget(champ)
+        # Les boutons de coupe après les champs de la coupe libre : ancrés à droite, ils ne bougent pas quand
+        # ces champs apparaissent (c'est le titre, élidé, qui leur cède la place).
+        haut.addLayout(self._ligne_coupes)
         for k in range(3):                          # touches 1, 2, 3 : les coupes proposées ; L : la coupe libre
             self._raccourci(str(k + 1), lambda k=k: self._coupe_au_clavier(k))
         self._raccourci("L", lambda: self._coupe_au_clavier(-1))
@@ -1095,8 +1103,7 @@ class CoupePanel(QWidget):
         self._choix(menu, cm.ORDRES, self._ordre, self._ordre_choisi)
         menu.addSeparator()
         self._choix(menu, cm.LOTS, self._lot, self._lot_choisi)
-        self._bouton_parcours.setMenu(menu)
-        ligne.addWidget(self._bouton_parcours)
+        self._bouton_parcours.setMenu(menu)             # posé sous la coupe (``_construire_menus``) : ici, il rognait le compteur
         gestes.addLayout(ligne)
         self._passer = QCheckBox("Passer les détections déjà validées")
         self._passer.setChecked(True)
@@ -1247,6 +1254,7 @@ class CoupePanel(QWidget):
         self._choix(sous, [(v, f"Une ligne : ruban de {v} m de large") for v in cs.LARGEURS_M], int(self._largeur), self._largeur_choisie)
         self._bouton_affichage.setMenu(menu)
         bas.addWidget(self._bouton_affichage)
+        bas.addWidget(self._bouton_parcours)
 
         menu = self._dessin.menu_export()
         menu.addSeparator()
@@ -1658,6 +1666,8 @@ class CoupePanel(QWidget):
         if entite is None or entite.geometry() is None or entite.geometry().isEmpty():
             self._vider(cp.VIDE_SELECTION if detections else VIDE_SELECTION_COUCHE)
             return
+        if (self._couche.id(), ids[0]) != self._objet_montre:    # un autre objet : le message du geste précédent s'en va
+            self._objet_montre, self._message = (self._couche.id(), ids[0]), None
         if detections:
             terrain, complet = self._terrain_du_dossier(cp.dossier_du_traitement(self._couche.source())), True
         else:
