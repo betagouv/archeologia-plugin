@@ -1,0 +1,219 @@
+"""Mesures et sorties de la coupe, sur un terrain synthétique : un versant régulier portant une butte ronde de
+1 m et un talus rectiligne de 0,5 m. Chaque mesure doit retrouver ce qui a été posé."""
+from __future__ import annotations
+
+import math
+
+import pytest
+
+np = pytest.importorskip("numpy")
+shapely = pytest.importorskip("shapely")
+from shapely.geometry import LineString, Point  # noqa: E402
+
+from app.services import coupe as cp  # noqa: E402
+from app.services import coupe_mesures as cm  # noqa: E402
+from app.services import relief_detections as rd  # noqa: E402
+
+RES = 0.5
+CENTRE = (100.0, 100.0)
+
+
+@pytest.fixture(scope="module")
+def mnt():
+    """200 × 200 m, pente de 5 % vers l'est ; butte de 1 m (gaussienne, écart-type 4 m) au centre ; talus de
+    0,5 m (écart-type 1,5 m) le long de y = 40, de x = 20 à 180."""
+    n = int(200 / RES)
+    X, Y = np.meshgrid((np.arange(n) + 0.5) * RES, 200.0 - (np.arange(n) + 0.5) * RES)
+    z = 50.0 + 0.05 * X
+    z += 1.0 * np.exp(-((X - CENTRE[0]) ** 2 + (Y - CENTRE[1]) ** 2) / (2 * 4.0 ** 2))
+    z += 0.5 * np.exp(-((Y - 40.0) ** 2) / (2 * 1.5 ** 2)) * ((X > 20) & (X < 180))
+    return rd.Raster.depuis_tableau(z, 0.0, 200.0, RES)
+
+
+@pytest.fixture(scope="module")
+def butte():
+    return Point(*CENTRE).buffer(10.0)
+
+
+def _coupe(mnt, butte):
+    return cp.profil(mnt, ((70.0, 100.1), (130.0, 100.1)), butte)
+
+
+# ── mesures automatiques ─────────────────────────────────────────────────────────────────────────────
+
+def test_mesures_auto_retrouvent_la_butte(mnt, butte):
+    m = cm.mesures_auto(_coupe(mnt, butte))
+    assert m is not None
+    assert m.hauteur == pytest.approx(1.0, abs=0.06)
+    # Largeur à mi-hauteur d'une gaussienne : 2,355 × écart-type = 9,4 m.
+    assert m.largeur_mi_hauteur == pytest.approx(9.4, abs=0.3)
+    assert m.pente_gauche_pct == pytest.approx(m.pente_droite_pct, rel=0.25)
+    assert m.marques() == sorted(m.marques()) and len(m.marques()) == 3
+    assert m.texte().startswith("Hauteur max +") and "largeur à mi-hauteur 9," in m.texte()
+
+
+def test_mesures_auto_d_un_creux_parlent_de_profondeur(mnt):
+    z = np.full((200, 200), 10.0)
+    X, Y = np.meshgrid((np.arange(200) + 0.5) * RES, 100.0 - (np.arange(200) + 0.5) * RES)
+    z -= 0.8 * np.exp(-((X - 50) ** 2 + (Y - 50) ** 2) / (2 * 3.0 ** 2))
+    p = cp.profil(rd.Raster.depuis_tableau(z, 0.0, 100.0, RES), ((25.0, 50.1), (75.0, 50.1)), Point(50, 50).buffer(8))
+    m = cm.mesures_auto(p)
+    assert m.hauteur == pytest.approx(-0.8, abs=0.05) and m.texte().startswith("Profondeur max −0,")
+
+
+def test_pas_de_mesure_auto_sans_ligne_de_sol(mnt):
+    assert cm.mesures_auto(cp.profil(mnt, ((70.0, 100.1), (130.0, 100.1)), None)) is None
+
+
+# ── coupe en bande ───────────────────────────────────────────────────────────────────────────────────
+
+def test_la_bande_moyenne_le_bruit(butte):
+    alea = np.random.default_rng(1)
+    n = 400
+    X, Y = np.meshgrid((np.arange(n) + 0.5) * RES, 200.0 - (np.arange(n) + 0.5) * RES)
+    bruit = alea.normal(0.0, 0.10, (n, n))
+    z = 50.0 + 0.2 * np.exp(-((X - 100) ** 2 + (Y - 100) ** 2) / (2 * 6.0 ** 2)) + bruit
+    terrain = rd.Raster.depuis_tableau(z, 0.0, 200.0, RES)
+    segment = ((70.0, 100.1), (130.0, 100.1))
+    simple, bande = cp.profil(terrain, segment, butte), cm.profil_en_bande(terrain, segment, butte, 10.0)
+
+    def rugosite(p):
+        hors = [z_ - s for z_, s, d in zip(p.altitudes, p.sol, p.dedans) if not d]
+        return float(np.std(hors))
+
+    assert rugosite(bande) < rugosite(simple) / 2
+    assert bande.enveloppe is not None and len(bande.enveloppe[0]) == len(bande.altitudes)
+    assert all(b <= m <= h for b, m, h in zip(bande.enveloppe[0], bande.altitudes, bande.enveloppe[1]))
+    assert cm.profil_en_bande(terrain, segment, butte, 0).enveloppe is None      # largeur nulle : la ligne seule
+
+
+def test_redresse_garde_l_enveloppe_et_les_positions(mnt, butte):
+    p = cp.redresse(cm.profil_en_bande(mnt, ((70.0, 100.1), (130.0, 100.1)), butte, 5.0))
+    assert p.enveloppe is not None and p.xy is not None
+    assert max(p.enveloppe[1]) == pytest.approx(1.0, abs=0.1)
+
+
+# ── trait brisé, profil en long ──────────────────────────────────────────────────────────────────────
+
+def test_profil_le_long_d_un_trait_brise(mnt):
+    p = cm.profil_le_long(mnt, [(20.0, 20.0), (60.0, 20.0), (60.0, 60.0)])
+    assert p.longueur == pytest.approx(80.0)
+    assert len(p.xy) == len(p.distances) and p.xy[-1] == (60.0, 60.0)
+    assert p.sol is None and not any(p.dedans)
+    assert p.point(40.0) == pytest.approx((60.0, 20.0), abs=RES)
+    assert p.altitudes[0] == pytest.approx(51.0, abs=0.05)                      # 50 + 5 % × 20 m
+
+
+def test_deux_points_rendent_le_profil_simple(mnt, butte):
+    a, b = (70.0, 100.1), (130.0, 100.1)
+    assert cm.profil_le_long(mnt, [a, b], butte).altitudes == cp.profil(mnt, (a, b), butte).altitudes
+
+
+# ── coupes empilées ──────────────────────────────────────────────────────────────────────────────────
+
+def test_coupes_empilees_d_un_talus(mnt):
+    axe = LineString([(30.0, 40.0), (170.0, 40.0)])
+    emprise = axe.buffer(3.0, cap_style=2)
+    p = cm.coupes_empilees(mnt, emprise, axe)
+    assert p is not None and p.en_ecarts and len(p.empilees) >= 20
+    assert max(p.altitudes) == pytest.approx(0.5, abs=0.06)                     # la médiane retrouve le talus
+    assert p.sol == [0.0] * len(p.distances)
+    assert "relief médian +0,5" in cm.constance(p).replace("+0,49", "+0,5").replace("+0,50", "+0,5")
+
+
+def test_coupes_empilees_refusees_sur_un_trace_trop_court(mnt):
+    axe = LineString([(30.0, 40.0), (38.0, 40.0)])
+    assert cm.coupes_empilees(mnt, axe.buffer(3.0, cap_style=2), axe) is None
+
+
+# ── volume ───────────────────────────────────────────────────────────────────────────────────────────
+
+def test_volume_de_la_butte(mnt, butte):
+    v = cm.volume(mnt, butte)
+    # Volume d'une gaussienne : 2π × hauteur × écart-type² = 100,5 m³ ; 95 % dans un rayon de 10 m.
+    assert v.remblai_m3 == pytest.approx(2 * math.pi * 1.0 * 16.0 * 0.956, rel=0.12)
+    assert v.deblai_m3 < 3.0
+    assert "au-dessus du sol" in v.texte() and "±" in v.texte()
+
+
+def test_volume_dans_le_bruit_n_est_pas_chiffre():
+    assert "non mesurable" in cm.Volume(2.0, 1.0, 5.0).texte()
+
+
+# ── parcours ─────────────────────────────────────────────────────────────────────────────────────────
+
+FICHES = [cm.Fiche(1, 0, 0, "probable", 0.7, 0.2, "", "bosse"), cm.Fiche(2, 100, 0, "douteux", 0.15, 1.2, "peut-être", ""),
+          cm.Fiche(3, 5, 0, "douteux", 0.10, None, "", "creux"), cm.Fiche(4, 95, 0, "possible", 0.3, -0.9, "oui", "")]
+
+
+def test_parcours_par_doute_relief_et_proximite():
+    assert cm.parcours(FICHES) == [1, 2, 3, 4]
+    assert cm.parcours(FICHES, "douteux") == [3, 2, 4, 1]
+    assert cm.parcours(FICHES, "relief") == [2, 4, 1, 3]                         # sans relief : à la fin
+    assert cm.parcours(FICHES, "proche") == [1, 3, 4, 2]
+
+
+def test_parcours_par_lot():
+    assert cm.parcours(FICHES, lot="douteux") == [2, 3]
+    assert cm.parcours(FICHES, lot="peut-etre") == [2]
+    assert cm.parcours(FICHES, "relief", "sans-forme") == [2, 4]
+    assert {cle for cle, _l in cm.ORDRES} == {"couche", "douteux", "relief", "proche"}
+
+
+# ── comparer, profil type ────────────────────────────────────────────────────────────────────────────
+
+def test_fantome_centre_sur_l_emprise(mnt, butte):
+    d, v, legende = cm.fantome(_coupe(mnt, butte), "détection 12")
+    k = max(range(len(v)), key=lambda i: v[i])
+    assert abs(d[k]) < 1.0 and v[k] == pytest.approx(1.0, abs=0.06) and legende == "détection 12"
+
+
+def test_profil_type_demande_cinq_coupes(mnt, butte):
+    p = _coupe(mnt, butte)
+    assert cm.profil_type([p] * 4) is None
+    d, v, legende = cm.profil_type([p] * 6)
+    assert max(v) == pytest.approx(1.0, abs=0.06) and "6 validées" in legende and d[0] == -d[-1]
+
+
+# ── échelle ──────────────────────────────────────────────────────────────────────────────────────────
+
+def test_plage_a_exageration_fixe(mnt, butte):
+    p = cp.redresse(_coupe(mnt, butte))
+    bas, haut = cm.plage_a_exageration(p, 600.0, 200.0, 5)
+    assert haut - bas == pytest.approx(200.0 / (5 * 600.0 / 60.0))              # 4 m de haut pour 60 m de long
+    assert cm.plage_a_exageration(p, 600.0, 200.0, 0) is None
+
+
+@pytest.mark.parametrize("etendue, attendu", [(60.0, 10.0), (240.0, 50.0), (4.0, 1.0), (0.9, 0.2)])
+def test_barre_d_echelle_ronde(etendue, attendu):
+    assert cm.barre(etendue) == pytest.approx(attendu)
+
+
+def test_libelles_d_echelle():
+    assert cm.libelle_barre(10.0) == "10 m" and cm.libelle_barre(0.2) == "20 cm"
+    assert cm.libelle_exageration(0).endswith("ajustées au dessin") and cm.libelle_exageration(5) == "Hauteurs × 5"
+
+
+# ── exports ──────────────────────────────────────────────────────────────────────────────────────────
+
+def test_csv_une_ligne_par_echantillon(mnt, butte):
+    p = _coupe(mnt, butte)
+    lignes = cm.csv_du_profil(p).strip().split("\n")
+    assert lignes[0].split(";") == list(cm.COLONNES_CSV) and len(lignes) == len(p.distances) + 1
+    milieu = lignes[len(lignes) // 2].split(";")
+    assert milieu[6] == "oui" and "," in milieu[3] and "." not in milieu[3]
+    assert lignes[1].split(";")[6] == "non"
+
+
+def test_csv_des_coupes_empilees_sans_altitude(mnt):
+    axe = LineString([(30.0, 40.0), (170.0, 40.0)])
+    ligne = cm.csv_du_profil(cm.coupes_empilees(mnt, axe.buffer(3.0, cap_style=2), axe)).split("\n")[1].split(";")
+    assert ligne[3] == "" and ligne[5] != ""
+
+
+def test_dxf_porte_les_trois_calques(mnt, butte):
+    dxf = cm.dxf_du_profil(_coupe(mnt, butte))
+    assert dxf.startswith("0\nSECTION\n2\nENTITIES") and dxf.rstrip().endswith("EOF")
+    for calque in ("TERRAIN", "SOL", "EMPRISE"):
+        assert f"8\n{calque}\n" in dxf
+    assert dxf.count("POLYLINE") == dxf.count("SEQEND") == 4

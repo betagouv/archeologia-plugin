@@ -101,6 +101,21 @@ class Profil:
     sol: Optional[List[float]] = None           # ligne de sol (droite ajustée hors de l'emprise), ``None`` si impossible
     densite: List[Tuple[float, float, Optional[float]]] = field(default_factory=list)   # (de, à, points sol par m²)
     orientation: str = ""                       # « ouest → est »
+    xy: Optional[List[Tuple[float, float]]] = None      # position de chaque échantillon (trait brisé, profil en long)
+    enveloppe: Optional[Tuple[List[float], List[float]]] = None   # coupe en bande : mini et maxi de la bande
+    empilees: Optional[List[List[float]]] = None        # coupes empilées d'un linéaire : chaque coupe, en écarts au sol
+
+    @property
+    def en_ecarts(self) -> bool:
+        """Les « altitudes » sont déjà des écarts au sol (coupes empilées) : jamais d'altitude à lire."""
+        return self.empilees is not None
+
+    def point(self, distance: float) -> Optional[Tuple[float, float]]:
+        """La position, sur la carte, du point à ``distance`` de A ; ``None`` sans ``xy``."""
+        if not self.xy or not self.distances:
+            return None
+        i = min(range(len(self.distances)), key=lambda k: abs(self.distances[k] - distance))
+        return self.xy[i]
 
     @property
     def longueur(self) -> float:
@@ -170,18 +185,30 @@ def profil(mnt: rd.Raster, segment: Segment, emprise, densite: Optional[rd.Raste
     d = t * longueur
     p = Profil(distances=[float(v) for v in d], altitudes=[float(v) for v in alt], dedans=[bool(v) for v in dedans],
                orientation=orientation(segment))
-    # Ligne de sol : droite ajustée sur le terrain mesuré hors de l'emprise, de 1 m de son bord au bout du trait.
-    if dedans.any():
-        i0, i1 = int(np.argmax(dedans)), int(n - 1 - np.argmax(dedans[::-1]))
-        ecart = max(1, round(rd.BASE_DE_M / r))
-        rang = np.arange(n)
-        gauche, droite = (rang <= i0 - ecart) & np.isfinite(alt), (rang >= i1 + ecart) & np.isfinite(alt)
-        if gauche.sum() >= 4 and droite.sum() >= 4:
-            dehors = gauche | droite
-            p.sol = [float(v) for v in np.polyval(np.polyfit(d[dehors], alt[dehors], 1), d)]
+    p.xy = [(float(x), float(y)) for x, y in zip(xs, ys)]
+    p.sol = ligne_de_sol(d, alt, dedans, r)
     if densite is not None:
         p.densite = _bande_densite(densite, segment, longueur)
     return p
+
+
+def ligne_de_sol(d, alt, dedans, resolution: float) -> Optional[List[float]]:
+    """Ligne de sol : droite ajustée sur le terrain mesuré hors de l'emprise, de 1 m de son bord au bout du
+    trait. ``None`` sans emprise, ou avec moins de quatre points mesurés d'un côté."""
+    import numpy as np
+
+    d, alt, dedans = np.asarray(d, dtype="float64"), np.asarray(alt, dtype="float64"), np.asarray(dedans, dtype=bool)
+    n = len(d)
+    if not dedans.any():
+        return None
+    i0, i1 = int(np.argmax(dedans)), int(n - 1 - np.argmax(dedans[::-1]))
+    ecart = max(1, round(rd.BASE_DE_M / resolution))
+    rang = np.arange(n)
+    gauche, droite = (rang <= i0 - ecart) & np.isfinite(alt), (rang >= i1 + ecart) & np.isfinite(alt)
+    if gauche.sum() < 4 or droite.sum() < 4:
+        return None
+    dehors = gauche | droite
+    return [float(v) for v in np.polyval(np.polyfit(d[dehors], alt[dehors], 1), d)]
 
 
 def redresse(p: Profil) -> Profil:
@@ -189,8 +216,12 @@ def redresse(p: Profil) -> Profil:
     un versant, c'est ce qui rend lisible un relief de quelques décimètres. Sans ligne de sol, ``p`` tel quel."""
     if p.sol is None:
         return p
+    enveloppe = None
+    if p.enveloppe is not None:
+        enveloppe = ([z - s for z, s in zip(p.enveloppe[0], p.sol)], [z - s for z, s in zip(p.enveloppe[1], p.sol)])
     return Profil(distances=p.distances, altitudes=[z - s for z, s in zip(p.altitudes, p.sol)], dedans=p.dedans,
-                  sol=[0.0] * len(p.sol), densite=p.densite, orientation=p.orientation)
+                  sol=[0.0] * len(p.sol), densite=p.densite, orientation=p.orientation, xy=p.xy,
+                  enveloppe=enveloppe, empilees=p.empilees)
 
 
 def _bande_densite(densite: rd.Raster, segment: Segment, longueur: float) -> list:
