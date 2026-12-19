@@ -85,6 +85,7 @@ CLE_COUCHE = "couche:"                          # préfixe de la clé d'un terra
 PARCOURS_MAX = 20000                            # au-delà, une couche de l'utilisateur ne se parcourt pas (grille, cadastre…)
 VIDE_SELECTION_COUCHE = "Sélectionnez un objet de cette couche sur la carte pour voir sa coupe."
 VIDE_TRAIT = "Tracez un trait sur la carte : « Tracer une coupe », puis les points du trait et un clic droit."
+AIDE_DIRECTION = "Direction de la coupe libre, en degrés depuis le nord : 0 = du nord au sud, 90 = d'ouest en est."
 HAUTEUR_IMAGE = 26                              # la carte sous le trait, alignée sur la coupe
 COULEURS_DENSITE = ("#c62828", "#cfe3f3", "#9cc5e6", "#5f9fd3", "#2f78b7", "#124f86")
 
@@ -982,7 +983,7 @@ class CoupePanel(QWidget):
         self._direction.setPrefix("direction ")     # les champs de la coupe libre se nomment eux-mêmes
         self._direction.setSuffix(" °")
         self._direction.setValue(90)
-        self._direction.setToolTip("Direction de la coupe libre, en degrés depuis le nord : 0 = du nord au sud, 90 = d'ouest en est")
+        self._direction.setToolTip(AIDE_DIRECTION)
         self._longueur = QSpinBox()
         self._longueur.setRange(*cp.LONGUEURS_LIBRES)
         self._longueur.setSingleStep(10)
@@ -990,16 +991,10 @@ class CoupePanel(QWidget):
         self._longueur.setSuffix(" m")
         self._longueur.setValue(80)
         self._longueur.setToolTip("Longueur de la coupe libre, centrée sur la détection")
-        self._sens_libre = QLabel("")                # « nord → sud » : la direction choisie, en clair
-        self._sens_libre.setEnabled(False)
-        # Largeur du plus long des sens : le texte change avec la direction, ses voisins ne doivent pas bouger.
-        self._sens_libre.setFixedWidth(QFontMetrics(self._sens_libre.font()).horizontalAdvance("nord-ouest → sud-est") + 6)
-        self._sens_libre.setAlignment(Qt.AlignmentFlag.AlignCenter)
         for champ in (self._direction, self._longueur):
             champ.valueChanged.connect(lambda _v: self._tracer())
-        for champ in (self._direction, self._sens_libre, self._longueur):
+        for champ in (self._direction, self._longueur):   # posés sous la coupe, avec la glissière (``_construire_menus``)
             champ.setVisible(False)
-            haut.addWidget(champ)
         # Les boutons de coupe après les champs de la coupe libre : ancrés à droite, ils ne bougent pas quand
         # ces champs apparaissent (c'est le titre, élidé, qui leur cède la place).
         haut.addLayout(self._ligne_coupes)
@@ -1149,12 +1144,14 @@ class CoupePanel(QWidget):
         self._pente.toggled.connect(self._pente_changee)
         self._dessin.retirer_la_pente(True)
         bas.addWidget(self._pente)
-        self._trait_case = QCheckBox("Trait de coupe")
+        # « Trait de coupe » : une entrée cochée du menu « Affichage » (``_construire_menus``) ; sa place sous la
+        # coupe est allée aux réglages de la coupe, réunis (retour de l'utilisateur, 2026-12-19).
+        self._trait_case = QAction("Trait de coupe sur la carte", self)
+        self._trait_case.setCheckable(True)
         self._trait_case.setChecked(True)
         self._trait_case.setToolTip("Montre le trait de coupe sur la carte et sur le relief de la vue 3D ; "
                                     "à décocher s'il gêne la lecture de la détection")
         self._trait_case.toggled.connect(self._trait_change)
-        bas.addWidget(self._trait_case)
         self._nuage = QComboBox()
         for cle, libelle in cp.NUAGES:
             self._nuage.addItem(libelle, cle)
@@ -1246,6 +1243,7 @@ class CoupePanel(QWidget):
         self._choix(menu, [(b, "Coupe sur la ligne du trait" if b == 0 else f"Coupe en bande de {b} m") for b in cm.BANDES_M],
                     0, self._bande_choisie)
         menu.addSeparator()
+        menu.addAction(self._trait_case)
         self._action_image = menu.addAction("Carte sous la coupe")
         self._action_image.setCheckable(True)
         self._action_image.setToolTip("Sous la coupe, une bande de la carte le long du trait : ce que l'image montre là où la coupe passe")
@@ -1264,21 +1262,24 @@ class CoupePanel(QWidget):
         self._bouton_affichage.setMenu(menu)
         bas.addWidget(self._bouton_affichage)
         bas.addWidget(self._bouton_parcours)
-        # Un tracé : la glissière déplace la coupe d'un bout à l'autre ; les trois boutons de coupe en sont des
-        # positions. Sous la coupe, nommée, à largeurs fixes, juste avant la ligne d'état (qui seule lui cède
-        # la place) : en haut, sans étiquette et cachée pour la coupe libre, l'utilisateur ne la trouvait pas.
+        # Les réglages de la coupe, réunis (retour de l'utilisateur, 2026-12-19 : « ce n'est pas logique que ce
+        # paramètre soit séparé de ceux gérant la longueur de la coupe et l'angle ») : où elle passe le long du
+        # tracé, sa direction, sa longueur. Sous la coupe, nommés, à largeurs fixes, juste avant la ligne
+        # d'état, qui seule leur cède la place : aucun bouton ne bouge quand ils apparaissent.
         self._titre_glissiere = QLabel(cm.TITRE_GLISSIERE)
         self._glissiere = QSlider(Qt.Orientation.Horizontal)
         self._glissiere.setRange(0, 1000)
         self._glissiere.setPageStep(50)
-        self._glissiere.setFixedWidth(170)
+        self._glissiere.setFixedWidth(130)
         self._glissiere.valueChanged.connect(self._position_changee)
-        self._ou = QLabel("")                        # « à 34 m sur 137 »
-        self._ou.setFixedWidth(QFontMetrics(self._ou.font()).horizontalAdvance("à 0000 m sur 0000") + 6)
+        self._ou = QLabel("")                        # « à 34 m » ; la longueur du tracé est dans l'infobulle
+        self._ou.setFixedWidth(QFontMetrics(self._ou.font()).horizontalAdvance("à 0000 m") + 6)
         for element in (self._titre_glissiere, self._glissiere, self._ou):
             element.setToolTip(cm.AIDE_GLISSIERE)
             element.setVisible(False)
             bas.addWidget(element)
+        for champ in (self._direction, self._longueur):
+            bas.addWidget(champ)
 
         menu = self._dessin.menu_export()
         menu.addSeparator()
@@ -1930,7 +1931,7 @@ class CoupePanel(QWidget):
                 b.clicked.connect(lambda _coche=False, s=sorte: self._choisir_speciale(s))
                 self._groupe_coupes.addButton(b, len(self._segments) + 1 + k)
                 self._ligne_coupes.addWidget(b)
-        for champ in (self._direction, self._sens_libre, self._longueur):
+        for champ in (self._direction, self._longueur):
             champ.setVisible(self._libre and bool(self._segments) and not self._speciale)
         self._regler_la_glissiere()
 
@@ -1956,7 +1957,7 @@ class CoupePanel(QWidget):
         bouton = self._groupe_coupes.button(len(self._segments) if i < 0 else i)
         if bouton is not None:                      # appelé sans clic (touche, script) : le bouton suit
             bouton.setChecked(True)
-        for champ in (self._direction, self._sens_libre, self._longueur):
+        for champ in (self._direction, self._longueur):
             champ.setVisible(self._libre)
         self._regler_la_glissiere()
         self._tracer()
@@ -1982,7 +1983,9 @@ class CoupePanel(QWidget):
         self._glissiere.blockSignals(True)
         self._glissiere.setValue(int(round(part * 1000)))
         self._glissiere.blockSignals(False)
-        self._ou.setText(f"à {_nombre(part * longueur, 0)} m sur {_nombre(longueur, 0)}")
+        self._ou.setText(f"à {_nombre(part * longueur, 0)} m")
+        for element in (self._titre_glissiere, self._glissiere, self._ou):
+            element.setToolTip(f"{cm.AIDE_GLISSIERE} Le tracé fait {_nombre(longueur, 0)} m.")
 
     def _position_changee(self, valeur: int) -> None:
         """La glissière a bougé : la coupe en travers se déplace le long du tracé."""
@@ -2012,7 +2015,7 @@ class CoupePanel(QWidget):
         bouton = self._groupe_coupes.button(len(self._segments) + (1 if sorte == "empilees" else 2))
         if bouton is not None:
             bouton.setChecked(True)
-        for champ in (self._direction, self._sens_libre, self._longueur):
+        for champ in (self._direction, self._longueur):
             champ.setVisible(False)
         self._regler_la_glissiere()
         self._tracer()
@@ -2105,7 +2108,7 @@ class CoupePanel(QWidget):
                              cp.entete_d_export(" · ".join(m for m in (objet, self._titre.texte()) if m),
                                                 coupe, profil.orientation), self._dossier)
         self._montrer_trait(trait, peigne=profil.traits)   # coupes empilées : chaque coupe en travers, pas l'axe
-        self._sens_libre.setText(profil.orientation)
+        self._direction.setToolTip(f"{AIDE_DIRECTION} Ici : {profil.orientation}." if profil.orientation else AIDE_DIRECTION)
         self._tracer_3d()
         # La ligne d'état : les alertes de cet objet, puis ses faits. Le mode d'emploi (« tirets : ligne de
         # sol ») est dans le dessin et dans son infobulle.

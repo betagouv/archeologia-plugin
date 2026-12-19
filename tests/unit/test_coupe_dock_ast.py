@@ -120,7 +120,8 @@ def test_le_trait_de_coupe_se_masque_dans_la_vue_3d():
     """Le trait de coupe peut gêner la lecture de la détection : une case du panneau le retire de la carte
     et du relief de la vue 3D ; la coupe dessinée ne change pas."""
     assert "def montrer_trait(" in VUE and "self.trait" in VUE
-    assert "self._trait_case = QCheckBox(" in DOCK and ".montrer_trait(" in DOCK
+    assert 'self._trait_case = QAction("Trait de coupe sur la carte", self)' in DOCK and ".montrer_trait(" in DOCK
+    assert "menu.addAction(self._trait_case)" in DOCK          # dans « Affichage ▾ » depuis le 2026-12-19
     assert "self._bande.setVisible(self._trait_case.isChecked())" in DOCK
 
 
@@ -243,9 +244,10 @@ def test_p11_ce_qui_ne_peut_rien_faire_est_grise():
 
 def test_p13_les_champs_de_la_coupe_libre_se_nomment():
     """« 0 ° » et « 60 m » sans étiquette ne se devinaient pas : chaque champ porte son nom en préfixe, et
-    la direction s'écrit aussi en clair (« nord → sud », la même fonction que sous la coupe)."""
+    la direction s'écrit aussi en clair (« nord → sud », la même fonction que sous la coupe) : sous le dessin
+    (« A · nord … sud · B ») et, depuis le 2026-12-19, dans l'infobulle du champ plutôt que dans un texte à côté."""
     assert 'self._direction.setPrefix("direction ")' in DOCK and 'self._longueur.setPrefix("longueur ")' in DOCK
-    assert "self._sens_libre.setText(profil.orientation)" in DOCK
+    assert "self._direction.setToolTip(f\"{AIDE_DIRECTION} Ici : {profil.orientation}.\"" in DOCK
 
 
 def test_p5_titre_et_etat_elides_et_structure_ecrite_une_fois():
@@ -604,15 +606,11 @@ def test_les_menus_gardent_la_largeur_du_panneau_et_marchent_sous_qt6():
     assert "cm.FORMATS_PLANCHE" in menus and '"Tracer une coupe"' in _corps(DOCK, "CoupePanel", "_construire")
 
 
-def test_rien_ne_bouge_quand_on_pose_une_marque_ou_qu_on_regle_la_coupe_libre():
+def test_rien_ne_bouge_quand_on_pose_une_marque():
     """Retour de l'utilisateur (2026-12-19) : la première marque faisait descendre la courbe (rangée des
-    numéros réservée seulement une fois posée), et le sens de la coupe libre, de largeur variable, poussait
-    ses voisins ; ses champs apparaissaient entre les boutons de coupe et « Exporter »."""
+    numéros réservée seulement une fois posée)."""
     zone = _corps(DOCK, "ProfilWidget", "_zone")
     assert "rangee = fm.height() + 6\n" in zone and "if self._marques" not in zone
-    construire = _corps(DOCK, "CoupePanel", "_construire")
-    assert "self._sens_libre.setFixedWidth(" in construire
-    assert construire.index("haut.addWidget(champ)") < construire.index("haut.addLayout(self._ligne_coupes)")
 
 
 def test_la_carte_montre_ce_qui_est_coupe():
@@ -630,17 +628,21 @@ def test_la_coupe_de_comparaison_reste_dans_le_cadre():
     assert "self._fantome_dessine()" in _corps(DOCK, "ProfilWidget", "paintEvent")
 
 
-def test_la_coupe_se_deplace_le_long_d_un_trace():
-    """Retours de l'utilisateur (2026-12-19) : « pour talus et fossé, il faut que je puisse déplacer le plan de
-    coupe le long », puis « je ne comprends pas comment » — la première glissière, en haut, sans étiquette et
-    cachée pour la coupe libre, ne se trouvait pas. Elle est sous la coupe, nommée, à largeurs fixes, juste
-    avant la ligne d'état ; elle vaut aussi pour la coupe libre, dont elle déplace le centre."""
+def test_les_reglages_de_la_coupe_sont_reunis_sous_elle():
+    """Retours de l'utilisateur (2026-12-19) : déplacer la coupe le long d'un talus ; une première glissière, en
+    haut, sans étiquette et cachée pour la coupe libre, ne se trouvait pas ; puis « ce n'est pas logique que ce
+    paramètre soit séparé de ceux gérant la longueur de la coupe et l'angle ». Les trois réglages (où la coupe
+    passe le long du tracé, sa direction, sa longueur) sont côte à côte sous la coupe, nommés, à largeurs
+    fixes, juste avant la ligne d'état : aucun bouton ne bouge quand ils apparaissent."""
     menus = _corps(DOCK, "CoupePanel", "_construire_menus")
     assert "QLabel(cm.TITRE_GLISSIERE)" in menus
     assert "self._glissiere.setFixedWidth(" in menus and "self._ou.setFixedWidth(" in menus
-    assert menus.index("bas.addWidget(self._bouton_parcours)") < menus.index("bas.addWidget(element)")
-    assert "self._glissiere" not in _corps(DOCK, "CoupePanel", "_construire").split("self._construire_menus(bas)")[0].replace(
-        "self._glissiere.setTracking", "")
+    groupe = menus.split("QLabel(cm.TITRE_GLISSIERE)")[1]
+    assert groupe.index("bas.addWidget(element)") < groupe.index("for champ in (self._direction, self._longueur):")
+    assert "bas.addWidget(champ)" in groupe
+    assert menus.index("bas.addWidget(self._bouton_parcours)") < menus.index("QLabel(cm.TITRE_GLISSIERE)")
+    construire = _corps(DOCK, "CoupePanel", "_construire")
+    assert "haut.addWidget(champ)" not in construire and "_sens_libre" not in DOCK
     regler = _corps(DOCK, "CoupePanel", "_regler_la_glissiere")
     assert "visible = part is not None and not self._speciale" in regler            # montrée aussi pour la coupe libre
     segment = _corps(DOCK, "CoupePanel", "_segment")
@@ -648,4 +650,4 @@ def test_la_coupe_se_deplace_le_long_d_un_trace():
     assert "self._position = None" in _corps(DOCK, "CoupePanel", "_choisir_coupe")
     actualiser = _corps(DOCK, "CoupePanel", "_actualiser")
     assert actualiser.index("!= self._objet_montre") < actualiser.index("self._position = None")
-    assert "setTracking(not self._nuage.currentData())" in _corps(DOCK, "CoupePanel", "_construire")
+    assert "setTracking(not self._nuage.currentData())" in construire
