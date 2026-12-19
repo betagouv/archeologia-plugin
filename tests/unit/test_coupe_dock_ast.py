@@ -580,7 +580,10 @@ def test_une_grande_couche_de_l_utilisateur_ne_se_parcourt_pas():
     """La grille IGN (525 000 dalles) dans le projet ne doit pas être lue en entier à chaque objet montré."""
     fids = _corps(DOCK, "CoupePanel", "_fids_de")
     assert "couche.featureCount() > PARCOURS_MAX" in fids and fids.index("PARCOURS_MAX") < fids.index("getFeatures")
-    assert 'if self._mode != "detections":' in _corps(DOCK, "CoupePanel", "_structure_choisie")
+    # Choisir une couche dans la liste montre aussitôt un objet (retour du 2026-12-19), sauf une couche trop grande.
+    choisie = _corps(DOCK, "CoupePanel", "_structure_choisie")
+    assert "self._couche.id() in self._trop_grande" in choisie
+    assert choisie.index("self._trop_grande") < choisie.index("self._aller(1)")
 
 
 def test_le_terrain_se_trouve_par_l_emprise_et_une_couche_d_altitude_ne_se_prend_que_choisie():

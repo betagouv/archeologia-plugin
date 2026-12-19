@@ -1593,13 +1593,19 @@ class CoupePanel(QWidget):
     def _structure_choisie(self, _i: int) -> None:
         """L'utilisateur a choisi une structure dans la liste : sa première détection à valider se montre
         d'elle-même, sans clic sur « Suivante ». Une détection déjà sélectionnée dans la couche reste montrée,
-        et la carte s'y cadre de la même façon. Une couche de l'utilisateur ou le trait : rien n'est parcouru
-        d'office, la coupe suit la sélection."""
-        if self._mode != "detections":
+        et la carte s'y cadre de la même façon. Une couche de l'utilisateur fait de même (retour du
+        2026-12-19 : « ça doit switch directement »), sauf trop grande pour être parcourue : là, la coupe
+        attend une sélection sur la carte."""
+        if self._mode == "trait":
             self._actualiser()
             return
         if not self._couche_vivante():
             return
+        if self._mode == "couche":
+            self._fids_de(self._couche)             # dit si la couche est trop grande pour le parcours
+            if self._couche.id() in self._trop_grande:
+                self._actualiser()
+                return
         if self._couche.selectedFeatureCount():
             if self._fid is None:                   # panneau tout juste ouvert : la sélection n'est pas encore lue
                 self._actualiser()
