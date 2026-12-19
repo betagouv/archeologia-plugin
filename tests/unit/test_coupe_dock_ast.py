@@ -630,15 +630,22 @@ def test_la_coupe_de_comparaison_reste_dans_le_cadre():
     assert "self._fantome_dessine()" in _corps(DOCK, "ProfilWidget", "paintEvent")
 
 
-def test_la_coupe_en_travers_se_deplace_le_long_d_un_trace():
-    """Retour de l'utilisateur (2026-12-19) : « pour talus et fossé, il faut que je puisse déplacer le plan de
-    coupe le long ». Une glissière, à gauche des boutons de coupe (rien ne bouge quand elle apparaît), à
-    largeur fixe ; les trois boutons en sont des positions ; un autre objet la remet au milieu."""
-    construire = _corps(DOCK, "CoupePanel", "_construire")
-    assert "self._glissiere.setFixedWidth(" in construire and "self._ou.setFixedWidth(" in construire
-    assert construire.index("haut.addWidget(element)") < construire.index("haut.addLayout(self._ligne_coupes)")
-    assert "cm.coupe_en_travers(" in _corps(DOCK, "CoupePanel", "_segment")
+def test_la_coupe_se_deplace_le_long_d_un_trace():
+    """Retours de l'utilisateur (2026-12-19) : « pour talus et fossé, il faut que je puisse déplacer le plan de
+    coupe le long », puis « je ne comprends pas comment » — la première glissière, en haut, sans étiquette et
+    cachée pour la coupe libre, ne se trouvait pas. Elle est sous la coupe, nommée, à largeurs fixes, juste
+    avant la ligne d'état ; elle vaut aussi pour la coupe libre, dont elle déplace le centre."""
+    menus = _corps(DOCK, "CoupePanel", "_construire_menus")
+    assert "QLabel(cm.TITRE_GLISSIERE)" in menus
+    assert "self._glissiere.setFixedWidth(" in menus and "self._ou.setFixedWidth(" in menus
+    assert menus.index("bas.addWidget(self._bouton_parcours)") < menus.index("bas.addWidget(element)")
+    assert "self._glissiere" not in _corps(DOCK, "CoupePanel", "_construire").split("self._construire_menus(bas)")[0].replace(
+        "self._glissiere.setTracking", "")
+    regler = _corps(DOCK, "CoupePanel", "_regler_la_glissiere")
+    assert "visible = part is not None and not self._speciale" in regler            # montrée aussi pour la coupe libre
+    segment = _corps(DOCK, "CoupePanel", "_segment")
+    assert "cm.coupe_en_travers(" in segment and "cm.point_du_trace(" in segment
     assert "self._position = None" in _corps(DOCK, "CoupePanel", "_choisir_coupe")
     actualiser = _corps(DOCK, "CoupePanel", "_actualiser")
     assert actualiser.index("!= self._objet_montre") < actualiser.index("self._position = None")
-    assert "setTracking(not self._nuage.currentData())" in construire          # nuage montré : au relâcher seulement
+    assert "setTracking(not self._nuage.currentData())" in _corps(DOCK, "CoupePanel", "_construire")

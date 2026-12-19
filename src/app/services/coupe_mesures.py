@@ -187,14 +187,25 @@ def profil_le_long(mnt: rd.Raster, points: Sequence[Tuple[float, float]], empris
 # ── Coupe en travers déplacée le long d'un tracé ─────────────────────────────────────────────────────
 
 POSITIONS_RAPIDES = (0.25, 0.5, 0.75)       # « Au quart », « Au milieu », « Aux trois quarts »
-AIDE_GLISSIERE = ("Déplace la coupe en travers le long du tracé, d'un bout à l'autre ; « Au quart », « Au milieu » et "
-                  "« Aux trois quarts » en sont trois positions.")
+TITRE_GLISSIERE = "Le long du tracé"
+AIDE_GLISSIERE = ("Déplace la coupe le long du tracé, d'un bout à l'autre : la coupe en travers (« Au quart », « Au milieu » "
+                  "et « Aux trois quarts » en sont trois positions), ou le centre de la coupe libre.")
 
 
 def longueur_du_trace(axe) -> float:
     """La longueur du plus long tronçon de ``axe`` : celui que parcourent les coupes en travers ; 0 sans axe."""
     lignes = rd._lignes(axe) if axe is not None else []
     return max((ligne.length for ligne in lignes), default=0.0)
+
+
+def point_du_trace(axe, part: float) -> Optional[Tuple[float, float]]:
+    """Le point du plus long tronçon de ``axe`` à la ``part`` (0 à 1) de sa longueur ; ``None`` sans tracé."""
+    lignes = rd._lignes(axe) if axe is not None else []
+    if not lignes:
+        return None
+    ligne = max(lignes, key=lambda li: li.length)
+    point = ligne.interpolate(min(max(part, 0.0), 1.0) * ligne.length)
+    return point.x, point.y
 
 
 def coupe_en_travers(emprise, axe, part: float, resolution: float,

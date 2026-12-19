@@ -280,6 +280,12 @@ def test_la_coupe_en_travers_glisse_le_long_du_trace(mnt):
     assert cm.longueur_du_trace(axe) == pytest.approx(140.0) and cm.longueur_du_trace(None) == 0.0
 
 
+def test_point_du_trace_pour_centrer_la_coupe_libre():
+    axe = LineString([(30.0, 40.0), (170.0, 40.0)])
+    assert cm.point_du_trace(axe, 0.5) == pytest.approx((100.0, 40.0))
+    assert cm.point_du_trace(axe, 1.4) == pytest.approx((170.0, 40.0)) and cm.point_du_trace(None, 0.5) is None
+
+
 def test_nom_de_la_coupe_en_travers():
     assert cm.nom_en_travers(0.5, 140.0) == "Au milieu" and cm.nom_en_travers(0.25, 140.0) == "Au quart"
     assert cm.nom_en_travers(0.9, 140.0) == "En travers à 126 m"

@@ -341,6 +341,15 @@ def controler(racine: Path, log) -> list:
     verdict("glissière sur une position rapide : son bouton se coche", coches == ["Au quart"], str(coches))
     panneau._choisir_coupe(1)
     verdict("bouton « Au milieu » : la glissière s'y range", panneau._glissiere.value() == 500)
+    panneau._choisir_coupe(-1)                            # coupe libre : la glissière reste, et déplace son centre
+    centre = sum(q[0] for q in panneau._trait_montre) / 2
+    panneau._glissiere.setValue(100)
+    glisse = sum(q[0] for q in panneau._trait_montre) / 2
+    verdict("coupe libre d'un tracé : la glissière déplace son centre, la coupe reste libre",
+            panneau._glissiere.isVisible() and panneau._titre_glissiere.isVisible() and panneau._libre and centre - glisse > 40,
+            f"centre de {centre:.0f} à {glisse:.0f} | {panneau._ou.text()}")
+    capture("08a2_glissiere_coupe_libre")
+    panneau._choisir_coupe(1)
     panneau._choisir_speciale("empilees")
     p = panneau._dessin.profil()
     verdict("glissière cachée pour les coupes empilées", not panneau._glissiere.isVisible())

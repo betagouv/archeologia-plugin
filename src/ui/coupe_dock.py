@@ -1000,20 +1000,6 @@ class CoupePanel(QWidget):
         for champ in (self._direction, self._sens_libre, self._longueur):
             champ.setVisible(False)
             haut.addWidget(champ)
-        # Un tracé : la glissière déplace la coupe en travers d'un bout à l'autre ; les trois boutons en sont
-        # des positions rapides. Largeurs fixes, à gauche des boutons : rien ne bouge quand elle apparaît.
-        self._glissiere = QSlider(Qt.Orientation.Horizontal)
-        self._glissiere.setRange(0, 1000)
-        self._glissiere.setPageStep(50)
-        self._glissiere.setFixedWidth(150)
-        self._glissiere.setToolTip(cm.AIDE_GLISSIERE)
-        self._glissiere.valueChanged.connect(self._position_changee)
-        self._ou = QLabel("")                        # « à 34 m sur 137 »
-        self._ou.setEnabled(False)
-        self._ou.setFixedWidth(QFontMetrics(self._ou.font()).horizontalAdvance("à 0000 m sur 0000") + 6)
-        for element in (self._glissiere, self._ou):
-            element.setVisible(False)
-            haut.addWidget(element)
         # Les boutons de coupe après les champs de la coupe libre : ancrés à droite, ils ne bougent pas quand
         # ces champs apparaissent (c'est le titre, élidé, qui leur cède la place).
         haut.addLayout(self._ligne_coupes)
@@ -1278,6 +1264,21 @@ class CoupePanel(QWidget):
         self._bouton_affichage.setMenu(menu)
         bas.addWidget(self._bouton_affichage)
         bas.addWidget(self._bouton_parcours)
+        # Un tracé : la glissière déplace la coupe d'un bout à l'autre ; les trois boutons de coupe en sont des
+        # positions. Sous la coupe, nommée, à largeurs fixes, juste avant la ligne d'état (qui seule lui cède
+        # la place) : en haut, sans étiquette et cachée pour la coupe libre, l'utilisateur ne la trouvait pas.
+        self._titre_glissiere = QLabel(cm.TITRE_GLISSIERE)
+        self._glissiere = QSlider(Qt.Orientation.Horizontal)
+        self._glissiere.setRange(0, 1000)
+        self._glissiere.setPageStep(50)
+        self._glissiere.setFixedWidth(170)
+        self._glissiere.valueChanged.connect(self._position_changee)
+        self._ou = QLabel("")                        # « à 34 m sur 137 »
+        self._ou.setFixedWidth(QFontMetrics(self._ou.font()).horizontalAdvance("à 0000 m sur 0000") + 6)
+        for element in (self._titre_glissiere, self._glissiere, self._ou):
+            element.setToolTip(cm.AIDE_GLISSIERE)
+            element.setVisible(False)
+            bas.addWidget(element)
 
         menu = self._dessin.menu_export()
         menu.addSeparator()
@@ -1969,11 +1970,11 @@ class CoupePanel(QWidget):
         return cm.POSITIONS_RAPIDES[self._i_coupe] if len(self._segments) == 3 and self._i_coupe < 3 else 0.5
 
     def _regler_la_glissiere(self) -> None:
-        """La glissière et sa lecture suivent la coupe en travers montrée ; cachées hors d'un tracé, pour la
-        coupe libre, les coupes empilées et le profil en long."""
+        """La glissière et sa lecture suivent la coupe montrée ; cachées hors d'un tracé, pour les coupes
+        empilées et le profil en long (qui prennent tout le tracé)."""
         part = self._part_du_trace()
-        visible = part is not None and not self._libre and not self._speciale
-        for element in (self._glissiere, self._ou):
+        visible = part is not None and not self._speciale
+        for element in (self._titre_glissiere, self._glissiere, self._ou):
             element.setVisible(visible)
         if part is None:
             return
@@ -1988,7 +1989,11 @@ class CoupePanel(QWidget):
         if self._part_du_trace() is None:
             return
         self._position = valeur / 1000.0
-        self._libre, self._speciale, self._message = False, "", None
+        self._speciale, self._message = "", None
+        if self._libre:                             # coupe libre : son centre glisse le long du tracé, elle reste libre
+            self._regler_la_glissiere()
+            self._tracer()
+            return
         rapide = next((k for k, r in enumerate(cm.POSITIONS_RAPIDES) if abs(self._position - r) < 5e-4), None)
         if rapide is not None and len(self._segments) == 3:    # pile sur une position rapide : son bouton se coche
             self._i_coupe, self._position = rapide, None
@@ -2022,10 +2027,14 @@ class CoupePanel(QWidget):
                 if glissee is not None:
                     return cp.de_gauche_a_droite(glissee)
             return self._segments[self._i_coupe]
-        c = self._geometrie.centroid
-        if not self._geometrie.contains(c):
-            c = self._geometrie.representative_point()
-        return cp.coupe_libre((c.x, c.y), self._direction.value(), self._longueur.value(), self._mnt.resolution,
+        part = self._part_du_trace()
+        centre = cm.point_du_trace(self._axe, part) if part is not None else None   # un tracé : là où est la glissière
+        if centre is None:
+            c = self._geometrie.centroid
+            if not self._geometrie.contains(c):
+                c = self._geometrie.representative_point()
+            centre = (c.x, c.y)
+        return cp.coupe_libre(centre, self._direction.value(), self._longueur.value(), self._mnt.resolution,
                               (self._mnt.origine_x, self._mnt.origine_y))
 
     def _points_de_l_axe(self) -> list:
