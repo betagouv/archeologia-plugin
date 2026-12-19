@@ -609,3 +609,10 @@ def test_rien_ne_bouge_quand_on_pose_une_marque_ou_qu_on_regle_la_coupe_libre():
     construire = _corps(DOCK, "CoupePanel", "_construire")
     assert "self._sens_libre.setFixedWidth(" in construire
     assert construire.index("haut.addWidget(champ)") < construire.index("haut.addLayout(self._ligne_coupes)")
+
+
+def test_la_carte_montre_ce_qui_est_coupe():
+    """Retour de l'utilisateur (2026-12-19) : « Empilées » et « En long » dessinaient le même trait sur la carte
+    (l'axe). Les coupes empilées y dessinent leur peigne de coupes en travers."""
+    assert "self._montrer_trait(trait, peigne=profil.traits)" in _corps(DOCK, "CoupePanel", "_tracer")
+    assert "fromMultiPolylineXY" in _corps(DOCK, "CoupePanel", "_montrer_trait")

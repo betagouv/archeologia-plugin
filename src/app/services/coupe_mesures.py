@@ -189,9 +189,11 @@ def profil_le_long(mnt: rd.Raster, points: Sequence[Tuple[float, float]], empris
 PAS_EMPILEES_M = 5.0
 EMPILEES_MIN = 3
 NOM_EMPILEES, NOM_EN_LONG = "Empilées", "En long"
-AIDE_EMPILEES = ("Toutes les coupes en travers du tracé, une tous les 5 m, ramenées à leur ligne de sol et superposées ; "
-                 "le trait épais est leur médiane.")
-AIDE_EN_LONG = "Le terrain le long de l'axe du tracé, d'un bout à l'autre."
+AIDE_EMPILEES = ("En travers : toutes les coupes en travers du tracé, une tous les 5 m (le peigne dessiné sur la carte), "
+                 "ramenées à leur ligne de sol et superposées ; le trait épais est leur médiane. Pour lire la forme "
+                 "du talus ou du fossé, et si elle est la même d'un bout à l'autre.")
+AIDE_EN_LONG = ("Dans la longueur : le terrain le long de l'axe du tracé (le trait dessiné sur la carte), d'un bout à "
+                "l'autre. Pour lire la pente du tracé, ses ruptures et ses interruptions.")
 
 
 def coupes_empilees(mnt: rd.Raster, emprise, axe, pas: float = PAS_EMPILEES_M) -> Optional[cp.Profil]:
@@ -209,7 +211,7 @@ def coupes_empilees(mnt: rd.Raster, emprise, axe, pas: float = PAS_EMPILEES_M) -
     ligne = max(lignes, key=lambda li: li.length)
     demi = rd._demi_coupe(emprise)
     nombre = int(ligne.length // pas)
-    coupes, modele = [], None
+    coupes, traits, modele = [], [], None
     for j in range(nombre):
         s = (j + 0.5) * pas
         a, b, c = ligne.interpolate(max(s - 1, 0)), ligne.interpolate(min(s + 1, ligne.length)), ligne.interpolate(s)
@@ -217,10 +219,12 @@ def coupes_empilees(mnt: rd.Raster, emprise, axe, pas: float = PAS_EMPILEES_M) -
         if norme == 0:
             continue
         nx, ny = -(b.y - a.y) / norme, (b.x - a.x) / norme
-        p = cp.profil(mnt, ((c.x + demi * nx, c.y + demi * ny), (c.x - demi * nx, c.y - demi * ny)), emprise)
+        trait = ((c.x + demi * nx, c.y + demi * ny), (c.x - demi * nx, c.y - demi * ny))
+        p = cp.profil(mnt, trait, emprise)
         if p.sol is None:
             continue
         coupes.append([z - sol for z, sol in zip(p.altitudes, p.sol)])
+        traits.append(trait)
         modele = modele or p
     if len(coupes) < EMPILEES_MIN:
         return None
@@ -230,7 +234,8 @@ def coupes_empilees(mnt: rd.Raster, emprise, axe, pas: float = PAS_EMPILEES_M) -
         warnings.simplefilter("ignore", category=RuntimeWarning)
         mediane = np.nanmedian(pile, axis=0)
     return cp.Profil(distances=modele.distances[:n], altitudes=[float(v) for v in mediane], dedans=modele.dedans[:n],
-                     sol=[0.0] * n, orientation="gauche du tracé → droite", empilees=[[float(v) for v in c] for c in pile])
+                     sol=[0.0] * n, orientation="gauche du tracé → droite", empilees=[[float(v) for v in c] for c in pile],
+                     traits=traits)
 
 
 def constance(p: cp.Profil) -> str:

@@ -2011,7 +2011,7 @@ class CoupePanel(QWidget):
         self._dessin.decrire(objet, self._fid, coupe,
                              cp.entete_d_export(" · ".join(m for m in (objet, self._titre.texte()) if m),
                                                 coupe, profil.orientation), self._dossier)
-        self._montrer_trait(trait)
+        self._montrer_trait(trait, peigne=profil.traits)   # coupes empilées : chaque coupe en travers, pas l'axe
         self._sens_libre.setText(profil.orientation)
         self._tracer_3d()
         # La ligne d'état : les alertes de cet objet, puis ses faits. Le mode d'emploi (« tirets : ligne de
@@ -2875,7 +2875,9 @@ class CoupePanel(QWidget):
             pass
         return point
 
-    def _montrer_trait(self, segment) -> None:
+    def _montrer_trait(self, segment, peigne=None) -> None:
+        """Le trait de la coupe montrée, sur la carte. ``peigne`` : les traits des coupes empilées, dessinés à la
+        place de ``segment`` — la carte montre ce qui est réellement coupé."""
         if self._canevas is None:
             return
         from qgis.core import QgsGeometry, QgsWkbTypes
@@ -2895,7 +2897,10 @@ class CoupePanel(QWidget):
                 bande.reset(QgsWkbTypes.GeometryType.LineGeometry)
             self._survol(-1.0)
             return
-        trait = QgsGeometry.fromPolylineXY([self._vers_carte(x, y) for x, y in segment])
+        if peigne:
+            trait = QgsGeometry.fromMultiPolylineXY([[self._vers_carte(x, y) for x, y in coupe] for coupe in peigne])
+        else:
+            trait = QgsGeometry.fromPolylineXY([self._vers_carte(x, y) for x, y in segment])
         for bande in (self._lisere, self._bande):
             bande.setVisible(self._trait_case.isChecked())
             bande.setToGeometry(trait, None)

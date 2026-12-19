@@ -104,6 +104,7 @@ class Profil:
     xy: Optional[List[Tuple[float, float]]] = None      # position de chaque échantillon (trait brisé, profil en long)
     enveloppe: Optional[Tuple[List[float], List[float]]] = None   # coupe en bande : mini et maxi de la bande
     empilees: Optional[List[List[float]]] = None        # coupes empilées d'un linéaire : chaque coupe, en écarts au sol
+    traits: Optional[List[Segment]] = None              # … et le trait de chacune sur la carte
 
     @property
     def en_ecarts(self) -> bool:
@@ -221,7 +222,7 @@ def redresse(p: Profil) -> Profil:
         enveloppe = ([z - s for z, s in zip(p.enveloppe[0], p.sol)], [z - s for z, s in zip(p.enveloppe[1], p.sol)])
     return Profil(distances=p.distances, altitudes=[z - s for z, s in zip(p.altitudes, p.sol)], dedans=p.dedans,
                   sol=[0.0] * len(p.sol), densite=p.densite, orientation=p.orientation, xy=p.xy,
-                  enveloppe=enveloppe, empilees=p.empilees)
+                  enveloppe=enveloppe, empilees=p.empilees, traits=p.traits)
 
 
 def _bande_densite(densite: rd.Raster, segment: Segment, longueur: float) -> list:

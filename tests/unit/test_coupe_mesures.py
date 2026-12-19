@@ -118,6 +118,10 @@ def test_coupes_empilees_d_un_talus(mnt):
     assert p is not None and p.en_ecarts and len(p.empilees) >= 20
     assert max(p.altitudes) == pytest.approx(0.5, abs=0.06)                     # la médiane retrouve le talus
     assert p.sol == [0.0] * len(p.distances)
+    # Le trait de chaque coupe, pour la carte : autant que de coupes, tous en travers de l'axe (ici nord-sud).
+    assert len(p.traits) == len(p.empilees)
+    assert all(abs(a[0] - b[0]) < 1e-6 and abs(a[1] - b[1]) > 20 for a, b in p.traits)
+    assert cp.redresse(p).traits == p.traits
     assert "relief médian +0,5" in cm.constance(p).replace("+0,49", "+0,5").replace("+0,50", "+0,5")
 
 
