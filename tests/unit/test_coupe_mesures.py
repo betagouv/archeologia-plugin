@@ -125,6 +125,16 @@ def test_coupes_empilees_d_un_talus(mnt):
     assert "relief médian +0,5" in cm.constance(p).replace("+0,49", "+0,5").replace("+0,50", "+0,5")
 
 
+def test_tout_le_faisceau_et_le_voile_tiennent_dans_la_plage(mnt, butte):
+    """2026-12-19 : sur un talus variable, les coupes plus hautes que la médiane sortaient du cadre."""
+    p = cp.Profil(distances=[0.0, 1.0, 2.0], altitudes=[0.0, 0.4, 0.0], dedans=[False, True, False], sol=[0.0, 0.0, 0.0],
+                  empilees=[[0.0, 0.1, 0.0], [-0.05, 0.71, 0.0]])
+    assert p.plage() == (-0.05, 0.71)
+    bande = cm.profil_en_bande(mnt, ((70.0, 95.1), (130.0, 95.1)), butte, 10.0)
+    bas, haut = bande.plage()
+    assert bas <= min(bande.enveloppe[0]) and haut >= max(bande.enveloppe[1]) > max(bande.altitudes)
+
+
 def test_coupes_empilees_refusees_sur_un_trace_trop_court(mnt):
     axe = LineString([(30.0, 40.0), (38.0, 40.0)])
     assert cm.coupes_empilees(mnt, axe.buffer(3.0, cap_style=2), axe) is None

@@ -131,8 +131,11 @@ class Profil:
         return self.mesure and any(z != z for z in self.altitudes)
 
     def plage(self) -> Optional[Tuple[float, float]]:
-        """Altitudes minimale et maximale à montrer (courbe et ligne de sol)."""
+        """Altitudes minimale et maximale à montrer : la courbe, la ligne de sol, et tout ce qui se dessine
+        autour d'elle (le voile d'une coupe en bande, chacune des coupes empilées) — rien ne sort du cadre."""
         v = [z for z in self.altitudes if z == z] + [z for z in (self.sol or []) if z == z]
+        for serie in (*(self.enveloppe or ()), *(self.empilees or ())):
+            v.extend(z for z in serie if z == z)
         return (min(v), max(v)) if v else None
 
     def emprise(self) -> Optional[Tuple[float, float]]:

@@ -82,6 +82,9 @@ def fabriquer(racine: Path) -> Path:
     for x, y, h, s in BUTTES:
         z += h * np.exp(-((X - x) ** 2 + (Y - y) ** 2) / (2 * s ** 2))
     z += 0.5 * np.exp(-((Y - 40.0) ** 2) / (2 * 1.5 ** 2)) * ((X > 20) & (X < 180))
+    # Un talus variable, le long de y = 130 : de 20 cm à l'ouest à 80 cm à l'est, effacé entre x = 90 et 110.
+    hauteur = (0.2 + 0.6 * (X - 20.0) / 160.0) * ((X > 20) & (X < 180)) * ~((X > 90) & (X < 110))
+    z += hauteur * np.exp(-((Y - 130.0) ** 2) / (2 * 1.5 ** 2))
     mnt = sortie / "livrable" / "indices" / "MNT" / "tif"
     _ecrire_tif(mnt / "dalle_MNT.tif", z.astype("float32"), X0, Y1, RES)
     gdal.BuildVRT(str(mnt / "index_MNT.vrt"), [str(mnt / "dalle_MNT.tif")])
@@ -100,8 +103,10 @@ def fabriquer(racine: Path) -> Path:
                                                                 "validation": "oui" if i != 2 else None})
                   for i, (x, y, _h, s) in enumerate(BUTTES)])
     talus = LineString([(X0 + 30, Y1 - COTE + 40), (X0 + 170, Y1 - COTE + 40)]).buffer(3.0, cap_style=2)
+    variable = LineString([(X0 + 30, Y1 - COTE + 130), (X0 + 170, Y1 - COTE + 130)]).buffer(3.0, cap_style=2)
     _ecrire_gpkg(sortie / "livrable" / "detections" / "talus_fosses" / "talus.gpkg", "talus",
-                 [(talus, {"fiabilite": "probable", "confidence": 0.6, "validation": None})])
+                 [(talus, {"fiabilite": "probable", "confidence": 0.6, "validation": None}),
+                  (variable, {"fiabilite": "possible", "confidence": 0.4, "validation": None})])
     (sortie / "livrable" / "traitement.json").write_text(json.dumps({"crs": "EPSG:2154", "arborescence": 3}), encoding="utf-8")
     # Une couche d'altitude sans traitement, 100 km plus à l'est : un plan et une butte.
     Xa, Ya = np.meshgrid((np.arange(200) + 0.5) * 1.0, 200.0 - (np.arange(200) + 0.5) * 1.0)
@@ -325,6 +330,14 @@ def controler(racine: Path, log) -> list:
     p = panneau._dessin.profil()
     verdict("coupes empilées", p is not None and p.empilees is not None and len(p.empilees) >= 20 and "coupes" in etat(), etat())
     capture("08_coupes_empilees")
+    panneau.montrer_entite(talus, sorted(f.id() for f in talus.getFeatures())[1])    # le talus variable
+    panneau._choisir_speciale("empilees")
+    p = panneau._dessin.profil()
+    sommets = [max(c) for c in p.empilees] if p is not None and p.empilees else []
+    verdict("coupes empilées d'un talus variable : le faisceau s'ouvre", bool(sommets) and max(sommets) - min(sommets) > 0.4,
+            etat())
+    capture("08b_coupes_empilees_talus_variable")
+    panneau.montrer_entite(talus, sorted(f.id() for f in talus.getFeatures())[0])
     panneau._choisir_speciale("long")
     p = panneau._dessin.profil()
     verdict("profil en long", p is not None and p.empilees is None and 100 < p.longueur < 150, f"{p.longueur:.0f} m")
