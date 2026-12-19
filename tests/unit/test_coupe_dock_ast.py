@@ -687,3 +687,18 @@ def test_la_carte_sous_la_coupe_suit_un_changement_de_fond():
     assert "canevas.layersChanged.connect(self._minuteur_carte.start)" in debut and "setSingleShot(True)" in debut
     refaire = _corps(DOCK, "CoupePanel", "_rafraichir_la_carte_sous_la_coupe")
     assert "self._action_image.isChecked()" in refaire and "self._dessin.poser_l_image(self._image_sous(" in refaire
+
+
+def test_un_bouton_efface_toutes_les_marques():
+    """Retour de l'utilisateur (2026-12-19) : « mets un bouton qui apparaît quand on place des points sur le
+    graph et qui permet de tous les supprimer ». Posé par-dessus le dessin, dans la rangée des numéros déjà
+    réservée (rien ne bouge) ; caché sans marque, et absent des fichiers exportés."""
+    debut = _corps(DOCK, "ProfilWidget", "__init__")
+    assert "self._bouton_effacer = QToolButton(self)" in debut and "self._poser_les_marques([])" in debut
+    assert "self._bouton_effacer.hide()" in debut and "NoFocus" in debut
+    placer = _corps(DOCK, "ProfilWidget", "_placer_le_bouton_effacer")
+    assert "setVisible(bool(self._marques)" in placer and "self._zone().right()" in placer
+    assert "self._placer_le_bouton_effacer()" in _corps(DOCK, "ProfilWidget", "_poser_les_marques")
+    export = _corps(DOCK, "ProfilWidget", "_peindre_l_export")
+    assert export.index("self._bouton_effacer.hide()") < export.index("self.render(")
+    assert "self._bouton_effacer.setVisible(montre)" in export

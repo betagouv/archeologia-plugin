@@ -141,6 +141,15 @@ class ProfilWidget(QWidget):
         self._image: Optional[QImage] = None        # la carte sous le trait
         self._en_export = False                     # un export dessine en plus les barres d'échelle
         self.mot_emprise = "détection"              # ce qui est écrit sur l'emprise : « détection », « objet »
+        # « Effacer les marques » : montré dès qu'il y en a une (retour de l'utilisateur, 2026-12-19). Posé
+        # par-dessus le dessin, au bout droit de la rangée des numéros, déjà réservée : rien ne bouge.
+        self._bouton_effacer = QToolButton(self)
+        self._bouton_effacer.setText("✕ " + cp.EFFACER_MARQUES)
+        self._bouton_effacer.setToolTip("Retire toutes les marques posées sur la coupe (un clic sur une marque n'en retire qu'une)")
+        self._bouton_effacer.setCursor(Qt.CursorShape.ArrowCursor)
+        self._bouton_effacer.setFocusPolicy(Qt.FocusPolicy.NoFocus)        # les touches restent au panneau
+        self._bouton_effacer.clicked.connect(lambda _c=False: self._poser_les_marques([]))
+        self._bouton_effacer.hide()
         self.setMouseTracking(True)
         self.setMinimumSize(320, 130)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -208,6 +217,7 @@ class ProfilWidget(QWidget):
         """État vide : un message à la place de la coupe."""
         self._profil, self._points, self._message, self._i_survol = None, [], message, None
         self._marques = []
+        self._bouton_effacer.hide()
         self.update()
         self.exportable.emit(False)
 
@@ -265,9 +275,21 @@ class ProfilWidget(QWidget):
 
     def _poser_les_marques(self, marques: List[int], dire: bool = True) -> None:
         self._marques = list(marques)
+        self._placer_le_bouton_effacer()
         self.update()
         if dire:
             self.dit.emit("info", cp.texte_des_marques(self._profil, self._marques) if self._profil is not None else "")
+
+    def _placer_le_bouton_effacer(self) -> None:
+        """Le bouton « Effacer les marques » : montré s'il y a des marques, au bout droit de leur rangée."""
+        self._bouton_effacer.setVisible(bool(self._marques) and self._profil is not None)
+        if self._marques:
+            self._bouton_effacer.adjustSize()
+            self._bouton_effacer.move(int(self._zone().right()) - self._bouton_effacer.width(), 2)
+
+    def resizeEvent(self, evenement):  # noqa: N802 — Qt
+        super().resizeEvent(evenement)
+        self._placer_le_bouton_effacer()
 
     def _indice_a(self, x: float) -> Optional[int]:
         """L'échantillon le plus proche de l'abscisse ``x`` du dessin ; ``None`` hors du tracé."""
@@ -313,10 +335,13 @@ class ProfilWidget(QWidget):
                        int(Qt.AlignmentFlag.AlignLeft) | int(Qt.AlignmentFlag.AlignVCenter), self._export[3])
         survol, self._i_survol = self._i_survol, None
         self._en_export = True
+        montre = self._bouton_effacer.isVisible()
+        self._bouton_effacer.hide()                 # un bouton du panneau n'a rien à faire dans le fichier exporté
         try:
             self.render(p, QPoint(0, haut), QRegion(), QWidget.RenderFlag.DrawChildren)
         finally:
             self._i_survol, self._en_export = survol, False
+            self._bouton_effacer.setVisible(montre)
 
     def image(self, echelle: int = 2) -> QPixmap:
         """La coupe et son en-tête, en double résolution."""

@@ -256,6 +256,16 @@ def controler(racine: Path, log) -> list:
     panneau._dessin.mesurer()
     verdict("mesures automatiques : trois marques", len(panneau._dessin.marques()) == 3 and "Hauteur max" in etat(), etat())
     capture("02_mesures_automatiques")
+    bouton = panneau._dessin._bouton_effacer
+    haut_du_trace = panneau._dessin._zone().top()
+    verdict("bouton « Effacer les marques » montré avec des marques, dans leur rangée",
+            bouton.isVisible() and bouton.geometry().bottom() <= haut_du_trace + 2, f"bas du bouton {bouton.geometry().bottom()} px, tracé à {haut_du_trace:.0f} px")
+    export = panneau._dessin.image()
+    verdict("le bouton n'est pas dans l'export, et revient ensuite", bouton.isVisible() and export.width() > 0)
+    bouton.click()
+    verdict("un clic efface toutes les marques, le bouton disparaît, le tracé ne bouge pas",
+            not panneau._dessin.marques() and not bouton.isVisible() and panneau._dessin._zone().top() == haut_du_trace)
+    panneau._dessin.mesurer()
     panneau._bande_choisie(5)
     verdict("coupe en bande", panneau._dessin.profil().enveloppe is not None)
     capture("03_bande")
