@@ -1,0 +1,223 @@
+"""Comparer plusieurs coupes dans le panneau « Coupe » (2026-12-22) : jusqu'à six, chacune son style.
+
+Ce qui se calcule : le style et le numéro de chaque coupe (les mêmes sur la courbe, la carte et les fichiers),
+leur alignement, leurs séries dans un repère commun, le tableau des valeurs, celui des mesures et leur écriture
+(CSV, classeur). Module pur : numpy et GDAL dans les fonctions qui s'en servent, jamais QGIS ni Qt.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from pathlib import Path
+from typing import List, Optional, Sequence, Tuple
+
+from . import coupe as cp
+from . import coupe_mesures as cm
+
+MAX_COUPES = 6                  # décision de l'utilisateur (2026-12-22)
+
+#: (couleur, style de trait Qt). Lisibles sur fond clair comme sombre ; le trait distingue aussi en noir et blanc.
+STYLES = (("#0072b2", "SolidLine"), ("#d55e00", "DashLine"), ("#009e73", "DotLine"),
+          ("#cc4c9b", "DashDotLine"), ("#7a5cc7", "DashDotDotLine"), ("#8a6d00", "SolidLine"))
+
+CALES = (("structure", "Alignées : structure"), ("a", "Alignées : point A"), ("extreme", "Alignées : sommet ou fond"))
+VUES = (("superposees", "Superposées"), ("cote", "Côte à côte"))
+
+BOUTON = "+ Comparer"
+AIDE_BOUTON = ("Ajoute la coupe affichée à la comparaison (six au plus). Montrez ensuite une autre détection, un objet de "
+               "vos couches ou un autre trait, et ajoutez-le de la même façon")
+PLEINE = f"La comparaison a déjà {MAX_COUPES} coupes : retirez-en une (✕) pour en ajouter une autre."
+DEJA = "Cette coupe est déjà dans la comparaison : elle est mise à jour."
+PENTE_D_ENSEMBLE = (" Ce trait n'a pas de structure désignée : sa pente retirée est celle de tout le trait, son relief est "
+                    "sous-estimé. « Mesurer ▾ › La structure est entre les marques », puis « + Comparer » à nouveau.")
+RIEN_A_AJOUTER = "Aucune coupe à comparer : montrez d'abord une coupe."
+AIDE_CALE = ("Ce qui est mis en face d'une coupe à l'autre : le milieu de la structure, le point A, ou le sommet "
+             "(le fond, pour un creux)")
+AIDE_VUE = "Superposées sur la coupe affichée, ou chacune dans son cadre, toutes aux mêmes échelles"
+
+FORMATS = (("xlsx", "Exporter la comparaison en classeur Excel…", "Classeur Excel (*.xlsx)"),
+           ("csv", "Exporter la comparaison en tableau CSV…", "Tableau CSV (*.csv)"),
+           ("gpkg", "Exporter les traits comparés en couche…", "GeoPackage (*.gpkg)"))
+
+
+@dataclass
+class Coupe:
+    """Une coupe gardée dans la comparaison. ``points`` : son trait, dans le système de coordonnées ``crs``."""
+    nom: str
+    profil: cp.Profil
+    points: List[Tuple[float, float]]
+    crs: object = None
+    style: int = 0
+    visible: bool = True
+
+    @property
+    def numero(self) -> int:
+        return self.style + 1
+
+    @property
+    def libelle(self) -> str:
+        return f"{self.numero} · {self.nom}"
+
+    @property
+    def couleur(self) -> str:
+        return STYLES[self.style][0]
+
+    def cle(self) -> tuple:
+        return cle(self.nom, self.points)
+
+
+def cle(nom: str, points: Sequence[Tuple[float, float]]) -> tuple:
+    """Ce qui fait qu'une coupe est la même : son nom et son trait, au décimètre."""
+    return nom, tuple((round(x, 1), round(y, 1)) for x, y in points)
+
+
+def style_libre(coupes: Sequence[Coupe]) -> Optional[int]:
+    """Le premier style que personne ne porte : retirer une coupe ne recolore jamais les autres."""
+    pris = {c.style for c in coupes}
+    return next((i for i in range(MAX_COUPES) if i not in pris), None)
+
+
+# ── Alignement ───────────────────────────────────────────────────────────────────────────────────────
+
+def cale_par_defaut(profils: Sequence[cp.Profil]) -> str:
+    """La structure si toutes les coupes en ont une ; sinon le point A."""
+    return "structure" if profils and all(p.emprise() is not None for p in profils) else "a"
+
+
+def calage(p: cp.Profil, cale: str) -> float:
+    """La distance depuis A du point mis en face des autres coupes."""
+    if cale == "structure":
+        return cm.centre(p)
+    if cale == "extreme":
+        mesures = cm.mesures_auto(p)
+        if mesures is not None:
+            return p.distances[mesures.i_extreme]
+        valeurs = cm.valeurs_comparables(p)
+        finis = [i for i, v in enumerate(valeurs) if v == v]
+        return p.distances[max(finis, key=lambda i: abs(valeurs[i]))] if finis else 0.0
+    return 0.0
+
+
+def serie(p: cp.Profil, cale: str, ecarts: bool) -> List[Tuple[float, float]]:
+    """``(distance au point de calage, valeur)`` : écarts au sol, ou altitudes. Des coupes empilées n'ont pas
+    d'altitude : série vide."""
+    if not ecarts and p.en_ecarts:
+        return []
+    c = calage(p, cale)
+    return list(zip((d - c for d in p.distances), cm.valeurs_comparables(p) if ecarts else p.altitudes))
+
+
+def valeur_a(p: cp.Profil, distance: float, ecarts: bool) -> Optional[float]:
+    """La valeur à ``distance`` de A, entre les deux échantillons qui l'encadrent ; ``None`` hors du trait."""
+    if not p.distances or not p.distances[0] - 1e-6 <= distance <= p.distances[-1] + 1e-6 or (not ecarts and p.en_ecarts):
+        return None
+    valeurs = cm.valeurs_comparables(p) if ecarts else p.altitudes
+    j = next((i for i, d in enumerate(p.distances) if d >= distance - 1e-9), len(p.distances) - 1)
+    if j == 0:
+        v = valeurs[0]
+    else:
+        d0, d1 = p.distances[j - 1], p.distances[j]
+        t = (distance - d0) / (d1 - d0) if d1 > d0 else 1.0
+        v = valeurs[j] if t >= 1.0 - 1e-9 else valeurs[j - 1] + t * (valeurs[j] - valeurs[j - 1])
+    return v if v == v else None
+
+
+# ── Tableaux ─────────────────────────────────────────────────────────────────────────────────────────
+
+COLONNES_MESURES = ("N°", "Coupe", "Sens", "Longueur (m)", "Hauteur max (m)", "Largeur à mi-hauteur (m)",
+                    "Flanc côté A (%)", "Flanc côté B (%)", "Altitude min (m)", "Altitude max (m)")
+
+
+DECIMALES = (0, 0, 0, 1, 2, 1, 0, 0, 2, 2)      # de chaque colonne, à l'écran et dans la copie
+
+
+def mesures_en_texte(coupes: Sequence[Coupe]) -> List[List[str]]:
+    """Les mesures telles qu'on les lit : virgule décimale, même précision d'une ligne à l'autre."""
+    return [["" if v is None else v if isinstance(v, str) else f"{v:.{n}f}".replace(".", ",") for v, n in zip(ligne, DECIMALES)]
+            for ligne in mesures(coupes)]
+
+
+def largeurs(voulues: Sequence[int], place: int, minimum: int) -> List[int]:
+    """Partage ``place`` pixels : les petites puces gardent la largeur voulue, les longues se partagent le reste."""
+    reste, sortie = place, [0] * len(voulues)
+    for rang, i in enumerate(sorted(range(len(voulues)), key=lambda k: voulues[k])):
+        sortie[i] = max(min(voulues[i], reste // (len(voulues) - rang)), minimum)
+        reste -= sortie[i]
+    return sortie
+
+
+def mesures(coupes: Sequence[Coupe]) -> List[list]:
+    """Une ligne par coupe, dans l'ordre de :data:`COLONNES_MESURES` ; ``None`` pour ce qui ne se mesure pas."""
+    lignes = []
+    for c in coupes:
+        m = cm.mesures_auto(c.profil)
+        alt = [] if c.profil.en_ecarts else [z for z in c.profil.altitudes if z == z]
+        lignes.append([c.numero, c.nom, c.profil.orientation, round(c.profil.longueur, 1),
+                       *((m.hauteur, m.largeur_mi_hauteur, m.pente_gauche_pct, m.pente_droite_pct) if m else (None,) * 4),
+                       round(min(alt), 2) if alt else None, round(max(alt), 2) if alt else None])
+    return lignes
+
+
+def valeurs(coupes: Sequence[Coupe], cale: str) -> Tuple[List[str], List[list]]:
+    """``(en-têtes, lignes)`` : une ligne par pas le long du repère commun, deux colonnes par coupe (écart au
+    sol, altitude). Le pas est le plus fin des coupes."""
+    if not coupes:
+        return [], []
+    pas = min(c.profil.longueur / max(len(c.profil.distances) - 1, 1) for c in coupes)
+    pas = max(round(pas, 2), 0.05)
+    cales = [calage(c.profil, cale) for c in coupes]
+    debut = math.ceil(min(-k for k in cales) / pas - 1e-6)
+    fin = math.floor(max(c.profil.longueur - k for c, k in zip(coupes, cales)) / pas + 1e-6)
+    entetes = [{"a": "Distance depuis A (m)", "structure": "Distance au milieu de la structure (m)"}.get(
+        cale, "Distance au sommet ou au fond (m)")]
+    for c in coupes:
+        entetes += [f"{c.libelle} - écart au sol (m)", f"{c.libelle} - altitude (m)"]
+    lignes = []
+    for i in range(debut, fin + 1):
+        x = i * pas
+        ligne: list = [round(x, 2)]
+        for c, k in zip(coupes, cales):
+            for ecarts in (True, False):
+                v = valeur_a(c.profil, x + k, ecarts)
+                ligne.append(None if v is None else round(v, 3))
+        lignes.append(ligne)
+    return entetes, lignes
+
+
+def _texte(v) -> str:
+    return "" if v is None else str(v).replace(".", ",") if isinstance(v, float) else str(v).replace(";", ",")
+
+
+def csv(coupes: Sequence[Coupe], cale: str) -> str:
+    """Le tableau des valeurs : « ; » et virgule décimale, comme l'export d'une coupe seule."""
+    entetes, lignes = valeurs(coupes, cale)
+    return "\n".join(";".join(_texte(v) for v in ligne) for ligne in [entetes, *lignes]) + "\n"
+
+
+def ecrire_classeur(chemin: str, coupes: Sequence[Coupe], cale: str) -> bool:
+    """Un classeur Excel de deux feuilles, « Mesures » et « Valeurs » (pilote XLSX de GDAL)."""
+    from osgeo import ogr
+
+    pilote = ogr.GetDriverByName("XLSX")
+    if pilote is None:
+        return False
+    if Path(chemin).exists():
+        Path(chemin).unlink()
+    source = pilote.CreateDataSource(str(chemin))
+    if source is None:
+        return False
+    for feuille, (entetes, lignes) in (("Mesures", (list(COLONNES_MESURES), mesures(coupes))), ("Valeurs", valeurs(coupes, cale))):
+        couche = source.CreateLayer(feuille, geom_type=ogr.wkbNone)
+        for i, nom in enumerate(entetes):
+            sorte = (ogr.OFTString if feuille == "Mesures" and i in (1, 2) else ogr.OFTInteger if feuille == "Mesures" and i == 0
+                     else ogr.OFTReal)
+            couche.CreateField(ogr.FieldDefn(nom, sorte))
+        for ligne in lignes:
+            objet = ogr.Feature(couche.GetLayerDefn())
+            for i, v in enumerate(ligne):
+                if v is not None:
+                    objet.SetField(i, v)
+            couche.CreateFeature(objet)
+        couche = None
+    source = None                                   # fermer : c'est là que le classeur s'écrit
+    return Path(chemin).is_file()

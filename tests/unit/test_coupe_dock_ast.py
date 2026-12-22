@@ -755,3 +755,29 @@ def test_les_lettres_de_la_coupe_sont_en_gras():
     assert "grasse.setBold(True)" in dessin
     assert dessin.count("p.setFont(grasse)") >= 2          # les deux bouts, et les points intermédiaires
     assert 'int(Qt.AlignmentFlag.AlignLeft), "A")' in dessin and "int(Qt.AlignmentFlag.AlignRight), fin)" in dessin
+
+
+# ── comparer plusieurs coupes (2026-12-22) ───────────────────────────────────────────────────────────
+
+def test_une_coupe_ne_rejoint_la_comparaison_que_par_le_bouton():
+    """Six coupes au plus (décision de l'utilisateur) ; un nouveau trait n'y entre jamais de lui-même."""
+    assert DOCK.count("cmp_.Coupe(") == 1 and "cmp_.Coupe(" in _corps(DOCK, "CoupePanel", "_ajouter_a_la_comparaison")
+    ajouter = _corps(DOCK, "CoupePanel", "_ajouter_a_la_comparaison")
+    assert "if style is None:" in ajouter and "cmp_.PLEINE" in ajouter
+    assert "_ajouter_a_la_comparaison" not in _corps(DOCK, "CoupePanel", "montrer_trait")
+
+
+def test_la_comparaison_quitte_la_carte_le_projet_et_les_planches():
+    assert "self._effacer_les_comparees()" in _corps(DOCK, "CoupePanel", "ranger")
+    assert "projet.cleared.connect(self._vider_la_comparaison)" in _corps(DOCK, "CoupePanel", "__init__")
+    assert "cleared.disconnect(self._vider_la_comparaison)" in _corps(DOCK, "CoupePanel", "debrancher")
+    planches = _corps(DOCK, "CoupePanel", "ecrire_des_planches")
+    assert "comparees, self._comparees = self._comparees, []" in planches and "self._comparees = comparees" in planches.split("finally:")[1]
+
+
+def test_la_comparaison_tient_dans_le_cadre_et_dans_la_legende():
+    """L'axe s'élargit aux coupes plus longues que celle montrée ; un export nomme chacune de ses courbes."""
+    echelle = _corps(DOCK, "ProfilWidget", "_echelle")
+    assert "self._domaine()" in echelle and "for _k, serie in self._series()" in echelle
+    assert "self._legende()" in _corps(DOCK, "ProfilWidget", "_peindre_l_export")
+    assert "la coupe du titre" in _corps(DOCK, "ProfilWidget", "_legende")

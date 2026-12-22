@@ -293,10 +293,77 @@ def controler(racine: Path, log) -> list:
     panneau._action_image.setChecked(False)
     panneau._choisir_coupe(0)
     # ── comparer, profil type ───────────────────────────────────────────────────────────────────────
-    panneau._epingler()
-    panneau.montrer_entite(tumulus, fids[1])
-    verdict("coupe épinglée derrière la suivante", panneau._dessin.comparaison() is not None and "n° " in panneau._dessin.comparaison()[2])
+    largeur_avant = panneau.minimumSizeHint().width()
+    panneau._ajouter_a_la_comparaison()
+    QApplication.processEvents()
+    verdict("comparer : la première coupe est ajoutée, la barre apparaît", len(panneau._comparees) == 1 and panneau._bande_comparaison.isVisible()
+            and panneau._dessin._courante == 0, etat())
+    panneau._ajouter_a_la_comparaison()
+    verdict("comparer : pas deux fois la même", len(panneau._comparees) == 1 and "déjà" in etat())
+    for fid in fids[1:4]:
+        panneau.montrer_entite(tumulus, fid)
+        panneau._ajouter_a_la_comparaison()
+    panneau.montrer_entite(tumulus, fids[4])
+    QApplication.processEvents()
+    dessin = panneau._dessin
+    z_, bas, haut, _e, X, _Y = dessin._echelle()
+    series = [s for _k, s in dessin._series()]
+    verdict("quatre coupes superposées à la coupe affichée, toutes dans le cadre", len(series) == 4 and dessin._courante is None
+            and all(bas <= v <= haut and z_.left() - 1 <= X(d) <= z_.right() + 1 for s in series for d, v in s if v == v))
+    centres = [max(s, key=lambda q: q[1])[0] for s in series]
+    verdict("alignées sur la structure : les sommets se rejoignent", panneau._cale() == "structure" and max(centres) - min(centres) <= 1.0, str(centres))
+    dessin._i_survol = len(dessin._profil.distances) // 2
     capture("06_comparaison")
+    dessin._i_survol = None
+    panneau._basculer_une_comparee(1)
+    verdict("masquer une coupe", len(dessin._series()) == 3)
+    panneau._basculer_une_comparee(1)
+    panneau._retirer_une_comparee(1)
+    panneau.montrer_trait([(X0 + 25, Y1 - COTE + 160), (X0 + 55, Y1 - COTE + 160)], l93)
+    panneau._ajouter_a_la_comparaison()
+    verdict("un trait tracé reprend le numéro libre ; sans structure, alignement sur A",
+            [c.numero for c in panneau._comparees] == [1, 2, 3, 4] and panneau._comparees[1].nom.startswith("Trait ") and panneau._cale() == "a")
+    panneau.montrer_entite(tumulus, fids[4])
+    panneau._ajouter_a_la_comparaison()
+    panneau.montrer_entite(tumulus, fids[5])
+    panneau._ajouter_a_la_comparaison()
+    panneau.montrer_entite(tumulus, fids[1])
+    panneau._ajouter_a_la_comparaison()
+    QApplication.processEvents()
+    verdict("six coupes au plus, et c'est dit", len(panneau._comparees) == 6 and "retirez-en une" in etat(), etat())
+    verdict("six coupes : la barre tient dans la largeur du panneau", panneau._bande_comparaison.minimumSizeHint().width() <= 760,
+            f"barre {panneau._bande_comparaison.minimumSizeHint().width()} px, panneau {largeur_avant} → {panneau.minimumSizeHint().width()} px")
+    capture("06b_six_coupes")
+    panneau.resize(780, 350)
+    capture("06b_six_coupes_etroit")
+    panneau.resize(1280, 350)
+    panneau._vue_de_la_comparaison("cote")
+    capture("06c_cote_a_cote")
+    verdict("côte à côte : pas de survol ni de marque sur la grille", dessin._en_grille() and dessin._indice_a(dessin._zone().center().x()) is None)
+    verdict("export de la grille", dessin._ecrire(str(racine / "export_grille.png"), "png"))
+    panneau._vue_de_la_comparaison("superposees")
+    for ext in ("png", "svg", "pdf"):
+        verdict(f"export {ext} de la figure comparée, avec sa légende", dessin._ecrire(str(racine / f"export_comparaison.{ext}"), ext))
+    for ext in ("xlsx", "csv", "gpkg"):
+        chemin = racine / f"comparaison.{ext}"
+        chemin.unlink(missing_ok=True)
+        verdict(f"comparaison exportée en {ext}", panneau.ecrire_la_comparaison(str(chemin), ext) and chemin.stat().st_size > 1000)
+    from osgeo import ogr
+
+    classeur = ogr.Open(str(racine / "comparaison.xlsx"))
+    feuilles = {classeur.GetLayer(i).GetName(): classeur.GetLayer(i).GetFeatureCount() for i in range(classeur.GetLayerCount())} if classeur else {}
+    verdict("classeur relu : une feuille de mesures (six lignes), une de valeurs", feuilles.get("Mesures") == 6 and feuilles.get("Valeurs", 0) > 40, str(feuilles))
+    classeur = None
+    traits = QgsVectorLayer(str(racine / "comparaison.gpkg"), "traits", "ogr")
+    verdict("traits relus : six lignes", traits.isValid() and traits.featureCount() == 6)
+    del traits
+    panneau._montrer_le_tableau()
+    QApplication.processEvents()
+    panneau._tableau.grab().save(str(racine / "06d_tableau.png"))
+    panneau._tableau.close()
+    panneau._vider_la_comparaison()
+    QApplication.processEvents()
+    verdict("tout retirer : la barre disparaît", not panneau._bande_comparaison.isVisible() and not dessin._series())
     panneau._montrer_le_profil_type()
     verdict("profil type des « oui »", panneau._dessin.comparaison() is not None and "profil type" in panneau._dessin.comparaison()[2], etat())
     capture("07_profil_type")

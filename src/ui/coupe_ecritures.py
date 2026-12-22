@@ -107,3 +107,28 @@ def couche_des_mesures(projet, dossier, crs):
     chemin = cs.chemin_des_mesures(dossier) if dossier is not None else None
     return couche(projet, chemin, cs.COUCHE_MESURES, cs.NOM_COUCHE_MESURES, cs.CHAMPS_MESURES, "LineString", crs)
 
+
+def ecrire_les_traits(projet, chemin: str, coupes) -> bool:
+    """Les traits des coupes comparées dans un GeoPackage neuf, avec leurs mesures, tous dans le système de
+    coordonnées de la première."""
+    from qgis.core import QgsCoordinateTransform, QgsGeometry, QgsPointXY, QgsVectorFileWriter, QgsVectorLayer
+
+    from ..app.services import comparaison as cmp_
+
+    crs = coupes[0].crs
+    champs = (("numero", "réel"), ("nom", "texte"), ("sens", "texte"), ("longueur_m", "réel"), ("hauteur_m", "réel"),
+              ("largeur_mi_hauteur_m", "réel"), ("flanc_a_pct", "réel"), ("flanc_b_pct", "réel"), ("altitude_min_m", "réel"),
+              ("altitude_max_m", "réel"), ("couleur", "texte"))
+    memoire = QgsVectorLayer(f"LineString?crs={crs.authid() or crs.toWkt()}", "traits", "memory")
+    memoire.dataProvider().addAttributes([_champ(n, s) for n, s in champs])
+    memoire.updateFields()
+    for c, ligne in zip(coupes, cmp_.mesures(coupes)):
+        trait = QgsGeometry.fromPolylineXY([QgsPointXY(x, y) for x, y in c.points])
+        if c.crs is not None and c.crs != crs:
+            trait.transform(QgsCoordinateTransform(c.crs, crs, projet))
+        if ajouter(memoire, trait, dict(zip((n for n, _s in champs), [*ligne, c.couleur]))) is None:
+            return False
+    options = QgsVectorFileWriter.SaveVectorOptions()
+    options.driverName, options.layerName = "GPKG", "traits_de_coupe"
+    resultat = QgsVectorFileWriter.writeAsVectorFormatV3(memoire, str(chemin), projet.transformContext(), options)
+    return resultat[0] == QgsVectorFileWriter.WriterError.NoError

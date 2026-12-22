@@ -268,7 +268,16 @@ Le panneau **Coupe** ne sert pas qu'à valider : il coupe le terrain partout où
 
 - **Mesures automatiques** pose trois marques (les deux points à mi-hauteur et le point extrême) et écrit dans la ligne sous la coupe la hauteur ou la profondeur maximale, la largeur à mi-hauteur et la pente de chaque flanc. Elles demandent une ligne de sol, donc une structure désignée.
 - **Garder cette coupe** écrit le trait, ses marques et ses mesures dans la couche **Coupes gardées** (groupe « Mesures » du projet ; dossier `livrable/mesures/` du traitement, à part des détections, ou couche temporaire sans traitement).
-- **Épingler cette coupe** la laisse en tirets-points derrière les suivantes, centrée sur leur emprise : deux structures voisines, ou la même sur deux axes. **Comparer au profil type** dessine de la même façon la médiane des coupes des détections que vous avez validées « oui » dans la couche ; il en faut cinq au moins.
+- **Comparer au profil type** dessine en tirets-points, derrière la coupe, la médiane des coupes des détections que vous avez validées « oui » dans la couche ; il en faut cinq au moins.
+
+**Comparer plusieurs coupes.** Le bouton **+ Comparer**, à côté d'« Exporter », ajoute la coupe affichée à la comparaison. Montrez ensuite une autre détection, un objet de vos couches ou un autre trait, et ajoutez-le de même : six coupes au plus, de toutes sortes. Rien n'y entre sans ce bouton. Une barre apparaît sous le dessin, avec une étiquette par coupe : un clic la masque ou la montre, sa croix la retire. Chaque coupe garde son numéro, sa couleur et son type de trait partout : sur la courbe, sur la carte (le numéro est au bout A de son trait) et dans les fichiers exportés. Le survol donne la valeur de toutes les coupes au même endroit et montre ce point sur chaque trait de la carte.
+
+- **Alignées** dit ce qui est mis en face : le milieu de la **structure**, le **point A**, ou le **sommet ou fond**. Sans choix de votre part, c'est la structure si toutes les coupes en ont une, sinon le point A.
+- **Superposées** dessine les coupes par-dessus celle affichée ; **Côte à côte** donne un cadre à chacune, toutes aux mêmes échelles.
+- « Retirer la pente » vaut pour toutes : cochée, on compare des formes ; décochée, des altitudes.
+- **Tableau** réunit les mesures de toutes les coupes, à lire ou à copier dans un tableur. **Tout retirer** vide la comparaison ; ouvrir un autre projet aussi.
+
+Un trait tracé sans structure désignée a un relief sous-estimé, et le panneau le dit en l'ajoutant : désignez sa structure entre deux marques, puis cliquez à nouveau sur « + Comparer » pour le mettre à jour.
 
 **Affichage ▾** règle ce que montre le dessin :
 
@@ -282,6 +291,8 @@ Le panneau **Coupe** ne sert pas qu'à valider : il coupe le terrain partout où
 **Le volume.** Pour une structure compacte, la ligne sous la coupe donne le volume entre le terrain et le plan de sol ajusté autour d'elle, avec sa marge : « Volume ≈ 96 m³ au-dessus du sol (± 12) ». La marge vient de l'irrégularité du terrain voisin ; quand le relief n'en sort pas, le panneau l'écrit au lieu d'un chiffre. Un bourrelet de labour au pied d'un tertre fausse le plan : lisez ce volume comme un ordre de grandeur.
 
 **Choisir le parcours.** **Parcours ▾**, sous la coupe, règle l'ordre de « Suivante » (celui de la couche, du plus douteux au plus sûr, du relief le plus fort au plus faible, de proche en proche sur la carte) et le lot parcouru : toutes les détections affichées, les seuls « douteux », les « peut-être » à revoir, ou celles dont la forme n'a pas pu être tranchée.
+
+**Exporter une comparaison.** Une image, un SVG ou un PDF exportés pendant une comparaison portent la légende de chaque courbe. Le menu **Exporter ▾** écrit aussi les coupes visibles en **classeur Excel** (une feuille de mesures, une feuille de valeurs avec deux colonnes par coupe : écart au sol et altitude), en **tableau CSV** (les valeurs seules), et leurs traits en **couche** GeoPackage avec leurs mesures.
 
 **Exporter les valeurs et les planches.** Le menu **Exporter ▾** écrit aussi la coupe en tableau CSV (une ligne par point : distance, position, altitude, ligne de sol, écart au sol, points sol), qui s'ouvre tel quel dans un tableur, et en dessin DXF (terrain, ligne de sol et limites de l'emprise sur trois calques). Une image, un SVG ou un PDF exportés portent deux barres d'échelle, l'une pour les distances, l'autre pour les hauteurs. **Planche de cette structure** écrit une page PDF : un extrait de carte, chaque coupe proposée, les mesures, le verdict et la note ; **Planches de toutes les validées « oui »** en écrit une par détection validée de la couche, deux cents au plus.
 

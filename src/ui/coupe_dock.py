@@ -58,6 +58,7 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
+from ..app.services import comparaison as cmp_
 from ..app.services import coupe as cp
 from ..app.services import coupe_mesures as cm
 from ..app.services import coupe_sources as cs
@@ -65,6 +66,7 @@ from ..app.services import relief_detections as rd
 from ..app.services import vue_3d as v3
 from . import coupe_ecritures as ce
 from .theme import eclaircir
+from .widgets.bande_comparaison import BandeComparaison, trait_de_coupe
 from .widgets.etiquette_elidee import EtiquetteElidee
 
 logger = logging.getLogger("archeologia_pipeline")
@@ -137,7 +139,10 @@ class ProfilWidget(QWidget):
         self._export = ("", None, "", "", None)     # structure, détection, coupe, en-tête, dossier du traitement
         self._marques: List[int] = []               # échantillons marqués d'un clic, de A à B
         self._exag = 0                              # exagération des hauteurs imposée ; 0 = ajustée au dessin
-        self._fantome = None                        # coupe gardée pour comparaison : distances centrées, valeurs, légende
+        self._fantome = None                        # le profil type des « oui » : distances centrées, valeurs, légende
+        self._comparees: List[cmp_.Coupe] = []      # les coupes comparées ; ``_courante`` : le style de celle affichée
+        self._courante: Optional[int] = None
+        self._cale, self._vue = "structure", "superposees"
         self._image: Optional[QImage] = None        # la carte sous le trait
         self._en_export = False                     # un export dessine en plus les barres d'échelle
         self.mot_emprise = "détection"              # ce qui est écrit sur l'emprise : « détection », « objet »
@@ -181,8 +186,39 @@ class ProfilWidget(QWidget):
         self._exag = int(exageration)
         self.update()
 
+    def comparer_a(self, coupes, courante: Optional[int], cale: str, vue: str) -> None:
+        """Les coupes comparées à dessiner avec celle montrée ; ``courante`` : le style de celle montrée si elle
+        en fait partie (elle prend alors sa couleur et n'est pas dessinée deux fois)."""
+        self._comparees, self._courante, self._cale, self._vue = list(coupes), courante, cale, vue
+        self._placer_le_bouton_effacer()
+        self.update()
+        self.exportable.emit(self.a_une_coupe() or self._en_grille())
+
+    def _visibles(self) -> list:
+        return [c for c in self._comparees if c.visible]
+
+    def _en_grille(self) -> bool:
+        """« Côte à côte » : chaque coupe comparée dans son cadre, à la place de la coupe montrée."""
+        return self._vue == "cote" and bool(self._visibles())
+
+    def _series(self) -> list:
+        """``(coupe, [(distance depuis le point A de la coupe montrée, valeur)])`` des autres coupes comparées."""
+        if self._profil is None or not self._profil.mesure:
+            return []
+        c = cmp_.calage(self._profil, self._cale)
+        return [(k, [(c + d, v) for d, v in cmp_.serie(k.profil, self._cale, self.en_ecarts())])
+                for k in self._visibles() if k.style != self._courante]
+
+    def _domaine(self) -> Tuple[float, float]:
+        """Les distances montrées : la coupe, élargie à celles qui la dépassent d'un côté ou de l'autre."""
+        de, a = 0.0, self._profil.longueur if self._profil is not None else 1.0
+        for _k, serie in self._series():
+            if serie:
+                de, a = min(de, serie[0][0]), max(a, serie[-1][0])
+        return de, a if a > de else de + 1.0
+
     def comparer(self, fantome) -> None:
-        """Une coupe gardée, dessinée en gris derrière celle montrée ; ``None`` la retire."""
+        """Le profil type, dessiné en gris derrière la coupe montrée ; ``None`` le retire."""
         self._fantome = fantome
         self.update()
 
@@ -225,7 +261,8 @@ class ProfilWidget(QWidget):
         return self._profil
 
     def largeur_du_trace(self) -> int:
-        return int(self._zone().width())
+        de, a = self._domaine()
+        return int(self._zone().width() * (self._profil.longueur if self._profil is not None else a - de) / (a - de))
 
     def poser_l_image(self, image: Optional[QImage]) -> None:
         """Remplace la carte sous le trait, sans rien recalculer de la coupe."""
@@ -282,7 +319,7 @@ class ProfilWidget(QWidget):
 
     def _placer_le_bouton_effacer(self) -> None:
         """Le bouton « Effacer les marques » : montré s'il y a des marques, au bout droit de leur rangée."""
-        self._bouton_effacer.setVisible(bool(self._marques) and self._profil is not None)
+        self._bouton_effacer.setVisible(bool(self._marques) and self._profil is not None and not self._en_grille())
         if self._marques:
             self._bouton_effacer.adjustSize()
             self._bouton_effacer.move(int(self._zone().right()) - self._bouton_effacer.width(), 2)
@@ -294,9 +331,12 @@ class ProfilWidget(QWidget):
     def _indice_a(self, x: float) -> Optional[int]:
         """L'échantillon le plus proche de l'abscisse ``x`` du dessin ; ``None`` hors du tracé."""
         zone = self._zone()
-        if self._profil is None or not self._profil.mesure or not (zone.left() <= x <= zone.right()):
+        if self._profil is None or not self._profil.mesure or self._en_grille() or not (zone.left() <= x <= zone.right()):
             return None
-        d = (x - zone.left()) / zone.width() * self._profil.longueur
+        de, a = self._domaine()
+        d = de + (x - zone.left()) / zone.width() * (a - de)
+        if not -1e-6 <= d <= self._profil.longueur + 1e-6:       # au-delà de la coupe montrée : une autre, plus longue
+            return None
         return min(range(len(self._profil.distances)), key=lambda k: abs(self._profil.distances[k] - d))
 
     def mousePressEvent(self, event):  # noqa: N802 — Qt
@@ -307,10 +347,9 @@ class ProfilWidget(QWidget):
         i = self._indice_a(x)
         if i is None:
             return
-        zone, longueur = self._zone(), self._profil.longueur or 1.0
-        proche = min(self._marques, key=lambda m: abs(zone.left() + self._profil.distances[m] / longueur * zone.width() - x),
-                     default=None)
-        if proche is not None and abs(zone.left() + self._profil.distances[proche] / longueur * zone.width() - x) <= 6:
+        X = self._echelle()[4]
+        proche = min(self._marques, key=lambda m: abs(X(self._profil.distances[m]) - x), default=None)
+        if proche is not None and abs(X(self._profil.distances[proche]) - x) <= 6:
             i = proche
         marques, refus = cp.basculer_marque(self._marques, i)
         if refus:
@@ -318,8 +357,27 @@ class ProfilWidget(QWidget):
             return
         self._poser_les_marques(marques)
 
+    def _entete(self) -> str:
+        if self._en_grille():
+            return f"Comparaison de {len(self._visibles())} coupes, aux mêmes échelles"
+        return self._export[3]
+
+    def _legende(self) -> list:
+        """``(trait, nom)`` de chaque courbe d'un export ; vide sans comparaison, et côte à côte (chaque cadre
+        porte son nom)."""
+        if self._en_grille() or not self._visibles():
+            return []
+        lignes = [(trait_de_coupe(c.style), c.libelle) for c in self._visibles()]
+        if self._courante is None:
+            structure, fid, coupe, *_reste = self._export
+            nom = f"{structure} n° {fid} · {coupe}" if fid is not None else structure
+            lignes.insert(0, (QPen(self.palette().color(QPalette.ColorRole.Text), 2.4), f"{nom} (la coupe du titre)"))
+        return lignes
+
     def _hauteur_entete(self) -> int:
-        return QFontMetrics(self.font()).height() + 12 if self._export[3] else 0
+        fm = QFontMetrics(self.font())
+        legende = len(self._legende())
+        return (fm.height() + 12 if self._entete() else 0) + legende * (fm.height() + 3)
 
     def _peindre_l_export(self, p: QPainter) -> None:
         """L'en-tête (la détection, la coupe et son sens), puis la coupe telle qu'à l'écran, sans le survol."""
@@ -331,8 +389,16 @@ class ProfilWidget(QWidget):
             police.setBold(True)
             p.setFont(police)
             p.setPen(self.palette().color(QPalette.ColorRole.Text))
-            p.drawText(QRectF(10, 4, self.width() - 20, haut - 4),
-                       int(Qt.AlignmentFlag.AlignLeft) | int(Qt.AlignmentFlag.AlignVCenter), self._export[3])
+            fm = QFontMetrics(self.font())
+            p.drawText(QRectF(10, 4, self.width() - 20, fm.height() + 8),
+                       int(Qt.AlignmentFlag.AlignLeft) | int(Qt.AlignmentFlag.AlignVCenter), self._entete())
+            p.setFont(self.font())
+            for rang, (crayon, nom) in enumerate(self._legende()):
+                y = fm.height() + 12 + rang * (fm.height() + 3)
+                p.setPen(crayon)
+                p.drawLine(QPointF(12, y + fm.height() / 2), QPointF(44, y + fm.height() / 2))
+                p.setPen(self.palette().color(QPalette.ColorRole.Text))
+                p.drawText(QRectF(52, y, self.width() - 62, fm.height()), int(Qt.AlignmentFlag.AlignVCenter), nom)
         survol, self._i_survol = self._i_survol, None
         self._en_export = True
         montre = self._bouton_effacer.isVisible()
@@ -451,22 +517,25 @@ class ProfilWidget(QWidget):
 
     def _echelle(self):
         zone = self._zone()
-        bas, haut, exag = cp.exageration(self._affiche(), zone.width(), zone.height())
+        de, a = self._domaine()
+        etendue_d = a - de
+        utile = zone.width() * (self._profil.longueur or 1.0) / etendue_d       # la largeur que la coupe montrée occupe
+        bas, haut, exag = cp.exageration(self._affiche(), utile, zone.height())
         points = self._points_affiches()
-        impose = cm.plage_a_exageration(self._affiche(), zone.width(), zone.height(), self._exag) if self._exag else None
+        impose = cm.plage_a_exageration(self._affiche(), utile, zone.height(), self._exag) if self._exag else None
         # Ce qui doit rester dans le cadre en plus du terrain : les points du nuage, la coupe de comparaison
         # (retour de l'utilisateur, 2026-12-19 : un profil type plus haut que la détection sortait par le haut).
         zs = [z for _d, z, _c in points] + [v for _d, v in self._fantome_dessine() if v == v]
+        zs += [v for _k, serie in self._series() for _d, v in serie if v == v]
         if impose is not None:                            # exagération choisie : la plage en découle, le dessin est rogné
             bas, haut, exag = impose[0], impose[1], float(self._exag)
         elif zs and self._profil.longueur:
             etendue = max(max(zs) - min(zs), haut - bas, 0.5)
             # En haut, la même marge que pour le terrain (15 %) : la place du mot écrit sur l'emprise.
             bas, haut = min(bas, min(zs) - 0.05 * etendue), max(haut, max(zs) + 0.15 * etendue)
-            exag = (zone.height() / (haut - bas)) / (zone.width() / self._profil.longueur)
-        longueur = self._profil.longueur or 1.0
+            exag = (zone.height() / (haut - bas)) / (zone.width() / etendue_d)
         return (zone, bas, haut, exag,
-                lambda d: zone.left() + d / longueur * zone.width(),
+                lambda d: zone.left() + (d - de) / etendue_d * zone.width(),
                 lambda z: zone.bottom() - (z - bas) / (haut - bas) * zone.height())
 
     def _fantome_dessine(self) -> list:
@@ -495,6 +564,10 @@ class ProfilWidget(QWidget):
         discret = QColor(texte)
         discret.setAlpha(OPACITE_DISCRET)
         p.fillRect(self.rect(), fond)
+        if self._en_grille():
+            self._peindre_la_grille(p, texte, discret)
+            p.end()
+            return
         if self._profil is None or not self._profil.mesure:
             p.setPen(discret)
             message = self._message or cp.VIDE_SANS_MNT if self._profil is None else "Le trait de coupe est entièrement sans donnée."
@@ -605,6 +678,11 @@ class ProfilWidget(QWidget):
             if len(ligne):
                 p.drawPolyline(ligne)
 
+        # Les coupes comparées, chacune dans son style, sous la coupe montrée.
+        for k, serie in self._series():
+            p.setPen(trait_de_coupe(k.style, 2.0))
+            self._ligne_brisee(p, serie, X, Y)
+
         # Le terrain : interrompu sur le sans donnée ; dans l'emprise, la couleur de la structure.
         def tracer(stylo: QPen, dans_emprise: bool) -> None:
             p.setPen(stylo)
@@ -619,10 +697,13 @@ class ProfilWidget(QWidget):
             if len(ligne):
                 p.drawPolyline(ligne)
 
-        tracer(QPen(texte, 1.4), False)
-        if cp.contraste(self._couleur.getRgb(), fond.getRgb()) < cp.CONTRASTE_MINIMAL:
-            tracer(QPen(fond, 6.4), True)           # couleur de couche trop proche du fond : un liseré dessous
-        tracer(QPen(self._couleur, 2.4), True)
+        if self._courante is not None:              # elle fait partie de la comparaison : son style, d'un bout à l'autre
+            tracer(trait_de_coupe(self._courante, 2.8), False)
+        else:
+            tracer(QPen(texte, 1.4), False)
+            if cp.contraste(self._couleur.getRgb(), fond.getRgb()) < cp.CONTRASTE_MINIMAL:
+                tracer(QPen(fond, 6.4), True)       # couleur de couche trop proche du fond : un liseré dessous
+            tracer(QPen(self._couleur, 2.4), True)
         p.restore()
         if self._fantome is not None:                  # sa légende, en haut à gauche du tracé
             mot = "tirets-points : " + self._fantome[2]
@@ -695,12 +776,14 @@ class ProfilWidget(QWidget):
         large_a, large_fin = fm_gras.horizontalAdvance("A"), fm_gras.horizontalAdvance(fin)
         p.setPen(texte)
         p.setFont(grasse)
-        p.drawText(QRectF(zone.left(), y_axe, large_a + 2, fm.height()), int(Qt.AlignmentFlag.AlignLeft), "A")
-        p.drawText(QRectF(zone.right() - large_fin - 2, y_axe, large_fin + 2, fm.height()), int(Qt.AlignmentFlag.AlignRight), fin)
+        x_a, x_b = X(0.0), X(pr.longueur)           # les bouts du dessin, sauf si une coupe comparée le dépasse
+        p.drawText(QRectF(x_a, y_axe, large_a + 2, fm.height()), int(Qt.AlignmentFlag.AlignLeft), "A")
+        p.drawText(QRectF(x_b - large_fin - 2, y_axe, large_fin + 2, fm.height()), int(Qt.AlignmentFlag.AlignRight), fin)
         p.setFont(self.font())
         p.setPen(discret)
-        p.drawText(QRectF(zone.left() + large_a, y_axe, zone.width() / 2, fm.height()), int(Qt.AlignmentFlag.AlignLeft), gauche)
-        p.drawText(QRectF(zone.center().x(), y_axe, zone.width() / 2 - large_fin, fm.height()), int(Qt.AlignmentFlag.AlignRight), droite)
+        if self._i_survol is None or not self._series():      # la lecture de plusieurs coupes prend toute la rangée
+            p.drawText(QRectF(x_a + large_a, y_axe, zone.width() / 2, fm.height()), int(Qt.AlignmentFlag.AlignLeft), gauche)
+            p.drawText(QRectF(x_b - zone.width() / 2, y_axe, zone.width() / 2 - large_fin, fm.height()), int(Qt.AlignmentFlag.AlignRight), droite)
         milieu = f"{_nombre(pr.longueur, 0)} m · hauteurs × {_nombre(exag, 0) if exag >= 2 else _nombre(exag, 1)}"
         if pr.empilees:
             milieu += f" · {len(pr.empilees)} coupes empilées, médiane en gras"
@@ -711,7 +794,7 @@ class ProfilWidget(QWidget):
         if len({c for _d, _z, c in points}) > 1:    # toutes les classes : la canopée fixe l'échelle, le terrain s'écrase
             milieu += " · échelle du nuage"
         if self._i_survol is not None:
-            milieu = self._lecture(self._i_survol)
+            milieu = self._lecture(self._i_survol) if not self._series() else ""
             p.setPen(texte)
         p.drawText(QRectF(zone.left(), y_axe, zone.width(), fm.height()), int(Qt.AlignmentFlag.AlignHCenter), milieu)
 
@@ -737,7 +820,7 @@ class ProfilWidget(QWidget):
         # La carte sous le trait : ce que l'image montre là où la coupe passe.
         if self._image is not None:
             y_image = y_bande + (14 if (pr.densite or self._bande_absente) else 0)
-            p.drawImage(QRectF(zone.left(), y_image, zone.width(), HAUTEUR_IMAGE), self._image)
+            p.drawImage(QRectF(X(0.0), y_image, X(pr.longueur) - X(0.0), HAUTEUR_IMAGE), self._image)
             p.setPen(discret)
             p.drawText(QRectF(0, y_image, zone.left() - 6, HAUTEUR_IMAGE),
                        int(Qt.AlignmentFlag.AlignRight) | int(Qt.AlignmentFlag.AlignVCenter), "carte")
@@ -746,7 +829,7 @@ class ProfilWidget(QWidget):
         if self._en_export and pr.longueur > 0 and haut > bas:
             longue, haute = cm.barre(pr.longueur), cm.barre(haut - bas, 0.5)
             x0, y0 = zone.left() + 10, zone.bottom() - 10
-            x1, y1 = x0 + longue / pr.longueur * zone.width(), y0 - haute / (haut - bas) * zone.height()
+            x1, y1 = x0 + X(longue) - X(0.0), y0 - haute / (haut - bas) * zone.height()
             p.setPen(QPen(texte, 2))
             p.drawLine(QPointF(x0, y0), QPointF(x1, y0))
             p.drawLine(QPointF(x0, y0), QPointF(x0, y1))
@@ -775,7 +858,124 @@ class ProfilWidget(QWidget):
                 p.setBrush(texte)
                 p.drawEllipse(QPointF(X(d), Y(z)), 3, 3)
                 p.setBrush(Qt.BrushStyle.NoBrush)
+            if self._series():
+                self._lire_les_coupes(p, d, z, X, Y, zone, y_axe, fm_gras, texte, retiree)
         p.end()
+
+    @staticmethod
+    def _ligne_brisee(p, serie, X, Y) -> None:
+        """Une courbe, interrompue là où elle n'est pas mesurée."""
+        ligne = QPolygonF()
+        for d, v in serie:
+            if v == v:
+                ligne.append(QPointF(X(d), Y(v)))
+            elif len(ligne):
+                p.drawPolyline(ligne)
+                ligne = QPolygonF()
+        if len(ligne):
+            p.drawPolyline(ligne)
+
+    def _lire_les_coupes(self, p, d, z, X, Y, zone, y_axe, fm_gras, texte, retiree) -> None:
+        """Le survol, avec une comparaison : la valeur de chaque coupe à cet endroit, sous le dessin, chacune
+        précédée de son numéro dans sa couleur ; un point sur chaque courbe."""
+        def dit(v) -> str:
+            return "—" if v is None or v != v else _ecart(v) if retiree else _nombre(v, 2)
+
+        c = cmp_.calage(self._profil, self._cale)
+        morceaux = [(str(self._courante + 1) if self._courante is not None else "cette coupe",
+                     QColor(cmp_.STYLES[self._courante][0]) if self._courante is not None else texte, dit(z))]
+        for k, _serie in self._series():
+            v = cmp_.valeur_a(k.profil, d - c + cmp_.calage(k.profil, self._cale), retiree)
+            morceaux.append((str(k.numero), QColor(k.couleur), dit(v)))
+            if v is not None:
+                p.setPen(QPen(self.palette().color(QPalette.ColorRole.Base), 1.5))
+                p.setBrush(QColor(k.couleur))
+                p.drawEllipse(QPointF(X(d), Y(v)), 4, 4)
+                p.setBrush(Qt.BrushStyle.NoBrush)
+        fm = QFontMetrics(self.font())
+        grasse = QFont(self.font())
+        grasse.setBold(True)
+        debut = f"à {_nombre(d)} m de A"
+        largeur = fm.horizontalAdvance(debut) + sum(20 + fm_gras.horizontalAdvance(n) + fm.horizontalAdvance(v + " m") for n, _c, v in morceaux)
+        x = max(zone.center().x() - largeur / 2, zone.left() + fm_gras.horizontalAdvance("A") + 6)
+        p.setPen(texte)
+        p.drawText(QPointF(x, y_axe + fm.ascent()), debut)
+        x += fm.horizontalAdvance(debut)
+        for nom, couleur, v in morceaux:
+            x += 14
+            p.setFont(grasse)
+            p.setPen(couleur)
+            p.drawText(QPointF(x, y_axe + fm.ascent()), nom)
+            x += fm_gras.horizontalAdvance(nom) + 6
+            p.setFont(self.font())
+            p.setPen(texte)
+            p.drawText(QPointF(x, y_axe + fm.ascent()), v + " m")
+            x += fm.horizontalAdvance(v + " m")
+
+    def _peindre_la_grille(self, p, texte, discret) -> None:
+        """« Côte à côte » : un cadre par coupe comparée, tous aux mêmes échelles, alignés sur le même point."""
+        ecarts = self._redresse
+        coupes = [(k, cmp_.serie(k.profil, self._cale, ecarts)) for k in self._visibles()]
+        finis = [v for _k, s in coupes for _d, v in s if v == v]
+        if not finis:
+            p.setPen(discret)
+            p.drawText(QRectF(self.rect()), int(Qt.AlignmentFlag.AlignCenter),
+                       "Des coupes empilées n'ont pas d'altitude : cochez « Retirer la pente » pour les comparer.")
+            return
+        fm = QFontMetrics(self.font())
+        n = len(coupes)
+        colonnes = n if n <= 3 else (n + 1) // 2
+        rangees = (n + colonnes - 1) // colonnes
+        large, haute = self.width() / colonnes, (self.height() - fm.height() - 6) / rangees
+        de, a = min(s[0][0] for _k, s in coupes if s), max(s[-1][0] for _k, s in coupes if s)
+        etendue = max(max(finis) - min(finis), 0.5)
+        bas, haut = min(finis) - 0.1 * etendue, max(finis) + 0.1 * etendue
+        l_trace, h_trace = max(large - MARGE_AXE - 12, 10), max(haute - 2 * fm.height() - 10, 10)
+        exag = (h_trace / (haut - bas)) / (l_trace / (a - de))
+        if self._exag:                              # hauteurs imposées : la même plage pour tous, centrée sur les données
+            demi, milieu = h_trace / (self._exag * l_trace / (a - de)) / 2, (min(finis) + max(finis)) / 2
+            bas, haut, exag = milieu - demi, milieu + demi, float(self._exag)
+        grasse = QFont(self.font())
+        grasse.setBold(True)
+        for rang, (k, s) in enumerate(coupes):
+            zone = QRectF((rang % colonnes) * large + MARGE_AXE, (rang // colonnes) * haute + fm.height() + 6, l_trace, h_trace)
+
+            def X(d, zone=zone):
+                return zone.left() + (d - de) / (a - de) * zone.width()
+
+            def Y(v, zone=zone):
+                return zone.bottom() - (v - bas) / (haut - bas) * zone.height()
+
+            leger = QColor(texte)
+            leger.setAlpha(34)
+            for v in (g for g in cp.graduations(bas, haut, 3) if bas <= g <= haut):
+                p.setPen(QPen(leger, 1))
+                p.drawLine(QPointF(zone.left(), Y(v)), QPointF(zone.right(), Y(v)))
+                p.setPen(discret)
+                p.drawText(QRectF(zone.left() - MARGE_AXE, Y(v) - fm.height() / 2, MARGE_AXE - 6, fm.height()),
+                           int(Qt.AlignmentFlag.AlignRight) | int(Qt.AlignmentFlag.AlignVCenter), _ecart(v) if ecarts else _nombre(v, 1 if haut - bas >= 2 else 2))
+            p.setPen(QPen(discret, 1))
+            p.drawLine(zone.bottomLeft(), zone.bottomRight())
+            p.save()
+            p.setClipRect(zone.adjusted(0, -1, 0, 1))
+            p.setPen(trait_de_coupe(k.style))
+            self._ligne_brisee(p, s, X, Y)
+            p.restore()
+            p.setFont(grasse)
+            p.setPen(texte)
+            p.drawText(QRectF(zone.left(), zone.top() - fm.height() - 3, zone.width(), fm.height()), int(Qt.AlignmentFlag.AlignLeft),
+                       QFontMetrics(grasse).elidedText(k.libelle, Qt.TextElideMode.ElideRight, int(zone.width())))
+            p.setFont(self.font())
+            p.setPen(discret)
+            if s:
+                depuis, _fleche, vers = k.profil.orientation.partition(" → ")
+                p.drawText(QPointF(X(s[0][0]), zone.bottom() + fm.ascent() + 1), f"A · {depuis}" if depuis else "A")
+                fin = f"{vers} · B" if vers else "B"
+                p.drawText(QPointF(X(s[-1][0]) - fm.horizontalAdvance(fin), zone.bottom() + fm.ascent() + 1), fin)
+        p.setPen(discret)
+        p.drawText(QRectF(0, self.height() - fm.height() - 3, self.width(), fm.height()), int(Qt.AlignmentFlag.AlignHCenter),
+                   f"mêmes échelles · {_nombre(a - de, 0)} m · hauteurs × {_nombre(exag, 0 if exag >= 2 else 1)}"
+                   + (" · pente retirée" if ecarts else ""))
 
     def _dessiner_les_marques(self, p, pr, zone, X, Y, fm, texte, fond, retiree) -> None:
         voile = QColor(fond)
@@ -867,6 +1067,9 @@ class ProfilWidget(QWidget):
             return
         self.setCursor(Qt.CursorShape.CrossCursor)      # un clic pose une marque
         i = self._indice_a(x)
+        if i is None:
+            self._quitter()
+            return
         if i != self._i_survol:
             self._i_survol = i
             self.update()
@@ -995,6 +1198,11 @@ class CoupePanel(QWidget):
         self._outil = self._outil_precedent = None
         self._volume = None
         self._trop_grande: set = set()              # couches de l'utilisateur trop grandes pour le parcours
+        self._comparees: List[cmp_.Coupe] = []      # jusqu'à six coupes comparées (``comparaison``)
+        self._cale_choisie: Optional[str] = None    # l'alignement choisi ; ``None`` : selon les coupes
+        self._vue_comparee = "superposees"
+        self._sur_la_carte: list = []               # leurs traits, numéros et points survolés sur la carte
+        self._no_trait = 0                          # « Trait 1 », « Trait 2 »… : le rang du trait tracé
         self._structure_du_trait = None             # (de, à) : la structure désignée sur le trait tracé, entre deux marques
         self._position = None                       # part (0 à 1) du tracé où passe la coupe en travers ; ``None`` : une des trois proposées
         self._objet_montre = None                   # (couche, objet) montré : en changer efface le message du geste précédent
@@ -1012,6 +1220,7 @@ class CoupePanel(QWidget):
         # est détruit, et le projet (qui lui survit) rappelait alors un panneau mort (``debrancher``).
         projet.layersAdded.connect(self._couches_ajoutees)
         projet.layersRemoved.connect(self._couches_retirees)
+        projet.cleared.connect(self._vider_la_comparaison)     # un autre projet : ces coupes n'y sont plus nulle part
         self._lister_couches()
 
     # -- construction
@@ -1079,6 +1288,12 @@ class CoupePanel(QWidget):
         self._bouton_export.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self._bouton_export.setStyleSheet("QToolButton::menu-indicator { image: none; width: 0px; }")   # « ▾ » dans le texte : la flèche de Qt mordait sur le mot
         self._bouton_export.setEnabled(False)       # menu et état : branchés au dessin, plus bas
+        self._bouton_comparer = QToolButton()
+        self._bouton_comparer.setText(cmp_.BOUTON)
+        self._bouton_comparer.setToolTip(cmp_.AIDE_BOUTON)
+        self._bouton_comparer.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._bouton_comparer.clicked.connect(lambda _c=False: self._ajouter_a_la_comparaison())
+        haut.addWidget(self._bouton_comparer)
         haut.addWidget(self._bouton_export)
         racine.addLayout(haut)
 
@@ -1204,6 +1419,16 @@ class CoupePanel(QWidget):
         conteneur.setFixedWidth(LARGEUR_GESTES)
         corps.addWidget(conteneur)
         racine.addLayout(corps, 1)
+        # Les coupes comparées : une barre sous le dessin, montrée dès la première ajoutée (le haut ne bouge pas).
+        self._bande_comparaison = BandeComparaison()
+        self._bande_comparaison.setVisible(False)
+        self._bande_comparaison.bascule.connect(self._basculer_une_comparee)
+        self._bande_comparaison.retiree.connect(self._retirer_une_comparee)
+        self._bande_comparaison.videe.connect(self._vider_la_comparaison)
+        self._bande_comparaison.cale.connect(self._cale_de_la_comparaison)
+        self._bande_comparaison.vue.connect(self._vue_de_la_comparaison)
+        self._bande_comparaison.tableau.connect(self._montrer_le_tableau)
+        racine.addWidget(self._bande_comparaison)
 
         # Sous la coupe : ce qu'on y montre, puis ce qu'il faut savoir pour la lire.
         bas = QHBoxLayout()
@@ -1288,7 +1513,7 @@ class CoupePanel(QWidget):
     def _construire_menus(self, bas) -> None:
         """« Mesurer ▾ » et « Affichage ▾ », sous la coupe ; les planches, dans « Exporter ▾ ». Des menus : la
         rangée garde sa largeur, quel que soit le nombre de réglages."""
-        self._bouton_mesurer = self._bouton_a_menu("Mesurer ▾", "Mesures automatiques, coupe gardée, comparaison de deux coupes")
+        self._bouton_mesurer = self._bouton_a_menu("Mesurer ▾", "Mesures automatiques, coupe gardée, profil type")
         menu = QMenu(self._bouton_mesurer)
         eclaircir(menu)
         menu.addAction("Mesures automatiques (hauteur, largeur à mi-hauteur, flancs)").triggered.connect(
@@ -1303,10 +1528,9 @@ class CoupePanel(QWidget):
         menu.addAction("Garder cette coupe dans la couche « Coupes gardées »").triggered.connect(
             lambda _c=False: self._garder_la_coupe())
         menu.addSeparator()
-        menu.addAction("Épingler cette coupe pour la comparer aux suivantes").triggered.connect(lambda _c=False: self._epingler())
         menu.addAction("Comparer au profil type des validées « oui »").triggered.connect(
             lambda _c=False: self._montrer_le_profil_type())
-        self._action_sans_comparaison = menu.addAction("Retirer la comparaison")
+        self._action_sans_comparaison = menu.addAction("Retirer le profil type")
         self._action_sans_comparaison.triggered.connect(lambda _c=False: self._comparer(None))
         self._action_sans_comparaison.setEnabled(False)
         self._bouton_mesurer.setMenu(menu)
@@ -1360,6 +1584,13 @@ class CoupePanel(QWidget):
             bas.addWidget(champ)
 
         menu = self._dessin.menu_export()
+        menu.addSeparator()
+        self._exports_comparaison = []
+        for ext, libelle, _filtre in cmp_.FORMATS:
+            action = menu.addAction(libelle)
+            action.setEnabled(False)                # jusqu'à la première coupe ajoutée
+            action.triggered.connect(lambda _c=False, e=ext: self._exporter_la_comparaison(e))
+            self._exports_comparaison.append(action)
         menu.addSeparator()
         for cle, libelle in cm.FORMATS_PLANCHE:
             menu.addAction(libelle).triggered.connect(lambda _c=False, c=cle: self._exporter_des_planches(c == "oui"))
@@ -1579,6 +1810,7 @@ class CoupePanel(QWidget):
             self._emprise_bande.setVisible(self._trait_case.isChecked())
             for lettre in self._lettres:
                 lettre.setVisible(self._trait_case.isChecked() and lettre._bout is not None)
+        self._montrer_les_comparees(self._comparee_affichee())
         self._regler_3d()
 
     def changeEvent(self, evenement):  # noqa: N802 — Qt
@@ -1642,6 +1874,7 @@ class CoupePanel(QWidget):
         (« wrapped C/C++ object of type QComboBox has been deleted », séance du 2026-12-22)."""
         for debranchement in (lambda: self._projet.layersAdded.disconnect(self._couches_ajoutees),
                               lambda: self._projet.layersRemoved.disconnect(self._couches_retirees),
+                              lambda: self._projet.cleared.disconnect(self._vider_la_comparaison),
                               lambda: self._canevas.selectionChanged.disconnect(self._selection_changee),
                               lambda: self._canevas.layersChanged.disconnect(self._minuteur_carte.start)):
             try:
@@ -1777,6 +2010,7 @@ class CoupePanel(QWidget):
         self._composer_etat()
         self._dessin.setToolTip("")
         self._dessin.dire(message)
+        self._poser_la_comparaison()                # elle reste, même sans coupe montrée
         self._poser_boutons_de_coupe(False)
         self._activer_gestes()
         self._montrer_trait(None)
@@ -2221,6 +2455,7 @@ class CoupePanel(QWidget):
                                                 coupe, profil.orientation), self._dossier)
         # Coupes empilées : chaque coupe en travers, pas l'axe ; coupe en bande : la largeur moyennée, autour du trait.
         self._montrer_trait(trait, peigne=profil.traits, largeur=self._bande_m if profil.enveloppe is not None else 0)
+        self._poser_la_comparaison()
         self._direction.setToolTip(f"{AIDE_DIRECTION} Ici : {profil.orientation}." if profil.orientation else AIDE_DIRECTION)
         self._tracer_3d()
         # La ligne d'état : les alertes de cet objet, puis ses faits. Le mode d'emploi (« tirets : ligne de
@@ -2741,6 +2976,7 @@ class CoupePanel(QWidget):
     def montrer_trait(self, points, crs) -> None:
         """Montre la coupe du trait ``points`` (deux points au moins), donné dans le système ``crs``."""
         self._trait = (list(points), crs)
+        self._no_trait += 1
         self._structure_du_trait = None             # un autre trait : la structure désignée sur le précédent n'y est plus
         self._mode = "trait"
         self._lister_couches()
@@ -2809,14 +3045,189 @@ class CoupePanel(QWidget):
         self._dessin.comparer(fantome)
         self._action_sans_comparaison.setEnabled(fantome is not None)
 
-    def _epingler(self) -> None:
+    def _nom_de_la_coupe(self) -> str:
+        """Le nom d'une coupe comparée : « Tumulus n° 12 · Grand axe », « Trait 2 »."""
+        coupe = self._dessin._export[2]
+        nom = f"Trait {self._no_trait}" if self._mode == "trait" else f"{self._couche.name()} n° {self._fid} · {coupe}"
         profil = self._dessin.profil()
-        if profil is None or not profil.mesure:
-            self._dire("alerte", "Aucune coupe à épingler.")
+        return nom + (f" · bande de {self._bande_m} m" if profil is not None and profil.enveloppe is not None else "")
+
+    def _comparee_affichee(self) -> Optional[int]:
+        """Le style de la coupe affichée si elle est dans la comparaison ; ``None`` sinon."""
+        if not self._comparees or not self._dessin.a_une_coupe() or (self._mode != "trait" and not self._couche_vivante()):
+            return None
+        cle = cmp_.cle(self._nom_de_la_coupe(), self._trait_montre)
+        return next((c.style for c in self._comparees if c.visible and c.cle() == cle), None)
+
+    def _ajouter_a_la_comparaison(self) -> None:
+        profil = self._dessin.profil()
+        if profil is None or not profil.mesure or len(self._trait_montre) < 2:
+            self._dire("alerte", cmp_.RIEN_A_AJOUTER)
             return
-        legende = cs.NOM_TRAIT if self._mode == "trait" else f"{self._couche.name()} n° {self._fid}"
-        self._comparer(cm.fantome(profil, legende))
-        self._dire("info", "Coupe épinglée : elle reste en tirets-points derrière les suivantes, centrée sur leur emprise.")
+        nouvelle = cmp_.Coupe(self._nom_de_la_coupe(), profil, list(self._trait_montre), self._crs)
+        connue = next((c for c in self._comparees if c.cle() == nouvelle.cle()), None)
+        if connue is not None:
+            connue.visible, connue.profil = True, profil    # la structure d'un trait a pu être désignée depuis
+            self._dire("info", cmp_.DEJA)
+            self._poser_la_comparaison()
+            return
+        style = cmp_.style_libre(self._comparees)
+        if style is None:
+            self._dire("alerte", cmp_.PLEINE)
+            return
+        nouvelle.style = style
+        self._comparees = sorted([*self._comparees, nouvelle], key=lambda c: c.style)
+        self._dire("info", f"Coupe {nouvelle.numero} ajoutée. Montrez-en une autre et ajoutez-la : elles se superposent."
+                   if len(self._comparees) == 1 else f"Coupe {nouvelle.numero} ajoutée à la comparaison.")
+        if profil.sol_d_ensemble:
+            self._dire("alerte", f"Coupe {nouvelle.numero} ajoutée." + cmp_.PENTE_D_ENSEMBLE)
+        self._poser_la_comparaison()
+
+    def _basculer_une_comparee(self, style: int) -> None:
+        for c in self._comparees:
+            if c.style == style:
+                c.visible = not c.visible
+        self._poser_la_comparaison()
+
+    def _retirer_une_comparee(self, style: int) -> None:
+        self._comparees = [c for c in self._comparees if c.style != style]
+        self._poser_la_comparaison()
+
+    def _vider_la_comparaison(self) -> None:
+        self._comparees, self._cale_choisie, self._vue_comparee = [], None, "superposees"
+        self._poser_la_comparaison()
+
+    def _cale_de_la_comparaison(self, cale: str) -> None:
+        self._cale_choisie = cale
+        self._poser_la_comparaison()
+
+    def _vue_de_la_comparaison(self, vue: str) -> None:
+        self._vue_comparee = vue
+        self._poser_la_comparaison()
+
+    def _cale(self) -> str:
+        """L'alignement en cours : celui choisi, sinon la structure si toutes les coupes en ont une."""
+        if self._cale_choisie is not None:
+            return self._cale_choisie
+        profils = [c.profil for c in self._comparees if c.visible]
+        if self._vue_comparee == "superposees" and self._dessin.a_une_coupe():
+            profils.append(self._dessin.profil())
+        return cmp_.cale_par_defaut(profils)
+
+    def _poser_la_comparaison(self) -> None:
+        """La comparaison telle qu'elle est maintenant : le dessin, la barre, les exports et la carte."""
+        try:
+            courante, cale = self._comparee_affichee(), self._cale()
+            self._dessin.comparer_a(self._comparees, courante, cale, self._vue_comparee)
+            # La barre est refaite au retour à la boucle d'événements : le geste vient souvent d'une de ses puces.
+            QTimer.singleShot(0, lambda: self._montrer_la_bande(courante, cale))
+            for action in self._exports_comparaison:
+                action.setEnabled(any(c.visible for c in self._comparees))
+        except RuntimeError:                        # panneau détruit (déchargement de l'extension)
+            return
+        self._montrer_les_comparees(courante)
+
+    def _montrer_la_bande(self, courante, cale: str) -> None:
+        try:
+            self._bande_comparaison.montrer(self._comparees, courante, cale, self._vue_comparee)
+        except RuntimeError:                        # panneau détruit entre-temps
+            pass
+
+    def _effacer_les_comparees(self) -> None:
+        if self._canevas is not None:
+            for _coupe, *elements in self._sur_la_carte:
+                for element in elements:
+                    try:
+                        self._canevas.scene().removeItem(element)
+                    except RuntimeError:            # carte ou élément détruits côté C++
+                        pass
+        self._sur_la_carte = []
+
+    def _point_de_carte(self, x: float, y: float, crs):
+        """Un point du système ``crs`` d'une coupe comparée, dans celui de la carte."""
+        from qgis.core import QgsCoordinateTransform, QgsPointXY
+
+        point, cible = QgsPointXY(x, y), self._canevas.mapSettings().destinationCrs()
+        if crs is not None and crs.isValid() and cible.isValid() and crs != cible:
+            point = QgsCoordinateTransform(crs, cible, self._projet).transform(point)
+        return point
+
+    def _montrer_les_comparees(self, courante) -> None:
+        """Sur la carte : le trait de chaque coupe comparée visible, dans son style, et son numéro au bout A."""
+        self._effacer_les_comparees()
+        if self._canevas is None or not self._trait_case.isChecked() or not self.isVisible():
+            return
+        from qgis.core import QgsGeometry, QgsWkbTypes
+        from qgis.gui import QgsRubberBand, QgsVertexMarker
+
+        from .map_tools.lettre_item import ECART, LettreDeBout
+
+        for c in self._comparees:
+            if not c.visible:
+                continue
+            try:
+                points = [self._point_de_carte(x, y, c.crs) for x, y in c.points]
+            except Exception as e:  # noqa: BLE001 — hors du domaine de la projection : la courbe reste
+                logger.warning(f"Coupe comparée non dessinée sur la carte ({e})")
+                continue
+            lisere, bande = (QgsRubberBand(self._canevas, QgsWkbTypes.GeometryType.LineGeometry) for _ in range(2))
+            crayon = trait_de_coupe(c.style)
+            for element, couleur, largeur, trait in ((lisere, QColor(255, 255, 255, 210), 5, Qt.PenStyle.SolidLine),
+                                                     (bande, crayon.color(), 3, crayon.style())):
+                element.setColor(couleur)
+                element.setWidth(largeur)
+                element.setLineStyle(trait)
+                element.setToGeometry(QgsGeometry.fromPolylineXY(points), None)
+            numero = LettreDeBout(self._canevas, str(c.numero))
+            numero.couleur = crayon.color()
+            numero.ecart = ECART * 5 // 2 if c.style == courante else ECART      # au-delà du « A » de la coupe affichée
+            numero.placer(points[0], points[1])
+            marqueur = QgsVertexMarker(self._canevas)
+            marqueur.setIconType(QgsVertexMarker.IconType.ICON_CIRCLE)
+            marqueur.setColor(crayon.color())
+            marqueur.setFillColor(QColor(255, 255, 255))
+            marqueur.setIconSize(9)
+            marqueur.setPenWidth(2)
+            marqueur.hide()
+            self._sur_la_carte.append((c, lisere, bande, numero, marqueur))
+
+    def _montrer_le_tableau(self) -> None:
+        from .dialogs.tableau_coupes import TableauCoupes
+
+        self._tableau = TableauCoupes(self._comparees, self)
+        self._tableau.show()
+
+    def ecrire_la_comparaison(self, chemin: str, extension: str) -> bool:
+        """Écrit les coupes comparées visibles : classeur, tableau CSV, ou traits en GeoPackage."""
+        coupes = [c for c in self._comparees if c.visible]
+        if not coupes:
+            return False
+        if extension == "xlsx":
+            return cmp_.ecrire_classeur(chemin, coupes, self._cale())
+        if extension == "csv":
+            Path(chemin).write_text(cmp_.csv(coupes, self._cale()), encoding="utf-8-sig")
+            return True
+        return ce.ecrire_les_traits(self._projet, chemin, coupes)
+
+    def _exporter_la_comparaison(self, extension: str) -> None:
+        from qgis.core import QgsSettings
+
+        filtre = next(f for e, _l, f in cmp_.FORMATS if e == extension)
+        depart = QgsSettings().value(cp.CLE_DOSSIER_EXPORT, "", type=str) or (str(self._dossier) if self._dossier else str(Path.home()))
+        chemin, _f = QFileDialog.getSaveFileName(self, "Exporter la comparaison", str(Path(depart) / f"comparaison_de_coupes.{extension}"), filtre)
+        if not chemin:
+            return
+        chemin = cp.avec_extension(chemin, extension)
+        try:
+            ok = self.ecrire_la_comparaison(chemin, extension)
+        except Exception as e:  # noqa: BLE001 — un export raté ne doit pas fermer le panneau
+            logger.warning(f"Comparaison non exportée ({e})")
+            ok = False
+        if ok:
+            QgsSettings().setValue(cp.CLE_DOSSIER_EXPORT, str(Path(chemin).parent))
+            self._dire("info", f"Comparaison exportée : {Path(chemin).name}")
+        else:
+            self._dire("erreur", f"La comparaison n'a pas pu être écrite dans {chemin} (fichier ouvert ailleurs ?).")
 
     def _montrer_le_profil_type(self) -> None:
         """La médiane des coupes des détections validées « oui » de la couche, en comparaison."""
@@ -2994,6 +3405,8 @@ class CoupePanel(QWidget):
         from .planche_coupe import ecrire
 
         pages = []
+        comparees, self._comparees = self._comparees, []        # une planche montre sa structure, sans la comparaison
+        self._poser_la_comparaison()
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             if not toutes_les_oui:
@@ -3016,6 +3429,8 @@ class CoupePanel(QWidget):
             logger.warning(f"Coupe : planche non écrite ({e})")
             return 0
         finally:
+            self._comparees = comparees
+            self._poser_la_comparaison()
             QApplication.restoreOverrideCursor()
 
     def _exporter_des_planches(self, toutes_les_oui: bool) -> None:
@@ -3132,6 +3547,17 @@ class CoupePanel(QWidget):
             self._minuteur_3d.start()
         if self._canevas is None:
             return
+        cale = self._dessin._cale
+        for c, *_traits, marqueur in self._sur_la_carte:        # le même endroit, sur chaque coupe comparée
+            la = None
+            if distance >= 0 and profil is not None:
+                la = c.profil.point(distance - cmp_.calage(profil, cale) + cmp_.calage(c.profil, cale)) \
+                    if cmp_.valeur_a(c.profil, distance - cmp_.calage(profil, cale) + cmp_.calage(c.profil, cale), True) is not None else None
+            if la is None:
+                marqueur.hide()
+            else:
+                marqueur.setCenter(self._point_de_carte(*la, c.crs))
+                marqueur.show()
         from qgis.gui import QgsVertexMarker
 
         if self._marqueur is None:
@@ -3157,6 +3583,7 @@ class CoupePanel(QWidget):
         self._lister_couches()
         if self._couche_vivante():
             self._actualiser()
+        self._poser_la_comparaison()
 
     def _ecouter_la_carte(self, oui: bool) -> None:
         """Les touches tapées sur la carte ne sont lues que tant que le panneau est visible."""
@@ -3212,6 +3639,7 @@ class CoupePanel(QWidget):
                 pass
         self._bande = self._lisere = self._emprise_bande = self._marqueur = None
         self._lettres = []
+        self._effacer_les_comparees()
         self._nuages.clear()
         self._points_gardes = (None, [])
         self._rasters.clear()

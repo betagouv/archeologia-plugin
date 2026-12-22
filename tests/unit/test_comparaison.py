@@ -1,0 +1,96 @@
+"""Comparer plusieurs coupes : styles, alignement, séries et tableaux, sur des profils posés à la main."""
+from __future__ import annotations
+
+import math
+
+import pytest
+
+pytest.importorskip("numpy")
+from app.services import comparaison as cmp_  # noqa: E402
+from app.services import coupe as cp  # noqa: E402
+
+
+def _bosse(centre: float, longueur: float = 40.0, hauteur: float = 1.0, base: float = 100.0, emprise: bool = True) -> cp.Profil:
+    """Une bosse gaussienne (écart-type 3 m) à ``centre`` mètres de A, sur un sol plat."""
+    d = [i * 0.5 for i in range(int(longueur * 2) + 1)]
+    return cp.Profil(distances=d, altitudes=[base + hauteur * math.exp(-((x - centre) ** 2) / 18.0) for x in d],
+                     dedans=[emprise and abs(x - centre) <= 6 for x in d], sol=[base] * len(d), orientation="ouest → est")
+
+
+def _coupes(*profils) -> list:
+    return [cmp_.Coupe(f"coupe {i}", p, [(0.0, float(i)), (40.0, float(i))], style=i) for i, p in enumerate(profils)]
+
+
+def test_six_styles_distincts_et_lisibles_sur_clair_et_sombre():
+    assert len(cmp_.STYLES) == cmp_.MAX_COUPES == 6 and len(set(cmp_.STYLES)) == 6
+    for couleur, _trait in cmp_.STYLES:
+        rvb = tuple(int(couleur[i:i + 2], 16) for i in (1, 3, 5))
+        assert cp.contraste(rvb, (255, 255, 255)) >= 3 and cp.contraste(rvb, (30, 30, 30)) >= 3, couleur
+
+
+def test_retirer_une_coupe_ne_recolore_pas_les_autres():
+    coupes = _coupes(*[_bosse(20)] * 3)
+    assert cmp_.style_libre(coupes) == 3
+    del coupes[1]
+    assert [c.numero for c in coupes] == [1, 3] and cmp_.style_libre(coupes) == 1
+    assert cmp_.style_libre(_coupes(*[_bosse(20)] * 6)) is None
+
+
+def test_alignement_par_defaut():
+    assert cmp_.cale_par_defaut([_bosse(20), _bosse(12)]) == "structure"
+    assert cmp_.cale_par_defaut([_bosse(20), _bosse(12, emprise=False)]) == "a"
+
+
+@pytest.mark.parametrize("cale", ["structure", "extreme"])
+def test_deux_bosses_decalees_se_rejoignent(cale):
+    for centre in (12.0, 25.0):
+        s = cmp_.serie(_bosse(centre), cale, True)
+        assert max(s, key=lambda q: q[1]) == (pytest.approx(0.0, abs=0.26), pytest.approx(1.0))
+    assert cmp_.serie(_bosse(12), "a", False)[24] == (12.0, pytest.approx(101.0))
+
+
+def test_le_sommet_ou_fond_vaut_pour_un_creux():
+    assert cmp_.calage(_bosse(15, hauteur=-0.6), "extreme") == pytest.approx(15.0)
+
+
+def test_valeur_entre_deux_echantillons_et_hors_du_trait():
+    p = cp.Profil(distances=[0.0, 1.0, 2.0], altitudes=[10.0, 11.0, float("nan")], dedans=[False] * 3, sol=[10.0] * 3)
+    assert cmp_.valeur_a(p, 0.5, False) == pytest.approx(10.5) and cmp_.valeur_a(p, 1.0, True) == pytest.approx(1.0)
+    assert cmp_.valeur_a(p, 1.5, False) is None and cmp_.valeur_a(p, 2.5, False) is None and cmp_.valeur_a(p, -0.5, False) is None
+
+
+def test_tableau_une_ligne_par_pas_deux_colonnes_par_coupe():
+    coupes = _coupes(_bosse(12, 30), _bosse(25, 40, 0.5, 200.0))
+    entetes, lignes = cmp_.valeurs(coupes, "structure")
+    assert len(entetes) == 5 and entetes[1].startswith("1 · coupe 0") and "altitude" in entetes[4]
+    zero = next(ligne for ligne in lignes if ligne[0] == 0)
+    assert zero[1:] == [pytest.approx(1.0, abs=0.01), pytest.approx(101.0, abs=0.01), pytest.approx(0.5, abs=0.01), pytest.approx(200.5, abs=0.01)]
+    assert lignes[0][0] == pytest.approx(-25.0) and lignes[0][1] is None and lignes[0][3] is not None
+    texte = cmp_.csv(coupes, "structure").splitlines()
+    assert len(texte) == len(lignes) + 1 and all(ligne.count(";") == 4 for ligne in texte) and "." not in texte[1]
+
+
+def test_mesures_une_ligne_par_coupe():
+    lignes = cmp_.mesures(_coupes(_bosse(20), _bosse(20, emprise=False)))
+    assert all(len(ligne) == len(cmp_.COLONNES_MESURES) for ligne in lignes)
+    assert lignes[0][:2] == [1, "coupe 0"] and lignes[0][4] == pytest.approx(1.0) and lignes[1][4] is None
+
+
+def test_des_coupes_empilees_n_ont_pas_d_altitude():
+    p = _bosse(20)
+    p.altitudes, p.sol, p.empilees = [z - 100 for z in p.altitudes], [0.0] * len(p.distances), [[0.0]]
+    assert cmp_.serie(p, "structure", False) == [] and len(cmp_.serie(p, "structure", True)) == len(p.distances)
+    assert cmp_.mesures(_coupes(p))[0][-1] is None
+
+
+def test_les_noms_courts_gardent_leur_place_quand_la_barre_est_pleine():
+    """« Trait 1 » devenait « … » entre cinq noms longs (vu en rendu, 2026-12-22)."""
+    voulues = [210, 110, 210, 210, 210, 210]
+    larges = cmp_.largeurs(voulues, 860, 58)
+    assert larges[1] == 110 and sum(larges) <= 860 and max(larges) - min(larges[2:]) <= 2
+    assert cmp_.largeurs([90, 110], 860, 58) == [90, 110] and cmp_.largeurs([210] * 6, 200, 58) == [58] * 6
+
+
+def test_mesures_a_la_meme_precision_d_une_ligne_a_l_autre():
+    lignes = cmp_.mesures_en_texte(_coupes(_bosse(20, hauteur=0.4), _bosse(20, emprise=False)))
+    assert lignes[0][4] == "0,40" and lignes[0][3] == "40,0" and lignes[1][4] == "" and lignes[0][0] == "1"

@@ -24,6 +24,8 @@ class LettreDeBout(QgsMapCanvasItem):
         self._lettre = lettre
         self._bout = None           # le bout du trait qu'elle nomme (``QgsPointXY``, système de la carte)
         self._autre = None          # l'autre bout : la lettre se pose dans le prolongement du trait
+        self.couleur = QColor(20, 20, 20)       # du cercle et de la lettre : celle de la coupe, pour une coupe comparée
+        self.ecart = ECART
         self.setZValue(60)
         self.hide()
 
@@ -44,13 +46,13 @@ class LettreDeBout(QgsMapCanvasItem):
         if self._bout is None:
             return
         ici = self.toCanvasCoordinates(self._bout)
-        dx, dy = 0.0, -float(ECART)                 # point intermédiaire : juste au-dessus
+        dx, dy = 0.0, -float(self.ecart)                 # point intermédiaire : juste au-dessus
         if self._autre is not None:
             dx = dy = 0.0
             la = self.toCanvasCoordinates(self._autre)
             norme = math.hypot(ici.x() - la.x(), ici.y() - la.y())
             if norme > 0:
-                dx, dy = (ici.x() - la.x()) / norme * ECART, (ici.y() - la.y()) / norme * ECART
+                dx, dy = (ici.x() - la.x()) / norme * self.ecart, (ici.y() - la.y()) / norme * self.ecart
         self.setPos(QPointF(ici.x() + dx, ici.y() + dy))
 
     def boundingRect(self):  # noqa: N802 — Qt
@@ -58,7 +60,7 @@ class LettreDeBout(QgsMapCanvasItem):
 
     def paint(self, peintre, _option=None, _widget=None):
         peintre.setRenderHint(QPainter.RenderHint.Antialiasing)
-        peintre.setPen(QPen(QColor(20, 20, 20), 1.4))
+        peintre.setPen(QPen(self.couleur, 1.4))
         peintre.setBrush(QColor(255, 255, 255, 235))
         peintre.drawEllipse(QPointF(0, 0), RAYON, RAYON)
         police = QFont(peintre.font())
