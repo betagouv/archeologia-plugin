@@ -502,7 +502,7 @@ fileignoreconfig:
 - filename: .githooks/pre-push
   checksum: c3ba1eb42246b032f6a556dd8813efdeab7151044c6e9942a252822ca56905da
 - filename: CLAUDE.md
-  checksum: 8dcba906ab3b004fcf95d9304213317aef6e6501679cf969bca1d365d8e8184c
+  checksum: 64dde9935d461d8d1bc8019681d8f3c06c1368ff586cb16a2ef64bd84034f57b
 - filename: README.md
   checksum: 4c14d239f01614c7ae326a89e93561161dd04f967efcd952268ebf782a00ea8f
 - filename: dev/docs/documentation_utilisateur_v1.docx
