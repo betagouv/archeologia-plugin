@@ -523,6 +523,32 @@ def controler(racine: Path, log) -> list:
     verdict("glissière cachée hors d'un tracé", not panneau._glissiere.isVisible())
     capture("14_retour_detections")
     panneau.ranger()
+    # ── avec une carte, et une couche décochée dans l'arbre ─────────────────────────────────────────
+    from qgis.gui import QgsMapCanvas
+
+    carte = QgsMapCanvas()
+    carte.setLayers([image, tumulus])                     # « Talus et fossés » n'est pas affichée
+    carte.setDestinationCrs(l93)
+    carte.show()
+    avec_carte = cd.CoupePanel(projet, carte)
+    avec_carte.resize(1280, 330)
+    avec_carte.show()
+    QApplication.processEvents()
+    for couche in (tumulus, talus):
+        couche.removeSelection()
+        i = avec_carte._combo.findData(couche.id())
+        avec_carte._combo.setCurrentIndex(i)
+        avec_carte._combo.activated.emit(i)
+        QApplication.processEvents()
+        cachee = couche is talus
+        verdict(f"choisir « {couche.name()} » dans la liste montre une coupe" + (", couche décochée comprise, et c'est dit" if cachee else ""),
+                avec_carte._fid is not None and avec_carte._dessin.a_une_coupe() and ("décochée" in avec_carte._etat.texte()) == cachee,
+                avec_carte._etat.texte())
+    carte.setLayers([image, tumulus, talus])
+    avec_carte._rafraichir_la_carte_sous_la_coupe()
+    verdict("couche recochée : l'alerte s'en va", "décochée" not in avec_carte._etat.texte())
+    avec_carte.ranger()
+    avec_carte.debrancher()
     return verdicts
 
 

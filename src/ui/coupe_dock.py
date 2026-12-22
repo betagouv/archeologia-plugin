@@ -1202,6 +1202,7 @@ class CoupePanel(QWidget):
         self._cale_choisie: Optional[str] = None    # l'alignement choisi ; ``None`` : selon les coupes
         self._vue_comparee = "superposees"
         self._sur_la_carte: list = []               # leurs traits, numéros et points survolés sur la carte
+        self._couche_cachee = False                 # la couche montrée est décochée dans l'arbre
         self._no_trait = 0                          # « Trait 1 », « Trait 2 »… : le rang du trait tracé
         self._structure_du_trait = None             # (de, à) : la structure désignée sur le trait tracé, entre deux marques
         self._position = None                       # part (0 à 1) du tracé où passe la coupe en travers ; ``None`` : une des trois proposées
@@ -2461,6 +2462,9 @@ class CoupePanel(QWidget):
         # La ligne d'état : les alertes de cet objet, puis ses faits. Le mode d'emploi (« tirets : ligne de
         # sol ») est dans le dessin et dans son infobulle.
         alertes, faits, aide = [], [], []
+        self._couche_cachee = self._est_cachee()
+        if self._couche_cachee:
+            alertes.append("Couche décochée dans l'arbre : ses contours ne sont pas sur la carte.")
         if self._terrain_partiel:
             alertes.append(cs.TERRAIN_PARTIEL)
         if self._mode == "detections" and cp.sol_en_partie_interpole(self._attributs):
@@ -2749,7 +2753,7 @@ class CoupePanel(QWidget):
         couche.selectByIds([courant])
         if self._canevas is not None:
             self._cadrer(couche, courant)
-        else:
+        if self._fid != courant:                    # sans carte, ou couche décochée dans l'arbre : la carte ne signale rien
             self._actualiser()
         if self.isVisible():                        # le panneau prend la main : Espace enchaîne
             self._suivante.setFocus()
@@ -3320,9 +3324,17 @@ class CoupePanel(QWidget):
             logger.warning(f"Coupe : carte sous le trait non rendue ({e})")
             return None
 
+    def _est_cachee(self) -> bool:
+        """La couche de l'objet montré n'est pas affichée sur la carte."""
+        return (self._canevas is not None and self._mode != "trait" and self._couche_vivante()
+                and self._couche.id() not in {c.id() for c in self._canevas.layers()})
+
     def _rafraichir_la_carte_sous_la_coupe(self) -> None:
         """Les couches affichées ont changé : la bande de carte sous la coupe est refaite (retour de
         l'utilisateur, 2026-12-19 : « ça ne s'actualise pas si je change de fond »)."""
+        if self.isVisible() and self._dessin.a_une_coupe() and self._couche_cachee != self._est_cachee():
+            self._tracer()                          # couche cochée ou décochée entre-temps : l'alerte suit, et la bande avec
+            return
         if not (self.isVisible() and self._action_image.isChecked() and self._dessin.a_une_coupe()):
             return
         if len(self._trait_montre) == 2 and not self._speciale:

@@ -781,3 +781,12 @@ def test_la_comparaison_tient_dans_le_cadre_et_dans_la_legende():
     assert "self._domaine()" in echelle and "for _k, serie in self._series()" in echelle
     assert "self._legende()" in _corps(DOCK, "ProfilWidget", "_peindre_l_export")
     assert "la coupe du titre" in _corps(DOCK, "ProfilWidget", "_legende")
+
+
+def test_une_couche_decochee_montre_quand_meme_sa_coupe():
+    """Signalé le 2026-12-19 (« quand je change de type de site, ça doit switch directement »), reproduit le 22
+    dans le QGIS de l'utilisateur : la carte ne signale la sélection que d'une couche affichée ; choisir une
+    structure décochée dans l'arbre ne montrait rien."""
+    aller = _corps(DOCK, "CoupePanel", "_aller")
+    assert aller.index("couche.selectByIds([courant])") < aller.index("if self._fid != courant:")
+    assert "self._est_cachee()" in _corps(DOCK, "CoupePanel", "_tracer")
