@@ -790,3 +790,9 @@ def test_une_couche_decochee_montre_quand_meme_sa_coupe():
     aller = _corps(DOCK, "CoupePanel", "_aller")
     assert aller.index("couche.selectByIds([courant])") < aller.index("if self._fid != courant:")
     assert "self._est_cachee()" in _corps(DOCK, "CoupePanel", "_tracer")
+
+
+def test_toutes_les_coupes_d_un_trace_passent_par_la_meme_orientation():
+    assert "cm.orienter(s, axe) for s in rd.coupes_d_une_emprise(" in _corps(DOCK, "CoupePanel", "_actualiser")
+    segment = _corps(DOCK, "CoupePanel", "_segment")
+    assert segment.count("cm.orienter(") == 2 and "de_gauche_a_droite" not in segment       # glissière et coupe libre

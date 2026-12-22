@@ -289,6 +289,47 @@ def point_du_trace(axe, part: float) -> Optional[Tuple[float, float]]:
     return point.x, point.y
 
 
+def _cote_du_depart(segment: cp.Segment, axe) -> float:
+    """De quel côté du tracé part ``segment`` : positif à gauche du tracé parcouru de son début à sa fin,
+    négatif à droite, 0 pour un trait qui le longe (ou sans tracé)."""
+    lignes = rd._lignes(axe) if axe is not None else []
+    if not lignes:
+        return 0.0
+    from shapely.geometry import Point
+
+    ligne = max(lignes, key=lambda li: li.length)
+    (x0, y0), (x1, y1) = segment
+    s = ligne.project(Point((x0 + x1) / 2, (y0 + y1) / 2))
+    a, b = ligne.interpolate(max(s - 1, 0)), ligne.interpolate(min(s + 1, ligne.length))
+    norme, longueur = math.hypot(b.x - a.x, b.y - a.y), math.hypot(x1 - x0, y1 - y0)
+    if norme == 0 or longueur == 0:
+        return 0.0
+    cote = ((x0 - x1) * -(b.y - a.y) + (y0 - y1) * (b.x - a.x)) / (norme * longueur)
+    return cote if abs(cote) > 0.05 else 0.0        # à moins de 3° du tracé : ni d'un côté ni de l'autre
+
+
+def a_est_a_gauche(axe) -> bool:
+    """Le côté de A pour toutes les coupes d'un tracé, fixé une fois : celui qui fait lire la coupe du milieu
+    d'ouest en est. Sur un tracé courbe, orienter chaque coupe d'ouest en est faisait passer A d'un côté à
+    l'autre du talus, et les flancs A et B ne se comparaient plus (décision de l'utilisateur, 2026-12-22)."""
+    lignes = rd._lignes(axe) if axe is not None else []
+    if not lignes:
+        return True
+    ligne = max(lignes, key=lambda li: li.length)
+    s = ligne.length / 2
+    a, b = ligne.interpolate(max(s - 1, 0)), ligne.interpolate(min(s + 1, ligne.length))
+    c, nx, ny = ligne.interpolate(s), -(b.y - a.y), b.x - a.x
+    return _cote_du_depart(cp.de_gauche_a_droite(((c.x + nx, c.y + ny), (c.x - nx, c.y - ny))), axe) >= 0
+
+
+def orienter(segment: cp.Segment, axe) -> cp.Segment:
+    """``segment`` avec A du même côté du tracé que toutes ses autres coupes ; d'ouest en est sans tracé, ou
+    pour un trait qui le longe."""
+    lu = cp.de_gauche_a_droite(segment)
+    cote = _cote_du_depart(lu, axe)
+    return lu if cote == 0 or (cote > 0) == a_est_a_gauche(axe) else (lu[1], lu[0])
+
+
 def coupe_en_travers(emprise, axe, part: float, resolution: float,
                      origine: Tuple[float, float] = (0.0, 0.0)) -> Optional[cp.Segment]:
     """La coupe en travers du plus long tronçon de ``axe``, à la ``part`` (0 à 1) de sa longueur : la même
@@ -331,7 +372,7 @@ AIDE_EN_LONG = ("Dans la longueur : le terrain le long de l'axe du tracé (le tr
 def coupes_empilees(mnt: rd.Raster, emprise, axe, pas: float = PAS_EMPILEES_M) -> Optional[cp.Profil]:
     """Les coupes en travers du plus long tronçon de ``axe``, une tous les ``pas`` mètres, chacune ramenée à sa
     ligne de sol : ``empilees`` les porte toutes, ``altitudes`` leur médiane (des écarts au sol, pas des
-    altitudes). La gauche de la coupe est la gauche du tracé parcouru de son début à sa fin. ``None`` avec
+    altitudes). A est du même côté du tracé que pour ses coupes prises une à une (:func:`orienter`). ``None`` avec
     moins de :data:`EMPILEES_MIN` coupes mesurables."""
     import warnings
 
@@ -343,7 +384,7 @@ def coupes_empilees(mnt: rd.Raster, emprise, axe, pas: float = PAS_EMPILEES_M) -
     ligne = max(lignes, key=lambda li: li.length)
     demi = rd._demi_coupe(emprise)
     nombre = int(ligne.length // pas)
-    coupes, traits, modele = [], [], None
+    coupes, traits, modele, a_gauche = [], [], None, a_est_a_gauche(axe)
     for j in range(nombre):
         s = (j + 0.5) * pas
         a, b, c = ligne.interpolate(max(s - 1, 0)), ligne.interpolate(min(s + 1, ligne.length)), ligne.interpolate(s)
@@ -352,6 +393,8 @@ def coupes_empilees(mnt: rd.Raster, emprise, axe, pas: float = PAS_EMPILEES_M) -
             continue
         nx, ny = -(b.y - a.y) / norme, (b.x - a.x) / norme
         trait = ((c.x + demi * nx, c.y + demi * ny), (c.x - demi * nx, c.y - demi * ny))
+        if not a_gauche:
+            trait = trait[1], trait[0]
         p = cp.profil(mnt, trait, emprise)
         if p.sol is None:
             continue
@@ -366,7 +409,7 @@ def coupes_empilees(mnt: rd.Raster, emprise, axe, pas: float = PAS_EMPILEES_M) -
         warnings.simplefilter("ignore", category=RuntimeWarning)
         mediane = np.nanmedian(pile, axis=0)
     return cp.Profil(distances=modele.distances[:n], altitudes=[float(v) for v in mediane], dedans=modele.dedans[:n],
-                     sol=[0.0] * n, orientation="gauche du tracé → droite", empilees=[[float(v) for v in c] for c in pile],
+                     sol=[0.0] * n, orientation=cp.orientation(traits[len(traits) // 2]), empilees=[[float(v) for v in c] for c in pile],
                      traits=traits)
 
 

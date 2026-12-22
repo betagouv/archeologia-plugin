@@ -2073,7 +2073,7 @@ class CoupePanel(QWidget):
         self._geometrie, self._axe, self._lineaire = geometrie, axe, lineaire
         if not lineaire:
             self._speciale, self._position = "", None
-        self._segments = [cp.de_gauche_a_droite(s) for s in rd.coupes_d_une_emprise(
+        self._segments = [cm.orienter(s, axe) for s in rd.coupes_d_une_emprise(
             self._geometrie, mnt.resolution, (mnt.origine_x, mnt.origine_y), axe=axe)]
         self._i_coupe = min(self._i_coupe, max(len(self._segments) - 1, 0)) if not lineaire else min(1, len(self._segments) - 1)
         self._attributs = self._attributs_de(entite, lineaire, axe)
@@ -2368,7 +2368,7 @@ class CoupePanel(QWidget):
                 glissee = cm.coupe_en_travers(self._geometrie, self._axe, self._position, self._mnt.resolution,
                                               (self._mnt.origine_x, self._mnt.origine_y))
                 if glissee is not None:
-                    return cp.de_gauche_a_droite(glissee)
+                    return cm.orienter(glissee, self._axe)
             return self._segments[self._i_coupe]
         part = self._part_du_trace()
         centre = cm.point_du_trace(self._axe, part) if part is not None else None   # un tracé : là où est la glissière
@@ -2377,8 +2377,8 @@ class CoupePanel(QWidget):
             if not self._geometrie.contains(c):
                 c = self._geometrie.representative_point()
             centre = (c.x, c.y)
-        return cp.coupe_libre(centre, self._direction.value(), self._longueur.value(), self._mnt.resolution,
-                              (self._mnt.origine_x, self._mnt.origine_y))
+        return cm.orienter(cp.coupe_libre(centre, self._direction.value(), self._longueur.value(), self._mnt.resolution,
+                                          (self._mnt.origine_x, self._mnt.origine_y)), self._axe)
 
     def _points_de_l_axe(self) -> list:
         lignes = rd._lignes(self._axe) if self._axe is not None else []

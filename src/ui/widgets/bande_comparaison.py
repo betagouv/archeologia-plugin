@@ -89,7 +89,7 @@ class Puce(QWidget):
 class _RangeeDePuces(QWidget):
     """Les puces côte à côte : les noms courts en entier, les longs se partagent le reste. Une disposition de Qt
     retranchait la même largeur à toutes, et « Trait 1 » devenait « … »."""
-    MINIMUM, ECART = 46, 4
+    MINIMUM, ECART = 42, 4
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -143,7 +143,7 @@ class BandeComparaison(QWidget):
                 liste.addItem(libelle, valeur)
             liste.setToolTip(aide)
             liste.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-            liste.setMinimumContentsLength(11)
+            liste.setMinimumContentsLength(13)
             liste.activated.connect(lambda i, li=liste, s=signal: s.emit(li.itemData(i)))
             ligne.addWidget(liste)
         for libelle, aide, signal in (("Tableau", "Les mesures de toutes les coupes comparées, à lire ou à copier", self.tableau),

@@ -356,3 +356,41 @@ def test_un_trait_en_plusieurs_clics_nomme_chacun_de_ses_points(mnt):
     # L'axe d'un tracé (profil en long), fait de dizaines de points, n'est pas nommé.
     assert cm.profil_le_long(mnt, points).sommets is None
     assert cm.profil_le_long(mnt, points[:2], nommer_les_sommets=True).sommets is None       # deux clics : A et B suffisent
+
+
+# ── A du même côté d'un tracé ────────────────────────────────────────────────────────────────────────
+
+def test_a_reste_du_meme_cote_d_un_trace_courbe():
+    """Décision de l'utilisateur (2026-12-22). Un tracé en demi-cercle : lue chacune d'ouest en est, les coupes
+    faisaient passer A de l'extérieur à l'intérieur du cercle."""
+    arc = LineString([(100 + 50 * math.cos(math.radians(a)), 100 + 50 * math.sin(math.radians(a))) for a in range(0, 181, 5)])
+    emprise = arc.buffer(3.0, cap_style=2)
+    brutes = [cm.coupe_en_travers(emprise, arc, part, RES) for part in (0.05, 0.25, 0.5, 0.75, 0.95)]
+
+    def exterieur(segment) -> bool:
+        (x0, y0), (x1, y1) = segment
+        return math.hypot(x0 - 100, y0 - 100) > math.hypot(x1 - 100, y1 - 100)
+
+    assert len({exterieur(cp.de_gauche_a_droite(s)) for s in brutes}) == 2             # le défaut
+    orientees = [cm.orienter(s, arc) for s in brutes]
+    assert len({exterieur(s) for s in orientees}) == 1
+    assert orientees[2] == cp.de_gauche_a_droite(brutes[2])                            # la coupe du milieu fait foi
+    # Le même tracé parcouru à l'envers : même côté ; un trait retourné : même résultat.
+    envers = LineString(list(arc.coords)[::-1])
+    assert [exterieur(cm.orienter(s, envers)) for s in brutes] == [exterieur(s) for s in orientees]
+    assert cm.orienter((brutes[0][1], brutes[0][0]), arc) == orientees[0]
+
+
+def test_sans_trace_ou_le_long_de_lui_la_coupe_se_lit_d_ouest_en_est():
+    axe = LineString([(30.0, 40.0), (170.0, 40.0)])
+    assert cm.orienter(((10.0, 0.0), (0.0, 5.0)), None) == ((0.0, 5.0), (10.0, 0.0))
+    assert cm.orienter(((120.0, 40.0), (80.0, 40.0)), axe) == ((80.0, 40.0), (120.0, 40.0))
+
+
+@pytest.mark.parametrize("sens", [1, -1])
+def test_les_coupes_empilees_ont_a_du_meme_cote_que_les_coupes_une_a_une(mnt, sens):
+    axe = LineString([(30.0, 40.0), (170.0, 40.0)][::sens])
+    emprise = axe.buffer(3.0, cap_style=2)
+    p = cm.coupes_empilees(mnt, emprise, axe)
+    une = cm.orienter(cm.coupe_en_travers(emprise, axe, 0.5, RES), axe)
+    assert all((t[0][1] > t[1][1]) == (une[0][1] > une[1][1]) for t in p.traits) and p.orientation == cp.orientation(une)
