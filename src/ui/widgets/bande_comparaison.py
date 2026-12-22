@@ -52,20 +52,21 @@ class Puce(QWidget):
         p.setBrush(self.palette().color(QPalette.ColorRole.Base) if self._coupe.visible else Qt.BrushStyle.NoBrush)
         p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 3, 3)
         y = self.height() / 2
-        replie = self.width() < 90                  # barre pleine sur un panneau étroit : le trait et le numéro seuls
-        gauche = 18 if replie else 38
-        if self._coupe.visible:
-            p.setPen(trait_de_coupe(self._coupe.style))
-            p.drawLine(QPointF(5 if replie else 7, y), QPointF(15 if replie else 31, y))
+        replie = self.width() < 80                  # barre pleine sur un panneau étroit : le trait et le numéro seuls
         police = QFont(self.font())
         police.setBold(self._courante)              # la coupe affichée : en gras
         police.setStrikeOut(not self._coupe.visible)
+        fm = QFontMetrics(police)
+        entier = fm.horizontalAdvance(self._coupe.libelle) <= self.width() - 38 - LARGEUR_CROIX
+        gauche = 38 if entier else 18               # à l'étroit, l'échantillon de trait raccourcit et le nom de la couche tombe
+        if self._coupe.visible:
+            p.setPen(trait_de_coupe(self._coupe.style))
+            p.drawLine(QPointF(7 if entier else 4, y), QPointF(31 if entier else 15, y))
         p.setFont(police)
         p.setPen(texte)
         place = max(self.width() - gauche - LARGEUR_CROIX, 10)
-        fm = QFontMetrics(police)
-        libelle = self._coupe.libelle if fm.horizontalAdvance(self._coupe.libelle) <= place else self._coupe.libelle_court
-        nom = str(self._coupe.numero) if replie else fm.elidedText(libelle, Qt.TextElideMode.ElideMiddle, place)
+        libelle = self._coupe.libelle if entier else self._coupe.libelle_court
+        nom = str(self._coupe.numero) if replie else fm.elidedText(libelle, Qt.TextElideMode.ElideRight, place)
         p.drawText(QRectF(gauche, 0, place, self.height()), int(Qt.AlignmentFlag.AlignVCenter), nom)
         police.setStrikeOut(False)
         police.setBold(self._sur_croix)

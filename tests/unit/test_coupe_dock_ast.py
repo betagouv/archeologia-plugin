@@ -814,3 +814,11 @@ def test_on_choisit_les_objets_a_comparer_sur_la_carte():
     assert "c.objet == (couche.id(), fid)" in choisi and "self._ajouter_un_objet(couche, fid)" in choisi
     assert "self._lacher_l_outil()" in _corps(DOCK, "CoupePanel", "_fin_du_choix")
     assert "self._geometrie is None" in _corps(DOCK, "CoupePanel", "montrer_entite")    # après un trait tracé, même objet
+
+
+def test_une_etiquette_a_l_etroit_garde_le_numero_de_l_objet():
+    """Barre pleine : couper au milieu donnait « 3 · n…d axe », le numéro de l'objet disparaissait."""
+    from pathlib import Path
+    source = (Path(__file__).resolve().parents[2] / "src/ui/widgets/bande_comparaison.py").read_text(encoding="utf-8")
+    assert "libelle_court" in source
+    assert "TextElideMode.ElideRight" in source and "ElideMiddle" not in source
