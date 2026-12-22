@@ -1229,6 +1229,7 @@ class CoupePanel(QWidget):
         self._volume = None
         self._trop_grande: set = set()              # couches de l'utilisateur trop grandes pour le parcours
         self._comparees: List[cmp_.Coupe] = []      # jusqu'à six coupes comparées (``comparaison``)
+        self._prise = "grand"                       # ce qu'un objet choisi sur la carte apporte (``COUPES_PRISES``)
         self._cale_choisie: Optional[str] = None    # l'alignement choisi ; ``None`` : selon les coupes
         self._vue_comparee = "superposees"
         self._sur_la_carte: list = []               # leurs traits, numéros et points survolés sur la carte
@@ -1324,6 +1325,20 @@ class CoupePanel(QWidget):
         self._bouton_comparer.setToolTip(cmp_.AIDE_BOUTON)
         self._bouton_comparer.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._bouton_comparer.clicked.connect(lambda _c=False: self._ajouter_a_la_comparaison())
+        # Sa flèche : prendre plusieurs objets sans passer par « Suivante » (retour de l'utilisateur, 2026-12-22).
+        menu = QMenu(self._bouton_comparer)
+        eclaircir(menu)
+        self._action_carte = menu.addAction(cmp_.SUR_LA_CARTE)
+        self._action_carte.setEnabled(self._canevas is not None)
+        self._action_carte.triggered.connect(lambda _c=False: self._choisir_sur_la_carte())
+        self._action_selection = menu.addAction("Ajouter les objets sélectionnés")
+        self._action_selection.triggered.connect(lambda _c=False: self._ajouter_la_selection())
+        menu.addAction(cmp_.CET_OBJET).triggered.connect(lambda _c=False: self._ajouter_les_coupes(range(len(self._segments))))
+        menu.addSeparator()
+        self._choix(menu, cmp_.COUPES_PRISES, self._prise, lambda prise: setattr(self, "_prise", prise))
+        menu.aboutToShow.connect(self._compter_la_selection)
+        self._bouton_comparer.setMenu(menu)
+        self._bouton_comparer.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         haut.addWidget(self._bouton_comparer)
         haut.addWidget(self._bouton_export)
         racine.addLayout(haut)
@@ -2029,7 +2044,8 @@ class CoupePanel(QWidget):
             self._combo.setCurrentIndex(i)
             self._combo.blockSignals(False)
         couche.selectByIds([fid])
-        if self._canevas is None:
+        # La carte ne signale rien pour un objet déjà sélectionné ou une couche décochée, ni sans carte.
+        if self._canevas is None or self._objet_montre != (couche.id(), fid) or self._geometrie is None:
             self._actualiser()
 
     def _vider(self, message: str) -> None:
@@ -3104,7 +3120,8 @@ class CoupePanel(QWidget):
         if profil is None or not profil.mesure or len(self._trait_montre) < 2:
             self._dire("alerte", cmp_.RIEN_A_AJOUTER)
             return
-        nouvelle = cmp_.Coupe(self._nom_de_la_coupe(), profil, list(self._trait_montre), self._crs, dossier=self._dossier)
+        nouvelle = cmp_.Coupe(self._nom_de_la_coupe(), profil, list(self._trait_montre), self._crs, dossier=self._dossier,
+                              objet=None if self._mode == "trait" else (self._couche.id(), self._fid))
         connue = next((c for c in self._comparees if c.cle() == nouvelle.cle()), None)
         if connue is not None:
             connue.visible, connue.profil = True, profil    # la structure d'un trait a pu être désignée depuis
@@ -3117,11 +3134,84 @@ class CoupePanel(QWidget):
             return
         nouvelle.style = style
         self._comparees = sorted([*self._comparees, nouvelle], key=lambda c: c.style)
-        self._dire("info", f"Coupe {nouvelle.numero} ajoutée. Montrez-en une autre et ajoutez-la : elles se superposent."
+        self._dire("info", f"Coupe {nouvelle.numero} ajoutée. Montrez-en une autre et ajoutez-la, ou choisissez des objets sur la carte (flèche du bouton)."
                    if len(self._comparees) == 1 else f"Coupe {nouvelle.numero} ajoutée à la comparaison.")
         if profil.sol_d_ensemble:
             self._dire("alerte", f"Coupe {nouvelle.numero} ajoutée." + cmp_.PENTE_D_ENSEMBLE)
         self._tracer()                              # la comparaison, et la ligne d'état (coupes sans nuage)
+
+    def _ajouter_les_coupes(self, rangs) -> int:
+        """Ajoute les coupes proposées de rang ``rangs`` de l'objet affiché ; rend le nombre de coupes entrées."""
+        avant = len(self._comparees)
+        for rang in list(rangs):
+            if rang < len(self._segments):
+                self._choisir_coupe(rang)
+                self._ajouter_a_la_comparaison()
+        if not self._segments:
+            self._dire("alerte", cmp_.RIEN_A_AJOUTER)
+        return len(self._comparees) - avant
+
+    def _ajouter_un_objet(self, couche, fid: int) -> int:
+        """Montre un objet et ajoute ses coupes, selon le choix du menu ; rend le nombre de coupes entrées."""
+        self.montrer_entite(couche, fid)
+        return self._ajouter_les_coupes(cmp_.rangs_pris(self._prise, len(self._segments), self._lineaire))
+
+    def _compter_la_selection(self) -> None:
+        n = self._couche.selectedFeatureCount() if self._mode != "trait" and self._couche_vivante() else 0
+        self._action_selection.setText(f"Ajouter les {n} objets sélectionnés" if n > 1 else "Ajouter les objets sélectionnés (sélectionnez-en plusieurs)")
+        self._action_selection.setEnabled(n > 1)
+
+    def _ajouter_la_selection(self) -> None:
+        couche = self._couche
+        ids = sorted(couche.selectedFeatureIds())
+        for fid in ids:
+            if cmp_.style_libre(self._comparees) is None:
+                self._dire("alerte", cmp_.PLEINE)
+                break
+            self._ajouter_un_objet(couche, fid)
+        else:
+            self._dire("info", f"{len(ids)} objets ajoutés à la comparaison.")
+
+    def _choisir_sur_la_carte(self) -> None:
+        """Chaque clic sur la carte ajoute un objet, ou le retire s'il est déjà comparé."""
+        if self._canevas is None:
+            return
+        from .map_tools.objet_tool import INVITE, ChoisirObjetsMapTool
+
+        self._lacher_l_outil()
+        self._outil_precedent = self._canevas.mapTool()
+        self._outil = ChoisirObjetsMapTool(self._canevas, lambda: couches_de_detections(self._projet) + couches_de_l_utilisateur(self._projet))
+        self._outil.choisi.connect(self._objet_choisi)
+        self._outil.abandonne.connect(self._fin_du_choix)
+        self._canevas.setMapTool(self._outil)
+        self._canevas.setFocus()
+        self._dire("info", INVITE)
+
+    def _fin_du_choix(self) -> None:
+        self._lacher_l_outil()
+        self._dire("info", f"{len(self._comparees)} coupe{'s' if len(self._comparees) > 1 else ''} dans la comparaison.")
+
+    def _objet_choisi(self, couche, fid) -> None:
+        if couche is None:
+            self._dire("alerte", cmp_.AUCUN_OBJET)
+            return
+        nom = f"{couche.name()} n° {fid}"
+        deja = [c for c in self._comparees if c.objet == (couche.id(), fid)]
+        if deja:
+            self._comparees = [c for c in self._comparees if c not in deja]
+            self._dire("info", f"{nom} retiré. Clic droit pour finir.")
+            self._poser_la_comparaison()
+            return
+        if cmp_.style_libre(self._comparees) is None:
+            self._dire("alerte", cmp_.PLEINE)
+            return
+        entrees = self._ajouter_un_objet(couche, fid)
+        if not entrees:
+            self._dire("alerte", f"{nom} n'a pas de coupe : aucun modèle de terrain ne le couvre.")
+        elif cmp_.style_libre(self._comparees) is None:
+            self._dire("info", f"{nom} ajouté. La comparaison est pleine ({cmp_.MAX_COUPES} coupes).")
+        else:
+            self._dire("info", f"{nom} ajouté ({entrees} coupe{'s' if entrees > 1 else ''}). Cliquez un autre objet, clic droit pour finir.")
 
     def _basculer_une_comparee(self, style: int) -> None:
         for c in self._comparees:

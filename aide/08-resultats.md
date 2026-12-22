@@ -272,6 +272,15 @@ Le panneau **Coupe** ne sert pas qu'à valider : il coupe le terrain partout où
 
 **Comparer plusieurs coupes.** Le bouton **+ Comparer**, à côté d'« Exporter », ajoute la coupe affichée à la comparaison. Montrez ensuite une autre détection, un objet de vos couches ou un autre trait, et ajoutez-le de même : six coupes au plus, de toutes sortes. Rien n'y entre sans ce bouton. Une barre apparaît sous le dessin, avec une étiquette par coupe : un clic la masque ou la montre, sa croix la retire. Chaque coupe garde son numéro, sa couleur et son type de trait partout : sur la courbe, sur la carte (le numéro est au bout A de son trait) et dans les fichiers exportés. Le survol donne la valeur de toutes les coupes au même endroit et montre ce point sur chaque trait de la carte.
 
+La flèche du bouton **+ Comparer** évite de chercher les objets un par un :
+
+- **Choisir les objets sur la carte** : l'objet sous le curseur se surligne, un clic l'ajoute, un second le retire ; clic droit ou Échap pour finir. Toutes les couches affichées répondent, détections comme couches à vous.
+- **Ajouter les objets sélectionnés** : ceux que vous avez sélectionnés dans la couche affichée par le panneau.
+- **Ajouter toutes les coupes de l'objet affiché** : grand et petit axe, ou les trois coupes d'un tracé.
+- Dessous, ce que chaque objet choisi apporte : son grand axe, son petit axe, ou toutes ses coupes.
+
+Une fois la comparaison faite :
+
 - **Alignées** dit ce qui est mis en face : le milieu de la **structure**, le **point A**, ou le **sommet ou fond**. Sans choix de votre part, c'est la structure si toutes les coupes en ont une, sinon le point A.
 - **Superposées** dessine les coupes par-dessus celle affichée ; **Côte à côte** donne un cadre à chacune, toutes aux mêmes échelles.
 - La liste « Nuage » vaut aussi pour toutes : chaque coupe montre ses points dans sa couleur. La ligne sous la coupe nomme celles qui n'en ont pas (dalles supprimées, trait brisé).

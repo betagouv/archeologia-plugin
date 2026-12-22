@@ -804,3 +804,13 @@ def test_chaque_coupe_comparee_a_les_points_de_son_nuage():
     assert "self._lire_les_nuages_compares()" in _corps(DOCK, "CoupePanel", "_poser_la_comparaison")
     assert "self._semer(p, semis, k.couleur" in _corps(DOCK, "ProfilWidget", "paintEvent")
     assert "self._semer(" in _corps(DOCK, "ProfilWidget", "_peindre_la_grille")
+
+
+def test_on_choisit_les_objets_a_comparer_sur_la_carte():
+    """Retour de l'utilisateur (2026-12-22) : « je dois les retrouver avec « Suivant », ce n'est pas pratique »."""
+    construire = _corps(DOCK, "CoupePanel", "_construire")
+    assert "cmp_.SUR_LA_CARTE" in construire and "MenuButtonPopup" in construire      # le clic simple reste direct
+    choisi = _corps(DOCK, "CoupePanel", "_objet_choisi")
+    assert "c.objet == (couche.id(), fid)" in choisi and "self._ajouter_un_objet(couche, fid)" in choisi
+    assert "self._lacher_l_outil()" in _corps(DOCK, "CoupePanel", "_fin_du_choix")
+    assert "self._geometrie is None" in _corps(DOCK, "CoupePanel", "montrer_entite")    # après un trait tracé, même objet

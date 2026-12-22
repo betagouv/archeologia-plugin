@@ -23,9 +23,27 @@ STYLES = (("#0072b2", "SolidLine"), ("#d55e00", "DashLine"), ("#009e73", "DotLin
 CALES = (("structure", "Alignées : structure"), ("a", "Alignées : point A"), ("extreme", "Alignées : sommet ou fond"))
 VUES = (("superposees", "Superposées"), ("cote", "Côte à côte"))
 
+#: Ce qu'un objet choisi sur la carte apporte à la comparaison. Un tracé n'a pas d'axes : sa coupe du milieu.
+COUPES_PRISES = (("grand", "De chaque objet : son grand axe (un tracé : au milieu)"),
+                 ("petit", "De chaque objet : son petit axe (un tracé : au milieu)"),
+                 ("toutes", "De chaque objet : toutes ses coupes proposées"))
+
+
+def rangs_pris(prise: str, nombre: int, lineaire: bool) -> List[int]:
+    """Les rangs, parmi les coupes proposées d'un objet, qui rejoignent la comparaison."""
+    if prise == "toutes" or nombre <= 1:
+        return list(range(nombre))
+    if lineaire:
+        return [nombre // 2]
+    return [1 if prise == "petit" else 0]
+
+
 BOUTON = "+ Comparer"
+SUR_LA_CARTE = "Choisir les objets sur la carte…"
+CET_OBJET = "Ajouter toutes les coupes de l'objet affiché"
+AUCUN_OBJET = "Aucun objet ici. Cliquez une détection ou un objet d'une couche affichée ; clic droit pour finir."
 AIDE_BOUTON = ("Ajoute la coupe affichée à la comparaison (six au plus). Montrez ensuite une autre détection, un objet de "
-               "vos couches ou un autre trait, et ajoutez-le de la même façon")
+               "vos couches ou un autre trait, et ajoutez-le de la même façon. La flèche : choisir les objets sur la carte")
 PLEINE = f"La comparaison a déjà {MAX_COUPES} coupes : retirez-en une (✕) pour en ajouter une autre."
 DEJA = "Cette coupe est déjà dans la comparaison : elle est mise à jour."
 PENTE_D_ENSEMBLE = (" Ce trait n'a pas de structure désignée : sa pente retirée est celle de tout le trait, son relief est "
@@ -49,6 +67,7 @@ class Coupe:
     crs: object = None
     style: int = 0
     visible: bool = True
+    objet: Optional[tuple] = None                   # (couche, identifiant) ; ``None`` pour un trait tracé
     dossier: object = None                          # du traitement dont vient son terrain, donc son nuage
     nuage: List[Tuple[float, float]] = field(default_factory=list)      # (distance depuis A, altitude)
 

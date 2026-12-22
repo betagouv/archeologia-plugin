@@ -109,3 +109,10 @@ def test_le_nuage_d_une_coupe_suit_sa_courbe():
     p.sol = None
     assert [v for _x, v in cmp_.nuage_aligne(p, nuage, "a", True)] == pytest.approx([v for _x, v in cmp_.serie(p, "a", True)])
     assert cmp_.nuage_aligne(p, [], "a", True) == []
+
+
+def test_ce_qu_un_objet_choisi_apporte():
+    """Retour de l'utilisateur (2026-12-22) : comparer les axes de plusieurs objets sans passer par « Suivante »."""
+    assert [cmp_.rangs_pris(p, 2, False) for p, _l in cmp_.COUPES_PRISES] == [[0], [1], [0, 1]]
+    assert [cmp_.rangs_pris(p, 3, True) for p, _l in cmp_.COUPES_PRISES] == [[1], [1], [0, 1, 2]]
+    assert cmp_.rangs_pris("petit", 1, False) == [0] and cmp_.rangs_pris("grand", 0, False) == []

@@ -547,6 +547,52 @@ def controler(racine: Path, log) -> list:
     carte.setLayers([image, tumulus, talus])
     avec_carte._rafraichir_la_carte_sous_la_coupe()
     verdict("couche recochée : l'alerte s'en va", "décochée" not in avec_carte._etat.texte())
+    # Choisir les objets sur la carte : de vrais clics, sans « Suivante ».
+    from qgis.core import QgsRectangle
+    from qgis.PyQt.QtCore import QEvent, QPointF, Qt
+    from qgis.PyQt.QtGui import QMouseEvent
+
+    carte.resize(600, 600)
+    carte.setExtent(QgsRectangle(X0, Y1 - COTE, X0 + COTE, Y1))
+    QApplication.processEvents()
+
+    def cliquer(x: float, y: float, bouton=Qt.MouseButton.LeftButton) -> None:
+        q = carte.getCoordinateTransform().transform(X0 + x, Y1 - COTE + y)
+        for sorte in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):
+            QApplication.sendEvent(carte.viewport(), QMouseEvent(sorte, QPointF(q.x(), q.y()), QPointF(q.x(), q.y()), bouton, bouton, Qt.KeyboardModifier.NoModifier))
+        QApplication.processEvents()
+
+    avec_carte._vider_la_comparaison()
+    avec_carte._choisir_sur_la_carte()
+    cliquer(100, 100)
+    cliquer(160, 160)
+    cliquer(100, 40)                                      # un talus, d'une autre couche
+    noms = [c.nom for c in avec_carte._comparees]
+    verdict("trois objets cliqués sur la carte, de deux couches : trois coupes", len(noms) == 3 and "Talus" in noms[2] and "Au milieu" in noms[2]
+            and all("Grand axe" in n for n in noms[:2]), str(noms))
+    cliquer(160, 160)
+    verdict("un second clic retire l'objet", [c.numero for c in avec_carte._comparees] == [1, 3], avec_carte._etat.texte())
+    cliquer(10, 10)
+    verdict("un clic dans le vide est dit", "Aucun objet ici" in avec_carte._etat.texte())
+    avec_carte._prise = "toutes"
+    cliquer(40, 100)
+    cliquer(160, 100)
+    cliquer(100, 160)
+    verdict("toutes les coupes de chaque objet, jusqu'à six", len(avec_carte._comparees) == 6 and "retirez-en une" in avec_carte._etat.texte(), str([c.nom for c in avec_carte._comparees]))
+    cliquer(10, 10, Qt.MouseButton.RightButton)
+    verdict("clic droit : l'outil est rendu", avec_carte._outil is None)
+    avec_carte._vider_la_comparaison()
+    avec_carte._prise = "petit"
+    avec_carte.montrer_entite(tumulus, fids[0])
+    tumulus.selectByIds(fids[:4])
+    QApplication.processEvents()
+    avec_carte._compter_la_selection()
+    avec_carte._ajouter_la_selection()
+    verdict("quatre objets sélectionnés : leur petit axe", [c.nom.split(" · ")[1] for c in avec_carte._comparees] == ["Petit axe"] * 4,
+            avec_carte._action_selection.text())
+    avec_carte.montrer_trait([(X0 + 25, Y1 - COTE + 160), (X0 + 55, Y1 - COTE + 160)], l93)
+    avec_carte.montrer_entite(tumulus, fids[3])
+    verdict("retour d'un trait au même objet : sa coupe se montre", avec_carte._mode == "detections" and avec_carte._dessin.a_une_coupe())
     avec_carte.ranger()
     avec_carte.debrancher()
     return verdicts
