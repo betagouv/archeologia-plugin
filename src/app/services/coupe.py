@@ -367,7 +367,6 @@ AIDE_ALTITUDES = "Tirets : la ligne de sol, le terrain tel qu'il serait sans la 
 AIDE_BANDE = (f"Bande « sol » : points sol par m², du plus clair ({CLASSES_DENSITE[1][1]}) au plus foncé "
               f"({CLASSES_DENSITE[-1][1]}) ; rouge surmonté d'un trait : {CLASSES_DENSITE[0][1]}.")
 LEGENDE_SOL = "tirets : ligne de sol"            # écrit dans le dessin, au bout de la ligne de sol
-LEGENDE_PENTE_D_ENSEMBLE = "tirets : pente d'ensemble du trait"
 
 
 def ligne_d_etat(message, alertes: Sequence[str], faits: Sequence[str]) -> Tuple[str, str]:

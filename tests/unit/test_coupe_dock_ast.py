@@ -661,7 +661,7 @@ def test_on_peut_retirer_la_pente_d_un_trait_trace():
     assert "cm.avec_structure_entre(profil, *self._structure_du_trait, mnt.resolution)" in courante
     assert "cm.avec_pente_d_ensemble(profil)" in courante
     dessin = _corps(DOCK, "ProfilWidget", "paintEvent")
-    assert "cp.LEGENDE_PENTE_D_ENSEMBLE if pr.sol_d_ensemble else cp.LEGENDE_SOL" in dessin
+    assert "pr.sol is not None and not pr.sol_d_ensemble and" in dessin      # « tirets : … » retiré le 2026-12-22
     assert "pente d'ensemble retirée" in dessin
     designer = _corps(DOCK, "CoupePanel", "_designer_la_structure")
     assert 'if self._mode != "trait":' in designer and "len(marques) < 2" in designer

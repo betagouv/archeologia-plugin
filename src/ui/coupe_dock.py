@@ -716,9 +716,10 @@ class ProfilWidget(QWidget):
 
         # « tirets : ligne de sol » : le mode d'emploi est dans le dessin, plus dans la ligne d'état. Au bout
         # droit de la ligne, sur un fond : la courbe passe souvent là.
-        legende_sol = cp.LEGENDE_PENTE_D_ENSEMBLE if pr.sol_d_ensemble else cp.LEGENDE_SOL
-        largeur = fm.horizontalAdvance(legende_sol)
-        if pr.sol is not None and zone.width() > 3 * largeur:
+        # Pas pour la pente d'ensemble d'un trait tracé (retiré à la demande de l'utilisateur, 2026-12-22) : l'axe
+        # et l'infobulle la nomment déjà.
+        largeur = fm.horizontalAdvance(cp.LEGENDE_SOL)
+        if pr.sol is not None and not pr.sol_d_ensemble and zone.width() > 3 * largeur:
             y = Y(pr.sol[-1]) - fm.height() - 3
             if y < zone.top() + fm.height() + 6:    # sous la ligne, plutôt que dans la légende du haut
                 y = Y(pr.sol[-1]) + 3
@@ -727,7 +728,7 @@ class ProfilWidget(QWidget):
             fond_sol.setAlpha(204)
             p.fillRect(cadre_sol, fond_sol)
             p.setPen(discret)
-            p.drawText(cadre_sol, int(Qt.AlignmentFlag.AlignCenter), legende_sol)
+            p.drawText(cadre_sol, int(Qt.AlignmentFlag.AlignCenter), cp.LEGENDE_SOL)
 
         # Légende des classes du nuage présentes : en haut à droite, sur un fond qui laisse deviner la courbe.
         if points and zone.width() >= LARGEUR_LEGENDE_NUAGE:
