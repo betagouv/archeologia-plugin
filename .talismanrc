@@ -720,11 +720,19 @@ fileignoreconfig:
 - filename: tests/unit/test_recentrage.py
   checksum: e4778f57626616f0bbcfe35230cbd936d5b2da89d37dc0585b459c6fbe54159d
 - filename: .gitignore
-  checksum: 037e9d3bf3112889d8ab814faa4baba2025afcb6aa3082a85b03b80505d7f846
+  checksum: 8a348907a9fb1c43ead72a21c5c78761895752c5d9bc2b8613b85c377dbc0177
 - filename: aide/01-installer.md
   checksum: 0fe2d892e354551f8cc1367e68a7c4997998978636fb3cbf94a290ff179f86ce
 - filename: .claude/commands/livraison.md
   checksum: 3ffb87527ea8bdae68ce69deb769d0ca1e9e9473e9e821277c882b1fdcc72667
+- filename: .claude/rules/calcul.md
+  checksum: 57feccb417450183c8e9bb3e68d86e78543f8be3250cac6a2137345bc5b3385d
+- filename: .claude/rules/detection.md
+  checksum: cb5f19ec47f1def362bc283366c78d010602f250ed0233b2417a1bde0184938b
+- filename: .claude/rules/interface.md
+  checksum: 56b5c3d8e611ad66b14a722e18c3474a1317776539707a076bb3c6d756bcb508
+- filename: .claude/rules/livraison.md
+  checksum: 893650b27be82f44073dad6454716bb081e632c5e84bc1c7f96157c60bbda83d
 - filename: aide/08-resultats.md
   checksum: 714b121a0d3a339c07f952500450b249d36ce1a205f0d59d7e567664cd77d415
 - filename: aide/04-etape-2-produits.md
