@@ -125,6 +125,7 @@ class ProfilWidget(QWidget):
 
     survol = pyqtSignal(float)
     dit = pyqtSignal(str, str)                      # (niveau, texte) pour la ligne d'état : export, marques
+    premiere = pyqtSignal()                         # « Montrer la première coupe », sous le message d'accueil
     exportable = pyqtSignal(bool)                   # une coupe est-elle dessinée ? (le bouton « Exporter » suit)
 
     def __init__(self, parent=None):
@@ -155,6 +156,14 @@ class ProfilWidget(QWidget):
         self._bouton_effacer.setFocusPolicy(Qt.FocusPolicy.NoFocus)        # les touches restent au panneau
         self._bouton_effacer.clicked.connect(lambda _c=False: self._poser_les_marques([]))
         self._bouton_effacer.hide()
+        # Sous « Sélectionnez une détection… » : le geste qui montre une coupe sans rien chercher (demande de
+        # l'utilisateur, 2026-12-22). Dans le dessin vide : il n'occupe la place de rien.
+        self._bouton_premiere = QPushButton(cp.MONTRER_LA_PREMIERE, self)
+        self._bouton_premiere.setCursor(Qt.CursorShape.ArrowCursor)
+        self._bouton_premiere.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._bouton_premiere.clicked.connect(lambda _c=False: self.premiere.emit())
+        self._bouton_premiere.hide()
+        self._propose_la_premiere = False
         self.setMouseTracking(True)
         self.setMinimumSize(320, 130)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -167,6 +176,8 @@ class ProfilWidget(QWidget):
         self._image = image
         self._poser_les_marques(marques, dire=marques != self._marques)
         self._bande_absente, self._message, self._i_survol = bande_absente, "", None
+        self._propose_la_premiere = False
+        self._placer_le_bouton_premiere()
         self.update()
         self.exportable.emit(self.a_une_coupe())
 
@@ -191,6 +202,7 @@ class ProfilWidget(QWidget):
         en fait partie (elle prend alors sa couleur et n'est pas dessinée deux fois)."""
         self._comparees, self._courante, self._cale, self._vue = list(coupes), courante, cale, vue
         self._placer_le_bouton_effacer()
+        self._placer_le_bouton_premiere()
         self.update()
         self.exportable.emit(self.a_une_coupe() or self._en_grille())
 
@@ -269,11 +281,13 @@ class ProfilWidget(QWidget):
         s0, s1 = pr.sol[0], pr.sol[-1]
         return [(d, z - (s0 + (s1 - s0) * d / pr.longueur), c) for d, z, c in self._points]
 
-    def dire(self, message: str) -> None:
-        """État vide : un message à la place de la coupe."""
+    def dire(self, message: str, proposer_la_premiere: bool = False) -> None:
+        """État vide : un message à la place de la coupe, et au besoin le bouton qui montre la première."""
+        self._propose_la_premiere = proposer_la_premiere
         self._profil, self._points, self._message, self._i_survol = None, [], message, None
         self._marques = []
         self._bouton_effacer.hide()
+        self._placer_le_bouton_premiere()
         self.update()
         self.exportable.emit(False)
 
@@ -344,9 +358,16 @@ class ProfilWidget(QWidget):
             self._bouton_effacer.adjustSize()
             self._bouton_effacer.move(int(self._zone().right()) - self._bouton_effacer.width(), 2)
 
+    def _placer_le_bouton_premiere(self) -> None:
+        """Le bouton « Montrer la première coupe » : au centre, juste sous le message."""
+        self._bouton_premiere.setVisible(self._propose_la_premiere and self._profil is None and not self._en_grille())
+        self._bouton_premiere.adjustSize()
+        self._bouton_premiere.move((self.width() - self._bouton_premiere.width()) // 2, self.height() // 2 + 6)
+
     def resizeEvent(self, evenement):  # noqa: N802 — Qt
         super().resizeEvent(evenement)
         self._placer_le_bouton_effacer()
+        self._placer_le_bouton_premiere()
 
     def _indice_a(self, x: float) -> Optional[int]:
         """L'échantillon le plus proche de l'abscisse ``x`` du dessin ; ``None`` hors du tracé."""
@@ -591,8 +612,11 @@ class ProfilWidget(QWidget):
         if self._profil is None or not self._profil.mesure:
             p.setPen(discret)
             message = self._message or cp.VIDE_SANS_MNT if self._profil is None else "Le trait de coupe est entièrement sans donnée."
-            p.drawText(QRectF(self.rect()).adjusted(16, 8, -16, -8),
-                       int(Qt.AlignmentFlag.AlignCenter) | int(Qt.TextFlag.TextWordWrap), message)
+            cadre, place = QRectF(self.rect()).adjusted(16, 8, -16, -8), Qt.AlignmentFlag.AlignCenter
+            if self._propose_la_premiere:            # le message au-dessus du milieu, son bouton dessous
+                cadre.setBottom(self.height() // 2)
+                place = Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom
+            p.drawText(cadre, int(place) | int(Qt.TextFlag.TextWordWrap), message)
             p.end()
             return
         pr = self._affiche()                             # ce qui est dessiné : altitudes, ou écarts au sol
@@ -1348,6 +1372,7 @@ class CoupePanel(QWidget):
         self._dessin = ProfilWidget()
         self._dessin.survol.connect(self._survol)
         self._dessin.dit.connect(self._dire)
+        self._dessin.premiere.connect(self._montrer_la_premiere)
         self._bouton_export.setMenu(self._dessin.menu_export())
         self._dessin.exportable.connect(self._bouton_export.setEnabled)
         corps.addWidget(self._dessin, 1)
@@ -2056,7 +2081,7 @@ class CoupePanel(QWidget):
         self._alertes, self._faits = [], []
         self._composer_etat()
         self._dessin.setToolTip("")
-        self._dessin.dire(message)
+        self._dessin.dire(message, proposer_la_premiere=message in (cp.VIDE_SELECTION, VIDE_SELECTION_COUCHE))
         self._poser_la_comparaison()                # elle reste, même sans coupe montrée
         self._poser_boutons_de_coupe(False)
         self._activer_gestes()
@@ -2802,6 +2827,25 @@ class CoupePanel(QWidget):
             v = f[idx] if f is not None else None
             if v is None or str(v) in ("", "NULL"):
                 break
+        self._montrer_l_objet(couche, courant)
+
+    def _montrer_la_premiere(self) -> None:
+        """« Montrer la première coupe » : la première à valider, comme « Suivante » ; toutes validées, la première
+        du parcours ; couche trop grande pour le parcours, son premier objet. Jamais un clic sans effet."""
+        self._aller(1)
+        if self._fid is not None or self._mode == "trait" or not self._couche_vivante():
+            return
+        fids = self._fids_de(self._couche)
+        if not fids and self._couche.id() in self._trop_grande:
+            from qgis.core import QgsFeatureRequest
+
+            fids = [f.id() for f in self._couche.getFeatures(QgsFeatureRequest().setLimit(1))]
+        if fids:
+            self._message = None
+            self._montrer_l_objet(self._couche, fids[0])
+
+    def _montrer_l_objet(self, couche, courant: int) -> None:
+        """Sélectionne l'objet, cadre la carte sur lui et montre sa coupe."""
         couche.selectByIds([courant])
         if self._canevas is not None:
             self._cadrer(couche, courant)

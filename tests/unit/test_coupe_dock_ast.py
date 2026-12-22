@@ -787,7 +787,7 @@ def test_une_couche_decochee_montre_quand_meme_sa_coupe():
     """Signalé le 2026-12-19 (« quand je change de type de site, ça doit switch directement »), reproduit le 22
     dans le QGIS de l'utilisateur : la carte ne signale la sélection que d'une couche affichée ; choisir une
     structure décochée dans l'arbre ne montrait rien."""
-    aller = _corps(DOCK, "CoupePanel", "_aller")
+    aller = _corps(DOCK, "CoupePanel", "_montrer_l_objet")
     assert aller.index("couche.selectByIds([courant])") < aller.index("if self._fid != courant:")
     assert "self._est_cachee()" in _corps(DOCK, "CoupePanel", "_tracer")
 
@@ -822,3 +822,12 @@ def test_une_etiquette_a_l_etroit_garde_le_numero_de_l_objet():
     source = (Path(__file__).resolve().parents[2] / "src/ui/widgets/bande_comparaison.py").read_text(encoding="utf-8")
     assert "libelle_court" in source
     assert "TextElideMode.ElideRight" in source and "ElideMiddle" not in source
+
+
+def test_le_message_d_accueil_porte_un_bouton_qui_montre_la_premiere_coupe():
+    """« Sélectionnez une détection… » laissait chercher « Suivante » : le bouton est sous le message (2026-12-22).
+    Il montre toujours quelque chose, même tout validé ou couche trop grande pour le parcours."""
+    assert "proposer_la_premiere=message in (cp.VIDE_SELECTION, VIDE_SELECTION_COUCHE)" in _corps(DOCK, "CoupePanel", "_vider")
+    corps = _corps(DOCK, "CoupePanel", "_montrer_la_premiere")
+    assert "self._aller(1)" in corps and "fids[0]" in corps and "_trop_grande" in corps
+    assert "not self._en_grille()" in _corps(DOCK, "ProfilWidget", "_placer_le_bouton_premiere")

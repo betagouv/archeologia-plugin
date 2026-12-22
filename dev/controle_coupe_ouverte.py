@@ -247,6 +247,34 @@ def controler(racine: Path, log) -> list:
         return panneau._etat.texte()
 
     fids = sorted(f.id() for f in tumulus.getFeatures())
+    # ── rien de sélectionné : le bouton sous le message ─────────────────────────────────────────────
+    panneau.montrer_entite(tumulus, fids[0])        # la couche des tumulus, puis plus rien de sélectionné
+    tumulus.removeSelection()
+    panneau._actualiser()
+    premiere = panneau._dessin._bouton_premiere
+    verdict("rien de sélectionné : « Montrer la première coupe » sous le message",
+            premiere.isVisible() and panneau._dessin.rect().contains(premiere.geometry()))
+    capture("00_rien_de_selectionne")
+    panneau.resize(780, 330)
+    capture("00_rien_de_selectionne_etroit")
+    panneau.resize(1280, 330)
+    premiere.click()
+    verdict("un clic montre la première coupe, le bouton disparaît",
+            panneau._dessin.profil() is not None and panneau._fid is not None and not premiere.isVisible(), f"objet {panneau._fid}")
+    tumulus.removeSelection()
+    panneau._actualiser()
+    donnes = panneau._fids_de(tumulus)
+    idx = tumulus.fields().indexFromName("validation")
+    avant = {f.id(): f[idx] for f in tumulus.getFeatures()}
+    tumulus.startEditing()
+    for fid in donnes:
+        tumulus.changeAttributeValue(fid, idx, "oui")
+    panneau._passer.setChecked(True)
+    premiere.click()
+    verdict("toutes validées et « Passer… » cochée : le bouton montre quand même la première",
+            panneau._fid == donnes[0] and "Plus de détection" not in etat(), f"objet {panneau._fid} · {etat()}")
+    tumulus.rollBack()
+    verdict("les verdicts d'essai sont annulés", avant == {f.id(): f[idx] for f in tumulus.getFeatures()})
     # ── détection compacte ──────────────────────────────────────────────────────────────────────────
     panneau.montrer_entite(tumulus, fids[0])
     p = panneau._dessin.profil()
