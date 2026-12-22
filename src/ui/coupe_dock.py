@@ -672,7 +672,19 @@ class ProfilWidget(QWidget):
         p.setPen(discret)
         y_axe = zone.bottom() + 3
         depuis, _fleche, vers = (pr.orientation.partition(" → ") if pr.orientation else ("", "", ""))
-        gauche, droite = f"A · {depuis}" if depuis else "A", f"{vers} · B" if vers else "B"
+        fin = cm.lettre(len(pr.sommets) - 1) if pr.sommets else "B"     # trait en plusieurs clics : A, B, C… jusqu'au bout
+        gauche, droite = f"A · {depuis}" if depuis else "A", f"{vers} · {fin}" if vers else fin
+        for rang, d in enumerate((pr.sommets or [])[1:-1], start=1):  # chaque point intermédiaire : un fil et sa lettre
+            p.setPen(QPen(discret, 1, Qt.PenStyle.DotLine))
+            p.drawLine(QPointF(X(d), zone.top()), QPointF(X(d), zone.bottom()))
+            cote_l = fm.horizontalAdvance(cm.lettre(rang)) + 8
+            cadre_l = QRectF(X(d) - cote_l / 2, zone.bottom() - fm.height() - 2, cote_l, fm.height())
+            fond_l = QColor(fond)
+            fond_l.setAlpha(220)
+            p.fillRect(cadre_l, fond_l)
+            p.setPen(texte)
+            p.drawText(cadre_l, int(Qt.AlignmentFlag.AlignCenter), cm.lettre(rang))
+        p.setPen(discret)
         p.drawText(QRectF(zone.left(), y_axe, zone.width() / 2, fm.height()), int(Qt.AlignmentFlag.AlignLeft), gauche)
         p.drawText(QRectF(zone.center().x(), y_axe, zone.width() / 2, fm.height()), int(Qt.AlignmentFlag.AlignRight), droite)
         milieu = f"{_nombre(pr.longueur, 0)} m · hauteurs × {_nombre(exag, 0) if exag >= 2 else _nombre(exag, 1)}"
@@ -935,6 +947,7 @@ class CoupePanel(QWidget):
         self._bande = None
         self._lisere = None                         # liseré blanc sous le trait de coupe de la carte
         self._emprise_bande = None                  # la bande moyennée par la coupe en bande, autour du trait
+        self._lettres: list = []                    # « A », « B »… aux points du trait sur la carte
         self._marqueur = None
         self._attributs: dict = {}
         self._points_gardes: tuple = (None, [])
@@ -1549,6 +1562,8 @@ class CoupePanel(QWidget):
             self._bande.setVisible(self._trait_case.isChecked())
             self._lisere.setVisible(self._trait_case.isChecked())
             self._emprise_bande.setVisible(self._trait_case.isChecked())
+            for lettre in self._lettres:
+                lettre.setVisible(self._trait_case.isChecked() and lettre._bout is not None)
         self._regler_3d()
 
     def changeEvent(self, evenement):  # noqa: N802 — Qt
@@ -2105,7 +2120,8 @@ class CoupePanel(QWidget):
             if len(points) < 2:
                 return None
             profil = (cm.profil_en_bande(mnt, (points[0], points[1]), None, self._bande_m, densite)
-                      if len(points) == 2 and self._bande_m else cm.profil_le_long(mnt, points, None, densite))
+                      if len(points) == 2 and self._bande_m
+                      else cm.profil_le_long(mnt, points, None, densite, nommer_les_sommets=True))
             # Pas d'emprise sur un trait tracé : la pente retirée est celle de tout le trait, sauf si
             # l'utilisateur a désigné la structure entre deux marques (alors une vraie ligne de sol).
             if self._structure_du_trait is not None:
@@ -3017,6 +3033,10 @@ class CoupePanel(QWidget):
             self._emprise_bande.setFillColor(QColor(255, 255, 255, 70))
             self._emprise_bande.setStrokeColor(QColor(20, 20, 20, 200))
             self._emprise_bande.setWidth(1)
+            # « A » et « B » aux bouts du trait : la carte dit quel bout est à gauche de la coupe.
+            from .map_tools.lettre_item import LettreDeBout
+
+            self._lettres = [LettreDeBout(self._canevas, "A"), LettreDeBout(self._canevas, "B")]
             # Noir sur liseré blanc, comme sur le relief de la vue 3D : le trait reste lisible sur un indice sombre.
             self._lisere = QgsRubberBand(self._canevas, QgsWkbTypes.GeometryType.LineGeometry)
             self._lisere.setColor(QColor(255, 255, 255, 200))
@@ -3026,6 +3046,8 @@ class CoupePanel(QWidget):
             self._bande.setWidth(2)
             self._bande.setLineStyle(Qt.PenStyle.DashLine)
         self._emprise_bande.reset(QgsWkbTypes.GeometryType.PolygonGeometry)
+        for lettre in self._lettres:
+            lettre.placer(None, None)
         if segment is None:
             for bande in (self._lisere, self._bande):
                 bande.reset(QgsWkbTypes.GeometryType.LineGeometry)
@@ -3042,6 +3064,23 @@ class CoupePanel(QWidget):
         for bande in (self._lisere, self._bande):
             bande.setVisible(self._trait_case.isChecked())
             bande.setToGeometry(trait, None)
+        # A au premier point du trait, B au dernier — pour des coupes empilées, sur la première du peigne (A est
+        # alors la gauche du tracé). Les lettres suivent l'entrée « Trait de coupe sur la carte ».
+        # Un trait tracé en plusieurs clics nomme chacun de ses points (A, B, C…) ; l'axe d'un profil en long,
+        # fait de dizaines de points, seulement ses deux bouts.
+        bouts = list(peigne[0]) if peigne else list(segment)
+        if len(bouts) > 2 and self._mode != "trait":
+            bouts = [bouts[0], bouts[-1]]
+        if len(bouts) >= 2 and self._trait_case.isChecked():
+            from .map_tools.lettre_item import LettreDeBout
+
+            while len(self._lettres) < len(bouts):
+                self._lettres.append(LettreDeBout(self._canevas, ""))
+            carte = [self._vers_carte(x, y) for x, y in bouts]
+            for rang, point in enumerate(carte):
+                # Aux deux bouts : dans le prolongement du trait ; à un point intermédiaire : juste au-dessus.
+                autre = carte[1] if rang == 0 else carte[-2] if rang == len(carte) - 1 else None
+                self._lettres[rang].placer(point, autre, cm.lettre(rang))
 
     def _survol(self, distance: float) -> None:
         """Le point survolé sur la coupe se montre sur la carte, et sur le relief de la vue 3D."""
@@ -3127,12 +3166,13 @@ class CoupePanel(QWidget):
         if self._canevas is not None:
             try:
                 scene = self._canevas.scene()
-                for element in (self._bande, self._lisere, self._emprise_bande, self._marqueur):
+                for element in (self._bande, self._lisere, self._emprise_bande, self._marqueur, *self._lettres):
                     if element is not None:
                         scene.removeItem(element)
             except Exception:  # noqa: BLE001
                 pass
         self._bande = self._lisere = self._emprise_bande = self._marqueur = None
+        self._lettres = []
         self._nuages.clear()
         self._points_gardes = (None, [])
         self._rasters.clear()

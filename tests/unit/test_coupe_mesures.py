@@ -345,3 +345,14 @@ def test_cadre_de_la_carte_autour_de_l_objet():
     # Un point (emprise nulle) sur une carte en degrés : 120 m convertis, pas 120 degrés.
     x0, y0, x1, y1 = cm.cadre((2.5, 48.0, 2.5, 48.0), en_degres=True)
     assert (x1 - x0) == pytest.approx(120.0 / 111320.0) and (x1 - x0) < 0.01
+
+
+def test_un_trait_en_plusieurs_clics_nomme_chacun_de_ses_points(mnt):
+    """Demande de l'utilisateur (2026-12-22) : « ajoute des lettres si j'ajoute des clics à la coupe »."""
+    points = [(20.0, 20.0), (60.0, 20.0), (60.0, 60.0), (90.0, 60.0)]
+    p = cm.profil_le_long(mnt, points, nommer_les_sommets=True)
+    assert p.sommets == pytest.approx([0.0, 40.0, 80.0, 110.0]) and cp.redresse(cm.avec_pente_d_ensemble(p)).sommets == p.sommets
+    assert [cm.lettre(i) for i in range(len(p.sommets))] == ["A", "B", "C", "D"] and cm.lettre(26) == "27"
+    # L'axe d'un tracé (profil en long), fait de dizaines de points, n'est pas nommé.
+    assert cm.profil_le_long(mnt, points).sommets is None
+    assert cm.profil_le_long(mnt, points[:2], nommer_les_sommets=True).sommets is None       # deux clics : A et B suffisent

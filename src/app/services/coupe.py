@@ -106,6 +106,7 @@ class Profil:
     empilees: Optional[List[List[float]]] = None        # coupes empilées d'un linéaire : chaque coupe, en écarts au sol
     traits: Optional[List[Segment]] = None              # … et le trait de chacune sur la carte
     sol_d_ensemble: bool = False                        # la « ligne de sol » est la pente d'ensemble d'un trait tracé
+    sommets: Optional[List[float]] = None               # trait tracé en plusieurs clics : la distance de chaque point (A, B, C…)
 
     @property
     def en_ecarts(self) -> bool:
@@ -226,7 +227,8 @@ def redresse(p: Profil) -> Profil:
         enveloppe = ([z - s for z, s in zip(p.enveloppe[0], p.sol)], [z - s for z, s in zip(p.enveloppe[1], p.sol)])
     return Profil(distances=p.distances, altitudes=[z - s for z, s in zip(p.altitudes, p.sol)], dedans=p.dedans,
                   sol=[0.0] * len(p.sol), densite=p.densite, orientation=p.orientation, xy=p.xy,
-                  enveloppe=enveloppe, empilees=p.empilees, traits=p.traits, sol_d_ensemble=p.sol_d_ensemble)
+                  enveloppe=enveloppe, empilees=p.empilees, traits=p.traits, sol_d_ensemble=p.sol_d_ensemble,
+                  sommets=p.sommets)
 
 
 def _bande_densite(densite: rd.Raster, segment: Segment, longueur: float) -> list:

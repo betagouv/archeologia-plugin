@@ -221,8 +221,13 @@ def profil_en_bande(mnt: rd.Raster, segment: cp.Segment, emprise, largeur: float
 
 # ── Profil le long d'un trait brisé (trait tracé, profil en long) (A4) ───────────────────────────────
 
+def lettre(i: int) -> str:
+    """Le nom du point de rang ``i`` d'un trait : A, B, C… ; au-delà de Z, son numéro."""
+    return "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[i] if 0 <= i < 26 else str(i + 1)
+
+
 def profil_le_long(mnt: rd.Raster, points: Sequence[Tuple[float, float]], emprise=None,
-                   densite: Optional[rd.Raster] = None) -> cp.Profil:
+                   densite: Optional[rd.Raster] = None, nommer_les_sommets: bool = False) -> cp.Profil:
     """Le terrain le long de la ligne brisée ``points``, échantillonné au pas du MNT. Deux points : le profil
     de :func:`coupe.profil` (avec sa bande de densité). ``emprise`` absente : ni emprise ni ligne de sol."""
     import numpy as np
@@ -232,9 +237,10 @@ def profil_le_long(mnt: rd.Raster, points: Sequence[Tuple[float, float]], empris
     if len(points) == 2:
         return cp.profil(mnt, (points[0], points[1]), emprise, densite)
     r = mnt.resolution
-    xs, ys, ds, cumul = [], [], [], 0.0
+    xs, ys, ds, cumul, sommets = [], [], [], 0.0, [0.0]
     for (ax, ay), (bx, by) in zip(points, points[1:]):
         troncon = math.hypot(bx - ax, by - ay)
+        sommets.append(cumul + troncon)
         if troncon <= 0:
             continue
         n = max(1, int(round(troncon / r)))
@@ -254,6 +260,8 @@ def profil_le_long(mnt: rd.Raster, points: Sequence[Tuple[float, float]], empris
     p = cp.Profil(distances=[float(v) for v in ds], altitudes=[float(v) for v in alt], dedans=[bool(v) for v in dedans],
                   orientation=cp.orientation((points[0], points[-1])), xy=[(float(x), float(y)) for x, y in zip(xs, ys)])
     p.sol = cp.ligne_de_sol(ds, alt, dedans, r)
+    if nommer_les_sommets:          # un trait tracé en plusieurs clics : chaque point a sa lettre, sur la carte et la coupe
+        p.sommets = sommets
     return p
 
 

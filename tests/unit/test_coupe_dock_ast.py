@@ -290,7 +290,7 @@ def test_p12_contrastes_du_dessin_et_lisere_du_trait_sur_la_carte():
     assert "OPACITE_DISCRET = 165" in DOCK and "discret.setAlpha(OPACITE_DISCRET)" in DOCK
     assert "cp.contraste(self._couleur.getRgb(), fond.getRgb()) < cp.CONTRASTE_MINIMAL" in DOCK
     assert "self._lisere = QgsRubberBand(" in DOCK and "self._lisere.setVisible(self._trait_case.isChecked())" in DOCK
-    assert "for element in (self._bande, self._lisere, self._emprise_bande, self._marqueur):" in DOCK
+    assert "for element in (self._bande, self._lisere, self._emprise_bande, self._marqueur, *self._lettres):" in DOCK
 
 
 def test_p8_la_barre_3d_est_repliee_tant_que_la_vue_est_fermee():
@@ -710,3 +710,23 @@ def test_la_carte_se_cadre_dans_son_propre_systeme():
     cadrer = _corps(DOCK, "CoupePanel", "_cadrer")
     assert cadrer.index("geometrie.transform(") < cadrer.index("cm.cadre(") < cadrer.index("self._canevas.setExtent(")
     assert "en_degres=cible.isValid() and cible.isGeographic()" in cadrer
+
+
+def test_la_carte_nomme_les_deux_bouts_du_trait():
+    """Demande de l'utilisateur (2026-12-22) : « écris A et B aux bouts du trait sur la carte ». La coupe se lit
+    de A, à gauche, vers B ; pour un trait presque nord-sud le côté gauche change d'un coup (0° : A au nord ;
+    5° : A au sud) et rien sur la carte ne le disait."""
+    montrer = _corps(DOCK, "CoupePanel", "_montrer_trait")
+    assert 'LettreDeBout(self._canevas, "A"), LettreDeBout(self._canevas, "B")' in montrer
+    assert "self._lettres[rang].placer(point, autre, cm.lettre(rang))" in montrer
+    # « ajoute des lettres si j'ajoute des clics à la coupe » : un trait tracé nomme chacun de ses points, sur la
+    # carte comme dans la coupe ; l'axe d'un profil en long, seulement ses deux bouts.
+    assert 'if len(bouts) > 2 and self._mode != "trait":' in montrer
+    assert "nommer_les_sommets=True" in _corps(DOCK, "CoupePanel", "_coupe_courante")
+    dessin = _corps(DOCK, "ProfilWidget", "paintEvent")
+    assert "cm.lettre(len(pr.sommets) - 1) if pr.sommets else \"B\"" in dessin and "(pr.sommets or [])[1:-1]" in dessin
+    assert montrer.index("lettre.placer(None, None)") < montrer.index("if segment is None:")     # retirées à chaque trait
+    assert "*self._lettres" in _corps(DOCK, "CoupePanel", "ranger")
+    assert "lettre.setVisible(self._trait_case.isChecked()" in _corps(DOCK, "CoupePanel", "_trait_change")
+    item = (RACINE / "src" / "ui" / "map_tools" / "lettre_item.py").read_text(encoding="utf-8")
+    assert "def updatePosition(self)" in item and "self.toCanvasCoordinates(self._bout)" in item   # suit zoom et déplacement
