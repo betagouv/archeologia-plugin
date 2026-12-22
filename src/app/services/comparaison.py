@@ -80,6 +80,12 @@ class Coupe:
         return f"{self.numero} · {self.nom}"
 
     @property
+    def libelle_court(self) -> str:
+        """Sans le nom de la couche : « 5 · n° 3 · Grand axe », ce qui distingue deux coupes d'une même structure."""
+        _couche, trouve, reste = self.nom.rpartition(" n° ")
+        return f"{self.numero} · n° {reste}" if trouve else self.libelle
+
+    @property
     def couleur(self) -> str:
         return STYLES[self.style][0]
 

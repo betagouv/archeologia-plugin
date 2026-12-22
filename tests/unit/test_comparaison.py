@@ -116,3 +116,9 @@ def test_ce_qu_un_objet_choisi_apporte():
     assert [cmp_.rangs_pris(p, 2, False) for p, _l in cmp_.COUPES_PRISES] == [[0], [1], [0, 1]]
     assert [cmp_.rangs_pris(p, 3, True) for p, _l in cmp_.COUPES_PRISES] == [[1], [1], [0, 1, 2]]
     assert cmp_.rangs_pris("petit", 1, False) == [0] and cmp_.rangs_pris("grand", 0, False) == []
+
+
+def test_a_l_etroit_l_etiquette_garde_ce_qui_distingue_la_coupe():
+    p = _bosse(20)
+    assert cmp_.Coupe("Dépressions circulaires grandes n° 3 · Grand axe", p, [], style=4).libelle_court == "5 · n° 3 · Grand axe"
+    assert cmp_.Coupe("Trait 2", p, [], style=1).libelle_court == "2 · Trait 2"

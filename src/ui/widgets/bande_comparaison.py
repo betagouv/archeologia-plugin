@@ -63,7 +63,9 @@ class Puce(QWidget):
         p.setFont(police)
         p.setPen(texte)
         place = max(self.width() - gauche - LARGEUR_CROIX, 10)
-        nom = str(self._coupe.numero) if replie else QFontMetrics(police).elidedText(self._coupe.libelle, Qt.TextElideMode.ElideMiddle, place)
+        fm = QFontMetrics(police)
+        libelle = self._coupe.libelle if fm.horizontalAdvance(self._coupe.libelle) <= place else self._coupe.libelle_court
+        nom = str(self._coupe.numero) if replie else fm.elidedText(libelle, Qt.TextElideMode.ElideMiddle, place)
         p.drawText(QRectF(gauche, 0, place, self.height()), int(Qt.AlignmentFlag.AlignVCenter), nom)
         police.setStrikeOut(False)
         police.setBold(self._sur_croix)
