@@ -730,3 +730,28 @@ def test_la_carte_nomme_les_deux_bouts_du_trait():
     assert "lettre.setVisible(self._trait_case.isChecked()" in _corps(DOCK, "CoupePanel", "_trait_change")
     item = (RACINE / "src" / "ui" / "map_tools" / "lettre_item.py").read_text(encoding="utf-8")
     assert "def updatePosition(self)" in item and "self.toCanvasCoordinates(self._bout)" in item   # suit zoom et déplacement
+
+
+def test_un_panneau_detruit_ne_repond_plus_au_projet():
+    """Séance du 2026-12-22 : après un rechargement de l'extension (une mise à jour, donc), charger un projet
+    levait « wrapped C/C++ object of type QComboBox has been deleted » : l'ancien panneau, détruit, restait
+    branché sur les signaux du projet par des fonctions anonymes, que Qt ne débranche pas à la destruction.
+    Les signaux du projet vont à des méthodes du panneau, débranchées quand l'extension se décharge."""
+    debut = _corps(DOCK, "CoupePanel", "__init__")
+    assert "projet.layersAdded.connect(self._couches_ajoutees)" in debut
+    assert "projet.layersRemoved.connect(self._couches_retirees)" in debut
+    assert "projet.layersAdded.connect(lambda" not in DOCK and "projet.layersRemoved.connect(lambda" not in DOCK
+    debrancher = _corps(DOCK, "CoupePanel", "debrancher")
+    for signal in ("layersAdded.disconnect(self._couches_ajoutees)", "layersRemoved.disconnect(self._couches_retirees)",
+                   "selectionChanged.disconnect(self._selection_changee)"):
+        assert signal in debrancher
+    fermer = DOCK[DOCK.index("def fermer(iface)"):]
+    assert fermer.index("_dock.panneau.debrancher()") < fermer.index("_dock.deleteLater()")
+
+
+def test_les_lettres_de_la_coupe_sont_en_gras():
+    """Demande de l'utilisateur (2026-12-22) : « rends les lettres plus visibles sur le graph (en gras) »."""
+    dessin = _corps(DOCK, "ProfilWidget", "paintEvent")
+    assert "grasse.setBold(True)" in dessin
+    assert dessin.count("p.setFont(grasse)") >= 2          # les deux bouts, et les points intermédiaires
+    assert 'int(Qt.AlignmentFlag.AlignLeft), "A")' in dessin and "int(Qt.AlignmentFlag.AlignRight), fin)" in dessin

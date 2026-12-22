@@ -673,20 +673,34 @@ class ProfilWidget(QWidget):
         y_axe = zone.bottom() + 3
         depuis, _fleche, vers = (pr.orientation.partition(" → ") if pr.orientation else ("", "", ""))
         fin = cm.lettre(len(pr.sommets) - 1) if pr.sommets else "B"     # trait en plusieurs clics : A, B, C… jusqu'au bout
-        gauche, droite = f"A · {depuis}" if depuis else "A", f"{vers} · {fin}" if vers else fin
+        gauche, droite = f" · {depuis}" if depuis else "", f"{vers} · " if vers else ""
+        grasse = QFont(self.font())
+        grasse.setBold(True)
+        fm_gras = QFontMetrics(grasse)
         for rang, d in enumerate((pr.sommets or [])[1:-1], start=1):  # chaque point intermédiaire : un fil et sa lettre
             p.setPen(QPen(discret, 1, Qt.PenStyle.DotLine))
             p.drawLine(QPointF(X(d), zone.top()), QPointF(X(d), zone.bottom()))
-            cote_l = fm.horizontalAdvance(cm.lettre(rang)) + 8
+            cote_l = fm_gras.horizontalAdvance(cm.lettre(rang)) + 8
             cadre_l = QRectF(X(d) - cote_l / 2, zone.bottom() - fm.height() - 2, cote_l, fm.height())
             fond_l = QColor(fond)
             fond_l.setAlpha(220)
             p.fillRect(cadre_l, fond_l)
             p.setPen(texte)
+            p.setFont(grasse)
             p.drawText(cadre_l, int(Qt.AlignmentFlag.AlignCenter), cm.lettre(rang))
+            p.setFont(self.font())
         p.setPen(discret)
-        p.drawText(QRectF(zone.left(), y_axe, zone.width() / 2, fm.height()), int(Qt.AlignmentFlag.AlignLeft), gauche)
-        p.drawText(QRectF(zone.center().x(), y_axe, zone.width() / 2, fm.height()), int(Qt.AlignmentFlag.AlignRight), droite)
+        # Les lettres des bouts : en gras, dans la couleur pleine du texte (demande de l'utilisateur, 2026-12-22) ;
+        # leur orientation à côté, discrète.
+        large_a, large_fin = fm_gras.horizontalAdvance("A"), fm_gras.horizontalAdvance(fin)
+        p.setPen(texte)
+        p.setFont(grasse)
+        p.drawText(QRectF(zone.left(), y_axe, large_a + 2, fm.height()), int(Qt.AlignmentFlag.AlignLeft), "A")
+        p.drawText(QRectF(zone.right() - large_fin - 2, y_axe, large_fin + 2, fm.height()), int(Qt.AlignmentFlag.AlignRight), fin)
+        p.setFont(self.font())
+        p.setPen(discret)
+        p.drawText(QRectF(zone.left() + large_a, y_axe, zone.width() / 2, fm.height()), int(Qt.AlignmentFlag.AlignLeft), gauche)
+        p.drawText(QRectF(zone.center().x(), y_axe, zone.width() / 2 - large_fin, fm.height()), int(Qt.AlignmentFlag.AlignRight), droite)
         milieu = f"{_nombre(pr.longueur, 0)} m · hauteurs × {_nombre(exag, 0) if exag >= 2 else _nombre(exag, 1)}"
         if pr.empilees:
             milieu += f" · {len(pr.empilees)} coupes empilées, médiane en gras"
@@ -994,9 +1008,10 @@ class CoupePanel(QWidget):
             self._minuteur_carte.setInterval(200)
             self._minuteur_carte.timeout.connect(self._rafraichir_la_carte_sous_la_coupe)
             canevas.layersChanged.connect(self._minuteur_carte.start)
-        # Au signal, la couche n'est pas encore dans l'arbre : la liste se refait au retour à la boucle d'événements.
-        projet.layersAdded.connect(lambda _c: QTimer.singleShot(0, self._lister_couches))
-        projet.layersRemoved.connect(lambda _c: self._lister_couches())
+        # Des méthodes du panneau, jamais des fonctions anonymes : Qt ne débranche pas celles-ci quand le panneau
+        # est détruit, et le projet (qui lui survit) rappelait alors un panneau mort (``debrancher``).
+        projet.layersAdded.connect(self._couches_ajoutees)
+        projet.layersRemoved.connect(self._couches_retirees)
         self._lister_couches()
 
     # -- construction
@@ -1614,7 +1629,31 @@ class CoupePanel(QWidget):
         return raccourci
 
     # -- couches
+    def _couches_ajoutees(self, _couches=None) -> None:
+        """Au signal, la couche n'est pas encore dans l'arbre : la liste se refait au retour à la boucle d'événements."""
+        QTimer.singleShot(0, self._lister_couches)
+
+    def _couches_retirees(self, _identifiants=None) -> None:
+        self._lister_couches()
+
+    def debrancher(self) -> None:
+        """L'extension se décharge : le panneau quitte les signaux du projet et de la carte, qui lui survivent.
+        Sans cela, charger un projet après un rechargement de l'extension rappelait le panneau détruit
+        (« wrapped C/C++ object of type QComboBox has been deleted », séance du 2026-12-22)."""
+        for debranchement in (lambda: self._projet.layersAdded.disconnect(self._couches_ajoutees),
+                              lambda: self._projet.layersRemoved.disconnect(self._couches_retirees),
+                              lambda: self._canevas.selectionChanged.disconnect(self._selection_changee),
+                              lambda: self._canevas.layersChanged.disconnect(self._minuteur_carte.start)):
+            try:
+                debranchement()
+            except (RuntimeError, TypeError, AttributeError):   # déjà débranché, objet détruit, pas de carte
+                pass
+
     def _lister_couches(self) -> None:
+        try:
+            self._combo.count()
+        except RuntimeError:                        # panneau détruit entre le signal et son traitement différé
+            return
         detections, autres = couches_de_detections(self._projet), couches_de_l_utilisateur(self._projet)
         courante = self._couche.id() if self._couche_vivante() else None
         self._combo.blockSignals(True)
@@ -3250,6 +3289,7 @@ def fermer(iface) -> None:
     global _dock
     if _dock is not None:
         _dock.panneau.ranger()
+        _dock.panneau.debrancher()
         if _dock.panneau._vue3d is not None:
             _dock.panneau._vue3d.oublier()
         iface.removeDockWidget(_dock)
