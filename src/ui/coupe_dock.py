@@ -2481,24 +2481,25 @@ class CoupePanel(QWidget):
             logger.warning(f"Coupe : touche de la carte ignorée ({e})")
 
     def _cadrer(self, couche, fid: int) -> None:
-        """Cadre la carte sur la détection : son emprise au centre, quatre fois sa taille (120 m au moins)."""
-        from qgis.core import QgsCoordinateTransform, QgsFeatureRequest, QgsProject, QgsRectangle
+        """Cadre la carte sur l'objet montré : son emprise au centre, quatre fois sa taille dans chaque
+        dimension (120 m au moins). L'emprise est d'abord ramenée dans le système de la carte : calculé dans
+        celui d'une couche en degrés, le minimum valait 120 degrés (:func:`coupe_mesures.cadre`)."""
+        from qgis.core import QgsCoordinateTransform, QgsFeatureRequest, QgsGeometry, QgsProject, QgsRectangle
 
         f = next(couche.getFeatures(QgsFeatureRequest(fid)), None)
         if f is None or f.geometry() is None:
             return
-        boite = f.geometry().boundingBox()
-        cote = max(boite.width(), boite.height()) * 4
-        cote = max(cote, 120.0)
-        c = boite.center()
-        rect = QgsRectangle(c.x() - cote / 2, c.y() - cote / 2, c.x() + cote / 2, c.y() + cote / 2)
+        cible = self._canevas.mapSettings().destinationCrs()
+        geometrie = QgsGeometry(f.geometry())
         try:
-            cible = self._canevas.mapSettings().destinationCrs()
-            if cible.isValid() and cible != couche.crs():
-                rect = QgsCoordinateTransform(couche.crs(), cible, QgsProject.instance()).transformBoundingBox(rect)
-        except Exception:  # noqa: BLE001
-            pass
-        self._canevas.setExtent(rect)
+            if cible.isValid() and couche.crs().isValid() and cible != couche.crs():
+                geometrie.transform(QgsCoordinateTransform(couche.crs(), cible, QgsProject.instance()))
+        except Exception:  # noqa: BLE001 — conversion impossible : la carte reste où elle est
+            return
+        boite = geometrie.boundingBox()
+        x0, y0, x1, y1 = cm.cadre((boite.xMinimum(), boite.yMinimum(), boite.xMaximum(), boite.yMaximum()),
+                                  en_degres=cible.isValid() and cible.isGeographic())
+        self._canevas.setExtent(QgsRectangle(x0, y0, x1, y1))
         self._canevas.refresh()
 
     def _effacer_verdict(self) -> None:

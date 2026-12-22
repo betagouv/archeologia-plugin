@@ -97,6 +97,25 @@ def mesures_auto(p: cp.Profil) -> Optional[MesuresAuto]:
     return MesuresAuto(k, ig, id_, round(h, 2), round(dd - dg, 1), pente(pg), pente(pd))
 
 
+# ── Cadrer la carte sur l'objet montré ───────────────────────────────────────────────────────────────
+
+CADRE_FACTEUR = 4.0             # la carte montre quatre fois la taille de l'objet, dans chaque dimension
+CADRE_MINIMUM_M = 120.0         # … et jamais moins de 120 m
+METRES_PAR_DEGRE = 111320.0
+
+
+def cadre(bornes: Tuple[float, float, float, float], en_degres: bool = False) -> Tuple[float, float, float, float]:
+    """Le cadre de la carte autour d'un objet de ``bornes`` (minx, miny, maxx, maxy), **données dans le système
+    de la carte** : centré sur lui, quatre fois sa largeur et quatre fois sa hauteur, 120 m au moins dans
+    chaque dimension. Dimension par dimension : un talus de 140 m sur 6 n'est pas noyé dans un carré de 560 m.
+    ``en_degres`` : la carte est en degrés, le minimum de 120 m y est converti."""
+    x0, y0, x1, y1 = bornes
+    minimum = CADRE_MINIMUM_M / METRES_PAR_DEGRE if en_degres else CADRE_MINIMUM_M
+    demi_l, demi_h = max((x1 - x0) * CADRE_FACTEUR, minimum) / 2, max((y1 - y0) * CADRE_FACTEUR, minimum) / 2
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    return cx - demi_l, cy - demi_h, cx + demi_l, cy + demi_h
+
+
 # ── Retirer la pente d'un trait tracé ────────────────────────────────────────────────────────────────
 
 AIDE_PENTE_D_ENSEMBLE = ("Hauteurs par rapport à la pente d'ensemble du trait (tirets), ajustée sur tout le trait : une "

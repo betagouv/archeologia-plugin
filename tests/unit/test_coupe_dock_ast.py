@@ -702,3 +702,11 @@ def test_un_bouton_efface_toutes_les_marques():
     export = _corps(DOCK, "ProfilWidget", "_peindre_l_export")
     assert export.index("self._bouton_effacer.hide()") < export.index("self.render(")
     assert "self._bouton_effacer.setVisible(montre)" in export
+
+
+def test_la_carte_se_cadre_dans_son_propre_systeme():
+    """Séance du 2026-12-22 dans le QGIS de l'utilisateur : la carte et la coupe ne montraient pas le même
+    endroit. L'emprise est ramenée dans le système de la carte **avant** le calcul du cadre."""
+    cadrer = _corps(DOCK, "CoupePanel", "_cadrer")
+    assert cadrer.index("geometrie.transform(") < cadrer.index("cm.cadre(") < cadrer.index("self._canevas.setExtent(")
+    assert "en_degres=cible.isValid() and cible.isGeographic()" in cadrer

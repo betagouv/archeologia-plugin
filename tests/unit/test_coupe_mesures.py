@@ -329,3 +329,19 @@ def test_contour_de_la_bande_autour_du_trait():
     assert bande.centroid.coords[0] == pytest.approx((20.0, 15.0))
     assert LineString([(0.0, 0.0), (40.0, 30.0)]).hausdorff_distance(bande.exterior) == pytest.approx(5.0)
     assert cm.contour_de_la_bande(((0.0, 0.0), (40.0, 30.0)), 0) == [] and cm.contour_de_la_bande(((1.0, 1.0), (1.0, 1.0)), 5) == []
+
+
+# ── cadrer la carte ──────────────────────────────────────────────────────────────────────────────────
+
+def test_cadre_de_la_carte_autour_de_l_objet():
+    """Séance du 2026-12-22 dans le QGIS de l'utilisateur (« la détection affichée et celle montrée dans le
+    graph ne correspondent pas niveau position ») : une couche en degrés cadrait la carte sur 120 **degrés**
+    (49 700 km de large), et un talus de 140 m se perdait dans un carré de 560 m, étiré par une carte large."""
+    # Structure compacte de 20 m : le minimum de 120 m, centré sur elle.
+    assert cm.cadre((600090.0, 6800090.0, 600110.0, 6800110.0)) == (600040.0, 6800040.0, 600160.0, 6800160.0)
+    # Talus de 140 m sur 6 : quatre fois sa longueur en largeur, le minimum en hauteur — plus un carré.
+    x0, y0, x1, y1 = cm.cadre((600030.0, 6800037.0, 600170.0, 6800043.0))
+    assert (x1 - x0, y1 - y0) == (560.0, 120.0)
+    # Un point (emprise nulle) sur une carte en degrés : 120 m convertis, pas 120 degrés.
+    x0, y0, x1, y1 = cm.cadre((2.5, 48.0, 2.5, 48.0), en_degres=True)
+    assert (x1 - x0) == pytest.approx(120.0 / 111320.0) and (x1 - x0) < 0.01
