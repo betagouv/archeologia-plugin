@@ -94,3 +94,18 @@ def test_les_noms_courts_gardent_leur_place_quand_la_barre_est_pleine():
 def test_mesures_a_la_meme_precision_d_une_ligne_a_l_autre():
     lignes = cmp_.mesures_en_texte(_coupes(_bosse(20, hauteur=0.4), _bosse(20, emprise=False)))
     assert lignes[0][4] == "0,40" and lignes[0][3] == "40,0" and lignes[1][4] == "" and lignes[0][0] == "1"
+
+
+def test_le_nuage_d_une_coupe_suit_sa_courbe():
+    """Retour de l'utilisateur (2026-12-22) : les points sol ne se montraient que pour la coupe affichée. Un point
+    posé sur le terrain reste sur la courbe, quels que soient l'alignement et le retrait de la pente."""
+    p = _bosse(12)
+    p.sol = [90.0 + 0.1 * d for d in p.distances]                  # une pente à retirer
+    nuage = [(d, z) for d, z in zip(p.distances, p.altitudes)]
+    for cale in ("a", "structure", "extreme"):
+        for ecarts in (True, False):
+            for (x, v), (xs, vs) in zip(cmp_.nuage_aligne(p, nuage, cale, ecarts), cmp_.serie(p, cale, ecarts)):
+                assert (x, v) == (pytest.approx(xs), pytest.approx(vs))
+    p.sol = None
+    assert [v for _x, v in cmp_.nuage_aligne(p, nuage, "a", True)] == pytest.approx([v for _x, v in cmp_.serie(p, "a", True)])
+    assert cmp_.nuage_aligne(p, [], "a", True) == []

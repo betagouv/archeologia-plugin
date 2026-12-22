@@ -7,7 +7,7 @@ leur alignement, leurs séries dans un repère commun, le tableau des valeurs, c
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional, Sequence, Tuple
 
@@ -49,6 +49,8 @@ class Coupe:
     crs: object = None
     style: int = 0
     visible: bool = True
+    dossier: object = None                          # du traitement dont vient son terrain, donc son nuage
+    nuage: List[Tuple[float, float]] = field(default_factory=list)      # (distance depuis A, altitude)
 
     @property
     def numero(self) -> int:
@@ -105,6 +107,21 @@ def serie(p: cp.Profil, cale: str, ecarts: bool) -> List[Tuple[float, float]]:
         return []
     c = calage(p, cale)
     return list(zip((d - c for d in p.distances), cm.valeurs_comparables(p) if ecarts else p.altitudes))
+
+
+def nuage_aligne(p: cp.Profil, nuage: Sequence[Tuple[float, float]], cale: str, ecarts: bool) -> List[Tuple[float, float]]:
+    """Les points du nuage d'une coupe dans le même repère que sa :func:`serie`."""
+    if not nuage or not p.longueur or p.en_ecarts:
+        return []
+    c = calage(p, cale)
+    if not ecarts:
+        return [(d - c, z) for d, z in nuage]
+    if p.sol is not None:
+        s0, pente = p.sol[0], (p.sol[-1] - p.sol[0]) / p.longueur
+        return [(d - c, z - s0 - pente * d) for d, z in nuage]
+    i = next((i for i, z in enumerate(p.altitudes) if z == z), None)
+    base = 0.0 if i is None else p.altitudes[i] - cm.valeurs_comparables(p)[i]
+    return [(d - c, z - base) for d, z in nuage]
 
 
 def valeur_a(p: cp.Profil, distance: float, ecarts: bool) -> Optional[float]:

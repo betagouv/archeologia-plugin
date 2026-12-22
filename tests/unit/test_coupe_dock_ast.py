@@ -778,7 +778,7 @@ def test_la_comparaison_quitte_la_carte_le_projet_et_les_planches():
 def test_la_comparaison_tient_dans_le_cadre_et_dans_la_legende():
     """L'axe s'élargit aux coupes plus longues que celle montrée ; un export nomme chacune de ses courbes."""
     echelle = _corps(DOCK, "ProfilWidget", "_echelle")
-    assert "self._domaine()" in echelle and "for _k, serie in self._series()" in echelle
+    assert "self._domaine()" in echelle and "(*self._series(), *self._nuages_compares())" in echelle
     assert "self._legende()" in _corps(DOCK, "ProfilWidget", "_peindre_l_export")
     assert "la coupe du titre" in _corps(DOCK, "ProfilWidget", "_legende")
 
@@ -796,3 +796,11 @@ def test_toutes_les_coupes_d_un_trace_passent_par_la_meme_orientation():
     assert "cm.orienter(s, axe) for s in rd.coupes_d_une_emprise(" in _corps(DOCK, "CoupePanel", "_actualiser")
     segment = _corps(DOCK, "CoupePanel", "_segment")
     assert segment.count("cm.orienter(") == 2 and "de_gauche_a_droite" not in segment       # glissière et coupe libre
+
+
+def test_chaque_coupe_comparee_a_les_points_de_son_nuage():
+    lire = _corps(DOCK, "CoupePanel", "_lire_les_nuages_compares")
+    assert "self._points_du_nuage(c.dossier, " in lire                       # le nuage du traitement de la coupe
+    assert "self._lire_les_nuages_compares()" in _corps(DOCK, "CoupePanel", "_poser_la_comparaison")
+    assert "self._semer(p, semis, k.couleur" in _corps(DOCK, "ProfilWidget", "paintEvent")
+    assert "self._semer(" in _corps(DOCK, "ProfilWidget", "_peindre_la_grille")

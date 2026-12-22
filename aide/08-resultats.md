@@ -274,6 +274,7 @@ Le panneau **Coupe** ne sert pas qu'à valider : il coupe le terrain partout où
 
 - **Alignées** dit ce qui est mis en face : le milieu de la **structure**, le **point A**, ou le **sommet ou fond**. Sans choix de votre part, c'est la structure si toutes les coupes en ont une, sinon le point A.
 - **Superposées** dessine les coupes par-dessus celle affichée ; **Côte à côte** donne un cadre à chacune, toutes aux mêmes échelles.
+- La liste « Nuage » vaut aussi pour toutes : chaque coupe montre ses points dans sa couleur. La ligne sous la coupe nomme celles qui n'en ont pas (dalles supprimées, trait brisé).
 - « Retirer la pente » vaut pour toutes : cochée, on compare des formes ; décochée, des altitudes.
 - **Tableau** réunit les mesures de toutes les coupes, à lire ou à copier dans un tableur. **Tout retirer** vide la comparaison ; ouvrir un autre projet aussi.
 

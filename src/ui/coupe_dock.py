@@ -209,6 +209,26 @@ class ProfilWidget(QWidget):
         return [(k, [(c + d, v) for d, v in cmp_.serie(k.profil, self._cale, self.en_ecarts())])
                 for k in self._visibles() if k.style != self._courante]
 
+    def _nuages_compares(self) -> list:
+        """``(coupe, [(distance depuis A de la coupe montrée, valeur)])`` : le nuage des autres coupes comparées."""
+        if self._profil is None or not self._profil.mesure:
+            return []
+        c = cmp_.calage(self._profil, self._cale)
+        return [(k, [(c + d, v) for d, v in cmp_.nuage_aligne(k.profil, k.nuage, self._cale, self.en_ecarts())])
+                for k in self._visibles() if k.style != self._courante and k.nuage]
+
+    @staticmethod
+    def _semer(p, points, couleur, X, Y, bas: float, haut: float) -> None:
+        """Les points d'un nuage, d'une seule couleur, dans le cadre."""
+        teinte = QColor(couleur)
+        teinte.setAlpha(130)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(teinte)
+        for d, z in points:
+            if bas <= z <= haut:
+                p.drawEllipse(QPointF(X(d), Y(z)), 1.3, 1.3)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+
     def _domaine(self) -> Tuple[float, float]:
         """Les distances montrées : la coupe, élargie à celles qui la dépassent d'un côté ou de l'autre."""
         de, a = 0.0, self._profil.longueur if self._profil is not None else 1.0
@@ -526,7 +546,7 @@ class ProfilWidget(QWidget):
         # Ce qui doit rester dans le cadre en plus du terrain : les points du nuage, la coupe de comparaison
         # (retour de l'utilisateur, 2026-12-19 : un profil type plus haut que la détection sortait par le haut).
         zs = [z for _d, z, _c in points] + [v for _d, v in self._fantome_dessine() if v == v]
-        zs += [v for _k, serie in self._series() for _d, v in serie if v == v]
+        zs += [v for _k, serie in (*self._series(), *self._nuages_compares()) for _d, v in serie if v == v]
         if impose is not None:                            # exagération choisie : la plage en découle, le dessin est rogné
             bas, haut, exag = impose[0], impose[1], float(self._exag)
         elif zs and self._profil.longueur:
@@ -614,6 +634,13 @@ class ProfilWidget(QWidget):
 
         # Points du nuage, sous la courbe, dans la couleur de leur classe.
         points = self._points_affiches()
+        # Comparées, chaque coupe a ses points, dans sa couleur : en couleurs de classes, on ne saurait à laquelle
+        # ils appartiennent (retour de l'utilisateur, 2026-12-22 : seule la coupe montrée avait les siens).
+        for k, semis in self._nuages_compares():
+            self._semer(p, semis, k.couleur, X, Y, bas, haut)
+        if points and self._courante is not None and self._series():
+            self._semer(p, [(d, z) for d, z, _c in points if 0 <= d <= pr.longueur], cmp_.STYLES[self._courante][0], X, Y, bas, haut)
+            points = []
         if points:
             p.setPen(Qt.PenStyle.NoPen)
             courante = None
@@ -917,7 +944,8 @@ class ProfilWidget(QWidget):
         """« Côte à côte » : un cadre par coupe comparée, tous aux mêmes échelles, alignés sur le même point."""
         ecarts = self._redresse
         coupes = [(k, cmp_.serie(k.profil, self._cale, ecarts)) for k in self._visibles()]
-        finis = [v for _k, s in coupes for _d, v in s if v == v]
+        semis = {k.style: cmp_.nuage_aligne(k.profil, k.nuage, self._cale, ecarts) for k, _s in coupes}
+        finis = [v for _k, s in coupes for _d, v in (*s, *semis[_k.style]) if v == v]
         if not finis:
             p.setPen(discret)
             p.drawText(QRectF(self.rect()), int(Qt.AlignmentFlag.AlignCenter),
@@ -959,6 +987,7 @@ class ProfilWidget(QWidget):
             p.drawLine(zone.bottomLeft(), zone.bottomRight())
             p.save()
             p.setClipRect(zone.adjusted(0, -1, 0, 1))
+            self._semer(p, semis[k.style], k.couleur, X, Y, bas, haut)
             p.setPen(trait_de_coupe(k.style))
             self._ligne_brisee(p, s, X, Y)
             p.restore()
@@ -1168,7 +1197,7 @@ class CoupePanel(QWidget):
         self._lettres: list = []                    # « A », « B »… aux points du trait sur la carte
         self._marqueur = None
         self._attributs: dict = {}
-        self._points_gardes: tuple = (None, [])
+        self._points_gardes: dict = {}                # (dalle, trait, classes, distance) → points
         self._plusieurs = False
         self._entite = None
         self._libre = False                         # coupe libre : direction et longueur choisies
@@ -2495,6 +2524,10 @@ class CoupePanel(QWidget):
             vegetation = cm.hauteur_de_vegetation(profil, points, cp.CLASSES_NUAGE[0][2])
             if vegetation is not None:
                 faits.append(f"végétation jusqu'à {_nombre(vegetation, 0 if vegetation >= 10 else 1)} m au-dessus du sol")
+        if classes:
+            sans = [str(c.numero) for c in self._comparees if c.visible and not c.nuage]
+            if sans:
+                alertes.append(f"Pas de points du nuage pour {'les coupes' if len(sans) > 1 else 'la coupe'} {', '.join(sans)}.")
         if profil.densite:
             aide.append(cp.AIDE_BANDE)
         if profil.enveloppe is not None:
@@ -2516,8 +2549,8 @@ class CoupePanel(QWidget):
         if dalle is None:
             return []
         cle = (str(dalle), segment, tuple(c[0] for c in classes), self._tolerance)
-        if self._points_gardes[0] == cle:
-            return self._points_gardes[1]
+        if cle in self._points_gardes:
+            return self._points_gardes[cle]
         from qgis.core import QgsLineString, QgsPoint, QgsPointCloudLayer, QgsProfileRequest
 
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
@@ -2541,7 +2574,9 @@ class CoupePanel(QWidget):
                     continue
                 points.extend(((pt.x() - x0) * ux + (pt.y() - y0) * uy, pt.z(), couleur)
                               for pt in generateur.takeResults().sampledPoints())
-            self._points_gardes = (cle, points)
+            if len(self._points_gardes) >= 3 * cmp_.MAX_COUPES:    # les plus anciens s'en vont : la glissière en lit beaucoup
+                self._points_gardes.pop(next(iter(self._points_gardes)))
+            self._points_gardes[cle] = points
             return points
         except Exception as e:  # noqa: BLE001 — la coupe reste, sans les points
             logger.warning(f"Points du nuage non lus ({e})")
@@ -3069,7 +3104,7 @@ class CoupePanel(QWidget):
         if profil is None or not profil.mesure or len(self._trait_montre) < 2:
             self._dire("alerte", cmp_.RIEN_A_AJOUTER)
             return
-        nouvelle = cmp_.Coupe(self._nom_de_la_coupe(), profil, list(self._trait_montre), self._crs)
+        nouvelle = cmp_.Coupe(self._nom_de_la_coupe(), profil, list(self._trait_montre), self._crs, dossier=self._dossier)
         connue = next((c for c in self._comparees if c.cle() == nouvelle.cle()), None)
         if connue is not None:
             connue.visible, connue.profil = True, profil    # la structure d'un trait a pu être désignée depuis
@@ -3086,7 +3121,7 @@ class CoupePanel(QWidget):
                    if len(self._comparees) == 1 else f"Coupe {nouvelle.numero} ajoutée à la comparaison.")
         if profil.sol_d_ensemble:
             self._dire("alerte", f"Coupe {nouvelle.numero} ajoutée." + cmp_.PENTE_D_ENSEMBLE)
-        self._poser_la_comparaison()
+        self._tracer()                              # la comparaison, et la ligne d'état (coupes sans nuage)
 
     def _basculer_une_comparee(self, style: int) -> None:
         for c in self._comparees:
@@ -3122,6 +3157,7 @@ class CoupePanel(QWidget):
     def _poser_la_comparaison(self) -> None:
         """La comparaison telle qu'elle est maintenant : le dessin, la barre, les exports et la carte."""
         try:
+            self._lire_les_nuages_compares()
             courante, cale = self._comparee_affichee(), self._cale()
             self._dessin.comparer_a(self._comparees, courante, cale, self._vue_comparee)
             # La barre est refaite au retour à la boucle d'événements : le geste vient souvent d'une de ses puces.
@@ -3131,6 +3167,15 @@ class CoupePanel(QWidget):
         except RuntimeError:                        # panneau détruit (déchargement de l'extension)
             return
         self._montrer_les_comparees(courante)
+
+    def _lire_les_nuages_compares(self) -> None:
+        """Le nuage de chaque coupe comparée visible, aux classes et à la distance choisies pour la coupe montrée.
+        Un trait brisé ou des coupes empilées n'en ont pas, comme quand on les montre seuls."""
+        classes = cp.classes_du_nuage(self._nuage.currentData()) if self._nuage.isEnabled() else ()
+        for c in self._comparees:
+            droit = len(c.points) == 2 and not c.profil.en_ecarts
+            c.nuage = ([(d, z) for d, z, _couleur in self._points_du_nuage(c.dossier, (c.points[0], c.points[1]), classes)]
+                       if classes and droit and c.visible else [])
 
     def _montrer_la_bande(self, courante, cale: str) -> None:
         try:
@@ -3654,7 +3699,7 @@ class CoupePanel(QWidget):
         self._lettres = []
         self._effacer_les_comparees()
         self._nuages.clear()
-        self._points_gardes = (None, [])
+        self._points_gardes.clear()
         self._rasters.clear()
         self._fids_visibles.clear()
         self._verdicts_donnes.clear()
