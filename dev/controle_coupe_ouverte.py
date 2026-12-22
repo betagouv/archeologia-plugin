@@ -621,6 +621,17 @@ def controler(racine: Path, log) -> list:
     avec_carte.montrer_trait([(X0 + 25, Y1 - COTE + 160), (X0 + 55, Y1 - COTE + 160)], l93)
     avec_carte.montrer_entite(tumulus, fids[3])
     verdict("retour d'un trait au même objet : sa coupe se montre", avec_carte._mode == "detections" and avec_carte._dessin.a_une_coupe())
+    # Fenêtre de QGIS réduite puis rouverte : le panneau est rangé, puis réaffiché.
+    avec_carte._dessin.mesurer()
+    marques = avec_carte._dessin.marques()
+    avec_carte.afficher()
+    verdict("ouvrir le panneau ne vide pas la sélection", tumulus.selectedFeatureIds() == [fids[3]])
+    avec_carte.ranger()
+    avec_carte.afficher()
+    QApplication.processEvents()
+    verdict("QGIS réduit puis rouvert : la même coupe, avec ses marques",
+            avec_carte._fid == fids[3] and avec_carte._dessin.a_une_coupe() and len(marques) == 3 and avec_carte._dessin.marques() == marques,
+            f"objet {avec_carte._fid}, marques {avec_carte._dessin.marques()}")
     avec_carte.ranger()
     avec_carte.debrancher()
     return verdicts

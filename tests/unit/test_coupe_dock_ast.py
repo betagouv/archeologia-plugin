@@ -831,3 +831,11 @@ def test_le_message_d_accueil_porte_un_bouton_qui_montre_la_premiere_coupe():
     corps = _corps(DOCK, "CoupePanel", "_montrer_la_premiere")
     assert "self._aller(1)" in corps and "fids[0]" in corps and "_trop_grande" in corps
     assert "not self._en_grille()" in _corps(DOCK, "ProfilWidget", "_placer_le_bouton_premiere")
+
+
+def test_le_panneau_ne_recharge_jamais_les_couches_de_la_carte():
+    """Signalé le 2026-12-22 : QGIS réduit puis rouvert, la coupe avait disparu. ``refreshAllLayers`` recharge
+    les données des couches et vide leur sélection ; redessiner suffit."""
+    assert "refreshAllLayers()" not in DOCK
+    assert "redrawAllLayers()" in _corps(DOCK, "CoupePanel", "_alleger_la_selection")
+    assert "redrawAllLayers()" in _corps(DOCK, "CoupePanel", "_rendre_la_selection")

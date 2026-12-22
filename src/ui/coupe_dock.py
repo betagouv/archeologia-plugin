@@ -3802,14 +3802,14 @@ class CoupePanel(QWidget):
         transparente = QColor(actuelle)             # même teinte : un noir transparent égalerait le fond des symboles
         transparente.setAlpha(0)                    # en contour seul, et QGIS effacerait alors aussi le contour
         self._canevas.setSelectionColor(transparente)
-        self._canevas.refreshAllLayers()
+        self._canevas.redrawAllLayers()   # jamais refreshAllLayers : il recharge les données et vide la sélection
 
     def _rendre_la_selection(self) -> None:
         if self._canevas is None or self._couleur_selection is None:
             return
         try:
             self._canevas.setSelectionColor(self._couleur_selection)
-            self._canevas.refreshAllLayers()
+            self._canevas.redrawAllLayers()   # jamais refreshAllLayers : il recharge les données et vide la sélection
         except RuntimeError:                        # carte détruite côté C++ (fermeture de QGIS)
             pass
         self._couleur_selection = None
