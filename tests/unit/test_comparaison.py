@@ -184,6 +184,27 @@ def test_a_l_etroit_l_etiquette_garde_ce_qui_distingue_la_coupe():
     assert cmp_.Coupe("Trait 2", p, [], style=1).libelle_court == "2 · Trait 2"
 
 
+def test_a_l_etroit_deux_objets_de_couches_differentes_se_distinguent():
+    """Un tumulus n° 1, une charbonnière n° 1 et un enclos n° 1 comparés : trois étiquettes « n° 1 · Gr… »."""
+    p = _bosse(20)
+    noms = ("Tumulus n° 1 · Grand axe", "Enclos n° 1 · Grand axe", "Trait 2")
+    melees = [cmp_.Coupe(n, p, [], style=i) for i, n in enumerate(noms)]
+    assert cmp_.noms_a_l_etroit(melees) == ["1 · n° 1 Tumulus · Grand axe", "2 · n° 1 Enclos · Grand axe", "3 · Trait 2"]
+    melees[2] = cmp_.Coupe("Enclos n° 1 · Petit axe", p, [], style=2)
+    assert cmp_.noms_a_l_etroit(melees)[1:] == ["2 · n° 1 · Grand axe · Enclos", "3 · n° 1 · Petit axe · Enclos"]
+    longues = [cmp_.Coupe(f"{n} n° 1 · Grand axe", p, [], style=i) for i, n in enumerate(("Talus nord", "Talus sud", "depressions_circulaires"))]
+    assert cmp_.noms_a_l_etroit(longues)[1] == "2 · n° 1 Talus sud · Grand axe"
+    assert cmp_.noms_a_l_etroit(longues[1:])[1] == "3 · n° 1 depressions · Grand axe"
+    melees[2] = cmp_.Coupe("Trait 2", p, [], style=2)
+    assert cmp_.noms_a_l_etroit([melees[0], melees[2]]) == ["1 · n° 1 · Grand axe", "3 · Trait 2"]
+
+
+def test_une_hauteur_dans_le_bruit_est_dite_dans_la_copie_et_les_fichiers():
+    """L'écran l'écrit en gris ; la copie, le classeur et la couche ne le disaient pas."""
+    fort, faible = cmp_.mesures_en_texte(_coupes(_bosse(20), _bosse(20, hauteur=0.05)))
+    assert cmp_.HAUTEUR_DANS_LE_BRUIT not in fort[-1] and faible[-1].endswith(cmp_.HAUTEUR_DANS_LE_BRUIT)
+
+
 def _proposition(styles=(None, None), habituelles=(0,), pleine=False):
     noms = ("Grand axe", "Petit axe", "Aux trois quarts")
     return cmp_.Proposition("Tumulus n° 3", tuple(cmp_.CoupeProposee(i, noms[i], ((0.0, 0.0), (1.0, 1.0)), s) for i, s in enumerate(styles)),

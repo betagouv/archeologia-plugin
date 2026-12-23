@@ -7,6 +7,7 @@ leur alignement, leurs séries dans un repère commun, le tableau des valeurs, c
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional, Sequence, Tuple
@@ -262,6 +263,29 @@ class Coupe:
             setattr(self, nom, getattr(autre, nom))
 
 
+def noms_a_l_etroit(coupes: Sequence[Coupe]) -> List[str]:
+    """Le nom de chaque coupe quand la place manque : ce qui la distingue des autres, le plus tôt possible, car la
+    fin est coupée. D'une seule couche, son nom tombe : « 5 · n° 3 · Grand axe ». De plusieurs, son premier mot
+    suit le numéro : « 1 · n° 1 Tumulus · Grand axe » (trois étiquettes « n° 1 » désignaient trois structures),
+    sauf si une autre coupe est du même objet : « 2 · n° 1 · Au milieu · Talus »."""
+    parties = [c.nom.rpartition(" n° ") for c in coupes]
+    couches = {p[0] for p in parties if p[1]}
+    mots = {couche: re.split(r"[ _]", couche)[0] for couche in couches}
+    if len(set(mots.values())) < len(couches):      # « Talus nord » et « Talus sud » : le premier mot ne suffit pas
+        mots = {couche: couche for couche in couches}
+    objets = [(couche, reste.partition(" · ")[0]) for couche, _n, reste in parties]
+    sortie = []
+    for c, (couche, trouve, reste), cible in zip(coupes, parties, objets):
+        objet, point, coupe = reste.partition(" · ")
+        if not trouve or len(couches) < 2:
+            sortie.append(c.libelle_court)
+        elif objets.count(cible) > 1:
+            sortie.append(f"{c.numero} · n° {reste} · {mots[couche]}")
+        else:
+            sortie.append(f"{c.numero} · n° {objet} {mots[couche]}{point}{coupe}")
+    return sortie
+
+
 def cle(nom: str, points: Sequence[Tuple[float, float]]) -> tuple:
     """Ce qui fait qu'une coupe est la même : son nom et son trait, au décimètre."""
     return nom, tuple((round(x, 1), round(y, 1)) for x, y in points)
@@ -342,6 +366,7 @@ COLONNES_MESURES = ("N°", "Coupe", "Sens", "Longueur (m)", "Hauteur max (m)", "
                     "Altitude min (m)", "Altitude max (m)", "Pris où")
 #: Celles d'une planche A4 : ce qu'un rapport cite, sans les altitudes ni ce que la légende dit déjà.
 COLONNES_DE_LA_PLANCHE = COLONNES_MESURES[3:12]
+HAUTEUR_DANS_LE_BRUIT = "hauteur dans le bruit"
 COLONNES_DE_TEXTE = (1, 2, 16)
 DECIMALES = (0, 0, 0, 1, 2, 2, 1, 1, 0, 0, 1, 1, 0, 0, 2, 2, 0)      # de chaque colonne, à l'écran et dans la copie
 
@@ -410,12 +435,15 @@ def mesures(coupes: Sequence[Coupe]) -> List[list]:
         v = c.volume
         fort = 0.0 if v is None else v.remblai_m3 if v.remblai_m3 >= v.deblai_m3 else -v.deblai_m3
         volume = (round(fort, 1), v.incertitude_m3) if v is not None and abs(fort) > v.incertitude_m3 else (None, None)
+        origine = c.origine
+        if m is not None and m.hauteur is not None and cr.dans_le_bruit(m.hauteur, bruit):     # l'écran le dit en gris : la copie et les fichiers en mots
+            origine = " ; ".join(filter(None, (origine, HAUTEUR_DANS_LE_BRUIT)))
         lignes.append([c.numero, c.nom, c.profil.orientation, round(c.profil.longueur, 1),
                        m.hauteur if m else None, None if bruit is None else round(bruit, 2), m.largeur_mi_hauteur if m else None,
                        round(pied[1] - pied[0], 1) if pied else None,
                        *((m.pente_gauche_pct, m.pente_droite_pct) if m else (None, None)),
                        *((round(aire[0], 1), round(aire[1], 1)) if aire else (None, None)), *volume,
-                       round(min(alt), 2) if alt else None, round(max(alt), 2) if alt else None, c.origine or None])
+                       round(min(alt), 2) if alt else None, round(max(alt), 2) if alt else None, origine or None])
     return lignes
 
 

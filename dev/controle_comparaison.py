@@ -10,6 +10,7 @@ Chaque contrôle part d'un geste d'utilisateur (:class:`Banc`) et regarde tout c
 """
 from __future__ import annotations
 
+import re
 import sys
 import time
 from pathlib import Path
@@ -518,7 +519,42 @@ def panneau_range(b: Banc, verdict) -> None:
     b.tumulus, b.talus = (b._charger(c) for c in couches)
 
 
-PARTIES = (remontrer, limites_d_un_trait, objets_disparus, exports, ce_que_la_vue_ne_montre_pas, plusieurs_a_la_fois, panneau_range)
+def ce_qui_distingue(b: Banc, verdict) -> None:
+    """Des noms longs, des objets de même numéro, une hauteur dans le bruit : chaque coupe se reconnaît partout."""
+    from dataclasses import replace
+
+    from archeo.src.app.services import comparaison as cmp_
+
+    p, garder, noms = b.p, b.p._bouton_export, (b.tumulus.name(), b.talus.name())
+    b.tumulus.setName("Tumulus et autres éminences circulaires")
+    b.talus.setName("Talus et fossés de parcellaire ancien")
+    for couche, fid, coupe in ((b.tumulus, b.f[0], "Grand axe"), (b.talus, b.t[0], "Au milieu"), (b.talus, b.t[0], "En long")):
+        b.montrer(couche, fid)
+        b.clic(coupe)
+        b.comparer()
+    etroits = [q.a_l_etroit for q in p._bande_comparaison._puces.puces]
+    verdict("étiquettes à l'étroit : deux « n° 1 » de couches différentes se distinguent dès le début",
+            etroits[0].startswith("1 · n° 1 Tumulus") and etroits[1:] == ["2 · n° 1 · Au milieu · Talus", "3 · n° 1 · En long · Talus"], str(etroits))
+    b.liste(p._bande_comparaison._vue, 1)
+    b.choisir(garder, "En image", "Exporter la coupe en SVG")
+    svg = (b.racine / "comparaison_de_coupes.svg").read_text(encoding="utf-8")
+    titres = [t for t in re.findall(r">([^<>]+)</text>", svg) if "·" in t]
+    verdict("côte à côte, noms longs : le titre de chaque cadre garde le numéro de l'objet",
+            all(any(t.startswith(f"{n} · n° 1 ") for t in titres) for n in (1, 2, 3)), str(titres))
+    b.liste(p._bande_comparaison._vue, 0)
+    c = p._comparees[1]
+    c.profil = replace(c.profil, altitudes=[s + 0.05 * (z - s) for s, z in zip(c.profil.sol, c.profil.altitudes)])
+    p._poser_la_comparaison()
+    page = p._page_de_la_comparaison()
+    verdict("planche : une hauteur dans le bruit y est en gris, comme à l'écran, et la note le dit",
+            [page.tableau[0][j] for _i, j in page.grisees] == ["Hauteur max (m)"] and page.grisees[0][0] == 1 and "En gris" in page.note, f"{page.grisees} {page.note}")
+    copie = cmp_.tableau(p._comparees).a_copier().splitlines()
+    verdict("… et la copie du tableau le dit en mots", copie[2].endswith("hauteur dans le bruit") and not copie[1].endswith("bruit"), copie[2])
+    for couche, nom in zip((b.tumulus, b.talus), noms):
+        couche.setName(nom)
+
+
+PARTIES = (remontrer, limites_d_un_trait, objets_disparus, exports, ce_que_la_vue_ne_montre_pas, plusieurs_a_la_fois, ce_qui_distingue, panneau_range)
 
 
 if __name__ == "__main__":

@@ -843,7 +843,7 @@ def test_une_etiquette_a_l_etroit_garde_le_numero_de_l_objet():
     """Barre pleine : couper au milieu donnait « 3 · n…d axe », le numéro de l'objet disparaissait."""
     from pathlib import Path
     source = (Path(__file__).resolve().parents[2] / "src/ui/widgets/bande_comparaison.py").read_text(encoding="utf-8")
-    assert "libelle_court" in source
+    assert "noms_a_l_etroit" in source
     assert "TextElideMode.ElideRight" in source and "ElideMiddle" not in source
 
 

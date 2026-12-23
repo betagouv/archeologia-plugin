@@ -23,8 +23,9 @@ class Puce(QWidget):
     bascule = pyqtSignal()
     retiree = pyqtSignal()
 
-    def __init__(self, coupe: cmp_.Coupe, courante: bool, parent=None):
+    def __init__(self, coupe: cmp_.Coupe, courante: bool, a_l_etroit: str, parent=None):
         super().__init__(parent)
+        self.a_l_etroit = a_l_etroit
         self._coupe, self._courante, self._sur_croix = coupe, courante, False
         self.setMouseTracking(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -62,7 +63,7 @@ class Puce(QWidget):
         p.setFont(police)
         p.setPen(texte)
         place = max(self.width() - gauche - LARGEUR_CROIX, 10)
-        libelle = self._coupe.libelle if entier else self._coupe.libelle_court
+        libelle = self._coupe.libelle if entier else self.a_l_etroit
         nom = str(self._coupe.numero) if replie else fm.elidedText(libelle, Qt.TextElideMode.ElideRight, place)
         p.drawText(QRectF(gauche, 0, place, self.height()), int(Qt.AlignmentFlag.AlignVCenter), nom)
         police.setStrikeOut(False)
@@ -169,8 +170,8 @@ class BandeComparaison(QWidget):
         montre = [(c.libelle, c.visible, c.style == courante, id(c.profil)) for c in coupes]
         if montre != self._montre:                  # rien n'a changé pour les puces : elles restent, sans clignoter
             self._montre, puces = montre, []
-            for c in coupes:
-                puce = Puce(c, c.style == courante)
+            for c, a_l_etroit in zip(coupes, cmp_.noms_a_l_etroit(coupes)):
+                puce = Puce(c, c.style == courante, a_l_etroit)
                 puce.bascule.connect(lambda s=c.style: self.bascule.emit(s))
                 puce.retiree.connect(lambda s=c.style: self.retiree.emit(s))
                 puces.append(puce)

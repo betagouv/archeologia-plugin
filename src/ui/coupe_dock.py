@@ -1239,6 +1239,7 @@ class ProfilWidget(QWidget):
             bas, haut, exag = milieu - demi, milieu + demi, float(self._exag)
         grasse = QFont(self.font())
         grasse.setBold(True)
+        fm_grasse, etroits = QFontMetrics(grasse), cmp_.noms_a_l_etroit([k for k, _s in coupes])
         for rang, (k, s) in enumerate(coupes):
             zone = QRectF((rang % colonnes) * large + MARGE_AXE, (rang // colonnes) * haute + fm.height() + 6, l_trace, h_trace)
 
@@ -1266,8 +1267,10 @@ class ProfilWidget(QWidget):
             p.restore()
             p.setFont(grasse)
             p.setPen(texte)
+            suite = " (affichée)" if k.style == self._courante and not self._en_export and n > 1 else ""
+            titre = next((t for t in (k.libelle + suite, etroits[rang] + suite) if fm_grasse.horizontalAdvance(t) <= zone.width()), etroits[rang])
             p.drawText(QRectF(zone.left(), zone.top() - fm.height() - 3, zone.width(), fm.height()), int(Qt.AlignmentFlag.AlignLeft),
-                       QFontMetrics(grasse).elidedText(k.libelle + (" (affichée)" if k.style == self._courante and not self._en_export and n > 1 else ""), Qt.TextElideMode.ElideRight, int(zone.width())))
+                       fm_grasse.elidedText(titre, Qt.TextElideMode.ElideRight, int(zone.width())))
             p.setFont(self.font())
             p.setPen(discret)
             if not s:
@@ -4927,6 +4930,7 @@ class CoupePanel(QWidget):
         coupes = [c for c in self._comparees if c.visible]
         t = cmp_.tableau(coupes, self._mesure)
         gardees = [j for j, e in enumerate(t.entetes) if j == 0 or e in cmp_.COLONNES_DE_LA_PLANCHE or j in t.fortes]
+        haute = t.entetes.index(cmp_.COLONNES_MESURES[4])
         images = [("Superposées" if len(coupes) < 2 else f"Superposées, a{dict(cmp_.CALES)[self._cale()][1:]}", self._dessin.image_de_la_comparaison("superposees"))]
         if len(coupes) > 1:
             images.append(("Côte à côte", self._dessin.image_de_la_comparaison("cote")))
@@ -4934,7 +4938,9 @@ class CoupePanel(QWidget):
         return Page(titre=f"Comparaison de {len(coupes)} coupes" if len(coupes) > 1 else coupes[0].nom, lignes=["", *filter(None, [absentes])],
                     carte=self._carte_de_la_comparaison(coupes), coupes=images,
                     legende=[(c.couleur, str(c.numero), c.nom + (f" ({c.profil.orientation})" if c.profil.orientation else "")) for c in coupes],
-                    tableau=([t.entetes[j] for j in gardees], [[ligne[j] for j in gardees] for ligne in t.lignes]))
+                    tableau=([t.entetes[j] for j in gardees], [[ligne[j].replace("-", "−") if j else ligne[j] for j in gardees] for ligne in t.lignes]),
+                    grisees=[(i, gardees.index(haute)) for i in t.bruit],
+                    note="En gris : une hauteur qui ne sort pas de l'irrégularité du terrain." if t.bruit else "")
 
     def _page_de_planche(self):
         """La planche de ce qui est montré : son titre, ses lignes, l'extrait de carte et chaque coupe proposée."""

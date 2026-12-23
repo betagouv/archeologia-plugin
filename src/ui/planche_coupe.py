@@ -15,6 +15,7 @@ from qgis.PyQt.QtGui import QColor, QFont, QFontMetricsF, QPageLayout, QPageSize
 RESOLUTION = 150            # points par pouce de la page : les images y gardent leur netteté
 MARGE_MM = 15.0
 CARTE_MM = 80.0
+GRIS = QColor(140, 140, 140)
 
 
 @dataclass
@@ -25,6 +26,8 @@ class Page:
     coupes: List[Tuple[str, object]] = field(default_factory=list)    # (nom de la coupe, ``QPixmap``)
     legende: List[Tuple[str, str, str]] = field(default_factory=list)   # (couleur, numéro, nom) des coupes comparées
     tableau: Optional[Tuple[List[str], List[List[str]]]] = None         # (en-têtes, lignes), dans l'ordre de la légende
+    grisees: Sequence[Tuple[int, int]] = ()                 # (ligne, colonne) des cases écrites en gris
+    note: str = ""                                          # sous le tableau
 
 
 def _mm(v: float) -> float:
@@ -50,12 +53,17 @@ def _tableau(p: QPainter, appareil, page: Page, x: float, y: float, large: float
         haut, x_case = haut_entete if rang == 0 else pas, x
         for j, texte in enumerate(ligne):
             p.setFont(grasse if rang == 0 or j == 0 else police)
-            p.setPen(QColor(page.legende[rang - 1][0]) if rang and j == 0 else encre)
+            p.setPen(QColor(page.legende[rang - 1][0]) if rang and j == 0 else GRIS if (rang - 1, j) in page.grisees else encre)
             p.drawText(QRectF(x_case, y, largeurs[j], haut), au_centre, texte or "—")
             x_case += largeurs[j]
         y += haut
         p.setPen(QPen(discret, 1))
         p.drawLine(int(x), int(y), int(x + large), int(y))
+    if page.note:
+        p.setFont(police)
+        p.setPen(discret)
+        p.drawText(QRectF(x, y + _mm(1), large, pas), int(Qt.AlignmentFlag.AlignLeft), page.note)
+        y += pas + _mm(1)
     return y - y0
 
 
