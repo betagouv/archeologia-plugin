@@ -956,8 +956,12 @@ def controler(racine: Path, log) -> list:
     voulues = [(str(k + 1), round(xy[i][0], 1), round(xy[i][1], 1)) for k, i in enumerate(choisies)]
     avec_carte._dessin._poser_les_marques(choisies)
     attendre()
+    verdict("marques de la coupe : ni sur la carte ni en 3D par défaut", not sur_la_carte() and not sur_le_relief(), f"{sur_la_carte()} {sur_le_relief()}")
+    if hasattr(avec_carte, "_marques_case"):
+        avec_carte._marques_case.setChecked(True)
+    attendre()
     verdict("marques de la coupe : numérotées au même endroit sur la carte", sur_la_carte() == voulues, f"{sur_la_carte()} / {voulues}")
-    verdict("… et sur la vue 3D", sur_le_relief() == voulues and getattr(vue, "_marques", None) in fausse.reglages.layers(), str(sur_le_relief()))
+    verdict("… et sur la vue 3D, la case cochée", sur_le_relief() == voulues and getattr(vue, "_marques", None) in fausse.reglages.layers(), str(sur_le_relief()))
     carte.grab().save(str(racine / "45_marques_sur_la_carte.png"))
     if getattr(vue, "_marques", None) is not None:
         reglages = QgsMapSettings()

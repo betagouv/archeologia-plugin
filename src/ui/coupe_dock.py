@@ -1953,6 +1953,10 @@ class CoupePanel(QWidget):
         eclaircir(sous)
         self._choix(sous, [(e, cm.libelle_exageration(e)) for e in cm.EXAGERATIONS], 0, self._dessin.regler_hauteurs)
         menu.addAction(self._trait_case)
+        # Décochée au départ (décision de l'utilisateur, 2026-12-23, après essai).
+        self._marques_case = menu.addAction("Marques 1, 2, 3 sur la carte et en 3D")
+        self._marques_case.setCheckable(True)
+        self._marques_case.toggled.connect(lambda _oui: self._montrer_les_marques())
         self._action_image = menu.addAction("Carte sous la coupe")
         self._action_image.setCheckable(True)
         self._action_image.setToolTip(cm.AIDE_CARTE)
@@ -2305,13 +2309,13 @@ class CoupePanel(QWidget):
         """``(point, point voisin)`` de chaque marque, dans le système du terrain et l'ordre de leurs numéros. Vide
         pour des coupes empilées : une marque n'y est pas un seul endroit."""
         profil = self._dessin.profil()
-        if profil is None or len(profil.xy or ()) != len(profil.distances) or len(profil.distances) < 2:
+        if not self._marques_case.isChecked() or profil is None or len(profil.xy or ()) != len(profil.distances) or len(profil.distances) < 2:
             return []
         return [(tuple(profil.xy[i]), tuple(profil.xy[i + 1 if i + 1 < len(profil.xy) else i - 1])) for i in self._dessin.marques()]
 
     def _montrer_les_marques(self) -> None:
-        """Les marques posées sur la coupe, au même endroit et sous le même numéro sur la carte et la vue 3D (demande
-        de l'utilisateur, 2026-12-23)."""
+        """Les marques posées sur la coupe, au même endroit et sous le même numéro sur la carte et la vue 3D, si
+        l'entrée « Marques 1, 2, 3 sur la carte et en 3D » est cochée."""
         if self._vue3d is not None:
             self._reporter_en_3d()
         if self._canevas is None:
