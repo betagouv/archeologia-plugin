@@ -1087,6 +1087,32 @@ def controler(racine: Path, log) -> list:
     verdict("mesure en attente de ses pieds : la redemander l'abandonne", demande and not panneau._dessin._consigne and not panneau._mesure,
             f"{demande} {panneau._dessin._consigne!r} {panneau._mesure!r}")
 
+    # ── supprimer la coupe tracée (demande de l'utilisateur, 2026-12-23) ───────────────────────────
+    bouton = getattr(panneau, "_bouton_supprimer", None)
+    if bouton is None:
+        verdict("supprimer la coupe tracée", False, "pas de bouton")
+    else:
+        panneau.montrer_entite(tumulus, fids[1])
+        sur_objet, place = bouton.isEnabled(), panneau._combo.x()
+        panneau.montrer_trait([(X0 + 60, Y1 - 100), (X0 + 140, Y1 - 100)], l93)
+        panneau._dessin._poser_les_marques([5, 20])
+        sur_trait = bouton.isEnabled()
+        verdict("« Supprimer » : actif sur un trait seulement, et rien ne bouge", not sur_objet and sur_trait and panneau._combo.x() == place,
+                f"{sur_objet} {sur_trait} {place} {panneau._combo.x()}")
+        panneau.grab().save(str(sortie / "43_trait_a_supprimer.png"))
+        bouton.click()
+        verdict("trait supprimé : il quitte la liste, et l'objet d'avant revient",
+                panneau._trait is None and panneau._combo.findData("trait") < 0 and panneau._combo.findText("Trait tracé sur la carte") < 0
+                and panneau._mode == "detections" and panneau._fid == fids[1] and panneau._dessin.a_une_coupe()
+                and not panneau._dessin.marques() and not bouton.isEnabled() and not any(k[0] == "trait" for k in panneau._pieds),
+                f"{panneau._mode} {panneau._fid} {panneau._dessin.marques()}")
+        tumulus.removeSelection()
+        panneau.montrer_trait([(X0 + 60, Y1 - 100), (X0 + 140, Y1 - 100)], l93)
+        bouton.click()
+        verdict("trait supprimé sans objet sélectionné : le dessin est vide et le dit", not panneau._dessin.a_une_coupe() and bool(panneau._dessin._message),
+                panneau._dessin._message)
+        panneau.montrer_trait([(X0 + 60, Y1 - 100), (X0 + 140, Y1 - 100)], l93)
+
     peindre, panneau._dessin._echelle = panneau._dessin._echelle, lambda: 1 / 0
     crochet, sys.excepthook = sys.excepthook, lambda _t, e, _tb: erreurs_de_dessin.append(str(e))
     erreurs_de_dessin: list = []

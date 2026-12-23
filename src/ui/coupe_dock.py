@@ -135,6 +135,7 @@ class ProfilWidget(QWidget):
     marquee = pyqtSignal()                          # l'utilisateur a posé ou retiré une marque
     pieds = pyqtSignal(float, float)                # un pied de la structure est tiré : les deux, à chaque pas
     pieds_poses = pyqtSignal(float, float)          # … puis lâché
+    supprimer = pyqtSignal()                        # « Supprimer la coupe tracée », au clic droit
     revenir = pyqtSignal()                          # le bouton « Revenir au contour », dans le dessin
     premiere = pyqtSignal()                         # « Montrer la première coupe », sous le message d'accueil
     exportable = pyqtSignal(bool)                   # une coupe est-elle dessinée ? (le bouton « Exporter » suit)
@@ -163,6 +164,7 @@ class ProfilWidget(QWidget):
         self._image: Optional[QImage] = None        # la carte sous le trait
         self.largeur_de_la_carte = cm.CARTE_SANS_BANDE_M        # et le terrain qu'elle montre, en mètres
         self.etiquettes: list = []                  # (quoi, cadre) des étiquettes du dernier dessin, posées hors de la courbe
+        self.trait_a_supprimer = False              # la coupe montrée est celle d'un trait tracé
         self._echec_du_dessin = ""                  # la dernière erreur de dessin écrite au journal
         self._en_export = False                     # un export dessine en plus les barres d'échelle
         self.mot_emprise = "détection"              # ce qui est écrit sur l'emprise : « détection », « objet »
@@ -368,6 +370,9 @@ class ProfilWidget(QWidget):
             menu.addSeparator()
             menu.addAction(f"{cp.EFFACER_MARQUES} ({len(self._marques)})").triggered.connect(
                 lambda _c=False: self._effacer_les_marques())
+        if self.trait_a_supprimer:
+            menu.addSeparator()
+            menu.addAction("Supprimer la coupe tracée").triggered.connect(lambda _c=False: self.supprimer.emit())
         menu.exec(event.globalPos())
 
     # -- marques
@@ -1585,6 +1590,14 @@ class CoupePanel(QWidget):
         self._bouton_tracer.clicked.connect(lambda _c=False: self._prendre_l_outil())
         self._bouton_tracer.setEnabled(self._canevas is not None)
         haut.addWidget(self._bouton_tracer)
+        # Toujours là, grisé sans trait montré : rien ne bouge, et il ne semble jamais viser une détection.
+        self._bouton_supprimer = QToolButton()
+        self._bouton_supprimer.setText("Supprimer")
+        self._bouton_supprimer.setToolTip("Supprimer la coupe tracée : son trait quitte la carte et la liste. "
+                                          "Les coupes gardées dans le projet et les coupes comparées restent")
+        self._bouton_supprimer.clicked.connect(lambda _c=False: self.supprimer_le_trait())
+        self._bouton_supprimer.setEnabled(False)
+        haut.addWidget(self._bouton_supprimer)
         self._combo = QComboBox()
         self._combo.setToolTip("Ce que montre la coupe : une couche de détections (parcourue par « Précédente » et "
                                "« Suivante »), une autre couche du projet, ou le trait tracé sur la carte")
@@ -1673,6 +1686,7 @@ class CoupePanel(QWidget):
         self._dessin.pieds.connect(lambda _de, _a: self._mesurer_la_coupe())
         self._dessin.pieds_poses.connect(self._pieds_poses)
         self._dessin.revenir.connect(self._revenir_au_contour)
+        self._dessin.supprimer.connect(self.supprimer_le_trait)
         self._bouton_export.setMenu(self._dessin.menu_export())
         self._dessin.exportable.connect(self._bouton_export.setEnabled)
         corps.addWidget(self._dessin, 1)
@@ -3061,6 +3075,8 @@ class CoupePanel(QWidget):
         detections = self._mode == "detections"
         for element in self._bloc_verdict:          # le verdict ne se donne qu'aux détections d'un traitement
             element.setVisible(detections)
+        self._dessin.trait_a_supprimer = self._mode == "trait" and self._trait is not None
+        self._bouton_supprimer.setEnabled(self._dessin.trait_a_supprimer)
         a_un_champ = detections and couche is not None and couche.fields().indexFromName("validation") >= 0
         valeur = str(self._attributs.get("validation") or "")
         for verdict, b in self._verdicts.items():
@@ -3542,6 +3558,15 @@ class CoupePanel(QWidget):
         self._mode = "trait"
         self._lister_couches()
         self._actualiser()
+
+    def supprimer_le_trait(self) -> None:
+        """Oublie le trait tracé, ses pieds et ses marques, et revient à la couche d'avant."""
+        self._trait = None
+        self._pieds = {k: v for k, v in self._pieds.items() if k[0] != "trait"}
+        self._mode = "detections" if not self._couche_vivante() or est_couche_de_detections(self._couche) else "couche"
+        self._lister_couches()
+        if self._couche_vivante():
+            self._actualiser()
 
     # -- mesurer
     def _cle_de_la_coupe(self) -> tuple:
