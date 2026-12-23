@@ -833,6 +833,38 @@ def controler(racine: Path, log) -> list:
     QApplication.processEvents()
     verdict("cliquer un autre trait de l'objet prend cette coupe-là", "Petit axe" in annonce and [c.nom.rpartition(" · ")[2] for c in avec_carte._comparees] == ["Petit axe"],
             f"{annonce!r} {[c.nom for c in avec_carte._comparees]}")
+    # Objet pris sur la carte, puis « Libre », un angle, Entrée (retour de l'utilisateur, 2026-12-23).
+    avec_carte._choisir_coupe(-1)
+    avec_carte._direction.setFocus()
+    avec_carte._direction.setValue(35)
+    QApplication.processEvents()
+    from qgis.PyQt.QtGui import QKeyEvent
+
+    # Hors écran, Qt ne déclenche pas les raccourcis : on demande au champ s'il garde la touche pour lui.
+    a_moi = QKeyEvent(T.ShortcutOverride, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier)
+    a_moi.ignore()
+    QApplication.sendEvent(avec_carte._direction, a_moi)
+    QTest.keyClick(avec_carte._direction, Qt.Key.Key_Return)
+    QApplication.processEvents()
+    pris = [(c.numero, c.nom.rpartition(" · ")[2]) for c in avec_carte._comparees]
+    verdict("pendant le choix, la coupe prise suit le réglage : « Libre » et son angle la remplacent", pris == [(1, "Libre")]
+            and avec_carte._comparee_affichee() == 0 and "Coupe 1" in outil.bandeau.texte(), f"{pris} {outil.bandeau.texte()}")
+    verdict("Entrée dans le champ de l'angle valide l'angle, sans changer d'objet", a_moi.isAccepted() and avec_carte._fid == fids[2] and avec_carte._libre
+            and avec_carte._outil is outil, f"{a_moi.isAccepted()} {avec_carte._fid}")
+    avec_carte._choisir_coupe(0)
+    avec_carte._ajouter_les_coupes([0, 1])
+    verdict("les deux axes d'un même objet restent deux coupes", [c.nom.rpartition(" · ")[2] for c in avec_carte._comparees] == ["Grand axe", "Petit axe"],
+            str([c.nom for c in avec_carte._comparees]))
+    QTest.keyClick(carte, Qt.Key.Key_Return)
+    QApplication.processEvents()
+    fini = avec_carte._outil is None and avec_carte._fid == fids[2]
+    avec_carte._choisir_coupe(-1)
+    verdict("Entrée sur la carte termine le choix ; ensuite, régler la coupe affichée ne change plus la comparaison", fini
+            and [c.nom.rpartition(" · ")[2] for c in avec_carte._comparees] == ["Grand axe", "Petit axe"],
+            f"{fini} {avec_carte._fid} {[c.nom for c in avec_carte._comparees]}")
+    avec_carte._choisir_coupe(0)
+    avec_carte._vider_la_comparaison()
+    avec_carte._ajouter_les_coupes([1])
     # La croix, ou un clic sur l'étiquette, de la coupe affichée (défaut signalé par l'utilisateur, 2026-12-23).
     for fid in (fids[0], fids[1]):
         avec_carte.montrer_entite(tumulus, fid)

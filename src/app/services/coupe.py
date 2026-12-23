@@ -350,7 +350,7 @@ RACCOURCIS = (
     ("O · P · N", "Oui, Peut-être, Non (une touche ne retire jamais un verdict)"),
     ("M · V · A · R · X", "Non, avec sa raison : moderne, végétation, artefact de l'image, relief naturel, autre"),
     ("Suppr", "Efface le verdict"),
-    ("Espace · Entrée", "Détection suivante"),
+    ("Espace · Entrée", "Détection suivante (Entrée, dans un champ de nombre : valide le nombre)"),
     ("Maj+Espace · Maj+Entrée", "Détection précédente"),
     ("1 · 2 · 3 · L", "Les coupes proposées, la coupe libre"),
     ("Clic sur la coupe", "Pose une marque (jusqu'à six) ; un clic sur une marque la retire ; clic droit › Effacer les marques"),

@@ -328,7 +328,8 @@ def test_p9_tourner_autour_de_la_detection_depuis_le_panneau():
     assert [c[0] for c in vue_3d.COMMANDES_CAMERA] == ["gauche", "droite", "haut", "bas", "loin", "pres", "dessus"]
     assert "def bouger(" in VUE and "self._viser(*v3.pose(" in VUE
     assert "for geste, libelle, touche, infobulle in v3.COMMANDES_CAMERA:" in DOCK
-    assert "raccourci.setEnabled(ouverte)" in DOCK and "installEventFilter" not in DOCK
+    assert "raccourci.setEnabled(ouverte)" in DOCK
+    assert DOCK.count("installEventFilter") == 1 and "champ.installEventFilter(self)" in DOCK      # Entrée dans un champ de nombre, rien d'autre
 
 
 def test_p16_la_souris_de_la_vue_3d_est_celle_de_la_demonstration():

@@ -234,7 +234,7 @@ Au clavier (le « ⓘ » à côté des verdicts rappelle ces touches) :
 | O, P, N | Oui, Peut-être, Non (une touche ne retire jamais un verdict) |
 | M, V, A, R, X | Non, avec sa raison : aménagement moderne, végétation, artefact de l'image, relief naturel, autre |
 | Suppr | Efface le verdict |
-| Espace, Entrée | Détection suivante |
+| Espace, Entrée | Détection suivante (dans un champ de nombre, Entrée valide le nombre ; pendant un choix sur la carte, elle le termine) |
 | Maj+Espace, Maj+Entrée | Détection précédente |
 | 1, 2, 3, L | Les coupes proposées, la coupe libre |
 
@@ -297,10 +297,10 @@ Le menu ne dit pas quelle mesure convient : une hauteur mesurée sur une platefo
 
 La flèche du bouton **+ Comparer** évite de chercher les objets un par un :
 
-- **Choisir les objets sur la carte** (ou le bouton **Sur la carte** de la barre) : la coupe affichée devient la première, et un bandeau en haut de la carte donne le compte et le bouton **Terminer** (clic droit et Échap terminent aussi). Survolez un objet : ses coupes proposées apparaissent, celle que prendrait le clic en jaune, et une étiquette dit ce qu'il fera. Cliquez l'objet pour prendre sa coupe habituelle, ou le trait d'une autre de ses coupes pour prendre celle-là ; sur un tracé, c'est la coupe la plus proche de l'endroit cliqué. Recliquez pour retirer. Glisser déplace la carte. Toutes les couches affichées répondent, détections comme couches à vous.
+- **Choisir les objets sur la carte** (ou le bouton **Sur la carte** de la barre) : la coupe affichée devient la première, et un bandeau en haut de la carte donne le compte et le bouton **Terminer** (clic droit, Entrée et Échap terminent aussi). Survolez un objet : ses coupes proposées apparaissent, celle que prendrait le clic en jaune, et une étiquette dit ce qu'il fera. Cliquez l'objet pour prendre sa coupe habituelle, ou le trait d'une autre de ses coupes pour prendre celle-là ; sur un tracé, c'est la coupe la plus proche de l'endroit cliqué. Recliquez pour retirer. Glisser déplace la carte. Toutes les couches affichées répondent, détections comme couches à vous.
 - **Ajouter les objets sélectionnés** : ceux que vous avez sélectionnés dans la couche affichée par le panneau.
 - **Ajouter toutes les coupes de l'objet affiché** : grand et petit axe, ou les trois coupes d'un tracé.
-- Dessous, la coupe habituelle de chaque objet : son grand axe, son petit axe, ou toutes ses coupes. Pour une autre direction, montrez l'objet, réglez **Libre**, ajoutez la coupe avec **+ Comparer**, puis retirez l'ancienne par sa croix.
+- Dessous, la coupe habituelle de chaque objet : son grand axe, son petit axe, ou toutes ses coupes. Tant que le choix sur la carte n'est pas terminé, la coupe que vous venez de prendre suit les réglages du panneau : cliquez **Libre** et changez la direction, elle garde son numéro et sa couleur.
 - **Forme habituelle des « oui »** (profil type) : cochée, dessine en tirets-points, derrière la coupe, la médiane des coupes des détections que vous avez validées « oui » dans la couche ; il en faut cinq au moins. Elle reste affichée quand vous passez à une autre couche ou à un trait : sa légende nomme la couche d'où elle vient.
 
 Une fois la comparaison faite :

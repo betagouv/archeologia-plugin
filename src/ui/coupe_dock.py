@@ -1587,6 +1587,7 @@ class CoupePanel(QWidget):
         self._volume = None
         self._trop_grande: set = set()              # couches de l'utilisateur trop grandes pour le parcours
         self._comparees: List[cmp_.Coupe] = []      # jusqu'à six coupes comparées (``comparaison``)
+        self._en_main: Optional[int] = None         # pendant un choix sur la carte : la coupe comparée que les réglages changent
         self._coupes_survolees: dict = {}           # objet → ses coupes proposées, le temps d'un choix sur la carte
         self._prise = "grand"                       # ce qu'un objet choisi sur la carte apporte (``COUPES_PRISES``)
         self._cale_choisie: Optional[str] = None    # l'alignement choisi ; ``None`` : selon les coupes
@@ -1680,6 +1681,7 @@ class CoupePanel(QWidget):
         self._longueur.setToolTip("Longueur de la coupe libre, centrée sur la détection")
         for champ in (self._direction, self._longueur):
             champ.valueChanged.connect(lambda _v: self._tracer())
+            champ.installEventFilter(self)
         for champ in (self._direction, self._longueur):   # posés sous la coupe, avec la glissière (``_construire_menus``)
             champ.setVisible(False)
         # Les boutons de coupe après les champs de la coupe libre : ancrés à droite, ils ne bougent pas quand
@@ -1807,7 +1809,7 @@ class CoupePanel(QWidget):
         self._suivante.clicked.connect(lambda: self._aller(1))
         self._raccourci("Space", self._suivante.click)
         for touche in ("Return", "Enter"):          # les mêmes touches que depuis la carte
-            self._raccourci(touche, self._suivante.click)
+            self._raccourci(touche, self._entree)
             self._raccourci(f"Shift+{touche}", self._precedente.click)
         ligne.addWidget(self._precedente)
         ligne.addWidget(self._suivante)
@@ -2435,6 +2437,25 @@ class CoupePanel(QWidget):
         from qgis.core import QgsSettings
 
         QgsSettings().setValue(cle, bool(valeur))
+
+    def _entree(self) -> None:
+        """La touche Entrée : la détection suivante ; pendant un choix sur la carte, elle le termine."""
+        if hasattr(self._outil, "bandeau"):
+            self._fin_du_choix()
+        else:
+            self._suivante.click()
+
+    def eventFilter(self, objet, evenement):  # noqa: N802 — Qt
+        """Entrée dans un champ de nombre valide ce nombre : elle passait à l'objet suivant (signalé par
+        l'utilisateur, 2026-12-23, en réglant l'angle d'une coupe libre)."""
+        if evenement.type() == QEvent.Type.ShortcutOverride and int(evenement.key()) in _TOUCHES_ENTREE:
+            evenement.accept()
+            return True
+        if evenement.type() == QEvent.Type.KeyPress and int(evenement.key()) in _TOUCHES_ENTREE:
+            objet.interpretText()
+            objet.selectAll()
+            return True
+        return super().eventFilter(objet, evenement)
 
     def _raccourci(self, touche: str, action, repete: bool = False):
         raccourci = QShortcut(QKeySequence(touche), self)
@@ -3100,6 +3121,7 @@ class CoupePanel(QWidget):
                                                 coupe, profil.orientation), self._dossier)
         # Coupes empilées : chaque coupe en travers, pas l'axe ; coupe en bande : la largeur moyennée, autour du trait.
         self._montrer_trait(trait, peigne=profil.traits, largeur=self._bande_m if profil.enveloppe is not None else 0)
+        self._suivre_la_coupe_en_main(profil)
         self._poser_la_comparaison()
         self._direction.setToolTip(f"{AIDE_DIRECTION} Ici : {profil.orientation}." if profil.orientation else AIDE_DIRECTION)
         self._tracer_3d()
@@ -3484,6 +3506,8 @@ class CoupePanel(QWidget):
                 self._donner_verdict(_TOUCHES_VERDICT[touche], bascule=False)
             elif touche in _TOUCHES_RAISON:
                 self._donner_raison(_TOUCHES_RAISON[touche])
+            elif touche in _TOUCHES_ENTREE and hasattr(self._outil, "bandeau"):
+                self._fin_du_choix()
             elif touche in _TOUCHES_ENTREE:
                 self._aller(-1 if evenement.modifiers() & Qt.KeyboardModifier.ShiftModifier else 1)
         except Exception as e:  # noqa: BLE001 — une touche ne doit jamais faire tomber la carte
@@ -4020,6 +4044,26 @@ class CoupePanel(QWidget):
         cle = cmp_.cle(self._nom_de_la_coupe(), self._trait_montre)
         return next((c.style for c in self._comparees if c.visible and c.cle() == cle), None)
 
+    def _suivre_la_coupe_en_main(self, profil) -> None:
+        """Pendant un choix sur la carte, la coupe qu'on vient de prendre suit les réglages du panneau : un autre
+        axe, « Libre », un angle (retour de l'utilisateur, 2026-12-23 : la coupe habituelle restait à côté). Le
+        choix terminé, régler la coupe affichée ne change plus la comparaison : on y ajoute, par « + Comparer »."""
+        if not hasattr(self._outil, "bandeau") or self._mode == "trait":
+            self._en_main = None
+            return
+        affichee = self._comparee_affichee()
+        if affichee is not None:                    # elle y est telle quelle ; ou une autre du même objet : on n'en fait pas deux
+            self._en_main = affichee
+            return
+        coupe = next((c for c in self._comparees if c.style == self._en_main), None)
+        if coupe is None or coupe.objet != (self._couche.id(), self._fid) or not profil.mesure or len(self._trait_montre) < 2:
+            self._en_main = None                    # un autre objet se montre
+            return
+        coupe.nom, coupe.profil, coupe.points, coupe.crs = self._nom_de_la_coupe(), profil, list(self._trait_montre), self._crs
+        coupe.dossier, coupe.volume = self._dossier, self._volume_de_la_coupe(profil)[0]
+        coupe.origine = self._origine() if profil.emprise() else ""
+        self._outil.dire(cmp_.compte(len(self._comparees)), cmp_.reglee(coupe.numero, coupe.nom) + cmp_.CONSIGNE)
+
     def _ajouter_a_la_comparaison(self) -> None:
         profil = self._dessin.profil()
         if profil is None or not profil.mesure or len(self._trait_montre) < 2:
@@ -4052,6 +4096,7 @@ class CoupePanel(QWidget):
         avant = len(self._comparees)
         for rang in list(rangs):
             if rang < len(self._segments):
+                self._en_main = None                # une coupe de plus, pas la précédente changée
                 self._choisir_coupe(rang)
                 self._ajouter_a_la_comparaison()
         if not self._segments:
@@ -4100,6 +4145,7 @@ class CoupePanel(QWidget):
         self._canevas.setMapTool(outil)
         self._canevas.setFocus()
         self._bande_comparaison.bouton_carte.setChecked(True)
+        self._en_main = self._comparee_affichee()
         self._dire("info", cmp_.CONSIGNE)
         outil.dire(cmp_.compte(len(self._comparees)), cmp_.CONSIGNE)
 
@@ -4167,7 +4213,8 @@ class CoupePanel(QWidget):
             else:
                 self.montrer_entite(couche, fid)
                 if self._ajouter_les_coupes([c.rang for c in visee.coupes]):
-                    niveau, texte = "info", f"Ajouté : {noms} de {nom}."
+                    niveau, texte = "info", (cmp_.reglee(self._en_main + 1, self._nom_de_la_coupe()).strip()
+                                             if len(visee.coupes) == 1 and self._en_main is not None else f"Ajouté : {noms} de {nom}.")
                 else:
                     texte = f"{nom} n'a pas pu être ajouté : aucune coupe calculée."
         self._dire(niveau, texte)

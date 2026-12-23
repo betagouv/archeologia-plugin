@@ -30,7 +30,7 @@ class BandeauDeCarte(QFrame):
         police.setBold(True)
         self._compte.setFont(police)
         self._consigne.setWordWrap(True)
-        self._bouton.setToolTip("Rend à la carte son outil ; la comparaison reste (clic droit ou Échap)")
+        self._bouton.setToolTip("Rend à la carte son outil ; la comparaison reste (clic droit, Entrée ou Échap)")
         self._bouton.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._bouton.clicked.connect(lambda _c=False: self.termine.emit())
         ligne.addWidget(self._compte)

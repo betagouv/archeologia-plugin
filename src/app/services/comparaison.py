@@ -112,6 +112,10 @@ PLEINE_ICI = f"Comparaison pleine ({MAX_COUPES} coupes) : retirez-en une d'abord
 CONSIGNE = "Cliquez un objet, ou l'une de ses coupes ; recliquez pour retirer. Glisser déplace la carte."
 
 
+def reglee(numero: int, nom: str) -> str:
+    return f"Coupe {numero} : {nom}. Un autre angle ? Réglez-la dans le panneau (« Libre »), elle suit. "
+
+
 def compte(n: int) -> str:
     return f"{n} coupe{'s' if n > 1 else ''} sur {MAX_COUPES}"
 
