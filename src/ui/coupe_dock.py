@@ -1593,7 +1593,7 @@ class CoupePanel(QWidget):
         # Toujours là, grisé sans trait montré : rien ne bouge, et il ne semble jamais viser une détection.
         self._bouton_supprimer = QToolButton()
         self._bouton_supprimer.setText("Supprimer")
-        self._bouton_supprimer.setToolTip("Supprimer la coupe tracée : son trait quitte la carte et la liste. "
+        self._bouton_supprimer.setToolTip("Supprimer la coupe tracée : son trait quitte la carte. "
                                           "Les coupes gardées dans le projet et les coupes comparées restent")
         self._bouton_supprimer.clicked.connect(lambda _c=False: self.supprimer_le_trait())
         self._bouton_supprimer.setEnabled(False)
@@ -2390,7 +2390,7 @@ class CoupePanel(QWidget):
             self._combo.addItem(c.name(), c.id())
             self._combo.setItemData(self._combo.count() - 1, "Une couche du projet : la coupe et les mesures, sans verdict",
                                     Qt.ItemDataRole.ToolTipRole)
-        if self._trait is not None:
+        if self._trait is not None or self._mode == "trait":      # supprimé : l'entrée reste, vide
             if self._combo.count():
                 self._combo.insertSeparator(self._combo.count())
             self._combo.addItem(cs.NOM_TRAIT, CLE_TRAIT)
@@ -3560,13 +3560,13 @@ class CoupePanel(QWidget):
         self._actualiser()
 
     def supprimer_le_trait(self) -> None:
-        """Oublie le trait tracé, ses pieds et ses marques, et revient à la couche d'avant."""
+        """Oublie le trait tracé, ses pieds et ses marques. Le panneau reste sur « Trait tracé sur la carte », vide,
+        prêt pour un autre trait : il ne passe pas à une détection (retour de l'utilisateur, 2026-12-23)."""
         self._trait = None
         self._pieds = {k: v for k, v in self._pieds.items() if k[0] != "trait"}
-        self._mode = "detections" if not self._couche_vivante() or est_couche_de_detections(self._couche) else "couche"
+        self._mode = "trait"
         self._lister_couches()
-        if self._couche_vivante():
-            self._actualiser()
+        self._actualiser()
 
     # -- mesurer
     def _cle_de_la_coupe(self) -> tuple:

@@ -1101,16 +1101,17 @@ def controler(racine: Path, log) -> list:
                 f"{sur_objet} {sur_trait} {place} {panneau._combo.x()}")
         panneau.grab().save(str(sortie / "43_trait_a_supprimer.png"))
         bouton.click()
-        verdict("trait supprimé : il quitte la liste, et l'objet d'avant revient",
-                panneau._trait is None and panneau._combo.findData("trait") < 0 and panneau._combo.findText("Trait tracé sur la carte") < 0
-                and panneau._mode == "detections" and panneau._fid == fids[1] and panneau._dessin.a_une_coupe()
+        panneau.grab().save(str(sortie / "44_trait_supprime.png"))
+        verdict("trait supprimé : on reste sur « Trait tracé sur la carte », dessin vide",
+                panneau._trait is None and panneau._mode == "trait" and panneau._combo.currentText() == "Trait tracé sur la carte"
+                and not panneau._dessin.a_une_coupe() and "Tracez un trait" in panneau._dessin._message
                 and not panneau._dessin.marques() and not bouton.isEnabled() and not any(k[0] == "trait" for k in panneau._pieds),
-                f"{panneau._mode} {panneau._fid} {panneau._dessin.marques()}")
-        tumulus.removeSelection()
-        panneau.montrer_trait([(X0 + 60, Y1 - 100), (X0 + 140, Y1 - 100)], l93)
-        bouton.click()
-        verdict("trait supprimé sans objet sélectionné : le dessin est vide et le dit", not panneau._dessin.a_une_coupe() and bool(panneau._dessin._message),
-                panneau._dessin._message)
+                f"{panneau._mode} {panneau._combo.currentText()} {panneau._dessin._message!r} {panneau._dessin.marques()}")
+        panneau._lister_couches()
+        reste = panneau._mode == "trait" and panneau._combo.currentText() == "Trait tracé sur la carte"
+        panneau.montrer_entite(tumulus, fids[1])
+        verdict("trait supprimé : une couche ajoutée n'y change rien, un objet choisi se montre", reste and panneau._fid == fids[1]
+                and panneau._dessin.a_une_coupe(), f"{reste} {panneau._fid}")
         panneau.montrer_trait([(X0 + 60, Y1 - 100), (X0 + 140, Y1 - 100)], l93)
 
     peindre, panneau._dessin._echelle = panneau._dessin._echelle, lambda: 1 / 0
