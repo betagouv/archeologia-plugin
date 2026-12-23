@@ -198,6 +198,7 @@ def visite(racine: Path, log) -> Path:
 
 
 def controler(racine: Path, log) -> list:
+    from archeo.src.app.services import comparaison as cmp_ctl
     from archeo.src.app.services import coupe_mesures as cm
     from archeo.src.app.services import coupe_releve as cr
     from archeo.src.app.services import coupe_sources as cs
@@ -495,14 +496,75 @@ def controler(racine: Path, log) -> list:
     classeur = None
     traits = QgsVectorLayer(str(racine / "comparaison.gpkg"), "traits", "ogr")
     verdict("traits relus : six lignes", traits.isValid() and traits.featureCount() == 6)
+    attendues = dict(zip(("longueur_m", "hauteur_m", "irregularite_m", "largeur_mi_hauteur_m", "largeur_au_pied_m", "flanc_a_pct"), cmp_ctl.mesures(panneau._comparees)[0][3:9]))
+    lue = next(f for f in traits.getFeatures() if f["numero"] == 1)
+    noms_lus = [c.name() for c in traits.fields()]
+    verdict("traits exportés : chaque mesure dans sa colonne", all(n in noms_lus and v is not None and abs(float(lue[n]) - v) < 0.01 for n, v in attendues.items()),
+            str({n: (lue[n] if n in noms_lus else "absente", v) for n, v in attendues.items()}))
     del traits
-    panneau._montrer_le_tableau()
+    # ── les mesures de plusieurs coupes, le tableau, la planche de la comparaison (2026-12-23) ───────
+    from qgis.PyQt.QtWidgets import QDialog
+
+    def fenetres() -> int:
+        return sum(type(f).__name__ == "TableauCoupes" and f.isVisible() for f in panneau.findChildren(QDialog))
+
+    for _ in range(3):
+        panneau._montrer_le_tableau()
+        QApplication.processEvents()
+    verdict("« Tableau » cliqué trois fois : une seule fenêtre", fenetres() == 1, f"{fenetres()} fenêtres")
+    tableau = panneau._tableau
+    panneau._demander("marche")
     QApplication.processEvents()
-    panneau._tableau.grab().save(str(racine / "06d_tableau.png"))
-    panneau._tableau.close()
+    entetes = [tableau.table.horizontalHeaderItem(j).text() for j in range(tableau.table.columnCount())]
+    verdict("tableau ouvert : la mesure demandée y a sa colonne, pour toutes les coupes", "Dénivelé de la marche" in entetes
+            and sum("m" in tableau.table.item(i, 2).text() for i in range(tableau.table.rowCount())) >= 4, str(entetes[:4]))
+    verdict("bandeau : le numéro de la coupe qu'il mesure", panneau._bandeau.coupe is not None
+            and panneau._bandeau.coupe[0] == str(panneau._comparee_affichee() + 1 if panneau._comparee_affichee() is not None else "·"), str(panneau._bandeau.coupe))
+    tableau.grab().save(str(racine / "06d_tableau.png"))
+    capture("06d_bandeau_numerote")
+    cible = panneau._comparees[2].style
+    tableau.montree.emit(cible)
+    QApplication.processEvents()
+    verdict("double-clic sur une ligne : sa coupe est affichée, le bandeau la mesure", panneau._comparee_affichee() == cible
+            and panneau._bandeau.coupe[0] == str(cible + 1), f"affichée {panneau._comparee_affichee()}, voulue {cible}")
+    de, a = panneau._dessin.profil().emprise()
+    avant_pied = [tableau.table.item(2, j).text() for j in range(tableau.table.columnCount())]
+    panneau._pieds_poses(de + 2.0, a)
+    QApplication.processEvents()
+    verdict("pied tiré : la ligne du tableau suit", [tableau.table.item(2, j).text() for j in range(tableau.table.columnCount())] != avant_pied
+            and tableau.table.item(2, tableau.table.columnCount() - 1).text() == "mesuré à vos pieds")
+    panneau._revenir_au_contour()
+    panneau._demander("marche")
+    gardee = panneau._comparees[-1]
+    panneau._choisir_coupe(-1)
+    panneau._direction.setValue(35)
+    panneau._longueur.setValue(60)
+    panneau._comparees = panneau._comparees[:-1]
+    panneau._ajouter_a_la_comparaison()
+    libre = panneau._comparees[-1].style
+    panneau.montrer_entite(tumulus, fids[0])
+    panneau._montrer_la_comparee(libre)
+    verdict("une coupe « Libre » comparée se réaffiche à son angle", panneau._comparee_affichee() == libre and panneau._direction.value() == 35)
+    avant_planche = (panneau._comparee_affichee(), [c.style for c in panneau._comparees], panneau._dessin.profil().longueur, panneau._vue_comparee)
+    page = panneau._page_de_la_comparaison()
+    verdict("planche de la comparaison : toutes les coupes, la figure, le côte à côte et les mesures",
+            len(page.tableau[1]) == len(panneau._comparees) and len(page.coupes) == 2 and page.carte is not None and len(page.legende) == len(panneau._comparees))
+    page.carte.save(str(racine / "06e_planche_carte.png"))
+    verdict("planche de la comparaison écrite, rien ne change à l'écran", panneau.ecrire_des_planches(str(racine / "planche_comparaison.pdf"), "comparaison") == 1
+            and (panneau._comparee_affichee(), [c.style for c in panneau._comparees], panneau._dessin.profil().longueur, panneau._vue_comparee) == avant_planche)
+    noms = [n for n, _i in panneau._page_de_planche().coupes]
+    verdict("planche d'une structure : la coupe libre affichée y est aussi", any(n.startswith("Libre") for n in noms), str(noms))
+    panneau._montrer_la_comparee(libre)
+    panneau._comparees = [*panneau._comparees[:-1], gardee]
+    panneau._poser_la_comparaison()
+    panneau._planches_possibles()
+    panneau._choisir_coupe(0)
+    verdict("« Planche de la comparaison » offerte", panneau._actions_planches["comparaison"].isEnabled())
     panneau._vider_la_comparaison()
     QApplication.processEvents()
     verdict("tout retirer : la barre disparaît", not panneau._bande_comparaison.isVisible() and not dessin._series())
+    verdict("tout retirer : le tableau se ferme, le bandeau perd son numéro", fenetres() == 0 and panneau._bandeau.coupe is None
+            and not panneau._actions_planches["comparaison"].isEnabled())
     panneau._montrer_le_profil_type()
     verdict("profil type des « oui »", panneau._dessin.comparaison() is not None and "profil type" in panneau._dessin.comparaison()[2], etat())
     capture("07_profil_type")
@@ -526,7 +588,7 @@ def controler(racine: Path, log) -> list:
     verdict("dessin DXF", "TERRAIN" in cm.dxf_du_profil(panneau._dessin.affiche()))
     verdict("planche de la structure", panneau.ecrire_des_planches(str(racine / "planche.pdf")) == 1
             and (racine / "planche.pdf").stat().st_size > 2000)
-    n = panneau.ecrire_des_planches(str(racine / "planches_oui.pdf"), True)
+    n = panneau.ecrire_des_planches(str(racine / "planches_oui.pdf"), "oui")
     verdict("planches des validées « oui »", n == 5, f"{n} planches")
     # ── parcours ────────────────────────────────────────────────────────────────────────────────────
     panneau._ordre_choisi("douteux")
@@ -1392,7 +1454,7 @@ def controler(racine: Path, log) -> list:
     panneau._dessin._poser_les_marques([5, 20])
     tumulus.selectByIds(fids[:2])
     avant = vue(panneau)
-    panneau.ecrire_des_planches(str(racine / "planches_vue.pdf"), toutes_les_oui=True)
+    panneau.ecrire_des_planches(str(racine / "planches_vue.pdf"), quoi="oui")
     verdict("les planches des « oui » aussi, et la sélection", vue(panneau) == avant, f"{avant} → {vue(panneau)}")
 
     panneau._pieds[panneau._cle_de_la_coupe()] = (12.0, 30.0)
@@ -1598,7 +1660,7 @@ def controler(racine: Path, log) -> list:
     neuf._mode = "detections"
     neuf._lister_couches()
     refus: list = []
-    for geste in (neuf._revenir_au_contour, lambda: neuf._exporter_des_planches(True), neuf._montrer_le_terrain_voisin, neuf._garder_la_coupe,
+    for geste in (neuf._revenir_au_contour, lambda: neuf._exporter_des_planches("oui"), neuf._montrer_le_terrain_voisin, neuf._garder_la_coupe,
                   neuf._actions_mesures["vol"].trigger):
         try:
             geste()

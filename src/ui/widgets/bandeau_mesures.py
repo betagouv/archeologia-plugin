@@ -21,14 +21,24 @@ class BandeauMesures(QWidget):
         super().__init__(parent)
         self._releves: list = []
         self._origine, self._alerte, self._vide = "", "", ""
+        self.coupe = None                           # (numéro, couleur) de la coupe mesurée, quand on en compare
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setFixedHeight(QFontMetrics(self.font()).height() + 8)
         self.setMinimumWidth(120)
 
     def poser(self, releves, origine: str, alerte: str = "") -> None:
         self._releves, self._origine, self._alerte, self._vide = list(releves), origine, alerte, ""
-        self.setToolTip("\n".join([r.texte() for r in self._releves] + [m[:1].upper() + m[1:] + "." for m in (origine, alerte) if m]))
+        self.setToolTip("Mesures de la coupe affichée.\n" + "\n".join([r.texte() for r in self._releves] + [m[:1].upper() + m[1:] + "." for m in (origine, alerte) if m]))
         self.update()
+
+    def designer(self, coupe) -> None:
+        """Plusieurs coupes comparées : de laquelle parlent ces mesures. ``None`` : il n'y en a qu'une, rien à dire."""
+        if coupe != self.coupe:
+            self.coupe = coupe
+            self.update()
+
+    def _place_du_numero(self) -> int:
+        return self.height() if self.coupe is not None and self._releves else 0
 
     def dire(self, message: str) -> None:
         """Pas de mesure : la raison, à la même place."""
@@ -79,6 +89,18 @@ class BandeauMesures(QWidget):
             p.drawText(cadre, milieu, fm.elidedText(self._vide, Qt.TextElideMode.ElideRight, int(cadre.width())))
             p.end()
             return
+        if self._place_du_numero():
+            numero, couleur = self.coupe
+            pastille = QRectF(cadre.left(), 3, self.height() - 6, self.height() - 6)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(couleur) if couleur else texte)
+            p.drawRoundedRect(pastille, 3, 3)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setFont(gras)
+            p.setPen(QColor(255, 255, 255) if couleur else self.palette().color(QPalette.ColorRole.Base))
+            p.drawText(pastille, int(Qt.AlignmentFlag.AlignCenter), numero)
+            cadre.setLeft(cadre.left() + self._place_du_numero())
         mots, fin = self.morceaux(int(cadre.width()))
         x = cadre.left()
         for nom, valeur in mots:

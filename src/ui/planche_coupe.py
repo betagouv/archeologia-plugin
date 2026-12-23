@@ -23,10 +23,40 @@ class Page:
     lignes: List[str] = field(default_factory=list)
     carte: Optional[object] = None                          # ``QImage`` de l'extrait de carte
     coupes: List[Tuple[str, object]] = field(default_factory=list)    # (nom de la coupe, ``QPixmap``)
+    legende: List[Tuple[str, str, str]] = field(default_factory=list)   # (couleur, numéro, nom) des coupes comparées
+    tableau: Optional[Tuple[List[str], List[List[str]]]] = None         # (en-têtes, lignes), dans l'ordre de la légende
 
 
 def _mm(v: float) -> float:
     return v / 25.4 * RESOLUTION
+
+
+def _tableau(p: QPainter, appareil, page: Page, x: float, y: float, large: float, police: QFont, encre, discret) -> float:
+    """Le tableau des mesures à la largeur de la page ; rend sa hauteur. Chaque ligne porte la couleur de sa coupe."""
+    entetes, lignes = page.tableau
+    grasse = QFont(police)
+    grasse.setBold(True)
+    fm = QFontMetricsF(police, appareil)
+    voulues = [max([fm.horizontalAdvance(ligne[j]) for ligne in lignes]
+                   + [max(QFontMetricsF(grasse, appareil).horizontalAdvance(mot) for mot in entetes[j].split())]) + _mm(2)
+               for j in range(len(entetes))]
+    facteur = large / sum(voulues)
+    largeurs = [v * facteur for v in voulues]
+    au_centre = int(Qt.AlignmentFlag.AlignCenter) | int(Qt.TextFlag.TextWordWrap)
+    p.setFont(grasse)
+    haut_entete = max(p.boundingRect(QRectF(0, 0, w, _mm(40)), au_centre, e).height() for w, e in zip(largeurs, entetes)) + _mm(1)
+    pas, y0 = fm.lineSpacing() + _mm(1), y
+    for rang, ligne in enumerate([entetes, *lignes]):
+        haut, x_case = haut_entete if rang == 0 else pas, x
+        for j, texte in enumerate(ligne):
+            p.setFont(grasse if rang == 0 or j == 0 else police)
+            p.setPen(QColor(page.legende[rang - 1][0]) if rang and j == 0 else encre)
+            p.drawText(QRectF(x_case, y, largeurs[j], haut), au_centre, texte or "—")
+            x_case += largeurs[j]
+        y += haut
+        p.setPen(QPen(discret, 1))
+        p.drawLine(int(x), int(y), int(x + large), int(y))
+    return y - y0
 
 
 def ecrire(chemin: str, pages: Sequence[Page], police: QFont, pied: str = "") -> bool:
@@ -76,12 +106,22 @@ def ecrire(chemin: str, pages: Sequence[Page], police: QFont, pied: str = "") ->
         p.setPen(encre)
         interligne = QFontMetricsF(normale, appareil).lineSpacing()
         y_texte = y
+        for couleur, numero, nom in page.legende:
+            p.setPen(QPen(QColor(couleur), _mm(0.7)))
+            p.drawLine(int(x_texte), int(y_texte + interligne / 2), int(x_texte + _mm(7)), int(y_texte + interligne / 2))
+            p.setPen(encre)
+            cadre = QRectF(x_texte + _mm(9), y_texte, largeur - marge - x_texte - _mm(9), interligne * 3)
+            drapeaux = int(Qt.AlignmentFlag.AlignLeft) | int(Qt.TextFlag.TextWordWrap)
+            y_texte += p.boundingRect(cadre, drapeaux, f"{numero} · {nom}").height() + interligne * 0.35
+            p.drawText(cadre, drapeaux, f"{numero} · {nom}")
         for ligne in page.lignes[1:]:
             cadre = QRectF(x_texte, y_texte, largeur - marge - x_texte, interligne * 4)
             pris = p.boundingRect(cadre, int(Qt.AlignmentFlag.AlignLeft) | int(Qt.TextFlag.TextWordWrap), ligne)
             p.drawText(cadre, int(Qt.AlignmentFlag.AlignLeft) | int(Qt.TextFlag.TextWordWrap), ligne)
             y_texte += pris.height() + interligne * 0.35
         y = max(y + (cote if page.carte is not None else 0), y_texte) + _mm(6)
+        if page.tableau is not None:
+            y += _tableau(p, appareil, page, marge, y, largeur - 2 * marge, petite, encre, discret) + _mm(5)
         # Les coupes, l'une sous l'autre, à la largeur de la page.
         reste = hauteur - marge - _mm(8) - y
         if page.coupes:

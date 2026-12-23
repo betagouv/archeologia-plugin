@@ -788,6 +788,14 @@ def test_la_comparaison_quitte_la_carte_le_projet_et_les_planches():
     assert "comparees, self._comparees = self._comparees, []" in planches and "self._comparees = comparees" in planches.split("finally:")[1]
 
 
+def test_un_seul_tableau_qui_suit_la_comparaison():
+    """Chaque clic sur « Tableau » ouvrait une fenêtre de plus (signalé par l'utilisateur, 2026-12-23)."""
+    assert DOCK.count("TableauCoupes(self") == 1 and "if self._tableau is None:" in _corps(DOCK, "CoupePanel", "_montrer_le_tableau")
+    for methode in ("_poser_la_comparaison", "_mesurer_la_coupe"):
+        assert "self._suivre_le_tableau()" in _corps(DOCK, "CoupePanel", methode), methode
+    assert "self._bandeau.designer(" in _corps(DOCK, "CoupePanel", "_poser_la_comparaison")
+
+
 def test_la_comparaison_tient_dans_le_cadre_et_dans_la_legende():
     """L'axe s'élargit aux coupes plus longues que celle montrée ; un export nomme chacune de ses courbes."""
     echelle = _corps(DOCK, "ProfilWidget", "_echelle")

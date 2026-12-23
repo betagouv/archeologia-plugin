@@ -117,8 +117,11 @@ def ecrire_les_traits(projet, chemin: str, coupes) -> bool:
 
     crs = coupes[0].crs
     champs = (("numero", "réel"), ("nom", "texte"), ("sens", "texte"), ("longueur_m", "réel"), ("hauteur_m", "réel"),
-              ("largeur_mi_hauteur_m", "réel"), ("flanc_a_pct", "réel"), ("flanc_b_pct", "réel"), ("altitude_min_m", "réel"),
-              ("altitude_max_m", "réel"), ("couleur", "texte"))
+              # Une colonne par mesure de ``COLONNES_MESURES``, dans le même ordre : il en manquait, et toutes les suivantes
+              # étaient décalées (l'irrégularité du sol sous « largeur à mi-hauteur », 2026-12-23).
+              ("irregularite_m", "réel"), ("largeur_mi_hauteur_m", "réel"), ("largeur_au_pied_m", "réel"), ("flanc_a_pct", "réel"),
+              ("flanc_b_pct", "réel"), ("section_dessus_m2", "réel"), ("section_dessous_m2", "réel"), ("volume_m3", "réel"),
+              ("marge_volume_m3", "réel"), ("altitude_min_m", "réel"), ("altitude_max_m", "réel"), ("pris_ou", "texte"), ("couleur", "texte"))
     memoire = QgsVectorLayer(f"LineString?crs={crs.authid() or crs.toWkt()}", "traits", "memory")
     memoire.dataProvider().addAttributes([_champ(n, s) for n, s in champs])
     memoire.updateFields()

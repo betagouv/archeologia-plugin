@@ -120,6 +120,12 @@ def compte(n: int) -> str:
     return f"{n} coupe{'s' if n > 1 else ''} sur {MAX_COUPES}"
 
 
+SANS_LIMITES = "cette coupe n'a pas de limites de structure : affichez-la, puis « Mesurer ▾ » demande ses deux pieds"
+TOUTES_LES_COUPES = "Toutes les coupes comparées (tableau)…"
+AIDE_TOUTES = "La mesure cochée, et les autres, pour chaque coupe comparée"
+VOIR_LE_TABLEAU = "Aucune coupe affichée. Les mesures des coupes comparées sont dans « Tableau »."
+TRAIT_REMPLACE = "Ce trait n'est plus celui de la carte : sa courbe et ses mesures restent, mais il ne se règle plus."
+PLACE_CHANGEE = "Cette coupe n'est plus à la même place sur le tracé : la glissière la retrouve."
 BOUTON = "+ Comparer"
 BOUTON_CARTE = "Sur la carte"
 AIDE_BOUTON_CARTE = ("Choisir sur la carte les objets à comparer, et la coupe voulue de chacun. Cliquez à nouveau ce bouton, "
@@ -157,6 +163,7 @@ class Coupe:
     nuage: List[Tuple[float, float]] = field(default_factory=list)      # (distance depuis A, altitude)
     volume: Optional[cm.Volume] = None
     origine: str = ""                               # « mesuré au contour », « mesuré à vos pieds »
+    resolution: float = 0.5                         # du terrain, en mètres
 
     @property
     def numero(self) -> int:
@@ -258,6 +265,8 @@ COLONNES_MESURES = ("N°", "Coupe", "Sens", "Longueur (m)", "Hauteur max (m)", "
                     "Largeur à mi-hauteur (m)", "Largeur au pied (m)", "Flanc côté A (%)", "Flanc côté B (%)",
                     "Section au-dessus (m²)", "Section au-dessous (m²)", "Volume (m³)", "Marge du volume (± m³)",
                     "Altitude min (m)", "Altitude max (m)", "Pris où")
+#: Celles d'une planche A4 : ce qu'un rapport cite, sans les altitudes ni ce que la légende dit déjà.
+COLONNES_DE_LA_PLANCHE = COLONNES_MESURES[3:12]
 COLONNES_DE_TEXTE = (1, 2, 16)
 DECIMALES = (0, 0, 0, 1, 2, 2, 1, 1, 0, 0, 1, 1, 0, 0, 2, 2, 0)      # de chaque colonne, à l'écran et dans la copie
 
@@ -266,6 +275,43 @@ def mesures_en_texte(coupes: Sequence[Coupe]) -> List[List[str]]:
     """Les mesures telles qu'on les lit : virgule décimale, même précision d'une ligne à l'autre."""
     return [["" if v is None else v if isinstance(v, str) else f"{v:.{n}f}".replace(".", ",") for v, n in zip(ligne, DECIMALES)]
             for ligne in mesures(coupes)]
+
+
+#: Où se lit dans le tableau chaque mesure de « Mesurer ▾ » ; les autres y prennent une colonne quand on les demande.
+COLONNES_DE_LA_MESURE = {"haut": (4, 5), "mi": (6,), "base": (7,), "flanc": (8, 9), "section": (10, 11), "vol": (12, 13)}
+
+
+@dataclass
+class Tableau:
+    """Le tableau des mesures tel qu'il s'affiche. ``fortes`` : les colonnes de la mesure demandée ; ``raisons`` :
+    pourquoi une case est vide ; ``bruit`` : les lignes dont la hauteur ne sort pas de l'irrégularité du terrain."""
+    entetes: List[str]
+    lignes: List[List[str]]
+    fortes: Tuple[int, ...] = ()
+    raisons: dict = field(default_factory=dict)
+    bruit: Tuple[int, ...] = ()
+
+    def a_copier(self) -> str:
+        return "\n".join("\t".join(ligne) for ligne in (self.entetes, *self.lignes))
+
+
+def tableau(coupes: Sequence[Coupe], mesure: str = "") -> Tableau:
+    """Une ligne par coupe comparée, masquées comprises ; ``mesure`` : celle demandée dans « Mesurer ▾ », prise
+    sur **chaque** coupe et non sur la seule coupe affichée."""
+    entetes, lignes = list(COLONNES_MESURES), mesures_en_texte(coupes)
+    brutes = mesures(coupes)
+    t = Tableau(entetes, lignes, COLONNES_DE_LA_MESURE.get(mesure, ()),
+                bruit=tuple(i for i, b in enumerate(brutes) if b[4] is not None and cr.dans_le_bruit(b[4], b[5])))
+    if mesure and not t.fortes:
+        releves = [cr.relever(mesure, c.profil, c.resolution) if c.profil.emprise() is not None
+                   else cr.Releve(mesure, raison=SANS_LIMITES) for c in coupes]
+        entetes.insert(2, next(nom for cle_, nom, _court in cr.MESURES if cle_ == mesure))
+        for i, (ligne, r) in enumerate(zip(lignes, releves)):
+            ligne.insert(2, r.valeur)
+            if not r.valeur:
+                t.raisons[(i, 2)] = r.raison
+        t.fortes = (2,)
+    return t
 
 
 def largeurs(voulues: Sequence[int], place: int, minimum: int) -> List[int]:

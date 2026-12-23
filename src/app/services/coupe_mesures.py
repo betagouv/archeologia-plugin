@@ -768,7 +768,8 @@ def hauteur_de_vegetation(p: cp.Profil, points: Sequence[Tuple[float, float, str
 # ── Planche d'une structure (A12) ────────────────────────────────────────────────────────────────────
 
 PLANCHES_MAX = 200
-FORMATS_PLANCHE = (("une", "Planche de cette structure (PDF)…"),
+FORMATS_PLANCHE = (("comparaison", "Planche de la comparaison, toutes ses coupes (PDF)…"),
+                   ("une", "Planche de cette structure (PDF)…"),
                    ("oui", "Planches de toutes les validées « oui » (PDF)…"))
 
 

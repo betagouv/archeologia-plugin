@@ -128,6 +128,7 @@ def _ecart(v: float) -> str:
 
 
 class ProfilWidget(QWidget):
+    _sans_entete = False
     """Dessine un :class:`coupe.Profil` : courbe du terrain, emprise de la détection, ligne de sol, points
     sol du nuage, bande « points sol par m² ». Le survol émet la distance le long du trait (−1 en sortant)."""
 
@@ -540,6 +541,8 @@ class ProfilWidget(QWidget):
         self.update()
 
     def _entete(self) -> str:
+        if self._sans_entete:
+            return ""
         if self._en_grille() or self._appui:
             n = len(self._visibles())
             return f"Comparaison de {n} coupes, aux mêmes échelles" if n > 1 else "Une coupe comparée"
@@ -548,7 +551,7 @@ class ProfilWidget(QWidget):
     def _legende(self) -> list:
         """``(trait, nom)`` de chaque courbe d'un export ; vide sans comparaison, et côte à côte (chaque cadre
         porte son nom)."""
-        if self._en_grille() or not self._visibles():
+        if self._sans_entete or self._en_grille() or not self._visibles():
             return []
         lignes = [(trait_de_coupe(c.style), c.libelle) for c in self._visibles()]
         if self._courante is None:
@@ -593,6 +596,22 @@ class ProfilWidget(QWidget):
             self._i_survol, self._en_export = survol, False
             for bouton in montres:
                 bouton.show()
+
+    def image_de_la_comparaison(self, vue: str) -> QPixmap:
+        """Les coupes comparées seules, superposées ou côte à côte ; le dessin affiché est rendu tel quel."""
+        noms = ("_profil", "_points", "_image", "_bande_absente", "_appui", "_courante", "_vue", "_fantome", "_marques", "_releve", "_consigne", "_i_survol")
+        garde = {n: getattr(self, n) for n in noms}
+        try:
+            self._profil, self._appui, self._vue, self._fantome, self._image = None, False, vue, None, None
+            self._marques, self._releve, self._consigne, self._courante = [], None, "", None
+            self._sans_entete = True                # la planche porte déjà le titre et la légende
+            self._s_appuyer()
+            return self.image()
+        finally:
+            self._sans_entete = False
+            for nom, valeur in garde.items():
+                setattr(self, nom, valeur)
+            self.update()
 
     def image(self, echelle: int = 2) -> QPixmap:
         """La coupe et son en-tête, en double résolution."""
@@ -1560,6 +1579,7 @@ class CoupePanel(QWidget):
         self._bande = None
         self._lisere = None                         # liseré blanc sous le trait de coupe de la carte
         self._emprise_bande = None                  # la bande moyennée par la coupe en bande, autour du trait
+        self._tableau = None                        # la fenêtre « Tableau » de la comparaison : une seule, qui suit
         self._voisin = None                         # la fenêtre « Comparer au terrain voisin », et ses contours sur la carte
         self._voisins_sur_la_carte: list = []
         self._lisere_des_pieds = self._bande_des_pieds = None       # la ligne de cote des pieds déplacés, sur la carte
@@ -1994,6 +2014,10 @@ class CoupePanel(QWidget):
             a.triggered.connect(lambda _c=False, c=cle: self._demander(c))
             self._actions_mesures[cle] = a
         menu.addSeparator()
+        self._action_toutes = menu.addAction(cmp_.TOUTES_LES_COUPES)
+        self._action_toutes.setToolTip(cmp_.AIDE_TOUTES)
+        self._action_toutes.setEnabled(False)       # jusqu'à la première coupe ajoutée
+        self._action_toutes.triggered.connect(lambda _c=False: self._montrer_le_tableau())
         self._action_contour = menu.addAction(cr.REVENIR_AU_CONTOUR)
         self._action_contour.setToolTip("Oublie les pieds que vous avez déplacés sur cette coupe")
         self._action_contour.triggered.connect(lambda _c=False: self._revenir_au_contour())
@@ -2073,8 +2097,18 @@ class CoupePanel(QWidget):
             self._exports_comparaison.append(action)
         menu = self._dessin.menu_export().addMenu("En planche PDF")
         eclaircir(menu)
+        self._actions_planches = {}
         for cle, libelle in cm.FORMATS_PLANCHE:
-            menu.addAction(libelle).triggered.connect(lambda _c=False, c=cle: self._exporter_des_planches(c == "oui"))
+            self._actions_planches[cle] = menu.addAction(libelle)
+            self._actions_planches[cle].triggered.connect(lambda _c=False, c=cle: self._exporter_des_planches(c))
+        self._planches_possibles()
+        menu.aboutToShow.connect(self._planches_possibles)
+
+    def _planches_possibles(self) -> None:
+        """Ce qui peut s'écrire maintenant : une comparaison, la structure affichée, les validées d'une couche."""
+        self._actions_planches["comparaison"].setEnabled(any(c.visible for c in self._comparees))
+        self._actions_planches["une"].setEnabled(self._dessin.a_une_coupe())
+        self._actions_planches["oui"].setEnabled(self._mode == "detections")
 
     # -- réglages des menus
     def _ordre_choisi(self, ordre: str) -> None:
@@ -3800,7 +3834,7 @@ class CoupePanel(QWidget):
 
     def _sans_mesure(self) -> None:
         """Pas de coupe : ni mesures dans le bandeau, ni pieds à rendre au contour."""
-        self._bandeau.dire("")
+        self._bandeau.dire(cmp_.VOIR_LE_TABLEAU if self._comparees else "")
         self._action_contour.setEnabled(False)
         self._montrer_la_cote()
 
@@ -3811,8 +3845,9 @@ class CoupePanel(QWidget):
         self._montrer_la_cote()
         self._action_contour.setText(cr.REVENIR_AU_CONTOUR if self._emprise_du_contour is not None else cm.OUBLIER_LA_STRUCTURE)
         self._action_contour.setEnabled(profil is not None and not profil.en_ecarts and self._cle_de_la_coupe() in self._pieds)
+        self._suivre_le_tableau()                   # la mesure demandée a pu changer
         if profil is None or not profil.mesure:
-            self._bandeau.dire("")
+            self._bandeau.dire(cmp_.VOIR_LE_TABLEAU if self._comparees and profil is None else "")
             return
         if profil.emprise() is None:
             self._dessin.montrer_le_releve(None)
@@ -3838,6 +3873,7 @@ class CoupePanel(QWidget):
         self._mesure = "" if cle == self._mesure and not sans_pieds else cle
         self._cocher_la_mesure()
         if profil is None:
+            self._suivre_le_tableau()
             return
         if not sans_pieds:
             self._mesurer_la_coupe()
@@ -4104,7 +4140,8 @@ class CoupePanel(QWidget):
             return
         nouvelle = cmp_.Coupe(self._nom_de_la_coupe(), profil, list(self._trait_montre), self._crs, dossier=self._dossier,
                               objet=None if self._mode == "trait" else (self._couche.id(), self._fid),
-                              volume=self._volume_de_la_coupe(profil)[0], origine=self._origine() if profil.emprise() else "")
+                              volume=self._volume_de_la_coupe(profil)[0], origine=self._origine() if profil.emprise() else "",
+                              resolution=self._mnt.resolution)
         connue = next((c for c in self._comparees if c.cle() == nouvelle.cle()), None)
         if connue is not None:
             connue.visible, connue.profil = True, profil    # ses pieds ont pu changer depuis
@@ -4319,6 +4356,13 @@ class CoupePanel(QWidget):
             courante, cale = self._comparee_affichee(), self._cale()
             self._dessin.comparer_a(self._comparees, courante, cale, self._vue_comparee)
             self._regler_la_pente()
+            self._bandeau.designer(None if not self._comparees else ("·", "") if courante is None
+                                   else (str(courante + 1), cmp_.COULEURS[courante]))
+            if not self._dessin.a_une_coupe():
+                self._bandeau.dire(cmp_.VOIR_LE_TABLEAU if self._comparees else "")
+            self._action_toutes.setEnabled(bool(self._comparees))
+            self._planches_possibles()
+            self._suivre_le_tableau()
             # La barre est refaite au retour à la boucle d'événements : le geste vient souvent d'une de ses puces.
             QTimer.singleShot(0, lambda: self._montrer_la_bande(courante, cale))
             if hasattr(self._outil, "bandeau"):     # en plein choix sur la carte : son compte suit, d'où que vienne le geste
@@ -4400,10 +4444,66 @@ class CoupePanel(QWidget):
             self._sur_la_carte.append((c, lisere, bande, numero, marqueur))
 
     def _montrer_le_tableau(self) -> None:
+        """Une seule fenêtre (signalé par l'utilisateur, 2026-12-23 : chaque clic en ouvrait une autre) : déjà
+        ouverte, elle revient devant."""
         from .dialogs.tableau_coupes import TableauCoupes
 
-        self._tableau = TableauCoupes(self._comparees, self)
+        if not self._comparees:
+            return
+        if self._tableau is None:
+            self._tableau = TableauCoupes(self)
+            self._tableau.montree.connect(self._montrer_la_comparee)
+        self._tableau.montrer(self._comparees, self._mesure, self._comparee_affichee())
+        self._tableau.setWindowState(self._tableau.windowState() & ~Qt.WindowState.WindowMinimized)
         self._tableau.show()
+        self._tableau.raise_()
+        self._tableau.activateWindow()
+
+    def _suivre_le_tableau(self) -> None:
+        """Le tableau ouvert suit la comparaison, les pieds déplacés et la mesure demandée ; vidée, il se ferme."""
+        if self._tableau is None or not self._tableau.isVisible():
+            return
+        if self._comparees:
+            self._tableau.montrer(self._comparees, self._mesure, self._comparee_affichee())
+        else:
+            self._tableau.close()
+
+    def _montrer_la_comparee(self, style: int) -> None:
+        """Affiche une coupe comparée, pour la mesurer ou tirer ses pieds : c'est la coupe affichée qui se règle."""
+        c = next((k for k in self._comparees if k.style == style), None)
+        if c is None or self._comparee_affichee() == style:
+            return
+        c.visible = True
+        points = cmp_.cle("", c.points)
+        if c.objet is None:
+            if self._trait is None or c.nom.split(" · ")[0] != f"Trait {self._no_trait}":
+                self._poser_la_comparaison()
+                self._dire("alerte", cmp_.TRAIT_REMPLACE)
+                return
+            self._mode = "trait"
+            self._lister_couches()
+            self._actualiser()
+            return
+        couche = self._projet.mapLayer(c.objet[0])
+        if couche is None:
+            return
+        self.montrer_entite(couche, c.objet[1])
+        if not self._segments:
+            return
+        rang = next((i for i, s in enumerate(self._segments) if cmp_.cle("", s) == points), None)
+        if rang is not None:
+            self._choisir_coupe(rang)
+        elif len(c.points) == 2 and " · Libre" in c.nom:
+            (x0, y0), (x1, y1) = c.points
+            self._choisir_coupe(-1)
+            for champ, valeur in ((self._direction, math.degrees(math.atan2(x1 - x0, y1 - y0)) % 180), (self._longueur, math.hypot(x1 - x0, y1 - y0))):
+                champ.blockSignals(True)
+                champ.setValue(int(round(valeur)))
+                champ.blockSignals(False)
+            self._tracer()
+        self._poser_la_comparaison()
+        if self._comparee_affichee() != style:
+            self._dire("alerte", cmp_.PLACE_CHANGEE)
 
     def ecrire_la_comparaison(self, chemin: str, extension: str) -> bool:
         """Écrit les coupes comparées visibles : classeur, tableau CSV, ou traits en GeoPackage."""
@@ -4483,13 +4583,13 @@ class CoupePanel(QWidget):
             couches = [n.layer() for n in self._projet.layerTreeRoot().findLayers() if n.isVisible() and n.layer() is not None]
         return [c for c in couches if not images_seules or isinstance(c, QgsRasterLayer)]
 
-    def _rendre(self, couches, rect, largeur: int, hauteur: int, rotation: float = 0.0):
+    def _rendre(self, couches, rect, largeur: int, hauteur: int, rotation: float = 0.0, crs=None):
         """Une image de la carte (``couches``, dans le système du terrain) et les réglages qui l'ont produite."""
         from qgis.core import Qgis, QgsMapRendererCustomPainterJob, QgsMapSettings
 
         reglages = QgsMapSettings()
         reglages.setLayers(couches)
-        reglages.setDestinationCrs(self._crs)
+        reglages.setDestinationCrs(self._crs if crs is None else crs)
         reglages.setOutputSize(QSize(largeur, hauteur))
         reglages.setBackgroundColor(QColor(255, 255, 255))
         reglages.setFlag(Qgis.MapSettingsFlag.DrawSelection, False)     # chaque objet dans son style, montré compris
@@ -4613,12 +4713,76 @@ class CoupePanel(QWidget):
                 self._position_changee(round(position * 1000))
         self._dessin._poser_les_marques(marques, dire=False)
 
+    def _carte_de_la_comparaison(self, coupes, cote: int = 640) -> Optional[QImage]:
+        """L'extrait de carte qui tient toutes les ``coupes`` comparées, chacune à sa couleur et son numéro au bout A."""
+        from qgis.core import QgsCoordinateTransform, QgsPointXY, QgsRectangle
+
+        crs = next((c.crs for c in coupes if c.crs is not None), None)
+        if crs is None:
+            return None
+        try:
+            traits = []
+            for c in coupes:
+                vers_crs = QgsCoordinateTransform(c.crs or crs, crs, self._projet)
+                traits.append([vers_crs.transform(QgsPointXY(x, y)) for x, y in c.points])
+            xs, ys = [q.x() for t in traits for q in t], [q.y() for t in traits for q in t]
+            demi = max(1.3 * max(max(xs) - min(xs), max(ys) - min(ys)), 120.0) / 2
+            cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+            image, reglages = self._rendre(self._couches_de_la_carte(), QgsRectangle(cx - demi, cy - demi, cx + demi, cy + demi),
+                                           cote, cote, crs=crs)
+        except Exception as e:  # noqa: BLE001 — la planche se lit aussi sans la carte
+            logger.warning(f"Comparaison : extrait de carte non rendu ({e})")
+            return None
+        vers, p = reglages.mapToPixel(), QPainter(image)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        lignes = [[QPointF(vers.transform(q).x(), vers.transform(q).y()) for q in t] for t in traits]
+        for c, ligne in zip(coupes, lignes):
+            for stylo in (QPen(QColor(255, 255, 255, 220), 5), QPen(QColor(c.couleur), 2.6, Qt.PenStyle.DashLine)):
+                p.setPen(stylo)
+                p.drawPolyline(QPolygonF(ligne))
+        police = QFont(self.font())
+        police.setBold(True)
+        police.setPixelSize(18)
+        p.setFont(police)
+        poses: list = []
+        for c, ligne in zip(coupes, lignes):
+            (a, b), rayon = (ligne[0], ligne[1]), 13
+            norme = math.hypot(a.x() - b.x(), a.y() - b.y()) or 1.0
+            x, y = a.x() + (a.x() - b.x()) / norme * (rayon + 3), a.y() + (a.y() - b.y()) / norme * (rayon + 3)
+            while any(math.hypot(x - u, y - v) < 2 * rayon for u, v in poses):      # structures serrées à cette échelle
+                x += 2 * rayon
+            poses.append((x, y))
+            p.setPen(QPen(QColor(c.couleur), 2))
+            p.setBrush(QColor(255, 255, 255))
+            p.drawEllipse(QPointF(x, y), rayon, rayon)
+            p.drawText(QRectF(x - rayon, y - rayon, 2 * rayon, 2 * rayon), int(Qt.AlignmentFlag.AlignCenter), str(c.numero))
+        p.end()
+        return image
+
+    def _page_de_la_comparaison(self):
+        """La planche des coupes comparées visibles : la carte, la légende, les mesures, les courbes superposées
+        puis côte à côte. Ce qui est affiché dans le panneau n'y change rien."""
+        from .planche_coupe import Page
+
+        coupes = [c for c in self._comparees if c.visible]
+        t = cmp_.tableau(coupes, self._mesure)
+        gardees = [j for j, e in enumerate(t.entetes) if j == 0 or e in cmp_.COLONNES_DE_LA_PLANCHE or j in t.fortes]
+        images = [("Superposées", self._dessin.image_de_la_comparaison("superposees"))]
+        if len(coupes) > 1:
+            images.append(("Côte à côte", self._dessin.image_de_la_comparaison("cote")))
+        return Page(titre=f"Comparaison de {len(coupes)} coupes" if len(coupes) > 1 else coupes[0].nom, lignes=[""],
+                    carte=self._carte_de_la_comparaison(coupes), coupes=images,
+                    legende=[(c.couleur, str(c.numero), c.nom + (f" ({c.profil.orientation})" if c.profil.orientation else "")) for c in coupes],
+                    tableau=([t.entetes[j] for j in gardees], [[ligne[j] for j in gardees] for ligne in t.lignes]))
+
     def _page_de_planche(self):
         """La planche de ce qui est montré : son titre, ses lignes, l'extrait de carte et chaque coupe proposée."""
         from .planche_coupe import Page
 
         objet = cs.NOM_TRAIT if self._mode == "trait" else self._couche.name()
         coupes, mesures = [], ""
+        if self._mode != "trait" and (self._libre or self._speciale):      # celle que l'utilisateur a réglée y est aussi
+            coupes.append((f"{self._dessin._export[2]} · {self._dessin.profil().orientation}".strip(" ·"), self._dessin.image()))
         if self._mode == "trait":
             coupes.append(("Trait", self._dessin.image()))
         else:
@@ -4637,12 +4801,18 @@ class CoupePanel(QWidget):
                                       self._crs.authid() if self._crs is not None else "")
         return Page(titre=lignes[0], lignes=lignes, carte=self._image_de_carte(), coupes=coupes)
 
-    def ecrire_des_planches(self, chemin: str, toutes_les_oui: bool = False) -> int:
-        """Écrit dans ``chemin`` la planche de l'objet montré, ou celles de toutes les détections validées « oui »
-        de la couche ; rend le nombre de planches écrites (0 : rien à écrire, ou fichier refusé)."""
+    def ecrire_des_planches(self, chemin: str, quoi: str = "une") -> int:
+        """Écrit dans ``chemin`` la planche de l'objet montré (« une »), celles de toutes les détections validées
+        (« oui »), ou celle des coupes comparées (« comparaison ») ; rend le nombre de planches écrites."""
         from .planche_coupe import ecrire
 
-        pages = []
+        if quoi == "comparaison":
+            try:
+                return int(any(c.visible for c in self._comparees) and ecrire(chemin, [self._page_de_la_comparaison()], self.font(), "Archéolog'IA"))
+            except Exception as e:  # noqa: BLE001 — une planche ratée ne ferme pas le panneau
+                logger.warning(f"Comparaison : planche non écrite ({e})")
+                return 0
+        toutes_les_oui, pages = quoi == "oui", []
         vue = self._vue_montree()
         choisis = self._couche.selectedFeatureIds() if self._mode == "detections" and self._couche_vivante() else None
         comparees, self._comparees = self._comparees, []        # une planche montre sa structure, sans la comparaison
@@ -4674,28 +4844,34 @@ class CoupePanel(QWidget):
             self._poser_la_comparaison()
             QApplication.restoreOverrideCursor()
 
-    def _exporter_des_planches(self, toutes_les_oui: bool) -> None:
+    def _exporter_des_planches(self, quoi: str) -> None:
         from qgis.core import QgsSettings
 
+        toutes_les_oui, comparaison = quoi == "oui", quoi == "comparaison"
         if toutes_les_oui and (self._mode != "detections" or not self._couche_vivante()):
             self._dire("alerte", "Les planches en lot portent sur les détections validées « oui » d'une couche de détections.")
             return
-        if not toutes_les_oui and not self._dessin.a_une_coupe():
+        if quoi == "une" and not self._dessin.a_une_coupe():
             self._dire("alerte", "Aucune coupe à mettre en planche.")
             return
         objet = cs.NOM_TRAIT if self._mode == "trait" else self._couche.name()
-        nom = cp.nom_d_export(objet, None if toutes_les_oui else self._fid, "valides_oui" if toutes_les_oui else "", "pdf")
-        nom = nom.replace("coupe_", "planche_" if not toutes_les_oui else "planches_", 1)
+        if comparaison:
+            nom = "planche_comparaison.pdf"
+        else:
+            nom = cp.nom_d_export(objet, None if toutes_les_oui else self._fid, "valides_oui" if toutes_les_oui else "", "pdf")
+            nom = nom.replace("coupe_", "planche_" if not toutes_les_oui else "planches_", 1)
         depart = QgsSettings().value(cp.CLE_DOSSIER_EXPORT, "", type=str) or (str(self._dossier) if self._dossier else str(Path.home()))
         chemin, _f = QFileDialog.getSaveFileName(self, "Écrire les planches" if toutes_les_oui else "Écrire la planche",
                                                  str(Path(depart) / nom), "Planche PDF (*.pdf)")
         if not chemin:
             return
         chemin = cp.avec_extension(chemin, "pdf")
-        ecrites = self.ecrire_des_planches(chemin, toutes_les_oui)
+        ecrites = self.ecrire_des_planches(chemin, quoi)
         if ecrites:
             QgsSettings().setValue(cp.CLE_DOSSIER_EXPORT, str(Path(chemin).parent))
-            self._dire("info", f"{ecrites} planche{'s' if ecrites > 1 else ''} écrite{'s' if ecrites > 1 else ''} : {Path(chemin).name}")
+            seule = quoi == "une" and any(c.visible for c in self._comparees)
+            self._dire("info", f"{ecrites} planche{'s' if ecrites > 1 else ''} écrite{'s' if ecrites > 1 else ''} : {Path(chemin).name}"
+                       + (" (la structure affichée seule ; les coupes comparées ont leur planche)" if seule else ""))
         else:
             self._dire("erreur", "Aucune planche écrite : pas de détection validée « oui », ou fichier refusé."
                        if toutes_les_oui else f"La planche n'a pas pu être écrite dans {chemin}.")

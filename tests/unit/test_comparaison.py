@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import pytest
 
@@ -95,6 +96,30 @@ def test_les_noms_courts_gardent_leur_place_quand_la_barre_est_pleine():
 def test_mesures_a_la_meme_precision_d_une_ligne_a_l_autre():
     lignes = cmp_.mesures_en_texte(_coupes(_bosse(20, hauteur=0.4), _bosse(20, emprise=False)))
     assert lignes[0][4] == "0,40" and lignes[0][3] == "40,0" and lignes[1][4] == "" and lignes[0][0] == "1"
+
+
+def test_le_tableau_porte_la_mesure_demandee_de_chaque_coupe():
+    """« Comment fonctionnent les mesures si on a plusieurs coupes ? » (2026-12-23) : la mesure de « Mesurer ▾ » ne
+    valait que pour la coupe affichée."""
+    coupes = _coupes(_bosse(20), _bosse(20, emprise=False), _bosse(20, hauteur=0.05))
+    simple = cmp_.tableau(coupes, "mi")
+    assert simple.entetes == list(cmp_.COLONNES_MESURES) and [simple.entetes[j] for j in simple.fortes] == ["Largeur à mi-hauteur (m)"]
+    assert simple.bruit == (2,)
+    t = cmp_.tableau(coupes, "corde")
+    assert t.entetes[2] == "Profondeur entre les bords" and t.fortes == (2,) and all(len(ligne) == len(t.entetes) for ligne in t.lignes)
+    assert t.lignes[0][2].endswith("m") and t.lignes[1][2] == "" and t.raisons[(1, 2)] == cmp_.SANS_LIMITES
+    assert len(t.a_copier().splitlines()) == 4
+
+
+def test_les_traits_exportes_ont_une_colonne_par_mesure():
+    """Il en manquait : les suivantes étaient décalées, l'irrégularité du sol lue comme une largeur."""
+    import re
+
+    source = (Path(__file__).resolve().parents[2] / "src" / "ui" / "coupe_ecritures.py").read_text(encoding="utf-8")
+    champs = re.findall(r'\("(\w+)", "(?:réel|texte)"\)', source.split("def ecrire_les_traits")[1].split("memoire =")[0])
+    assert len(champs) == len(cmp_.COLONNES_MESURES) + 1 and champs[-1] == "couleur"
+    for nom, colonne in zip(champs, cmp_.COLONNES_MESURES):
+        assert nom.split("_")[0][:4] in colonne.lower().replace("é", "e").replace("°", "") or nom in ("numero", "nom", "marge_volume_m3", "pris_ou"), (nom, colonne)
 
 
 def test_le_nuage_d_une_coupe_suit_sa_courbe():
