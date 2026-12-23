@@ -334,6 +334,95 @@ def terrains(b, verdict) -> None:
     cc.attendre()
 
 
+def gestes(b, verdict) -> None:
+    """113.1, 113.15, 113.22 (libre, empilées), 113.21 (copie), 113.47, 113.54, 113.89 : les gestes restants."""
+    from qgis.core import QgsFeature, QgsGeometry, QgsVectorLayer
+    from qgis.gui import QgsMapToolPan
+    from qgis.PyQt.QtCore import Qt
+    from qgis.PyQt.QtTest import QTest
+    from qgis.PyQt.QtWidgets import QApplication, QPushButton, QToolButton
+    from shapely.geometry import LineString
+
+    p = b.p
+    main = QgsMapToolPan(b.carte)
+    b.carte.setMapTool(main)
+    b.objet("tumulus", b.fids("tumulus")[0])
+    b.clic("Tracer une coupe")
+    pris = b.carte.mapTool() is not main
+    QTest.keyClick(b.carte, Qt.Key.Key_Escape)
+    cc.attendre()
+    verdict("113.1 Échap pendant le tracé rend l'outil précédent", pris and b.carte.mapTool() is main)
+    b.clic("Tracer une coupe")
+    p.hide()
+    p.ranger()
+    verdict("113.1 fermer le panneau pendant le tracé aussi", b.carte.mapTool() is main)
+    p.show()
+    p.afficher()
+    cc.attendre()
+
+    textes = [x.text() for k in (QToolButton, QPushButton) for x in p.findChildren(k)]
+    verdict("113.15 aucun geste n'ajoute de structure", not [t for t in textes if "jouter une structure" in t or "Ajouts" in t])
+
+    fautes, vus = [], 0
+    for fid in b.fids("parcellaire_ancien")[:8]:
+        b.objet("parcellaire_ancien", fid)
+        axe = LineString(p._points_de_l_axe())
+        milieu = axe.interpolate(0.5, normalized=True)
+        q, r = axe.interpolate(axe.length / 2 - 5), axe.interpolate(axe.length / 2 + 5)
+        b.bouton("Libre").click()
+        cotes = []
+        for degres in range(0, 176, 5):
+            p._direction.setValue(degres)
+            cc.attendre()
+            bouts = b.lettres()
+            if "A" in bouts:                        # le tracé là où la coupe le traverse, sur dix mètres
+                cote = (r.x - q.x) * (bouts["A"].y() - milieu.y) - (r.y - q.y) * (bouts["A"].x() - milieu.x)
+                if abs(cote) > 0.2 * math.hypot(r.x - q.x, r.y - q.y) * math.hypot(bouts["A"].x() - milieu.x, bouts["A"].y() - milieu.y):
+                    cotes.append(cote > 0)          # presque le long du tracé, « de quel côté » n'a pas de sens
+        vus += len(cotes) > 0
+        if len(set(cotes)) > 1:
+            fautes.append(f"{fid} : {cotes}")
+    verdict("113.22 coupe libre de 0° à 175° : A reste du même côté du tracé", vus > 0 and not fautes, f"{vus} tracés {fautes[:2]}")
+
+    b.objet("tumulus", b.fids("tumulus")[0])
+    verdict("113.54 sans comparaison, sa planche est grisée", not b.entree(p._bouton_export, "En planche", "Planche de la comp").isEnabled())
+    b.comparer()
+    b.bouton("Petit axe").click()
+    b.comparer()
+    b.clic("Tableau")
+    p._tableau._copier()
+    lignes = QApplication.clipboard().text().splitlines()
+    verdict("113.21 tableau copié : des colonnes qui se collent dans un tableur", sum("\t" in x for x in lignes) == 3, str(lignes[:3]))
+    p._vider_la_comparaison()
+
+    sites = QgsVectorLayer("Point?crs=EPSG:2154&field=nom:string&field=code:string", "Sites", "memory")
+    f = QgsFeature(sites.fields())
+    f.setGeometry(QgsGeometry.fromPointXY(b.fond.extent().center()))
+    f.setAttributes(["grand tertre", "GT-7"])
+    sites.dataProvider().addFeatures([f])
+    b._charger(sites)
+    fid = next(sites.getFeatures()).id()
+    noms = []
+    for champ in ("nom", "code"):
+        sites.setDisplayExpression(f'"{champ}"')
+        p.montrer_entite(sites, fid)
+        p._actualiser()
+        cc.attendre()
+        noms.append(f"{p.barre_titre.objet.text()} | {p.barre_titre.mesures.text()}")
+    verdict("113.47 le titre suit le nom d'affichage de la couche", "grand tertre" in noms[0] and "GT-7" in noms[1], str(noms))
+    b.projet.removeMapLayer(sites)
+
+    from archeo.src.ui.dialogs import aide_dialog
+
+    demandes, ouvrir = [], aide_dialog.ouvrir_aide
+    aide_dialog.ouvrir_aide = lambda _d, parent=None, cle="", ancre="": demandes.append((cle, ancre))
+    try:
+        b.clic("Aide")
+    finally:
+        aide_dialog.ouvrir_aide = ouvrir
+    verdict("113.89 « Aide » ouvre le manuel à « Valider avec la coupe »", demandes == [("resultats", "valider-avec-la-coupe")], str(demandes))
+
+
 def toutes_les_coupes(b, verdict) -> None:
     """113.8, 113.38, 113.41, 113.14 : chaque détection, chaque coupe, chaque mesure ; rien ne casse ni ne déborde."""
     p, fautes, n = b.p, [], 0
@@ -403,7 +492,7 @@ def terrain_voisin(b, verdict) -> None:
     verdict("113.9 profil type avec moins de cinq « oui » : refusé, avec le nombre", "oui" in b.etat() and any(c.isdigit() for c in b.etat()), b.etat())
 
 
-PARTIES = (rien_a_montrer, cadrage, bouts_du_trait, nuage, nuage_a_cheval, vos_couches, terrains, toutes_les_coupes, fichiers, terrain_voisin)
+PARTIES = (rien_a_montrer, cadrage, bouts_du_trait, nuage, nuage_a_cheval, vos_couches, terrains, toutes_les_coupes, fichiers, terrain_voisin, gestes)
 
 
 def controler(racine: Path, traitements: list, log, seulement=()) -> list:
