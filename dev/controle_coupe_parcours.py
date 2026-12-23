@@ -641,6 +641,20 @@ def _lisibilite(b: _Banc, verdict) -> None:
     verdict("export d'un terrain accidenté : les barres d'échelle trouvent une place libre", not fautes, " | ".join(fautes))
     p.resize(1280, 330)
 
+    # Une marque là où vont les barres d'échelle : son fil ne les traverse pas.
+    p.montrer_entite(b.tumulus, b.fids[0])
+    b.bouton("Grand axe").click()
+    n = len(d.affiche().distances)
+    d._poser_les_marques([n // 10, n // 5])
+    d.image()
+    barres = [c for quoi, c in d.etiquettes if quoi.startswith("barre")]
+    X = d._echelle()[4]
+    fils = [X(d.affiche().distances[i]) for i in d._marques]
+    verdict("export avec des marques : leurs fils ne traversent pas les barres d'échelle",
+            not any(min(c.left() for c in barres) < x < max(c.right() for c in barres) for x in fils) if barres else True,
+            f"{len(barres)} barres · fils à {[round(x) for x in fils]} · {[(round(c.left()), round(c.right())) for c in barres]}")
+    d._effacer_les_marques()
+
     # QGIS sombre : couleur de couche proche du fond, fenêtre du panneau inactive (vue 3D au premier plan).
     from qgis.PyQt.QtGui import QColor, QPalette
     from qgis.PyQt.QtWidgets import QWidget

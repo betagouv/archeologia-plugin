@@ -1143,6 +1143,8 @@ class ProfilWidget(QWidget):
                        int(Qt.AlignmentFlag.AlignRight) | int(Qt.AlignmentFlag.AlignVCenter),
                        f"carte\n{large}" if h_image >= 2 * fm.height() else large)
 
+        for i in self._marques:                     # leurs fils, dessinés plus bas : ni barre ni valeur en travers
+            occupe.ligne(((X(pr.distances[i]), zone.top()), (X(pr.distances[i]), zone.bottom())))
         if self._en_export and pr.longueur > 0 and haut > bas:
             self._dessiner_les_barres(p, zone, pr.longueur, haut - bas, X, fm, occupe)
 
@@ -1461,8 +1463,6 @@ class ProfilWidget(QWidget):
         y_numero = zone.top() - fm.height() - 3
         bas_rangee = zone.top()
         plafond = zone.top() + fm.height() + 2
-        for i in self._marques:                     # tous les fils d'abord : aucune valeur ne se pose dessus
-            occupe.ligne([(X(pr.distances[i]), bas_rangee), (X(pr.distances[i]), zone.bottom())])
         for i in self._marques:
             x, z = X(pr.distances[i]), pr.altitudes[i]
             p.setPen(QPen(texte, 1, Qt.PenStyle.DashLine))
