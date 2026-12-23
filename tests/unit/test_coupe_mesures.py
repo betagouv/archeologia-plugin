@@ -394,3 +394,15 @@ def test_les_coupes_empilees_ont_a_du_meme_cote_que_les_coupes_une_a_une(mnt, se
     p = cm.coupes_empilees(mnt, emprise, axe)
     une = cm.orienter(cm.coupe_en_travers(emprise, axe, 0.5, RES), axe)
     assert all((t[0][1] > t[1][1]) == (une[0][1] > une[1][1]) for t in p.traits) and p.orientation == cp.orientation(une)
+
+
+def test_la_carte_sous_la_coupe_montre_la_largeur_de_la_bande():
+    """Demande de l'utilisateur, 2026-12-23 : elle montrait 1 m de large sous une coupe moyennée sur 5 m."""
+    from app.services import coupe_mesures as cm
+
+    assert [cm.largeur_de_la_carte(b) for b in cm.BANDES_M] == [5, 2, 5, 10]
+    assert cm.taille_de_rendu(40.0, 10.0, 900, 60) == (900, 225)          # plus haute que la place : resserrée ensuite
+    long_, haut = cm.taille_de_rendu(100.0, 2.0, 900, 60)
+    assert haut == 60 and abs(long_ / haut - 50.0) < 0.5                   # plus basse : rendue plus fin, jamais floue
+    long_, haut = cm.taille_de_rendu(5000.0, 2.0, 900, 60)
+    assert long_ == 4000 and haut >= 1

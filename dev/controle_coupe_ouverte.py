@@ -318,6 +318,23 @@ def controler(racine: Path, log) -> list:
     else:
         verdict("carte sous la coupe : A à gauche (ouest sombre, est clair)", False, "pas d'image")
     capture("05_carte_sous_la_coupe")
+    dessin = panneau._dessin
+    zone, ecarts = dessin._zone(), {}
+    panneau._choisir_coupe(-1)
+    panneau._direction.setValue(0)                        # nord → sud : l'image, qui croît vers l'est, mesure la largeur montrée
+    for largeur in (2, 5, 10, 0):
+        panneau._bande_choisie(largeur)
+        im = dessin._image
+        ecarts[largeur] = im.pixelColor(im.width() // 2, 1).red() - im.pixelColor(im.width() // 2, im.height() - 2).red()
+        ecarts[f"dit {largeur}"] = dessin.largeur_de_la_carte
+        if largeur == 10:
+            capture("05b_carte_et_bande_de_10_m")
+        verdict(f"carte sous la coupe, bande {largeur} m : rien ne bouge", dessin._zone() == zone)
+    verdict("la carte montre la largeur de la bande, et 5 m sans bande", 3 * ecarts[2] < ecarts[10] and 1.5 * ecarts[5] < ecarts[10] < 2.6 * ecarts[5]
+            and ecarts[0] == ecarts[5] and [ecarts[f"dit {b}"] for b in (2, 5, 10, 0)] == [2, 5, 10, 5], str(ecarts))
+    panneau.resize(780, 230)
+    capture("05c_carte_panneau_bas")
+    panneau.resize(1280, 330)
     panneau._choisir_coupe(-1)                            # coupe libre du nord au sud : l'est doit être en haut de la bande
     panneau._direction.setValue(0)
     bande = panneau._dessin._image

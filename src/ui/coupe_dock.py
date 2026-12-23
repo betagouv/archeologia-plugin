@@ -88,7 +88,8 @@ PARCOURS_MAX = 20000                            # au-delà, une couche de l'util
 VIDE_SELECTION_COUCHE = "Sélectionnez un objet de cette couche sur la carte pour voir sa coupe."
 VIDE_TRAIT = "Tracez un trait sur la carte : « Tracer une coupe », puis les points du trait et un clic droit."
 AIDE_DIRECTION = "Direction de la coupe libre, en degrés depuis le nord : 0 = du nord au sud, 90 = d'ouest en est."
-HAUTEUR_IMAGE = 26                              # la carte sous le trait, alignée sur la coupe
+HAUTEUR_IMAGE = 60                              # la carte sous le trait : la même hauteur quelle que soit la bande
+HAUTEUR_IMAGE_MIN = 26                          # dans un panneau très bas, elle cède la place à la courbe
 COULEURS_DENSITE = ("#c62828", "#cfe3f3", "#9cc5e6", "#5f9fd3", "#2f78b7", "#124f86")
 
 
@@ -145,6 +146,7 @@ class ProfilWidget(QWidget):
         self._courante: Optional[int] = None
         self._cale, self._vue = "structure", "superposees"
         self._image: Optional[QImage] = None        # la carte sous le trait
+        self.largeur_de_la_carte = cm.CARTE_SANS_BANDE_M        # et le terrain qu'elle montre, en mètres
         self._en_export = False                     # un export dessine en plus les barres d'échelle
         self.mot_emprise = "détection"              # ce qui est écrit sur l'emprise : « détection », « objet »
         # « Effacer les marques » : montré dès qu'il y en a une (retour de l'utilisateur, 2026-12-19). Posé
@@ -546,10 +548,13 @@ class ProfilWidget(QWidget):
         self.dit.emit("info", f"Coupe exportée : {Path(chemin).name}")
 
     # -- géométrie du dessin
+    def _hauteur_image(self) -> int:
+        return max(HAUTEUR_IMAGE_MIN, min(HAUTEUR_IMAGE, self.height() // 4))
+
     def _zone(self) -> QRectF:
         fm = QFontMetrics(self.font())
         bande = 16 if (self._profil is not None and (self._profil.densite or self._bande_absente)) else 0
-        image = HAUTEUR_IMAGE + 4 if self._image is not None else 0
+        image = self._hauteur_image() + 4 if self._image is not None else 0
         # La rangée des marques, au-dessus du tracé : toujours réservée, pour que la première marque posée ne
         # fasse pas descendre la courbe (retour de l'utilisateur, 2026-12-19).
         rangee = fm.height() + 6
@@ -872,10 +877,16 @@ class ProfilWidget(QWidget):
         # La carte sous le trait : ce que l'image montre là où la coupe passe.
         if self._image is not None:
             y_image = y_bande + (14 if (pr.densite or self._bande_absente) else 0)
-            p.drawImage(QRectF(X(0.0), y_image, X(pr.longueur) - X(0.0), HAUTEUR_IMAGE), self._image)
+            h_image = self._hauteur_image()
+            p.drawImage(QRectF(X(0.0), y_image, X(pr.longueur) - X(0.0), h_image), self._image)
+            for couleur, motif in ((QColor(255, 255, 255, 170), Qt.PenStyle.SolidLine), (QColor(0, 0, 0, 200), Qt.PenStyle.DashLine)):
+                p.setPen(QPen(couleur, 1, motif))   # la ligne de coupe, au milieu : lisible sur clair comme sur sombre
+                p.drawLine(QPointF(X(0.0), y_image + h_image / 2), QPointF(X(pr.longueur), y_image + h_image / 2))
             p.setPen(discret)
-            p.drawText(QRectF(0, y_image, zone.left() - 6, HAUTEUR_IMAGE),
-                       int(Qt.AlignmentFlag.AlignRight) | int(Qt.AlignmentFlag.AlignVCenter), "carte")
+            large = f"{self.largeur_de_la_carte} m"
+            p.drawText(QRectF(0, y_image, zone.left() - 6, h_image),
+                       int(Qt.AlignmentFlag.AlignRight) | int(Qt.AlignmentFlag.AlignVCenter),
+                       f"carte\n{large}" if h_image >= 2 * fm.height() else large)
 
         # À l'export : les deux barres d'échelle, en bas à gauche du tracé.
         if self._en_export and pr.longueur > 0 and haut > bas:
@@ -1619,7 +1630,7 @@ class CoupePanel(QWidget):
         menu.addAction(self._trait_case)
         self._action_image = menu.addAction("Carte sous la coupe")
         self._action_image.setCheckable(True)
-        self._action_image.setToolTip("Sous la coupe, une bande de la carte le long du trait : ce que l'image montre là où la coupe passe")
+        self._action_image.setToolTip(cm.AIDE_CARTE)
         self._action_image.toggled.connect(lambda _oui: self._tracer())
         sous = menu.addMenu("Nuage : distance au trait")
         eclaircir(sous)
@@ -3486,8 +3497,9 @@ class CoupePanel(QWidget):
         return image, reglages
 
     def _image_sous(self, segment) -> Optional[QImage]:
-        """La carte le long du trait : une bande de la hauteur :data:`HAUTEUR_IMAGE`, le trait à l'horizontale,
-        A à gauche. Les images affichées seulement (indices, orthophoto), sans les contours."""
+        """La carte le long du trait, à l'horizontale, A à gauche : exactement la coupe en bande, ou
+        :data:`coupe_mesures.CARTE_SANS_BANDE_M` mètres sans bande. Rendue sans déformation, puis ramenée à la
+        hauteur fixe :data:`HAUTEUR_IMAGE` (compromis de l'utilisateur, 2026-12-23). Les images affichées seulement (indices, orthophoto), sans les contours."""
         from qgis.core import QgsRectangle
 
         couches = self._couches_de_la_carte(images_seules=True)
@@ -3498,13 +3510,17 @@ class CoupePanel(QWidget):
         longueur = math.hypot(x1 - x0, y1 - y0)
         if longueur <= 0:
             return None
-        demi_l, demi_h = longueur / 2, longueur * HAUTEUR_IMAGE / largeur / 2
+        terrain = cm.largeur_de_la_carte(self._bande_m)
+        px_long, px_haut = cm.taille_de_rendu(longueur, terrain, largeur, HAUTEUR_IMAGE)
+        demi_l, demi_h = longueur / 2, terrain / 2
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
         try:
             azimut = math.degrees(math.atan2(x1 - x0, y1 - y0))            # depuis le nord, dans le sens horaire
             image, _reglages = self._rendre(couches, QgsRectangle(cx - demi_l, cy - demi_h, cx + demi_l, cy + demi_h),
-                                            largeur, HAUTEUR_IMAGE, rotation=90.0 - azimut)
-            return image
+                                            px_long, px_haut, rotation=90.0 - azimut)
+            self._dessin.largeur_de_la_carte = terrain
+            return image.scaled(QSize(largeur, HAUTEUR_IMAGE), Qt.AspectRatioMode.IgnoreAspectRatio,
+                                Qt.TransformationMode.SmoothTransformation)
         except Exception as e:  # noqa: BLE001 — la coupe reste, sans la carte
             logger.warning(f"Coupe : carte sous le trait non rendue ({e})")
             return None

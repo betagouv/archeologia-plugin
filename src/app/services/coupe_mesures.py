@@ -180,6 +180,27 @@ AIDE_BANDE = ("Coupe en bande : le terrain est moyenné sur cette largeur autour
               "bas et le plus haut de la bande. Un relief de quelques décimètres ressort du bruit.")
 
 
+#: Terrain montré par « Carte sous la coupe », en mètres de large, quand la coupe suit la ligne seule ; avec une
+#: coupe en bande, la carte montre exactement la bande (retour de l'utilisateur, 2026-12-23).
+CARTE_SANS_BANDE_M = 5
+AIDE_CARTE = ("Sous la coupe, une bande de la carte le long du trait : aussi large que la coupe en bande, ou "
+              f"{CARTE_SANS_BANDE_M} m sans bande. Chaque tache est à sa place sous la courbe ; en travers du trait, "
+              "l'image est resserrée ou étirée pour tenir dans sa hauteur.")
+
+
+def largeur_de_la_carte(bande: int) -> int:
+    return int(bande) or CARTE_SANS_BANDE_M
+
+
+def taille_de_rendu(longueur: float, largeur: float, px_long: int, px_haut: int, maximum: int = 4000) -> Tuple[int, int]:
+    """La taille, en pixels, où rendre ``longueur`` × ``largeur`` mètres de carte **sans déformation**, avant de
+    ramener l'image à ``px_long`` × ``px_haut`` : au moins aussi fine que la place à remplir, bornée à
+    ``maximum`` pixels de long."""
+    haut = px_long * largeur / longueur
+    k = min(max(1.0, px_haut / haut), max(1.0, maximum / px_long))
+    return max(1, round(px_long * k)), max(1, round(haut * k))
+
+
 def contour_de_la_bande(segment: cp.Segment, largeur: float) -> List[Tuple[float, float]]:
     """Les quatre coins de la bande de ``largeur`` mètres autour de ``segment`` (le rectangle que la coupe en
     bande moyenne), dans l'ordre du tour ; vide pour une largeur ou un trait nuls."""
