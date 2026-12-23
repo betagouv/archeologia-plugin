@@ -328,6 +328,22 @@ def bandeau_sans_donnee(b: Banc, verdict) -> None:
     b.p._poser_la_comparaison()
 
 
+def cote_sous_toutes_les_courbes(b: Banc, verdict) -> None:
+    """La place de la ligne de cote ne se réservait que pour la coupe affichée : son cartouche couvrait une coupe
+    comparée plus creuse (vu dans QGIS, 2026-12-23)."""
+    p = b.p
+    b.montrer(b.tumulus, b.f[0])
+    b.comparer()
+    creuse = p._comparees[0]
+    creuse.profil = replace(creuse.profil, altitudes=[2 * s - z for z, s in zip(creuse.profil.altitudes, creuse.profil.sol)])
+    b.montrer(b.tumulus, b.f[1])
+    d = p._dessin
+    d.grab()
+    Y = d._echelle()[5]
+    bas = max(Y(v) for _k, serie in d._series() for _d, v in serie if v == v)
+    verdict("la ligne de cote passe sous toutes les courbes comparées", bas <= d._cadre_de_la_cote.top(), f"courbe jusqu'à {bas:.0f} px, cartouche dès {d._cadre_de_la_cote.top():.0f} px")
+
+
 def fils_des_marques(b: Banc, verdict) -> None:
     """Le fil d'une marque au milieu de la structure rayait « détection » et la largeur (vu sur la capture du manuel)."""
     from qgis.PyQt.QtCore import QRectF
@@ -671,7 +687,7 @@ def barre_de_titre(b: Banc, verdict) -> None:
     fenetre.close()
 
 
-PARTIES = (fils_des_marques, barre_de_titre, bandeau_sans_donnee, remontrer, limites_d_un_trait, objets_disparus, exports, ce_que_la_vue_ne_montre_pas, plusieurs_a_la_fois, ce_qui_distingue, panneau_range)
+PARTIES = (cote_sous_toutes_les_courbes, fils_des_marques, barre_de_titre, bandeau_sans_donnee, remontrer, limites_d_un_trait, objets_disparus, exports, ce_que_la_vue_ne_montre_pas, plusieurs_a_la_fois, ce_qui_distingue, panneau_range)
 
 
 if __name__ == "__main__":

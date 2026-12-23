@@ -794,10 +794,11 @@ class ProfilWidget(QWidget):
             exag = (zone.height() / (haut - bas)) / (zone.width() / etendue_d)
         if impose is None and not self._profil.en_ecarts:       # la ligne de cote ne passe jamais sur le fond d'un creux ;
             part = min(PLACE_DE_LA_COTE, zone.height() / 5) / zone.height()     # réservée même sans pieds : les donner
-            fond = min((z for z in self._affiche().altitudes if z == z), default=bas)      # ne fait rien bouger
+            tous = [z for z in self._affiche().altitudes if z == z] + [v for _k, serie in self._series() for _d, v in serie if v == v]
+            fond = min(tous, default=bas)           # ne fait rien bouger ; les coupes comparées comptent aussi
             # En haut, le mot écrit sur la détection tient au-dessus de la courbe, même dans un dessin bas.
             tete = min(QFontMetrics(self.font()).height() + 4, zone.height() / 4) / zone.height()
-            sommet = max((z for z in self._affiche().altitudes if z == z), default=haut)
+            sommet = max(tous, default=haut)
             place = (sommet - fond) / (1 - part - tete)
             haut = max(haut, sommet + place * tete)
             bas = min(bas, (fond - haut * part) / (1 - part))
