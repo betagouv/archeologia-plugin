@@ -601,6 +601,8 @@ def controler(racine: Path, log) -> list:
     carte.setLayers([image, tumulus, talus])
     avec_carte._rafraichir_la_carte_sous_la_coupe()
     verdict("couche recochée : l'alerte s'en va", "décochée" not in avec_carte._etat.texte())
+    from qgis.core import QgsFillSymbol
+
     # Choisir les objets sur la carte : de vrais clics, sans « Suivante ».
     from qgis.core import QgsRectangle
     from qgis.PyQt.QtCore import QEvent, QPointF, Qt
@@ -647,8 +649,36 @@ def controler(racine: Path, log) -> list:
     avec_carte.montrer_trait([(X0 + 25, Y1 - COTE + 160), (X0 + 55, Y1 - COTE + 160)], l93)
     avec_carte.montrer_entite(tumulus, fids[3])
     verdict("retour d'un trait au même objet : sa coupe se montre", avec_carte._mode == "detections" and avec_carte._dessin.a_une_coupe())
+    # L'objet montré garde son vrai trait (pointillé d'un « douteux ») : QGIS trace un objet sélectionné en fin et plein.
+    from qgis.core import QgsMapRendererSequentialJob, QgsMapSettings, QgsSingleSymbolRenderer
+
+    def rendu():
+        reglages = QgsMapSettings(carte.mapSettings())
+        reglages.setLayers([tumulus])                     # l'image du projet les cacherait
+        travail = QgsMapRendererSequentialJob(reglages)
+        travail.start()
+        travail.waitForFinished()
+        return travail.renderedImage()
+
+    d_origine = tumulus.renderer().clone()
+    tumulus.setRenderer(QgsSingleSymbolRenderer(QgsFillSymbol.createSimple(
+        {"color": "0,0,0,0", "outline_color": "251,178,93,255", "outline_width": "0.6", "outline_style": "dash"})))
+    avec_carte.montrer_entite(tumulus, fids[0])
+    montree = rendu()
+    tumulus.selectByIds(fids[:2])
+    QApplication.processEvents()
+    plusieurs = rendu()
+    tumulus.removeSelection()
+    libre = rendu()
+    verdict("l'objet montré garde le trait de son niveau (pointillé compris)", montree == libre)
+    verdict("plusieurs objets sélectionnés se distinguent sur la carte", plusieurs != libre)
+    avec_carte.montrer_entite(tumulus, fids[0])
+    avec_carte.ranger()
+    verdict("panneau fermé : QGIS dessine à nouveau la sélection", rendu() != libre)
+    avec_carte.afficher()
+    tumulus.setRenderer(d_origine)
     # Un niveau coché dans la légende pendant la revue : ses détections entrent dans le parcours.
-    from qgis.core import QgsCategorizedSymbolRenderer, QgsFillSymbol, QgsLayerTreeModel, QgsRendererCategory
+    from qgis.core import QgsCategorizedSymbolRenderer, QgsLayerTreeModel, QgsRendererCategory
 
     ancien = tumulus.renderer().clone()
     tumulus.setRenderer(QgsCategorizedSymbolRenderer("fiabilite", [

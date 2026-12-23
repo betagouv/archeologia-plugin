@@ -1237,6 +1237,7 @@ class CoupePanel(QWidget):
         self._entite = None
         self._libre = False                         # coupe libre : direction et longueur choisies
         self._vue3d = None                          # ``vue_3d.Vue3D``, branchée par le dock
+        self._selection_dessinee = True             # la carte dessine l'effet de sélection de QGIS
         self._couleur_selection = None              # couleur de sélection de la carte, rendue quand le panneau se range
         self._repere_3d = None
         self._ecoute = False                        # les touches de la carte sont-elles branchées ?
@@ -2113,6 +2114,8 @@ class CoupePanel(QWidget):
         if not self._couche_vivante():
             self._vider(cp.VIDE_AUCUNE_COUCHE)
             return
+        if self.isVisible():
+            self._dessiner_la_selection(self._couche.selectedFeatureCount() > 1)
         detections = self._mode == "detections"
         self._remplir_habillages()
         ids = sorted(self._couche.selectedFeatureIds())
@@ -3494,14 +3497,14 @@ class CoupePanel(QWidget):
 
     def _rendre(self, couches, rect, largeur: int, hauteur: int, rotation: float = 0.0):
         """Une image de la carte (``couches``, dans le système du terrain) et les réglages qui l'ont produite."""
-        from qgis.core import QgsMapRendererCustomPainterJob, QgsMapSettings
+        from qgis.core import Qgis, QgsMapRendererCustomPainterJob, QgsMapSettings
 
         reglages = QgsMapSettings()
         reglages.setLayers(couches)
         reglages.setDestinationCrs(self._crs)
         reglages.setOutputSize(QSize(largeur, hauteur))
         reglages.setBackgroundColor(QColor(255, 255, 255))
-        reglages.setSelectionColor(QColor(255, 255, 0, 0))     # la sélection en contour seul : elle cacherait l'objet
+        reglages.setFlag(Qgis.MapSettingsFlag.DrawSelection, False)     # chaque objet dans son style, montré compris
         reglages.setExtent(rect)
         reglages.setRotation(rotation)
         image = QImage(QSize(largeur, hauteur), QImage.Format.Format_ARGB32_Premultiplied)
@@ -3828,6 +3831,22 @@ class CoupePanel(QWidget):
             pass
         self._ecoute = oui
 
+    def _dessiner_la_selection(self, oui: bool) -> None:
+        """QGIS redessine un objet sélectionné d'un trait fin et plein : le pointillé d'un « douteux » disparaissait
+        sur la détection même qu'on juge (retour de l'utilisateur, 2026-12-23). Panneau ouvert, l'objet montré
+        garde donc son style ; plusieurs objets sélectionnés à la main gardent, eux, de quoi se distinguer."""
+        if self._canevas is None or oui == self._selection_dessinee:
+            return
+        from qgis.core import Qgis, QgsMapSettings
+
+        try:
+            reglages = QgsMapSettings(self._canevas.mapSettings())
+            reglages.setFlag(Qgis.MapSettingsFlag.DrawSelection, oui)
+            self._canevas.setMapSettingsFlags(reglages.flags())
+        except RuntimeError:                        # carte détruite côté C++ (fermeture de QGIS)
+            return
+        self._selection_dessinee = oui
+
     def _alleger_la_selection(self) -> None:
         """Panneau ouvert, la sélection se dessine en contour seul sur la carte : le jaune plein de QGIS
         cacherait la détection qu'on valide. La couleur de sélection du projet n'est pas touchée."""
@@ -3843,6 +3862,7 @@ class CoupePanel(QWidget):
         self._canevas.redrawAllLayers()   # jamais refreshAllLayers : il recharge les données et vide la sélection
 
     def _rendre_la_selection(self) -> None:
+        self._dessiner_la_selection(True)
         if self._canevas is None or self._couleur_selection is None:
             return
         try:

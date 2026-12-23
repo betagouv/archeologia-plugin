@@ -861,3 +861,12 @@ def test_un_niveau_coche_dans_la_legende_entre_dans_la_revue():
     assert "couche.styleChanged.connect(self._legende_changee)" in _corps(DOCK, "CoupePanel", "_fids_de")
     corps = _corps(DOCK, "CoupePanel", "_legende_changee")
     assert "self._fids_visibles.clear()" in corps and "self._minuteur_rang.start()" in corps
+
+
+def test_l_objet_montre_garde_le_trait_de_son_niveau():
+    """Signalé le 2026-12-23 : une « douteuse » montrée perdait ses pointillés. QGIS trace un objet sélectionné en
+    fin et plein : la carte ne dessine plus l'effet de sélection, sauf quand plusieurs objets sont sélectionnés."""
+    assert "self._dessiner_la_selection(self._couche.selectedFeatureCount() > 1)" in _corps(DOCK, "CoupePanel", "_actualiser")
+    assert "MapSettingsFlag.DrawSelection" in _corps(DOCK, "CoupePanel", "_dessiner_la_selection")
+    assert "self._dessiner_la_selection(True)" in _corps(DOCK, "CoupePanel", "_rendre_la_selection")
+    assert "DrawSelection, False" in _corps(DOCK, "CoupePanel", "_rendre")       # les planches aussi
