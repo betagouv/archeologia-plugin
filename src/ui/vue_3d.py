@@ -134,6 +134,7 @@ class Vue3D:
         self._a_lacher: list = []
         self._segment = None
         self._repere = None
+        self._pieds: list = []        # la ligne de cote des pieds déplacés
         self.exageration = v3.EXAGERATION
         self.habillage = "couches"
         self.azimut = v3.AZIMUT
@@ -460,25 +461,27 @@ class Vue3D:
         self._ombre = None
 
     # -- trait de coupe et repère sur le relief
-    def tracer(self, segment, repere=None) -> None:
-        """Reporte sur le relief le trait de coupe (``None`` l'efface) et le point survolé sur la coupe."""
-        if (segment, repere) == (self._segment, self._repere):
+    def tracer(self, segment, repere=None, pieds=()) -> None:
+        """Reporte sur le relief le trait de coupe (``None`` l'efface), le point survolé sur la coupe, et les
+        lignes ``pieds`` de la cote (``coupe_releve.cote_sur_la_carte``)."""
+        if (segment, repere, list(pieds)) == (self._segment, self._repere, self._pieds):
             return
-        self._segment, self._repere = segment, repere
+        self._segment, self._repere, self._pieds = segment, repere, list(pieds)
         if not self.ouverte():
             return
         from qgis.core import QgsFeature, QgsGeometry, QgsPointXY, QgsVectorLayer
 
         nouveau = self._trait is None
         if nouveau:
-            self._trait = QgsVectorLayer(f"LineString?crs={self._mnt.crs().authid()}", "Trait de coupe", "memory")
+            self._trait = QgsVectorLayer(f"LineString?crs={self._mnt.crs().authid()}&field=role:string", "Trait de coupe", "memory")
             self._styler_le_trait()
         fournisseur = self._trait.dataProvider()
         fournisseur.truncate()
         entites = []
         if segment is not None:
             (x0, y0), (x1, y1) = segment
-            trait = QgsFeature()
+            trait = QgsFeature(self._trait.fields())
+            trait["role"] = "trait"
             trait.setGeometry(QgsGeometry.fromPolylineXY([QgsPointXY(x0, y0), QgsPointXY(x1, y1)]))
             entites.append(trait)
             if repere is not None:                  # un tiret en travers du trait : le point survolé
@@ -486,10 +489,16 @@ class Vue3D:
                 n = math.hypot(x1 - x0, y1 - y0) or 1.0
                 r = max(n / 14, 1.5)
                 ux, uy = (x1 - x0) / n, (y1 - y0) / n
-                croix = QgsFeature()
+                croix = QgsFeature(self._trait.fields())
+                croix["role"] = "repere"
                 croix.setGeometry(QgsGeometry.fromPolylineXY(
                     [QgsPointXY(x + uy * r, y - ux * r), QgsPointXY(x - uy * r, y + ux * r)]))
                 entites.append(croix)
+            for ligne in self._pieds:
+                pied = QgsFeature(self._trait.fields())
+                pied["role"] = "pied"
+                pied.setGeometry(QgsGeometry.fromPolylineXY([QgsPointXY(x, y) for x, y in ligne]))
+                entites.append(pied)
         fournisseur.addFeatures(entites)
         self._trait.updateExtents()
         if nouveau:
@@ -498,14 +507,22 @@ class Vue3D:
             self._trait.triggerRepaint()
 
     def _styler_le_trait(self) -> None:
-        from qgis.core import QgsSimpleLineSymbolLayer, QgsSingleSymbolRenderer, QgsSymbol, QgsWkbTypes
+        from qgis.core import QgsCategorizedSymbolRenderer, QgsRendererCategory, QgsSimpleLineSymbolLayer, QgsSymbol, QgsWkbTypes
         from qgis.PyQt.QtGui import QColor
 
-        symbole = QgsSymbol.defaultSymbol(QgsWkbTypes.GeometryType.LineGeometry)
-        symbole.deleteSymbolLayer(0)
-        for couleur, largeur in ((QColor(255, 255, 255), 1.4), (QColor(20, 20, 20), 0.6)):   # noir sur liseré blanc
-            symbole.appendSymbolLayer(QgsSimpleLineSymbolLayer(couleur, largeur))
-        self._trait.setRenderer(QgsSingleSymbolRenderer(symbole))
+        def symbole(couleur, largeur):              # sur un liseré blanc : lisible sur tout habillage
+            s = QgsSymbol.defaultSymbol(QgsWkbTypes.GeometryType.LineGeometry)
+            s.deleteSymbolLayer(0)
+            for teinte, epaisseur in ((QColor(255, 255, 255), largeur + 0.8), (couleur, largeur)):
+                s.appendSymbolLayer(QgsSimpleLineSymbolLayer(teinte, epaisseur))
+            return s
+
+        noir = QColor(20, 20, 20)
+        rendu = QgsCategorizedSymbolRenderer("role", [
+            QgsRendererCategory("trait", symbole(noir, 0.6), ""), QgsRendererCategory("repere", symbole(noir, 0.6), ""),
+            QgsRendererCategory("pied", symbole(QColor(v3.COULEUR_DES_PIEDS), 1.0), "")])
+        rendu.setUsingSymbolLevels(False)
+        self._trait.setRenderer(rendu)
 
     def oublier(self) -> None:
         """Déchargement de l'extension : la vue reste à QGIS (sa souris lui est rendue), les couches gardées

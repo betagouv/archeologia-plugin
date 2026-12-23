@@ -396,6 +396,9 @@ class ProfilWidget(QWidget):
         pr = self._profil
         return pr is not None and pr.mesure and not pr.en_ecarts and pr.emprise() is not None and pr.emprise() != self.contour
 
+    def pied_tenu(self) -> bool:
+        return self._pied_tenu is not None
+
     def _placer_le_bouton_revenir(self) -> None:
         """À droite de la rangée des marques, avant « Effacer les marques » s'il y est."""
         montre = self.pieds_deplaces() and not self._en_grille()
@@ -1468,6 +1471,7 @@ class CoupePanel(QWidget):
         self._bande = None
         self._lisere = None                         # liseré blanc sous le trait de coupe de la carte
         self._emprise_bande = None                  # la bande moyennée par la coupe en bande, autour du trait
+        self._lisere_des_pieds = self._bande_des_pieds = None       # la ligne de cote des pieds déplacés, sur la carte
         self._lettres: list = []                    # « A », « B »… aux points du trait sur la carte
         self._marqueur = None
         self._attributs: dict = {}
@@ -2183,11 +2187,45 @@ class CoupePanel(QWidget):
         self._regler_3d()
         self._tracer_3d()
 
+    def _reporter_en_3d(self) -> None:
+        """Au plus un report par pas du minuteur : relancé à chaque mouvement, il n'aurait rien montré avant que la
+        souris ne s'arrête."""
+        if not self._minuteur_3d.isActive():
+            self._minuteur_3d.start()
+
+    def _cote_a_reporter(self) -> list:
+        """La ligne de cote à montrer sur la carte et en 3D : dès qu'un pied est tenu ou déplacé. Pieds au contour,
+        la détection dessinée la donne déjà."""
+        montree = self._dessin.pieds_deplaces() or self._dessin.pied_tenu()
+        return cr.cote_sur_la_carte(self._dessin.profil()) if montree else []
+
+    def _montrer_la_cote(self) -> None:
+        """La ligne de cote sur la carte, et sur la vue 3D : elle suit le geste."""
+        lignes = self._cote_a_reporter()
+        if self._vue3d is not None:
+            self._reporter_en_3d()
+        if self._canevas is None or (not lignes and self._bande_des_pieds is None):
+            return
+        from qgis.core import QgsGeometry, QgsWkbTypes
+        from qgis.gui import QgsRubberBand
+
+        if self._bande_des_pieds is None:
+            self._lisere_des_pieds, self._bande_des_pieds = (QgsRubberBand(self._canevas, QgsWkbTypes.GeometryType.LineGeometry) for _ in range(2))
+            for element, couleur, largeur in ((self._lisere_des_pieds, QColor(255, 255, 255, 220), 7), (self._bande_des_pieds, QColor(v3.COULEUR_DES_PIEDS), 3)):
+                element.setColor(couleur)
+                element.setWidth(largeur)
+        trait = QgsGeometry.fromMultiPolylineXY([[self._vers_carte(x, y) for x, y in ligne] for ligne in lignes]) if lignes else None
+        for element in (self._lisere_des_pieds, self._bande_des_pieds):
+            element.reset(QgsWkbTypes.GeometryType.LineGeometry)
+            element.setVisible(bool(lignes) and self._trait_case.isChecked())
+            if trait is not None:
+                element.setToGeometry(trait, None)
+
     def _tracer_3d(self, repere=None) -> None:
         """Le trait de coupe (et le point survolé) reporté sur le relief de la vue 3D, si elle est ouverte."""
         if self._vue3d is not None and self._vue3d.ouverte():
             droit = self._mode == "detections" and self._geometrie is not None and not self._speciale
-            self._vue3d.tracer(self._segment() if droit else None, repere)
+            self._vue3d.tracer(self._segment() if droit else None, repere, pieds=self._cote_a_reporter() if droit else ())
 
     def _trait_change(self, _oui: bool) -> None:
         """La case « Trait de coupe » : le trait quitte ou retrouve la carte et la vue 3D ; la coupe reste."""
@@ -2197,6 +2235,7 @@ class CoupePanel(QWidget):
             self._emprise_bande.setVisible(self._trait_case.isChecked())
             for lettre in self._lettres:
                 lettre.setVisible(self._trait_case.isChecked() and lettre._bout is not None)
+        self._montrer_la_cote()
         self._montrer_les_comparees(self._comparee_affichee())
         self._regler_3d()
 
@@ -3506,10 +3545,12 @@ class CoupePanel(QWidget):
         """Pas de coupe : ni mesures dans le bandeau, ni pieds à rendre au contour."""
         self._bandeau.dire("")
         self._action_contour.setEnabled(False)
+        self._montrer_la_cote()
 
     def _mesurer_la_coupe(self) -> None:
         """Le bandeau et le trait de la mesure demandée, d'après la coupe dessinée (pied en cours de geste compris)."""
         profil = self._dessin.profil()
+        self._montrer_la_cote()
         self._action_contour.setText(cr.REVENIR_AU_CONTOUR if self._emprise_du_contour is not None else cm.OUBLIER_LA_STRUCTURE)
         self._action_contour.setEnabled(profil is not None and not profil.en_ecarts and self._cle_de_la_coupe() in self._pieds)
         if profil is None or not profil.mesure:
@@ -4294,7 +4335,7 @@ class CoupePanel(QWidget):
             point = profil.point(distance)          # ``None`` pour des coupes empilées : pas un seul point de la carte
         if self._vue3d is not None and point != self._repere_3d:
             self._repere_3d = point
-            self._minuteur_3d.start()
+            self._reporter_en_3d()
         if self._canevas is None:
             return
         cale = self._dessin._cale
@@ -4399,12 +4440,14 @@ class CoupePanel(QWidget):
         if self._canevas is not None:
             try:
                 scene = self._canevas.scene()
-                for element in (self._bande, self._lisere, self._emprise_bande, self._marqueur, *self._lettres):
+                for element in (self._bande, self._lisere, self._emprise_bande, self._marqueur, self._lisere_des_pieds,
+                                self._bande_des_pieds, *self._lettres):
                     if element is not None:
                         scene.removeItem(element)
             except Exception:  # noqa: BLE001
                 pass
         self._bande = self._lisere = self._emprise_bande = self._marqueur = None
+        self._lisere_des_pieds = self._bande_des_pieds = None
         self._lettres = []
         self._effacer_les_comparees()
         self._nuages.clear()

@@ -158,3 +158,16 @@ def test_bilan_de_la_selection():
     assert cmp_.bilan_de_la_selection(3, 3) == "3 objets ajoutés à la comparaison."
     assert cmp_.bilan_de_la_selection(1, 3).startswith("1 objet ajouté à la comparaison. 2 autres : pas de modèle")
     assert "ajoutés" not in cmp_.bilan_de_la_selection(0, 2)
+
+
+def test_la_ligne_de_cote_sur_la_carte():
+    p = _profil(lambda x: 100 + _butte(x))
+    assert cr.cote_sur_la_carte(p) == []            # sans positions sur la carte
+    p.xy = [(1000 + d, 500.0) for d in p.distances]
+    chemin, a, b = cr.cote_sur_la_carte(p)
+    assert chemin == [(1020.0, 500.0), (1040.0, 500.0)]     # droite : ses deux bouts suffisent
+    assert a[0][0] == a[1][0] == 1020.0 and a[0][1] != a[1][1] and b[0][0] == 1040.0       # un tiret en travers à chaque pied
+    p.xy = [(1000 + min(d, 30), 500 + max(d - 30, 0)) for d in p.distances]     # un trait coudé : la cote suit le coude
+    assert (1030.0, 500.0) in cr.cote_sur_la_carte(p)[0]
+    p.dedans = [False] * len(p.dedans)
+    assert cr.cote_sur_la_carte(p) == []

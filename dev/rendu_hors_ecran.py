@@ -1569,7 +1569,7 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3, image_manuel: b
             if recadrer:
                 appels.append(("recadrer",))
 
-        def tracer(self, segment, repere=None):
+        def tracer(self, segment, repere=None, pieds=()):
             appels.append(("tracer", segment is not None, repere is not None))
 
         def regler_exageration(self, v):

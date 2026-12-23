@@ -125,6 +125,30 @@ def contour_ajuste(emprise, segment: cp.Segment, avant: Tuple[float, float], apr
     return affinity.translate(affinity.scale(emprise, k, k, origin=centre), ux * (m1 - m0), uy * (m1 - m0))
 
 
+def cote_sur_la_carte(p: Optional[cp.Profil]) -> List[List[Point]]:
+    """La ligne de cote reportée sur la carte et la vue 3D : ``[chemin d'un pied à l'autre, tiret côté A, tiret
+    côté B]``, dans le système du terrain. Vide sans pieds, ou sans position (coupes empilées)."""
+    pieds = p.emprise() if p is not None and not p.en_ecarts else None
+    if pieds is None or not p.xy or len(p.xy) != len(p.distances):
+        return []
+    i0, i1 = (min(range(len(p.distances)), key=lambda i: abs(p.distances[i] - v)) for v in pieds)
+    points = [(float(x), float(y)) for x, y in p.xy]
+    demi = max(p.longueur / 28, 1.0)                # la moitié d'un tiret, à l'échelle du trait
+
+    def tiret(i: int) -> List[Point]:
+        (xa, ya), (xb, yb), (x, y) = points[max(i - 1, 0)], points[min(i + 1, len(points) - 1)], points[i]
+        n = math.hypot(xb - xa, yb - ya) or 1.0
+        ux, uy = (xb - xa) / n * demi, (yb - ya) / n * demi
+        return [(x + uy, y - ux), (x - uy, y + ux)]
+
+    chemin = [points[i0]]
+    for i in range(i0 + 1, i1):                     # seulement les coudes : un trait droit n'a que ses deux bouts
+        (xa, ya), (xb, yb), (x, y) = chemin[-1], points[i + 1], points[i]
+        if abs((xb - xa) * (y - ya) - (yb - ya) * (x - xa)) > 1e-3 * (math.hypot(xb - xa, yb - ya) or 1.0):
+            chemin.append(points[i])
+    return [[*chemin, points[i1]], tiret(i0), tiret(i1)]
+
+
 # ── Le bruit ─────────────────────────────────────────────────────────────────────────────────────────
 
 def irregularite(p: cp.Profil) -> Optional[float]:

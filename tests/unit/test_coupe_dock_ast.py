@@ -290,7 +290,7 @@ def test_p12_contrastes_du_dessin_et_lisere_du_trait_sur_la_carte():
     assert "OPACITE_DISCRET = 165" in DOCK and "discret.setAlpha(OPACITE_DISCRET)" in DOCK
     assert "cp.contraste(self._couleur.getRgb(), fond.getRgb()) < cp.CONTRASTE_MINIMAL" in DOCK
     assert "self._lisere = QgsRubberBand(" in DOCK and "self._lisere.setVisible(self._trait_case.isChecked())" in DOCK
-    assert "for element in (self._bande, self._lisere, self._emprise_bande, self._marqueur, *self._lettres):" in DOCK
+    assert "for element in (self._bande, self._lisere, self._emprise_bande, self._marqueur, self._lisere_des_pieds," in DOCK
 
 
 def test_p8_la_barre_3d_est_repliee_tant_que_la_vue_est_fermee():

@@ -808,6 +808,66 @@ def controler(racine: Path, log) -> list:
     tumulus.setRenderer(ancien)
     avec_carte._passer.setChecked(True)
     avec_carte.montrer_entite(tumulus, fids[3])
+    # ── les pieds tirés se suivent sur la carte et sur la vue 3D (demande de l'utilisateur, 2026-12-23) ─
+    from types import SimpleNamespace
+
+    from qgis.PyQt.QtCore import QTimer
+
+    from archeo.src.ui import vue_3d
+
+    recus: list = []
+    avec_carte.montrer_entite(tumulus, fids[0])
+    avec_carte.show()
+    QApplication.processEvents()
+    avec_carte._vue3d = SimpleNamespace(ouverte=lambda: True, montrer=lambda *_a: None,
+                                        tracer=lambda _segment, _repere=None, pieds=(): recus.append(len(pieds)))
+    avec_carte._minuteur_3d = QTimer(avec_carte)
+    avec_carte._minuteur_3d.setSingleShot(True)
+    avec_carte._minuteur_3d.setInterval(60)
+    avec_carte._minuteur_3d.timeout.connect(lambda: avec_carte._tracer_3d(None))
+    trace = avec_carte._dessin
+    zone, X = trace._zone(), trace._echelle()[4]
+    x, y = X(trace.profil().emprise()[0]), zone.bottom() - 8
+
+    def cote_sur_la_carte():
+        bande = getattr(avec_carte, "_bande_des_pieds", None)
+        return bande.asGeometry().asMultiPolyline() if bande is not None and bande.isVisible() and bande.asGeometry() is not None \
+            and not bande.asGeometry().isEmpty() else []
+
+    def glisser(sorte, x) -> None:
+        QApplication.sendEvent(trace, QMouseEvent(sorte, QPointF(x, y), QPointF(trace.mapToGlobal(QPoint(round(x), round(y)))),
+                                                  Qt.MouseButton.NoButton if sorte == QEvent.Type.MouseMove else Qt.MouseButton.LeftButton,
+                                                  Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
+
+    au_repos, places, pendant = cote_sur_la_carte(), [], len(recus)
+    glisser(QEvent.Type.MouseButtonPress, x)
+    for pas in range(1, 13):                        # sans jamais s'arrêter : la vue 3D suit pendant le geste, pas après
+        glisser(QEvent.Type.MouseMove, x + 6 * pas)
+        places.append(cote_sur_la_carte()[0][0] if cote_sur_la_carte() else None)
+        fin = time.monotonic() + 0.03
+        while time.monotonic() < fin:
+            QApplication.processEvents()
+    pendant = [n for n in recus[pendant:]]
+    glisser(QEvent.Type.MouseButtonRelease, x + 72)
+    a, b = trace.profil().emprise()
+    lignes = cote_sur_la_carte()
+    longueur = lignes[0][0].distance(lignes[0][-1]) if lignes else 0
+    verdict("pieds tirés : la ligne de cote circule sur la carte, à la même largeur que sur la coupe",
+            not au_repos and None not in places and len(set((round(q.x(), 1), round(q.y(), 1)) for q in places if q)) > 5
+            and len(lignes) == 3 and abs(longueur - (b - a)) < 0.6, f"{len(set(map(str, places)))} places, {longueur:.1f} m pour {b - a:.1f} m")
+    verdict("… et sur la vue 3D, pendant le geste", len([n for n in pendant if n == 3]) >= 3, str(pendant))
+    capture_carte = carte.grab().save(str(racine / "41_pieds_sur_la_carte.png"))
+    recus.clear()
+    avec_carte._revenir_au_contour()
+    verdict("revenus au contour : la carte et la vue 3D n'en gardent rien", capture_carte and not cote_sur_la_carte() and recus and recus[-1] == 0, str(recus))
+    avec_carte._vue3d = None
+    vue = vue_3d.Vue3D(None)
+    vue._mnt, vue.ouverte, vue._couches = mnt, lambda: True, lambda: None
+    segment = ((X0 + 80, Y1 - 100), (X0 + 120, Y1 - 100))
+    vue.tracer(segment, (X0 + 100, Y1 - 100), pieds=[list(segment)] * 3)
+    roles = sorted(f["role"] for f in vue._trait.getFeatures()) if vue._trait.fields().count() else []
+    verdict("vue 3D : le trait, le point survolé et les pieds, chacun dans son style", roles == ["pied"] * 3 + ["repere", "trait"], str(roles))
+    avec_carte.montrer_entite(tumulus, fids[3])
     # Fenêtre de QGIS réduite puis rouverte : le panneau est rangé, puis réaffiché.
     trois_marques(avec_carte)
     marques = avec_carte._dessin.marques()

@@ -13,6 +13,7 @@ from typing import Optional, Tuple
 VERSION_MINIMALE = 34200          # Qgs3DMapSettings.setTerrainSettings
 EXAGERATION = 2.0                 # hauteurs doublées : un relief de quelques décimètres se voit, sans caricature
 COTE_MINIMAL_M = 400.0            # la scène : un carré autour de la détection, léger à charger
+COULEUR_DES_PIEDS = "#1e88d2"       # la ligne de cote, sur la carte et sur le relief
 MAILLAGE_TERRAIN = 256            # points par tuile du terrain : à 16 (défaut de QGIS), une structure de 30 m disparaît
 JUPE_M = 0.5                      # jupes des tuiles : assez pour fermer les joints, sans mur autour de la scène
 PRODUITS_QUALITE = ("DENSITE", "COUVERTURE")
