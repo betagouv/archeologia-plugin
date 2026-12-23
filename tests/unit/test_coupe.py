@@ -72,6 +72,9 @@ def test_bande_de_densite_par_metre_carre():
     plein = coupe.profil(_mnt(), TRAIT, EMPRISE, rd.Raster.depuis_tableau(np.full((60, 60), 8.0), 0.0, 120.0, 2.0))
     assert coupe.resume_densite(plein) == "sol touché tout au long du trait"
     assert coupe.resume_densite(coupe.profil(_mnt(), TRAIT, EMPRISE)) == ""       # sans Densité : rien
+    d[:, 30:35] = 12.0                                                           # le bout du trait sort de la Densité
+    p = coupe.profil(_mnt(), TRAIT, EMPRISE, rd.Raster.depuis_tableau(d, 0.0, 120.0, 2.0))
+    assert coupe.resume_densite(p) == "sol touché sur les 30 m où il y a une donnée"
 
 
 def test_graduations_rondes():

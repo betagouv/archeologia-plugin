@@ -271,14 +271,17 @@ def classe_densite(valeur: Optional[float]) -> Optional[int]:
 
 
 def resume_densite(p: Profil) -> str:
-    """« 3 m sur 58 sans point sol » ; « sol touché tout au long du trait » ; vide sans Densité."""
+    """« 3 m sur 58 sans point sol » ; « sol touché tout au long du trait », ou là où l'on
+    a une donnée ; vide sans Densité."""
     connus = [(de, a, v) for de, a, v in p.densite if v is not None]
     if not connus:
         return ""
     total = sum(a - de for de, a, _v in connus)
     sans = sum(a - de for de, a, v in connus if v <= 0)
     if sans < 0.5:
-        return "sol touché tout au long du trait"
+        if sum(a - de for de, a, _v in p.densite) - total < 0.5:
+            return "sol touché tout au long du trait"
+        return f"sol touché sur les {_m(total)} m où il y a une donnée"
     return f"{_m(sans)} m sur {_m(total)} sans point sol"
 
 

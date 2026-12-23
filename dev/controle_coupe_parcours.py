@@ -432,6 +432,13 @@ def _reglages(b: _Banc, verdict) -> None:
     from qgis.PyQt.QtWidgets import QApplication, QFileDialog
 
     p, d, cm = b.p, b.d, b.cd.cm
+    # Trait à moitié hors du traitement : une seule alerte, et rien d'affirmé sur ce que personne n'a mesuré.
+    p.montrer_trait([(X0 - 30, Y1 - COTE + 100), (X0 + 60, Y1 - COTE + 100)], b.l93)
+    b.souffler()
+    etat = p._etat.texte()
+    verdict("trait en partie hors du terrain : dit une fois, sans « tout au long »",
+            etat.count("⚠") == 1 and "tout au long" not in etat and "objet" not in etat, etat)
+
     # « Libre » part exactement de la coupe affichée.
     tal = sorted(f.id() for f in b.talus.getFeatures())[0]
     for couche, fid, bouton in ((b.tumulus, b.fids[0], "Petit axe"), (b.tumulus, b.fids[2], "Grand axe"), (b.talus, tal, "Au quart")):
