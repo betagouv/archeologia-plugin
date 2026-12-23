@@ -132,9 +132,13 @@ def test_le_terrain_voisin():
     emprise = Point(100, 100).buffer(9)
     v = cr.terrain_voisin(_mnt(z), emprise)
     assert len(v.voisins) == 8 and v.relief > 0.5 and "sort nettement" in v.conclusion("relief")
+    assert [p.numero for p in v.places] == list(range(1, 9)) and not any(p.raison for p in v.places)
+    assert [n for n, _v in v.barres("relief")] == [0, *range(1, 9)] and v.barres("relief")[0][1] == v.relief
+    assert all(p.contour.area == pytest.approx(emprise.area) and not p.contour.intersects(emprise) for p in v.places)
     assert "sort nettement" in v.conclusion("volume")
     v = cr.terrain_voisin(_mnt(z), emprise, [Point(100, 100).buffer(60).difference(Point(100, 100).buffer(12))])
     assert v.ecartes == 8 and "trop peu" in v.conclusion("relief")
+    assert {p.raison for p in v.places} == {cr.PRIS} and v.ecartes_en_clair() == "Écartés : 1, 2, 3, 4, 5, 6, 7, 8 (une autre détection y est)."
 
 
 def test_aucune_valeur_nulle_avec_un_signe_ou_un_sens():

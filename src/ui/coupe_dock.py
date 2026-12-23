@@ -65,6 +65,7 @@ from ..app.services import coupe_releve as cr
 from ..app.services import coupe_sources as cs
 from ..app.services import relief_detections as rd
 from ..app.services import vue_3d as v3
+from ..app.services.place_libre import Occupation
 from . import coupe_ecritures as ce
 from .theme import eclaircir
 from .widgets.bandeau_mesures import BandeauMesures
@@ -161,6 +162,7 @@ class ProfilWidget(QWidget):
         self._cale, self._vue = "structure", "superposees"
         self._image: Optional[QImage] = None        # la carte sous le trait
         self.largeur_de_la_carte = cm.CARTE_SANS_BANDE_M        # et le terrain qu'elle montre, en mètres
+        self.etiquettes: list = []                  # (quoi, cadre) des étiquettes du dernier dessin, posées hors de la courbe
         self._echec_du_dessin = ""                  # la dernière erreur de dessin écrite au journal
         self._en_export = False                     # un export dessine en plus les barres d'échelle
         self.mot_emprise = "détection"              # ce qui est écrit sur l'emprise : « détection », « objet »
@@ -743,6 +745,16 @@ class ProfilWidget(QWidget):
         retiree = self.en_ecarts()
         zone, bas, haut, exag, X, Y = self._echelle()
         fm = QFontMetrics(self.font())
+        # Ce que les étiquettes ne doivent pas cacher : la courbe, celles qu'on lui compare, et la ligne de cote.
+        occupe, self.etiquettes = Occupation(), []
+        for serie in (list(zip(pr.distances, pr.altitudes)), *(s for _k, s in self._series()), self._fantome_dessine()):
+            suite: list = []
+            for d, z in (*serie, (0.0, math.nan)):
+                if z == z:
+                    suite.append((X(d), Y(z)))
+                elif suite:
+                    occupe.ligne(suite)
+                    suite = []
 
         # Emprise de la détection : une bande dans sa couleur, sur toute la hauteur. Elle reste où la détection
         # est, même quand l'utilisateur déplace les pieds (sa demande, 2026-12-23) ; un trait tracé n'a que ses pieds.
@@ -756,6 +768,10 @@ class ProfilWidget(QWidget):
             if X(emprise[1]) - X(emprise[0]) > fm.horizontalAdvance(self.mot_emprise) + 8:
                 p.drawText(QRectF(X(emprise[0]), zone.top() + 1, X(emprise[1]) - X(emprise[0]), fm.height()),
                            int(Qt.AlignmentFlag.AlignHCenter), self.mot_emprise)
+                mot = fm.horizontalAdvance(self.mot_emprise)
+                occupe.cadre((X(emprise[0]) + X(emprise[1]) - mot) / 2, zone.top() + 1, mot, fm.height())
+        if pieds is not None and not pr.en_ecarts:
+            occupe.cadre(X(pieds[0]), zone.bottom() - 17, X(pieds[1]) - X(pieds[0]), 17)
 
         # Graduations des altitudes.
         trait = QColor(texte)
@@ -896,7 +912,7 @@ class ProfilWidget(QWidget):
             y = Y(pr.sol[-1]) - fm.height() - 3
             if y < zone.top() + fm.height() + 6:    # sous la ligne, plutôt que dans la légende du haut
                 y = Y(pr.sol[-1]) + 3
-            cadre_sol = QRectF(zone.right() - largeur - 8, y, largeur + 6, fm.height())
+            cadre_sol = self._poser_l_etiquette(occupe, "ligne de sol", zone, largeur + 6, fm.height(), zone.right() - largeur - 8, y)
             fond_sol = QColor(fond)
             fond_sol.setAlpha(204)
             p.fillRect(cadre_sol, fond_sol)
@@ -1027,14 +1043,14 @@ class ProfilWidget(QWidget):
                 p.drawText(cadre_b, int(Qt.AlignmentFlag.AlignCenter), mot)
 
         if self._releve is not None and self._releve.traits:
-            self._dessiner_le_releve(p, zone, X, Y, fm, fond)
+            self._dessiner_le_releve(p, zone, X, Y, fm, fond, occupe)
         # À l'export : seulement des pieds déplacés, et sans la flèche (les barres d'échelle sont à cette hauteur).
         if pieds is not None and not pr.en_ecarts and (deplaces or not self._en_export):
             self._dessiner_les_pieds(p, zone, X, Y, pr, pieds, fond)
 
         # Marques : un fil, un point sur la courbe, son numéro et sa valeur ; entre deux voisines, la cote.
         if self._marques:
-            self._dessiner_les_marques(p, pr, zone, X, Y, fm, texte, fond, retiree)
+            self._dessiner_les_marques(p, pr, zone, X, Y, fm, texte, fond, retiree, occupe)
         if self._consigne and not self._en_export:
             self._dessiner_la_consigne(p, pr, zone, X)
 
@@ -1211,7 +1227,15 @@ class ProfilWidget(QWidget):
         p.drawText(cadre, int(Qt.AlignmentFlag.AlignCenter), mot)
         p.setFont(self.font())
 
-    def _dessiner_le_releve(self, p, zone, X, Y, fm, fond) -> None:
+    def _poser_l_etiquette(self, occupe, quoi: str, zone, largeur: float, hauteur: float, x: float, y: float) -> QRectF:
+        """Le cadre d'une étiquette voulue en ``(x, y)`` : là, ou à la place libre la plus proche."""
+        x, y = occupe.placer(largeur, hauteur, x, y, (zone.left() + 2, zone.top() + 2, zone.right() - 2, zone.bottom() - 2))
+        occupe.cadre(x, y, largeur, hauteur)
+        cadre = QRectF(x, y, largeur, hauteur)
+        self.etiquettes.append((quoi, cadre))
+        return cadre
+
+    def _dessiner_le_releve(self, p, zone, X, Y, fm, fond, occupe) -> None:
         """La mesure demandée : ses traits, et sa valeur à côté."""
         vrai, redresse = self._profil, self.pente_retiree() and not self._profil.en_ecarts
         s0, pente = (vrai.sol[0], (vrai.sol[-1] - vrai.sol[0]) / (vrai.longueur or 1.0)) if redresse else (0.0, 0.0)
@@ -1223,6 +1247,8 @@ class ProfilWidget(QWidget):
             for trait in self._releve.traits:
                 self._ligne_brisee(p, [(d, z - s0 - pente * d) for d, z in trait], X, Y)
         p.restore()
+        for trait in self._releve.traits:
+            occupe.ligne([(X(d), Y(z - s0 - pente * d)) for d, z in trait if z == z])
         (d0, z0), (d1, z1) = self._releve.traits[0][0], self._releve.traits[0][-1]
         xm, ym = X((d0 + d1) / 2), Y((z0 + z1) / 2 - s0 - pente * (d0 + d1) / 2)
         police = QFont(self.font())
@@ -1230,9 +1256,8 @@ class ProfilWidget(QWidget):
         mot = self._releve.valeur
         largeur = min(QFontMetrics(police).horizontalAdvance(mot) + 10, zone.width() - 8)
         x = xm + 8 if d0 == d1 else xm - largeur / 2
-        cadre = QRectF(max(zone.left() + 2, min(x, zone.right() - largeur - 2)),
-                       max(zone.top() + fm.height() + 4, min(ym - (fm.height() / 2 if d0 == d1 else fm.height() + 6), zone.bottom() - fm.height() - 2)),
-                       largeur, fm.height() + 2)
+        cadre = self._poser_l_etiquette(occupe, "mesure", zone, largeur, fm.height() + 2, x,
+                                        ym - (fm.height() / 2 if d0 == d1 else fm.height() + 6))
         voile = QColor(fond)
         voile.setAlpha(225)
         p.fillRect(cadre, voile)
@@ -1266,7 +1291,7 @@ class ProfilWidget(QWidget):
                    fm.elidedText(self._consigne, Qt.TextElideMode.ElideRight, int(largeur) - 8))
         p.setFont(self.font())
 
-    def _dessiner_les_marques(self, p, pr, zone, X, Y, fm, texte, fond, retiree) -> None:
+    def _dessiner_les_marques(self, p, pr, zone, X, Y, fm, texte, fond, retiree, occupe) -> None:
         voile = QColor(fond)
         voile.setAlpha(220)
 
@@ -1285,6 +1310,8 @@ class ProfilWidget(QWidget):
         y_numero = zone.top() - fm.height() - 3
         bas_rangee = zone.top()
         plafond = zone.top() + fm.height() + 2
+        for i in self._marques:                     # tous les fils d'abord : aucune valeur ne se pose dessus
+            occupe.ligne([(X(pr.distances[i]), bas_rangee), (X(pr.distances[i]), zone.bottom())])
         for i in self._marques:
             x, z = X(pr.distances[i]), pr.altitudes[i]
             p.setPen(QPen(texte, 1, Qt.PenStyle.DashLine))
@@ -1299,7 +1326,7 @@ class ProfilWidget(QWidget):
             largeur = fm.horizontalAdvance(valeur) + 8
             gauche = x + 6 if x + 6 + largeur <= zone.right() else x - 6 - largeur
             haut = Y(z) - fm.height() - 2 if Y(z) - fm.height() - 2 >= plafond else Y(z) + 4
-            etiquette(QRectF(gauche, haut, largeur, fm.height()), valeur)
+            etiquette(self._poser_l_etiquette(occupe, "marque", zone, largeur, fm.height(), gauche, haut), valeur)
         # La rangée des numéros : entre deux voisins, un trait et la cote, lue sur ce qui est dessiné.
         y_trait = y_numero + fm.height() / 2
         for a, b in zip(self._marques, self._marques[1:]):
@@ -1471,6 +1498,8 @@ class CoupePanel(QWidget):
         self._bande = None
         self._lisere = None                         # liseré blanc sous le trait de coupe de la carte
         self._emprise_bande = None                  # la bande moyennée par la coupe en bande, autour du trait
+        self._voisin = None                         # la fenêtre « Comparer au terrain voisin », et ses contours sur la carte
+        self._voisins_sur_la_carte: list = []
         self._lisere_des_pieds = self._bande_des_pieds = None       # la ligne de cote des pieds déplacés, sur la carte
         self._lettres: list = []                    # « A », « B »… aux points du trait sur la carte
         self._marqueur = None
@@ -1890,7 +1919,7 @@ class CoupePanel(QWidget):
         self._action_contour.setToolTip("Oublie les pieds que vous avez déplacés sur cette coupe")
         self._action_contour.triggered.connect(lambda _c=False: self._revenir_au_contour())
         self._action_contour.setEnabled(False)
-        voisin = menu.addAction("Et le terrain voisin ?…")
+        voisin = menu.addAction("Comparer au terrain voisin…")
         voisin.setToolTip("La même mesure sur huit emplacements autour, là où rien n'est détecté")
         voisin.triggered.connect(lambda _c=False: self._montrer_le_terrain_voisin())
         self._bouton_mesurer.setMenu(menu)
@@ -2301,6 +2330,7 @@ class CoupePanel(QWidget):
             self._trait, self._terrain_impose = None, None
             self._pieds.clear()
             self._rasters.clear()
+            self._fermer_le_voisinage()
             if self._mode == "trait":
                 self._mode = "detections"
             self._comparer(None)
@@ -2489,6 +2519,8 @@ class CoupePanel(QWidget):
         if entite is None or entite.geometry() is None or entite.geometry().isEmpty():
             self._vider(cp.VIDE_SELECTION if detections else VIDE_SELECTION_COUCHE)
             return
+        if (self._couche.id(), ids[0]) != self._objet_montre and self._voisin is not None:
+            self._fermer_le_voisinage()             # elle parlait de l'objet précédent
         if (self._couche.id(), ids[0]) != self._objet_montre:    # un autre objet : le message du geste précédent s'en va,
             self._objet_montre, self._message = (self._couche.id(), ids[0]), None
             self._position = None                               # et la coupe en travers repart du milieu du tracé
@@ -3670,8 +3702,68 @@ class CoupePanel(QWidget):
             return
         finally:
             QApplication.restoreOverrideCursor()
-        self._voisin = TerrainVoisin(f"{self._couche.name()} n° {self._fid}", voisinage, self)
+        self._fermer_le_voisinage()
+        bornes = [g.bounds for g in (self._geometrie, *(p.contour for p in voisinage.places))]
+        cx, cy = (min(b[0] for b in bornes) + max(b[2] for b in bornes)) / 2, (min(b[1] for b in bornes) + max(b[3] for b in bornes)) / 2
+        demi = 0.54 * max(max(b[2] for b in bornes) - min(b[0] for b in bornes), max(b[3] for b in bornes) - min(b[1] for b in bornes))
+        cadre = (cx - demi, cy - demi, cx + demi, cy + demi)
+        try:
+            image = self._rendre(self._couches_de_la_carte(), QgsRectangle(*cadre), 600, 600)[0]
+        except Exception as e:  # noqa: BLE001 — le plan se lit aussi sans la carte
+            logger.warning(f"Terrain voisin : carte non rendue ({e})")
+            image = None
+        self._voisin = TerrainVoisin(f"{self._couche.name()} n° {self._fid}", voisinage, self._geometrie, cadre, image, self)
+        self._voisin.finished.connect(self._effacer_les_voisins)
+        self._montrer_les_voisins(voisinage.places)
         self._voisin.show()
+
+    def _fermer_le_voisinage(self) -> None:
+        """La fenêtre et ses contours sur la carte ne survivent ni à une autre comparaison, ni au panneau."""
+        voisin, self._voisin = self._voisin, None
+        try:
+            if voisin is not None:
+                voisin.close()
+                voisin.deleteLater()
+        except RuntimeError:                        # déjà détruite avec le panneau
+            pass
+        self._effacer_les_voisins()
+
+    def _montrer_les_voisins(self, places) -> None:
+        """Les emplacements comparés, sur la carte, numérotés comme dans la fenêtre."""
+        if self._canevas is None:
+            return
+        from qgis.core import QgsGeometry, QgsPointXY, QgsWkbTypes
+        from qgis.gui import QgsRubberBand
+
+        from .dialogs.terrain_voisin import anneaux
+        from .map_tools.lettre_item import LettreDeBout
+
+        for place in places:
+            couleur = QColor(120, 120, 120) if place.raison else QColor(20, 20, 20)
+            contour = QgsGeometry.fromMultiPolygonXY([[[self._vers_carte(x, y) for x, y in a]] for a in anneaux(place.contour)])
+            for teinte, largeur in ((QColor(255, 255, 255, 200), 4), (couleur, 2)):
+                bande = QgsRubberBand(self._canevas, QgsWkbTypes.GeometryType.PolygonGeometry)
+                vide = QColor(teinte)
+                vide.setAlpha(0)
+                bande.setFillColor(vide)
+                bande.setStrokeColor(teinte)
+                bande.setWidth(largeur)
+                bande.setLineStyle(Qt.PenStyle.DotLine if place.raison else Qt.PenStyle.SolidLine)
+                bande.setToGeometry(contour, None)
+                self._voisins_sur_la_carte.append(bande)
+            numero = LettreDeBout(self._canevas, str(place.numero))
+            numero.couleur, numero.ecart = couleur, 0
+            centre = place.contour.centroid
+            numero.placer(QgsPointXY(self._vers_carte(centre.x, centre.y)), None)
+            self._voisins_sur_la_carte.append(numero)
+
+    def _effacer_les_voisins(self, _resultat=None) -> None:
+        elements, self._voisins_sur_la_carte = self._voisins_sur_la_carte, []
+        for element in elements:
+            try:
+                self._canevas.scene().removeItem(element)
+            except RuntimeError:                    # carte ou élément détruits côté C++
+                pass
 
     # -- garder une coupe
     def _garder_la_coupe(self) -> None:
@@ -4432,6 +4524,7 @@ class CoupePanel(QWidget):
 
     def ranger(self) -> None:
         """Le panneau est masqué ou fermé : plus rien sur la carte, nuages et rasters libérés."""
+        self._fermer_le_voisinage()
         self._rendre_la_selection()
         self._ecouter_la_carte(False)
         self._lacher_l_outil()

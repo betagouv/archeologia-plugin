@@ -354,6 +354,17 @@ def controler(racine: Path, log) -> list:
     QApplication.processEvents()
     panneau._voisin.grab().save(str(racine / "01_terrain_voisin.png"))
     verdict("terrain voisin : la même mesure autour, et une conclusion", panneau._voisin.isVisible())
+    verdict("le menu dit « Comparer au terrain voisin »", any("Comparer au terrain voisin" in a.text() for a in panneau._bouton_mesurer.menu().actions()))
+    plan = getattr(panneau._voisin, "plan", None)
+    verdict("un plan montre la structure et les huit emplacements, numérotés comme les barres", plan is not None and plan.image is not None
+            and len(plan.places) == 8 and all(plan.rect().contains(plan.cadre_de(p.numero).toRect().center()) for p in plan.places))
+    if plan is not None:
+        ici = QPointF(40, panneau._voisin.barres[0].pas * 2.5)
+        QApplication.sendEvent(panneau._voisin.barres[0], QMouseEvent(QEvent.Type.MouseMove, ici, Qt.MouseButton.NoButton, Qt.MouseButton.NoButton,
+                                                                      Qt.KeyboardModifier.NoModifier))
+        QApplication.processEvents()
+        verdict("survoler une barre allume son emplacement sur le plan", plan.allume == panneau._voisin.barres[0].lignes[1][0] and plan.allume >= 1, str(plan.allume))
+        panneau._voisin.grab().save(str(racine / "01_terrain_voisin_survol.png"))
     panneau._voisin.close()
     titres = [a.text() for a in dessin.menu_export().actions() if a.text()]
     verdict("« Garder ▾ » : projet, image, tableau, planche", titres == ["Dans le projet (couche « Coupes gardées »)", "En image", "En tableau ou en dessin", "En planche PDF"], str(titres))
@@ -808,6 +819,15 @@ def controler(racine: Path, log) -> list:
     tumulus.setRenderer(ancien)
     avec_carte._passer.setChecked(True)
     avec_carte.montrer_entite(tumulus, fids[3])
+    # ── les emplacements comparés, sur la carte tant que la fenêtre est ouverte ──────────────────────
+    avec_carte.montrer_entite(tumulus, fids[0])
+    avec_carte._montrer_le_terrain_voisin()
+    dessines = len(getattr(avec_carte, "_voisins_sur_la_carte", []))
+    carte.grab().save(str(racine / "42_terrain_voisin_sur_la_carte.png"))
+    avec_carte._voisin.close()
+    QApplication.processEvents()
+    verdict("terrain voisin : les emplacements sont sur la carte, et la quittent avec la fenêtre",
+            dessines >= 8 and not avec_carte._voisins_sur_la_carte, str(dessines))
     # ── les pieds tirés se suivent sur la carte et sur la vue 3D (demande de l'utilisateur, 2026-12-23) ─
     from types import SimpleNamespace
 
@@ -944,6 +964,32 @@ def controler(racine: Path, log) -> list:
         vus.add(avec_carte._fid)
     verdict("lot des « oui » : tous relus, « Passer… » cochée", len(vus) == 5, str(sorted(vus)))
     lots["toutes"].trigger()
+    # ── aucune étiquette sur la courbe (retour de l'utilisateur, 2026-12-23) ────────────────────────
+    from qgis.PyQt.QtCore import QRectF
+
+    couvertes, vues = [], 0
+    for largeur, hauteur in ((1280, 330), (760, 330), (1280, 260)):
+        panneau.resize(largeur, hauteur)
+        for redresse in (True, False):
+            panneau._pente.setChecked(redresse)
+            for couche, fid in ((tumulus, fids[0]), (tumulus, fids[4]), (talus, 1), (talus, 2)):
+                panneau.montrer_entite(couche, fid)
+                n = len(dessin.profil().distances)
+                dessin._poser_les_marques([n // 3, n // 2])
+                for cle in ("haut", "mi", "flanc", "corde", "reliefs"):
+                    if panneau._mesure != cle:
+                        panneau._actions_mesures[cle].trigger()
+                    dessin.grab()
+                    X, Y = dessin._echelle()[4:]
+                    courbe = [(X(d), Y(z)) for d, z in zip(dessin.affiche().distances, dessin.affiche().altitudes) if z == z]
+                    for quoi, cadre in getattr(dessin, "etiquettes", [("aucune", dessin.rect())]):
+                        vues += 1
+                        if any(cadre.contains(QPointF(x, y)) if isinstance(cadre, QRectF) else True for x, y in courbe):
+                            couvertes.append((quoi, cle, couche.name(), fid, largeur, hauteur, redresse))
+    panneau.resize(1280, 330)
+    dessin._effacer_les_marques()
+    panneau._pente.setChecked(True)
+    verdict("aucune étiquette ne cache la courbe : mesure, marques, ligne de sol", not couvertes and vues > 100, f"{len(couvertes)} sur {vues} : {couvertes[:4]}")
     # ── la ligne de cote : d'un pied à l'autre, sous la courbe (choix de l'utilisateur, 2026-12-23) ───
     from qgis.PyQt.QtGui import QPalette
 

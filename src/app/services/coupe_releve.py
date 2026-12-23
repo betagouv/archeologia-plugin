@@ -443,6 +443,19 @@ def signes_contraires(relief_surface, p: Optional[cp.Profil]) -> bool:
 VOISINS_MIN = 4
 
 
+PRIS, SANS_TERRAIN = "une autre détection y est", "il y manque du terrain"
+
+
+@dataclass
+class Place:
+    """Un emplacement où la mesure est refaite : le contour de la structure, glissé. ``raison`` : pourquoi il est écarté."""
+    numero: int
+    contour: object
+    relief: Optional[float] = None
+    volume: Optional[float] = None
+    raison: str = ""
+
+
 @dataclass
 class Voisinage:
     """La même mesure, sur la structure puis sur les emplacements voisins où rien n'est détecté."""
@@ -450,6 +463,18 @@ class Voisinage:
     volume: Optional[float]                         # au-dessus du sol moins au-dessous, en m³
     voisins: List[Tuple[Optional[float], Optional[float]]] = field(default_factory=list)
     ecartes: int = 0                                # emplacements pris par une autre détection, ou sans terrain
+    places: List[Place] = field(default_factory=list)       # les huit, écartés compris, numérotés comme sur le plan
+
+    def barres(self, quoi: str) -> List[Tuple[int, float]]:
+        """``(numéro, valeur)`` de chaque barre ; 0 : la structure elle-même."""
+        toutes_ = [(0, getattr(self, quoi)), *((p.numero, getattr(p, quoi)) for p in self.places)]
+        return [(n, v) for n, v in toutes_ if v is not None]
+
+    def ecartes_en_clair(self) -> str:
+        """« Écartés : 2, 5 (une autre détection y est) ; 7 (il y manque du terrain). »"""
+        morceaux = [f"{', '.join(str(p.numero) for p in self.places if p.raison == r)} ({r})"
+                    for r in (PRIS, SANS_TERRAIN) if any(p.raison == r for p in self.places)]
+        return f"Écartés : {' ; '.join(morceaux)}." if morceaux else ""
 
     def serie(self, quoi: str) -> Tuple[Optional[float], List[float]]:
         rang = 0 if quoi == "relief" else 1
@@ -486,12 +511,16 @@ def terrain_voisin(mnt: rd.Raster, emprise, autres: Sequence = ()) -> Voisinage:
     sortie = Voisinage(relief, volume)
     for k in range(8):
         glisse = affinity.translate(emprise, pas * math.cos(k * math.pi / 4), pas * math.sin(k * math.pi / 4))
+        place = Place(k + 1, glisse)
+        sortie.places.append(place)
         if any(glisse.intersects(a) for a in autres):
-            sortie.ecartes += 1
-            continue
-        m = mesure(glisse)
-        if m == (None, None):
+            place.raison = PRIS
+        else:
+            place.relief, place.volume = mesure(glisse)
+            if place.relief is None and place.volume is None:
+                place.raison = SANS_TERRAIN
+        if place.raison:
             sortie.ecartes += 1
         else:
-            sortie.voisins.append(m)
+            sortie.voisins.append((place.relief, place.volume))
     return sortie
