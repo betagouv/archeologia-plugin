@@ -86,7 +86,7 @@ def test_une_mesure_porte_ce_qui_la_dessine():
     (bas, haut), = cr.relever("haut", p, R).traits
     assert bas[0] == haut[0] == 30.0 and haut[1] - bas[1] == pytest.approx(1.0, abs=0.01)
     (g, d), = cr.relever("mi", p, R).traits
-    assert (g[0], d[0]) == (26.0, 34.0)
+    assert (g[0], d[0]) == pytest.approx((26.0, 34.0))
 
 
 def test_talus_et_fosse_les_deux_reliefs():

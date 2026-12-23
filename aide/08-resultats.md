@@ -162,7 +162,7 @@ Elles ont la couleur, la légende de fiabilité et les attributs de leur polygon
 | `contexte_part` | la part de la détection que cet objet recouvre, en pour cent |
 | `contexte_source` | les données citées, sous leur nom dans le Catalogue des flux (« Bâtiments · Cours d'eau »), leur base et leur date de lecture ; remplie même quand rien n'a été trouvé, avec les données consultées |
 | `aussi_vu_comme` | l'autre structure sous laquelle le même objet a été détecté, avec son niveau de fiabilité : « Charbonnières (probable, 68 %) » ; vide quand l'objet n'est vu qu'une fois |
-| `relief_m` | l'écart le plus fort de la détection au terrain qui l'entoure, en mètres : positif au-dessus, négatif au-dessous ; vide quand il n'est pas mesurable |
+| `relief_m` | le relief de la détection par rapport au terrain qui l'entoure, en mètres : positif au-dessus, négatif au-dessous. Pour une structure compacte, c'est la valeur que dépassent seulement 5 % de sa surface, pour qu'un seul point aberrant ne la fixe pas : un peu moins que le sommet ; vide quand il n'est pas mesurable |
 | `forme` | **bosse**, **creux**, ou **bosse et creux** quand les deux ressortent (un cratère et son bourrelet, un fossé et son talus) ; vide quand le relief est trop faible pour trancher |
 | `relief_bruit_m` | l'irrégularité du terrain autour de la détection, en mètres : ce en dessous de quoi un relief ne se distingue pas du sol voisin |
 | `diametre_m` | le diamètre du disque de même surface, en mètres ; structures ponctuelles |

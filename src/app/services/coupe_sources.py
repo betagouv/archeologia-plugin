@@ -24,6 +24,17 @@ TERRAIN_PARTIEL = "Le modèle de terrain ne couvre qu'une partie de {}."        
 TERRAIN_AUTO = "Terrain : le plus récent qui couvre l'objet"
 TERRAIN_EN_DEGRES = "Ce terrain est en degrés : il faut un modèle de terrain en mètres."
 
+ECART_DU_METRE_MAX = 0.01       # au-delà de 1 %, l'unité du terrain n'est pas un vrai mètre (Lambert-93 : 0,3 % au plus)
+
+
+def refus_du_metre(vraie_longueur: Optional[float]) -> str:
+    """Pourquoi une couche d'altitude ne se mesure pas, d'après ce que valent sur le terrain 100 de ses unités ;
+    vide quand ce sont de vrais mètres, ou quand on ne sait pas."""
+    if vraie_longueur is None or vraie_longueur != vraie_longueur or abs(vraie_longueur / 100 - 1) <= ECART_DU_METRE_MAX:
+        return ""
+    return f"100 de ses unités font {vraie_longueur:.0f} m : il faut un terrain en mètres"
+
+
 RAYON_POINT_M = 5.0             # un point devient un disque de ce rayon
 LARGEUR_LIGNE_M = 2.0           # une ligne devient un ruban de cette largeur
 ALLONGEMENT_LINEAIRE = 5.0      # un polygone au moins cinq fois plus long que large se coupe en travers

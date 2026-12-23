@@ -817,14 +817,14 @@ class ProfilWidget(QWidget):
             return []
         pr, (distances, valeurs, _legende) = self._affiche(), self._fantome
         c = cm.centre(pr)
-        decalage = 0.0
-        if not self.en_ecarts():
-            if pr.sol is not None:
-                decalage = pr.sol[min(range(len(pr.distances)), key=lambda i: abs(pr.distances[i] - c))]
-            else:
-                finis = sorted(z for z in pr.altitudes if z == z)
-                decalage = finis[len(finis) // 2] if finis else 0.0
-        return [(c + d, v + decalage) for d, v in zip(distances, valeurs) if 0 <= c + d <= pr.longueur]
+        dedans = [(c + d, v) for d, v in zip(distances, valeurs) if 0 <= c + d <= pr.longueur]
+        if self.en_ecarts():
+            return dedans
+        if pr.sol is not None:                      # couchée sur le versant : posée à plat, elle s'en écartait aux deux bouts
+            return [(d, v + pr.sol_a(d)) for d, v in dedans]
+        finis = sorted(z for z in pr.altitudes if z == z)
+        decalage = finis[len(finis) // 2] if finis else 0.0
+        return [(d, v + decalage) for d, v in dedans]
 
     # -- dessin
     def paintEvent(self, _event):  # noqa: N802 — Qt
@@ -1108,7 +1108,7 @@ class ProfilWidget(QWidget):
             p.drawText(QRectF(x_a + large_a, y_axe, zone.width() / 2, fm.height()), int(Qt.AlignmentFlag.AlignLeft), gauche)
             p.drawText(QRectF(x_b - zone.width() / 2, y_axe, zone.width() / 2 - large_fin, fm.height()), int(Qt.AlignmentFlag.AlignRight), droite)
         de, a = self._domaine() if self._appui else (0.0, pr.longueur)
-        milieu = f"{_nombre(a - de, 0)} m · hauteurs × {_nombre(exag, 0) if exag >= 2 else _nombre(exag, 1)}"
+        milieu = f"{_nombre(a - de, 0)} m · hauteurs × {cm.fois(exag)}"
         if pr.empilees:
             milieu += f" · {len(pr.empilees)} coupes empilées, médiane en gras"
         elif retiree:
@@ -1329,7 +1329,7 @@ class ProfilWidget(QWidget):
                         break
         p.setPen(discret)
         p.drawText(QRectF(0, self.height() - fm.height() - 3, self.width(), fm.height()), int(Qt.AlignmentFlag.AlignHCenter),
-                   f"mêmes échelles · {_nombre(a - de, 0)} m · hauteurs × {_nombre(exag, 0 if exag >= 2 else 1)}"
+                   f"mêmes échelles · {_nombre(a - de, 0)} m · hauteurs × {cm.fois(exag)}"
                    + (" · pente retirée" if ecarts else "")
                    + (" · " + cmp_.ABSENTE_DE_LA_VUE if self._courante is None and self.a_une_coupe() and not self._en_export else ""))
 
@@ -2349,6 +2349,8 @@ class CoupePanel(QWidget):
         if self._terrain_impose not in [cle for cle, _nom in terrains]:      # il a quitté le projet
             self._terrain_impose = None
         self._choix(self._menu_terrain, terrains, self._terrain_impose, self._terrain_choisi)
+        for nom, raison in self._terrains_refuses:      # grisé avec sa raison, plutôt que des mesures fausses ou une absence
+            self._menu_terrain.addAction(f"Couche d'altitude : {nom} ({raison})").setEnabled(False)
 
     def _terrain_choisi(self, cle) -> None:
         self._terrain_impose = cle
@@ -3078,13 +3080,34 @@ class CoupePanel(QWidget):
                 self._rasters[terrain.cle] = (None, None)
         return self._rasters[terrain.cle]
 
+    def _vrais_metres(self, couche) -> Optional[float]:
+        """Ce que valent sur le terrain, en mètres, 100 unités de ``couche`` mesurées en son centre (la direction qui
+        s'écarte le plus) ; ``None`` sans système de coordonnées exploitable."""
+        from qgis.core import QgsDistanceArea, QgsPointXY
+
+        crs = couche.crs()
+        if not crs.isValid() or not crs.ellipsoidAcronym():
+            return None
+        regle = QgsDistanceArea()
+        regle.setSourceCrs(crs, self._projet.transformContext())
+        if not regle.setEllipsoid(crs.ellipsoidAcronym()):
+            return None
+        c = couche.extent().center()
+        try:
+            lus = [regle.measureLine(c, QgsPointXY(c.x() + dx, c.y() + dy)) for dx, dy in ((100, 0), (0, 100))]
+        except Exception as e:  # noqa: BLE001 — hors du domaine du système : on ne sait pas
+            logger.warning(f"Coupe : échelle de « {couche.name()} » inconnue ({e})")
+            return None
+        return max(lus, key=lambda v: abs(v - 100))
+
     def _terrains(self) -> list:
         """Les terrains connus du projet : le modèle de terrain de chaque traitement présent, puis les couches
-        d'altitude à une bande (prises seulement si l'utilisateur les choisit dans « Modèle de terrain »)."""
+        d'altitude à une bande (prises seulement si l'utilisateur les choisit dans « Modèle de terrain »). Celles dont
+        l'unité n'est pas un vrai mètre (degrés, pieds, Web Mercator) vont dans ``_terrains_refuses``, avec leur raison."""
         from qgis.core import QgsRasterLayer
 
         couches = list(self._projet.mapLayers().values())
-        terrains = []
+        terrains, self._terrains_refuses = [], []
         for dossier in cs.dossiers_des_traitements([c.source() for c in couches]):
             mnt, _densite = self._rasters_de(dossier)
             if mnt is None:
@@ -3093,7 +3116,11 @@ class CoupePanel(QWidget):
             terrains.append(cs.Terrain(str(dossier), dossier.name, cs.bornes_du_raster(mnt), crs, date, str(dossier)))
         for c in couches:
             if (isinstance(c, QgsRasterLayer) and c.isValid() and c.providerType() == "gdal" and c.bandCount() == 1
-                    and cs.dossier_de_sortie(c.source()) is None and not c.crs().isGeographic()):
+                    and cs.dossier_de_sortie(c.source()) is None):
+                refus = "en degrés : il faut un terrain en mètres" if c.crs().isGeographic() else cs.refus_du_metre(self._vrais_metres(c))
+                if refus:
+                    self._terrains_refuses.append((c.name(), refus))
+                    continue
                 e = c.extent()
                 terrains.append(cs.Terrain(CLE_COUCHE + c.id(), c.name(), (e.xMinimum(), e.yMinimum(), e.xMaximum(), e.yMaximum()),
                                            c.crs().authid() or c.crs().toWkt(), 0.0, None, c.source()))
@@ -3276,7 +3303,8 @@ class CoupePanel(QWidget):
         self._glissiere.blockSignals(True)
         self._glissiere.setValue(int(round(part * 1000)))
         self._glissiere.blockSignals(False)
-        self._ou.setText(f"à {_nombre(part * longueur, 0)} m")
+        # Une coupe en travers est tenue à un mètre des bouts ; le centre d'une coupe libre va jusqu'au bout.
+        self._ou.setText(f"à {_nombre(part * longueur if self._libre else cm.distance_en_travers(part, longueur), 0)} m")
         for element in (self._titre_glissiere, self._glissiere, self._ou):
             element.setToolTip(f"{cm.AIDE_GLISSIERE} Le tracé fait {_nombre(longueur, 0)} m.")
 

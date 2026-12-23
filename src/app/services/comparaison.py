@@ -373,8 +373,15 @@ DECIMALES = (0, 0, 0, 1, 2, 2, 1, 1, 0, 0, 1, 1, 0, 0, 2, 2, 0)      # de chaque
 
 def mesures_en_texte(coupes: Sequence[Coupe]) -> List[List[str]]:
     """Les mesures telles qu'on les lit : virgule décimale, même précision d'une ligne à l'autre."""
-    return [["" if v is None else v if isinstance(v, str) else f"{v:.{n}f}".replace(".", ",") for v, n in zip(ligne, DECIMALES)]
+    return [["" if v is None else v if isinstance(v, str) else f"{v:.{n}f}".replace(".", ",") for v, n in zip(ligne, _decimales(ligne))]
             for ligne in mesures(coupes)]
+
+
+def _decimales(ligne: Sequence) -> List[int]:
+    """:data:`DECIMALES`, avec un chiffre de plus pour un petit volume et une petite marge, comme dans le bandeau."""
+    volume, marge = ligne[12], ligne[13]
+    petit = volume is not None and abs(volume) < 10
+    return [*DECIMALES[:12], int(petit), int(petit or (marge is not None and marge < 1)), *DECIMALES[14:]]
 
 
 #: Où se lit dans le tableau chaque mesure de « Mesurer ▾ » ; les autres y prennent une colonne quand on les demande.
@@ -399,9 +406,9 @@ def tableau(coupes: Sequence[Coupe], mesure: str = "") -> Tableau:
     """Une ligne par coupe comparée, masquées comprises ; ``mesure`` : celle demandée dans « Mesurer ▾ », prise
     sur **chaque** coupe et non sur la seule coupe affichée."""
     entetes, lignes = list(COLONNES_MESURES), mesures_en_texte(coupes)
-    brutes = mesures(coupes)
+    ou = COLONNES_MESURES.index("Pris où")              # une seule source : l'écran en gris, la copie en mots
     t = Tableau(entetes, lignes, COLONNES_DE_LA_MESURE.get(mesure, ()),
-                bruit=tuple(i for i, b in enumerate(brutes) if b[4] is not None and cr.dans_le_bruit(b[4], b[5])))
+                bruit=tuple(i for i, ligne in enumerate(lignes) if HAUTEUR_DANS_LE_BRUIT in ligne[ou]))
     if mesure and not t.fortes:
         releves = [cr.relever(mesure, c.profil, c.resolution) if c.profil.emprise() is not None
                    else cr.Releve(mesure, raison=SANS_LIMITES) for c in coupes]
@@ -434,12 +441,15 @@ def mesures(coupes: Sequence[Coupe]) -> List[list]:
         # Positif au-dessus du sol, négatif au-dessous, comme la hauteur ; vide quand il ne sort pas de sa marge.
         v = c.volume
         fort = 0.0 if v is None else v.remblai_m3 if v.remblai_m3 >= v.deblai_m3 else -v.deblai_m3
-        volume = (round(fort, 1), v.incertitude_m3) if v is not None and abs(fort) > v.incertitude_m3 else (None, None)
+        volume = (round(fort, 1), max(v.incertitude_m3, 0.1)) if v is not None and not v.partiel and abs(fort) > v.incertitude_m3 else (None, None)
         origine = c.origine
+        if v is not None and (v.partiel or volume[0] is not None):      # ce que le volume ne dit pas à lui seul
+            autre = "" if v.partiel else v.l_autre_cote()
+            origine = " ; ".join(filter(None, (origine, f"volume : aussi {autre} du sol" if autre else "", v.manque())))
         if m is not None and m.hauteur is not None and cr.dans_le_bruit(m.hauteur, bruit):     # l'écran le dit en gris : la copie et les fichiers en mots
             origine = " ; ".join(filter(None, (origine, HAUTEUR_DANS_LE_BRUIT)))
         lignes.append([c.numero, c.nom, c.profil.orientation, round(c.profil.longueur, 1),
-                       m.hauteur if m else None, None if bruit is None else round(bruit, 2), m.largeur_mi_hauteur if m else None,
+                       m.hauteur if m else None, None if bruit is None else max(round(bruit, 2), 0.01), m.largeur_mi_hauteur if m else None,
                        round(pied[1] - pied[0], 1) if pied else None,
                        *((m.pente_gauche_pct, m.pente_droite_pct) if m else (None, None)),
                        *((round(aire[0], 1), round(aire[1], 1)) if aire else (None, None)), *volume,

@@ -12,6 +12,7 @@ from __future__ import annotations
 import math
 import unicodedata
 from dataclasses import dataclass, replace
+from statistics import median
 from typing import List, Optional, Sequence, Tuple
 
 from . import coupe as cp
@@ -73,19 +74,35 @@ def descente(p: cp.Profil, k: int, pas: int, part: float) -> Tuple[int, float, b
     return (j if t >= 0.5 else i), p.distances[i] + t * (p.distances[j] - p.distances[i]), True
 
 
-def flanc(p: cp.Profil, k: int, pas: int) -> Optional[Tuple[int, int]]:
-    """``(tête, pied)`` du flanc côté A (``pas`` −1) ou B (1) : de neuf dixièmes à un dixième de l'extrême ``k``. Un
-    sommet ou un fond plat n'y compte pas : il tirait la pente d'un seul côté vers zéro. ``None`` : pas de flanc lu."""
+def flanc(p: cp.Profil, k: int, pas: int) -> Optional[Tuple[Tuple[float, float], Tuple[float, float]]]:
+    """``(tête, pied)`` du flanc côté A (``pas`` −1) ou B (1), chacun ``(distance, écart au sol)`` : là où le terrain
+    passe à neuf dixièmes et à un dixième de l'extrême ``k``, entre deux points du terrain (pris au plus proche, ils
+    changeaient la pente d'un talus court de dix points). Un sommet ou un fond plat n'y compte pas : il tirait la pente
+    d'un seul côté vers zéro. ``None`` : pas de flanc lu."""
     s = 1.0 if (p.ecart_au_sol(k) or 0.0) > 0 else -1.0
-    h = abs(p.ecart_au_sol(k) or 0.0)
-    pied, _d, _atteint = descente(p, k, pas, PIED_PART)
-    ecart = lambda i: s * p.ecart_au_sol(i)         # noqa: E731
-    if ecart(pied) >= TETE_PART * h and 0 <= pied + pas < len(p.distances) and p.ecart_au_sol(pied + pas) is not None:
-        pied += pas                                 # une marche d'un seul pas de terrain
-    tete = pied
-    while tete != k and ecart(tete) < TETE_PART * h:
-        tete -= pas
-    return (tete, pied) if tete != pied and ecart(pied) <= h / 2 else None
+    h, n = abs(p.ecart_au_sol(k) or 0.0), len(p.distances)
+
+    def ecart(i: int) -> Optional[float]:
+        e = p.ecart_au_sol(i) if 0 <= i < n else None
+        return None if e is None else s * e
+
+    def passage(i: int, seuil: float) -> Tuple[float, float]:
+        haut, bas = ecart(i), ecart(i + pas)        # au-dessus du seuil, puis au plus à son niveau
+        t = (haut - seuil) / (haut - bas)
+        return p.distances[i] + t * (p.distances[i + pas] - p.distances[i]), s * seuil
+
+    i = k
+    while ecart(i + pas) is not None and ecart(i + pas) > PIED_PART * h:
+        i += pas
+    atteint = ecart(i + pas) is not None
+    pied = passage(i, PIED_PART * h) if atteint else (p.distances[i], s * ecart(i))
+    j = i + pas if atteint else i                   # de ce point vers l'extrême, le premier à neuf dixièmes
+    while j != k and ecart(j) < TETE_PART * h:
+        j -= pas
+    if j == i and not atteint:
+        return None
+    tete = passage(j, TETE_PART * h)
+    return (tete, pied) if abs(pied[1]) <= h / 2 else None
 
 
 def mesures_auto(p: cp.Profil) -> Optional[MesuresAuto]:
@@ -108,8 +125,8 @@ def mesures_auto(p: cp.Profil) -> Optional[MesuresAuto]:
         bouts = flanc(p, k, pas)
         if bouts is None:
             return None
-        (i, j) = bouts
-        return round(100.0 * abs(e[i] - e[j]) / abs(p.distances[i] - p.distances[j]), 1)
+        (d0, e0), (d1, e1) = bouts
+        return round(100.0 * abs(e0 - e1) / abs(d0 - d1), 1)
 
     return MesuresAuto(k, ig, id_, round(h, 2), round(dd - dg, 1) if a_gauche and a_droite else None, pente(-1), pente(1))
 
@@ -175,6 +192,7 @@ def avec_structure_entre(p: cp.Profil, de: float, a: float, resolution: float) -
     détection (``None`` s'il reste moins de quatre points mesurés d'un côté)."""
     de, a = min(de, a), max(de, a)
     p.dedans = [de <= d <= a for d in p.distances]
+    p.bords = (de, a) if any(p.dedans) else None
     p.sol = cp.ligne_de_sol(p.distances, p.altitudes, p.dedans, resolution)
     p.sol_d_ensemble = False
     return p
@@ -236,22 +254,25 @@ def contour_de_la_bande(segment: cp.Segment, largeur: float) -> List[Tuple[float
 def profil_en_bande(mnt: rd.Raster, segment: cp.Segment, emprise, largeur: float,
                     densite: Optional[rd.Raster] = None) -> cp.Profil:
     """Le profil de :func:`coupe.profil`, où chaque altitude est la moyenne des traits parallèles pris tous
-    les pas du MNT sur ``largeur`` mètres ; ``enveloppe`` porte leur mini et leur maxi. ``largeur`` ≤ un
-    pas : le profil simple."""
+    les pas du MNT au plus, sur ``largeur`` mètres exactement ; ``enveloppe`` porte leur mini et leur maxi. Deux
+    traits à même distance de part et d'autre comptent ensemble ou pas du tout : sur un versant, la moitié restante
+    d'une bande serait toute plus haute, ou toute plus basse. ``largeur`` nulle : le profil simple."""
     import warnings
 
     import numpy as np
 
     p = cp.profil(mnt, segment, emprise, densite)
     r = mnt.resolution
-    k = int(round(largeur / 2 / r))
+    k = math.ceil(largeur / 2 / r - 1e-9)
     if k < 1 or not p.xy:
         return p
     (x0, y0), (x1, y1) = segment
     longueur = math.hypot(x1 - x0, y1 - y0) or 1.0
     nx, ny = -(y1 - y0) / longueur, (x1 - x0) / longueur
     xs, ys = np.array([q[0] for q in p.xy]), np.array([q[1] for q in p.xy])
-    pile = np.vstack([_lire(mnt, xs + j * r * nx, ys + j * r * ny) for j in range(-k, k + 1)])
+    pas = largeur / 2 / k
+    pile = np.vstack([_lire(mnt, xs + j * pas * nx, ys + j * pas * ny) for j in range(-k, k + 1)])
+    pile[~np.isfinite(pile) | ~np.isfinite(pile[::-1])] = np.nan
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", category=RuntimeWarning)       # colonne entièrement sans donnée
         moyenne, bas, haut = np.nanmean(pile, axis=0), np.nanmin(pile, axis=0), np.nanmax(pile, axis=0)
@@ -301,6 +322,8 @@ def profil_le_long(mnt: rd.Raster, points: Sequence[Tuple[float, float]], empris
               else np.zeros(len(xs), dtype=bool))
     p = cp.Profil(distances=[float(v) for v in ds], altitudes=[float(v) for v in alt], dedans=[bool(v) for v in dedans],
                   orientation=cp.orientation((points[0], points[-1])), xy=[(float(x), float(y)) for x, y in zip(xs, ys)])
+    if dedans.any():
+        p.bords = cp.bords_de_l_emprise(points, emprise, *p.emprise())
     p.sol = cp.ligne_de_sol(ds, alt, dedans, r)
     if nommer_les_sommets:          # un trait tracé en plusieurs clics : chaque point a sa lettre, sur la carte et la coupe
         p.sommets = sommets
@@ -372,6 +395,12 @@ def orienter(segment: cp.Segment, axe) -> cp.Segment:
     return lu if cote == 0 or (cote > 0) == a_est_a_gauche(axe) else (lu[1], lu[0])
 
 
+def distance_en_travers(part: float, longueur: float) -> float:
+    """À quelle distance du début du tracé passe la coupe en travers demandée à la ``part`` (0 à 1) de sa longueur :
+    tenue à 1 m des deux bouts."""
+    return min(max(part * longueur, min(1.0, longueur / 2)), max(longueur - 1.0, longueur / 2))
+
+
 def coupe_en_travers(emprise, axe, part: float, resolution: float,
                      origine: Tuple[float, float] = (0.0, 0.0)) -> Optional[cp.Segment]:
     """La coupe en travers du plus long tronçon de ``axe``, à la ``part`` (0 à 1) de sa longueur : la même
@@ -381,7 +410,7 @@ def coupe_en_travers(emprise, axe, part: float, resolution: float,
     if not lignes:
         return None
     ligne = max(lignes, key=lambda li: li.length)
-    s = min(max(part * ligne.length, min(1.0, ligne.length / 2)), max(ligne.length - 1.0, ligne.length / 2))
+    s = distance_en_travers(part, ligne.length)
     a, b, c = ligne.interpolate(max(s - 1, 0)), ligne.interpolate(min(s + 1, ligne.length)), ligne.interpolate(s)
     norme = math.hypot(b.x - a.x, b.y - a.y)
     if norme == 0:
@@ -396,7 +425,7 @@ def nom_en_travers(part: float, longueur: float) -> str:
     for rapide, nom in zip(POSITIONS_RAPIDES, ("Au quart", "Au milieu", "Aux trois quarts")):
         if abs(part - rapide) < 5e-4:
             return nom
-    return f"En travers à {_fr(part * longueur, 0)} m"
+    return f"En travers à {_fr(distance_en_travers(part, longueur), 0)} m"
 
 
 # ── Coupes empilées d'un linéaire (A3) ───────────────────────────────────────────────────────────────
@@ -426,7 +455,7 @@ def coupes_empilees(mnt: rd.Raster, emprise, axe, pas: float = PAS_EMPILEES_M) -
     ligne = max(lignes, key=lambda li: li.length)
     demi = rd._demi_coupe(emprise)
     nombre = int(ligne.length // pas)
-    coupes, traits, modele, a_gauche = [], [], None, a_est_a_gauche(axe)
+    coupes, traits, extremes, modele, a_gauche = [], [], [], None, a_est_a_gauche(axe)
     for j in range(nombre):
         s = (j + 0.5) * pas
         a, b, c = ligne.interpolate(max(s - 1, 0)), ligne.interpolate(min(s + 1, ligne.length)), ligne.interpolate(s)
@@ -442,6 +471,7 @@ def coupes_empilees(mnt: rd.Raster, emprise, axe, pas: float = PAS_EMPILEES_M) -
             continue
         coupes.append([z - sol for z, sol in zip(p.altitudes, p.sol)])
         traits.append(trait)
+        extremes.append(max((e for e, dans in zip(coupes[-1], p.dedans) if dans and e == e), key=abs, default=math.nan))
         modele = modele or p
     if len(coupes) < EMPILEES_MIN:
         return None
@@ -452,21 +482,24 @@ def coupes_empilees(mnt: rd.Raster, emprise, axe, pas: float = PAS_EMPILEES_M) -
         mediane = np.nanmedian(pile, axis=0)
     return cp.Profil(distances=modele.distances[:n], altitudes=[float(v) for v in mediane], dedans=modele.dedans[:n],
                      sol=[0.0] * n, orientation=cp.orientation(traits[len(traits) // 2]), empilees=[[float(v) for v in c] for c in pile],
-                     traits=traits)
+                     traits=traits, bords=modele.bords, extremes=extremes)
 
 
 def constance(p: cp.Profil) -> str:
-    """« 14 coupes · relief médian +0,42 m · de +0,20 à +0,61 m selon la coupe ». Vide sans coupes empilées."""
+    """« 14 coupes · relief médian +0,42 m · de +0,20 à +0,61 m selon la coupe ». Vide sans coupes empilées. Le relief
+    de chaque coupe est son écart au sol le plus fort dans l'emprise, où qu'il soit : lu à une même distance pour
+    toutes, un talus qui serpente semblait disparaître par endroits."""
     if not p.empilees:
         return ""
     dedans = [i for i, d in enumerate(p.dedans) if d and p.altitudes[i] == p.altitudes[i]]
     if not dedans:
         return f"{len(p.empilees)} coupes"
-    k = max(dedans, key=lambda i: abs(p.altitudes[i]))
-    valeurs = sorted(c[k] for c in p.empilees if c[k] == c[k])
+    extremes = p.extremes if p.extremes is not None else [
+        max((c[i] for i in dedans if c[i] == c[i]), key=abs, default=math.nan) for c in p.empilees]
+    valeurs = sorted(v for v in extremes if v == v)
     if not valeurs:
         return f"{len(p.empilees)} coupes"
-    return (f"{len(p.empilees)} coupes · relief médian {_signe(p.altitudes[k])} m · de {_signe(valeurs[0])} à "
+    return (f"{len(p.empilees)} coupes · relief médian {_signe(median(valeurs))} m · de {_signe(valeurs[0])} à "
             f"{_signe(valeurs[-1])} m selon la coupe")
 
 
@@ -477,14 +510,34 @@ class Volume:
     remblai_m3: float           # au-dessus du plan de sol
     deblai_m3: float            # au-dessous
     incertitude_m3: float       # irrégularité du terrain voisin × surface de l'emprise
+    sans_donnee_pct: float = 0.0        # part du contour où il n'y a pas de terrain : elle manque au volume
+
+    @property
+    def partiel(self) -> bool:
+        """Trop de terrain manque pour un volume : la règle de la mesure du relief."""
+        return self.sans_donnee_pct > 100 * rd.PART_NODATA_MAX
+
+    def manque(self) -> str:
+        """« 5 % du contour sans donnée » ; vide quand rien ne manque."""
+        return f"{_fr(max(self.sans_donnee_pct, 1), 0)} % du contour sans donnée" if self.sans_donnee_pct >= 0.5 else ""
+
+    def l_autre_cote(self) -> str:
+        """« 77 m³ au-dessous » quand la terre de l'autre côté du sol sort elle aussi de sa marge (une plateforme
+        taillée d'un côté et remblayée de l'autre) ; vide sinon."""
+        haut = self.remblai_m3 >= self.deblai_m3
+        autre = self.deblai_m3 if haut else self.remblai_m3
+        return (f"{_fr(autre, 0 if autre >= 10 else 1)} m³ {'au-dessous' if haut else 'au-dessus'}"
+                if autre > max(self.incertitude_m3, 0.05) else "")
 
     def texte(self) -> str:
         """« Volume ≈ 85 m³ au-dessus du sol (± 12) » ; dit quand le relief est dans le bruit."""
-        valeur, _raison = self.court()
-        return f"Volume {valeur}" if valeur else "Volume non mesurable : le relief ne sort pas de l'irrégularité du terrain"
+        valeur, raison = self.court()
+        return f"Volume {valeur}" if valeur else f"Volume non mesurable : {raison}"
 
     def court(self) -> Tuple[str, str]:
         """``(valeur, raison)`` : l'une des deux est vide."""
+        if self.partiel:
+            return "", self.manque()
         haut = self.remblai_m3 >= self.deblai_m3
         principal = self.remblai_m3 if haut else self.deblai_m3
         if principal <= self.incertitude_m3:
@@ -493,7 +546,8 @@ class Volume:
         plancher = 1.0 if chiffres == 0 else 0.1
         marge = (f"± {_fr(self.incertitude_m3, chiffres)}" if self.incertitude_m3 >= plancher / 2
                  else f"± moins de {_fr(plancher, chiffres)}")        # jamais « ± 0 » : une mesure a toujours une marge
-        return f"≈ {_fr(principal, chiffres)} m³ {'au-dessus' if haut else 'au-dessous'} du sol ({marge})", ""
+        cotes = " et ".join(filter(None, (f"{_fr(principal, chiffres)} m³ {'au-dessus' if haut else 'au-dessous'}", self.l_autre_cote())))
+        return f"≈ {cotes} du sol ({marge})" + (f", {self.manque()}" if self.manque() else ""), ""
 
 
 def volume(mnt: rd.Raster, emprise) -> Optional[Volume]:
@@ -506,7 +560,8 @@ def volume(mnt: rd.Raster, emprise) -> Optional[Volume]:
     marge = rd.marge_compacte(r)
     x0, y0, x1, y1 = emprise.bounds
     z, X, Y, _coin = mnt.fenetre(x0 - marge, y0 - marge, x1 + marge, y1 + marge)
-    dedans = shapely.contains_xy(emprise, X, Y) & np.isfinite(z)
+    contour = shapely.contains_xy(emprise, X, Y)
+    dedans = contour & np.isfinite(z)
     if dedans.sum() < rd.EMPRISE_MIN_CELLULES:
         return None
     ecart, largeur = max(rd.ANNEAU_ECART_M, rd.ANNEAU_ECART_PX * r), max(rd.ANNEAU_LARGEUR_M, rd.ANNEAU_LARGEUR_PX * r)
@@ -518,7 +573,7 @@ def volume(mnt: rd.Raster, emprise) -> Optional[Volume]:
     residu = z[dedans] - (co[0] + co[1] * (X[dedans] - cx) + co[2] * (Y[dedans] - cy))
     cellule = r * r
     return Volume(round(float(residu[residu > 0].sum()) * cellule, 1), round(float(-residu[residu < 0].sum()) * cellule, 1),
-                  round(float(bruit) * float(dedans.sum()) * cellule, 1))
+                  round(float(bruit) * float(dedans.sum()) * cellule, 1), round(100.0 * float(1 - dedans.sum() / contour.sum()), 1))
 
 
 # ── Parcours : ordre et lot (A13) ────────────────────────────────────────────────────────────────────
@@ -685,6 +740,12 @@ def profil_type(profils: Sequence[cp.Profil], pas: float = 0.5, nom: str = "") -
 EXAGERATIONS = (0, 1, 2, 5, 10, 20)     # 0 = ajustée au dessin
 
 
+def fois(exageration: float) -> str:
+    """« 5 », « 2,5 » : une exagération telle qu'elle s'écrit. Arrondie à l'entier, « × 2 » valait parfois 2,48, un quart
+    d'écart pour qui mesure sur le dessin."""
+    return _fr(exageration, 0 if round(exageration, 1) >= 10 else 1).replace(",0", "")
+
+
 def libelle_exageration(e: int) -> str:
     return "Hauteurs : ajustées au dessin" if e == 0 else "Hauteurs : sans exagération" if e == 1 else f"Hauteurs × {e}"
 
@@ -714,6 +775,8 @@ def libelle_barre(v: float) -> str:
 # ── Exports des valeurs (A11) ────────────────────────────────────────────────────────────────────────
 
 COLONNES_CSV = ("distance_m", "x", "y", "altitude_m", "sol_m", "ecart_au_sol_m", "dans_l_emprise", "points_sol_par_m2")
+#: Un trait sans limites n'a pas de ligne de sol : ses écarts se prennent à sa pente d'ensemble, et la colonne le dit.
+COLONNES_D_UN_TRAIT = {"sol_m": "pente_d_ensemble_m", "ecart_au_sol_m": "ecart_a_la_pente_m"}
 
 
 def csv_du_profil(p: cp.Profil) -> str:
@@ -722,7 +785,7 @@ def csv_du_profil(p: cp.Profil) -> str:
     def n(v, decimales: int) -> str:
         return "" if v is None or v != v else _fr(v, decimales)
 
-    lignes = [";".join(COLONNES_CSV)]
+    lignes = [";".join(COLONNES_D_UN_TRAIT.get(c, c) if p.sol_d_ensemble else c for c in COLONNES_CSV)]
     for i, d in enumerate(p.distances):
         xy = p.xy[i] if p.xy else (None, None)
         sol = p.sol[i] if p.sol is not None else None
@@ -737,7 +800,7 @@ def csv_du_profil(p: cp.Profil) -> str:
 def nature_du_dessin(p: cp.Profil, exageration: float = 1.0, retiree: bool = False) -> str:
     """Ce que sont les ordonnées d'un dessin exporté : « altitudes », « écarts à la ligne de sol, hauteurs × 10 »."""
     quoi = ("écarts à la pente d'ensemble" if p.sol_d_ensemble else "écarts à la ligne de sol") if retiree or p.en_ecarts else "altitudes"
-    return quoi + (f", hauteurs × {_fr(exageration, 0)}" if exageration != 1 else "")
+    return quoi + (f", hauteurs × {fois(exageration)}" if exageration != 1 else "")
 
 
 def dxf_du_profil(p: cp.Profil, exageration: float = 1.0, titre: str = "", retiree: bool = False) -> str:

@@ -30,7 +30,7 @@ MESURES = (("haut", "Hauteur ou profondeur", "Hauteur"),
            ("marche", "Dénivelé de la marche", "Marche"),
            ("sillons", "Espacement des sillons", "Sillons"))
 AIDES = {
-    "haut": "L'écart le plus fort à la ligne de sol, entre les pieds, avec l'irrégularité du terrain autour pour marge",
+    "haut": "L'écart le plus fort à la ligne de sol, entre les pieds, suivi de l'irrégularité du terrain autour (±)",
     "mi": "La largeur de la structure à la moitié de sa hauteur",
     "flanc": "La pente moyenne de chaque flanc, d'un dixième à neuf dixièmes de la hauteur : un sommet plat n'y compte pas",
     "vol": "Le volume au-dessus ou au-dessous du plan de sol, sur toute la surface du contour",
@@ -38,8 +38,8 @@ AIDES = {
     "base": "La largeur là où la structure rejoint le sol (un dixième de sa hauteur)",
     "section": "La surface de terre au-dessus et au-dessous de la ligne de sol, soit le volume par mètre de longueur",
     "reliefs": "Le point le plus haut et le point le plus bas, tous deux par rapport au sol, et leur distance",
-    "replat": "La plus longue partie au moins deux fois moins pentue que le versant (une plateforme de charbonnière)",
-    "marche": "La différence de niveau entre les terrains de part et d'autre, prolongés jusqu'au milieu (terrasse, rideau)",
+    "replat": "La plus longue partie au moins deux fois moins pentue que le versant, 3 m au moins (une plateforme de charbonnière)",
+    "marche": "La différence de niveau entre les terrains de part et d'autre, lus sur 13 m et prolongés jusqu'au milieu (terrasse, rideau)",
     "sillons": "La distance d'un billon au suivant, quand le relief se répète",
 }
 BANDEAU = ("haut", "mi", "flanc")       # toujours là ; la mesure demandée vient après
@@ -137,17 +137,21 @@ def cote_sur_la_carte(p: Optional[cp.Profil]) -> List[List[Point]]:
     demi = max(p.longueur / 28, 1.0)                # la moitié d'un tiret, à l'échelle du trait
 
     def tiret(i: int) -> List[Point]:
-        (xa, ya), (xb, yb), (x, y) = points[max(i - 1, 0)], points[min(i + 1, len(points) - 1)], points[i]
+        (xa, ya), (xb, yb), (x, y) = points[max(i - 1, 0)], points[min(i + 1, len(points) - 1)], bouts[0 if i == i0 else 1]
         n = math.hypot(xb - xa, yb - ya) or 1.0
         ux, uy = (xb - xa) / n * demi, (yb - ya) / n * demi
         return [(x + uy, y - ux), (x - uy, y + ux)]
 
-    chemin = [points[i0]]
+    def sur_le_trait(v: float) -> Point:            # le bord lui-même, entre deux points du terrain
+        return tuple(cp._entre(p.distances, [q[axe] for q in points], v) for axe in (0, 1))
+
+    bouts = sur_le_trait(pieds[0]), sur_le_trait(pieds[1])
+    chemin = [bouts[0]]
     for i in range(i0 + 1, i1):                     # seulement les coudes : un trait droit n'a que ses deux bouts
         (xa, ya), (xb, yb), (x, y) = chemin[-1], points[i + 1], points[i]
         if abs((xb - xa) * (y - ya) - (yb - ya) * (x - xa)) > 1e-3 * (math.hypot(xb - xa, yb - ya) or 1.0):
             chemin.append(points[i])
-    return [[*chemin, points[i1]], tiret(i0), tiret(i1)]
+    return [[*chemin, bouts[1]], tiret(i0), tiret(i1)]
 
 
 # ── Le bruit ─────────────────────────────────────────────────────────────────────────────────────────
@@ -199,9 +203,15 @@ def section(p: cp.Profil) -> Optional[Tuple[float, float]]:
     e = [p.ecart_au_sol(i) for i in range(d[0], d[-1] + 1)]
     if any(v is None for v in e):
         return None
+    x = p.distances[d[0]:d[-1] + 1]
+    de, a = p.emprise()                             # jusqu'aux bords, qui tombent entre deux points du terrain
+    for v, premier in ((de, True), (a, False)):
+        ecart = p.altitude_a(v) - p.sol_a(v)
+        if ecart == ecart and abs(v - x[0 if premier else -1]) > 1e-9:
+            x, e = ([v, *x], [ecart, *e]) if premier else ([*x, v], [*e, ecart])
     haut = bas = 0.0
     for k in range(len(e) - 1):
-        u, v, pas = e[k], e[k + 1], p.distances[d[0] + k + 1] - p.distances[d[0] + k]
+        u, v, pas = e[k], e[k + 1], x[k + 1] - x[k]
         if u * v >= 0:
             aires = [(u + v) / 2 * pas]
         else:                                       # la courbe traverse le sol : un triangle de chaque côté
@@ -273,6 +283,10 @@ def sillons(p: cp.Profil) -> Optional[Tuple[float, float]]:
     x, z = np.array(p.distances[d[0]:d[-1] + 1]), np.array(p.altitudes[d[0]:d[-1] + 1])
     if not np.isfinite(z).all():
         return None
+    pas = (x[-1] - x[0]) / (len(x) - 1)
+    if np.abs(np.diff(x) - pas).max() > 1e-3 * pas:         # un trait en plusieurs clics : chaque tronçon a son pas
+        regulier = np.linspace(x[0], x[-1], len(x))
+        x, z = regulier, np.interp(regulier, x, z)
     e = z - np.polyval(np.polyfit(x, z, 1), x)
     n, c = len(e), []
     for k in range(n // 2):
@@ -286,7 +300,7 @@ def sillons(p: cp.Profil) -> Optional[Tuple[float, float]]:
             mieux = i
     if mieux is None or c[mieux] < SILLONS_NETTETE:
         return None
-    return mieux * float(x[1] - x[0]), 2 * math.sqrt(2) * float(np.sqrt((e ** 2).mean()))
+    return mieux * float(pas), 2 * math.sqrt(2) * float(np.sqrt((e ** 2).mean()))
 
 
 SANS_SOL = "pas de ligne de sol : trop peu de terrain de chaque côté"
@@ -331,15 +345,15 @@ def relever(cle: str, p: Optional[cp.Profil], resolution: float, volume: Optiona
             r.valeur = f"un tous les {cm._fr(s[0])} m, relief moyen {cm._fr(s[1], 2)} m"
         return r
     if cle == "corde":
-        i0, i1 = (min(range(len(d)), key=lambda i: abs(d[i] - v)) for v in pieds)
-        if z[i0] != z[i0] or z[i1] != z[i1] or i1 <= i0:
+        (de, a), (za, zb) = pieds, (p.altitude_a(v) for v in pieds)
+        lus = [i for i, x in enumerate(d) if de <= x <= a and z[i] == z[i]]
+        if za != za or zb != zb or a <= de or not lus:
             r.raison = "un pied est sans donnée"
             return r
-        pente = (z[i1] - z[i0]) / (d[i1] - d[i0])
-        corde = [z[i0] + pente * (d[i] - d[i0]) for i in range(i0, i1 + 1)]
-        k = max((i for i in range(i0, i1 + 1) if z[i] == z[i]), key=lambda i: abs(z[i] - corde[i - i0]))
-        r.valeur = f"{cm._signe(z[k] - corde[k - i0])} m"
-        r.traits = [[(d[i0], z[i0]), (d[i1], z[i1])], [(d[k], corde[k - i0]), (d[k], z[k])]]
+        corde = {i: za + (zb - za) / (a - de) * (d[i] - de) for i in lus}
+        k = max(lus, key=lambda i: abs(z[i] - corde[i]))
+        r.valeur = f"{cm._signe(z[k] - corde[k])} m"
+        r.traits = [[(de, za), (a, zb)], [(d[k], corde[k]), (d[k], z[k])]]
         return r
     if p.sol is None or p.sol_d_ensemble:
         r.raison = SANS_SOL
@@ -393,7 +407,7 @@ def relever(cle: str, p: Optional[cp.Profil], resolution: float, volume: Optiona
             r.raison = INTERROMPU
             return r
         r.valeur = f"{cm._fr(m.largeur_mi_hauteur)} m"
-        r.traits = [[(d[i], p.sol[i] + m.hauteur / 2) for i in (m.i_gauche, m.i_droite)]]
+        r.traits = [[(x, p.sol_a(x) + m.hauteur / 2) for x in (cm.descente(p, k, pas, 0.5)[1] for pas in (-1, 1))]]
     elif cle == "base":
         pied = largeur_au_pied(p, m)
         if pied is None:
@@ -407,7 +421,7 @@ def relever(cle: str, p: Optional[cp.Profil], resolution: float, volume: Optiona
         cotes = [f"{cote} {cm._fr(v, 0)} %" for cote, v in (("A", m.pente_gauche_pct), ("B", m.pente_droite_pct)) if v is not None]
         r.valeur, r.raison = " · ".join(cotes), "" if cotes else SANS_RELIEF
         bouts = [sorted(b) for b in (cm.flanc(p, k, -1), cm.flanc(p, k, 1)) if b is not None]
-        r.traits = [[(d[i], z[i]), (d[j], z[j])] for i, j in bouts]
+        r.traits = [[(x, p.sol_a(x) + e) for x, e in b] for b in bouts]
     return r
 
 

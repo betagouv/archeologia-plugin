@@ -572,7 +572,20 @@ def controler(racine: Path, log) -> list:
     dessine = [v for _d, v in panneau._dessin._fantome_dessine() if v == v]
     verdict("coupe de comparaison dans le cadre", bool(dessine) and bas <= min(dessine) and max(dessine) <= haut,
             f"comparaison de {min(dessine):.2f} à {max(dessine):.2f} m, cadre de {bas:.2f} à {haut:.2f} m" if dessine else "rien de dessiné")
+    retiree = panneau._dessin.pente_retiree()
+    panneau._dessin.retirer_la_pente(False)
+    montre, (_d, ecarts_types, _l) = panneau._dessin.affiche(), panneau._dessin.comparaison()
+    pose = [v - montre.sol_a(d) for d, v in panneau._dessin._fantome_dessine()]
+    verdict("profil type, altitudes montrées : couché sur le versant d'un bout à l'autre", not panneau._dessin.en_ecarts() and pose
+            and all(min(abs(v - e) for e in ecarts_types) < 1e-6 for v in pose),
+            f"écarts lus {panneau._dessin.en_ecarts()}, de {min(pose):.2f} à {max(pose):.2f} m, profil type de {min(ecarts_types):.2f} à {max(ecarts_types):.2f} m")
+    panneau._dessin.retirer_la_pente(retiree)
     panneau._comparer(None)
+    panneau.montrer_entite(talus, 1)
+    panneau._glissiere.setValue(0)
+    au_bout = panneau._ou.text(), panneau._coupe_courante()[2]
+    panneau._choisir_coupe(1)
+    verdict("glissière au bout du tracé : la distance dite est celle de la coupe", au_bout == ("à 1 m", "En travers à 1 m"), str(au_bout))
     # ── garder, exporter, planches ──────────────────────────────────────────────────────────────────
     panneau.montrer_entite(tumulus, fids[0])
     trois_marques(panneau)

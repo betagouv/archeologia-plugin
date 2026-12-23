@@ -33,7 +33,7 @@ En trois gestes : choisissez une structure dans la liste, regardez la coupe, cli
 
 Un tracé a deux lectures de plus :
 
-- **Empilées** : toutes les coupes en travers, une tous les 5 m, chacune ramenée à sa ligne de sol et superposées. Le trait épais est leur médiane ; la ligne du bas dit entre quelles valeurs le relief varie. On y voit la forme du talus ou du fossé, et si elle est la même d'un bout à l'autre.
+- **Empilées** : toutes les coupes en travers, une tous les 5 m, chacune ramenée à sa ligne de sol et superposées. Le trait épais est leur médiane ; la ligne du bas donne le relief médian et ses valeurs extrêmes, chaque coupe étant prise à son point le plus fort. On y voit la forme du talus ou du fossé, et si elle est la même d'un bout à l'autre.
 - **En long** : le terrain le long de l'axe, avec sa pente, ses ruptures et ses interruptions.
 
 La carte montre toujours ce qui est coupé : le trait, le peigne des coupes empilées, ou l'axe.
@@ -88,23 +88,25 @@ Sous la coupe, un **bandeau** donne toujours la hauteur, la largeur à mi-hauteu
 |---|---|
 | Hauteur ou profondeur | L'écart le plus fort à la ligne de sol, avec sa marge (l'irrégularité du terrain autour). « Dans le bruit » : moins de 10 cm, ou de trois fois cette irrégularité |
 | Largeur à mi-hauteur | La largeur à la moitié de la hauteur : peu sensible à la place des pieds |
-| Pente des flancs | La pente moyenne de chaque côté, entre un dixième et neuf dixièmes de la hauteur : le plat d'un sommet ou d'un fond n'y compte pas |
+| Pente des flancs | La pente moyenne de chaque côté, entre un dixième et neuf dixièmes de la hauteur : le plat d'un sommet ou d'un fond n'y compte pas. Un talus de moins de 2 m de large est un peu adouci par le terrain lui-même, qui n'a qu'un point tous les 50 cm |
 | Volume | Au-dessus ou au-dessous du sol, sur toute la surface du contour (voir plus bas) |
 | Profondeur entre les bords | L'écart à une droite tendue d'un pied à l'autre, comme un cordeau |
-| Largeur au pied | La largeur là où la structure rejoint le sol |
+| Largeur au pied | La largeur là où la structure rejoint le sol, prise à un dixième de sa hauteur |
 | Aire de la section | La terre au-dessus et au-dessous du sol, en m² : le volume par mètre de talus, de fossé ou de chemin |
 | Bosse et creux | Le plus haut et le plus bas, et la distance entre eux : un talus et son fossé, une butte et le sien |
-| Replat | La plus longue partie au moins deux fois moins pentue que le versant, par exemple une plateforme de charbonnière. À éprouver sur vos propres validations avant de s'y fier |
-| Dénivelé de la marche | La différence de niveau entre les terrains des deux côtés (terrasse, rideau) ; elle bouge vite avec les pieds |
+| Replat | La plus longue partie au moins deux fois moins pentue que le versant (3 m au moins, à 15 cm près d'une ligne droite), par exemple une plateforme de charbonnière. Demande un versant d'au moins 7 %. À éprouver sur vos propres validations avant de s'y fier |
+| Dénivelé de la marche | La différence de niveau entre les terrains des deux côtés, lus sur 13 m et prolongés jusqu'au milieu (terrasse, rideau) ; elle bouge vite avec les pieds |
 | Espacement des sillons | La distance d'un billon au suivant, si le relief se répète |
 
 Le menu ne dit pas quelle mesure convient : une hauteur mesurée sur une plateforme dans un versant est un chiffre exact, mais pas la hauteur d'une butte. « Retirer la pente » cochée, un replat se dessine incliné, puisque c'est le versant qui est remis à plat.
 
 **Déplacer les pieds.** Le contour détecté n'est pas toujours le pied de la structure. Sous la courbe, une flèche double porte sa largeur : tirez un bout jusqu'au vrai pied, la ligne de sol et toutes les mesures suivent. La zone colorée, elle, reste sur la détection. Pendant le geste, la même flèche se déplace en bleu sur la carte et sur la vue 3D. Vos pieds sont retenus pour cette coupe tant que le panneau est ouvert ; **↺ Revenir au contour**, qui paraît en haut à droite de la coupe, les remet aux bords de la détection.
 
+**Que veut dire « ± » ?** « +0,42 m ± 0,05 » : le terrain autour de la structure s'écarte d'habitude de 5 cm de la ligne de sol. C'est l'irrégularité du terrain, à comparer à la hauteur, et non l'erreur commise sur elle.
+
 **Deux hauteurs, deux noms.** Le titre donne le **relief de la surface**, mesuré sur toute la détection contre un plan ; le bandeau donne la hauteur **le long de cette coupe**. Elles diffèrent souvent. Quand l'une dit bosse et l'autre creux, le bandeau l'écrit : « signe contraire au relief de la surface ». C'est fréquent sur une plateforme taillée dans une pente.
 
-**Le volume.** Pour une structure compacte, c'est le volume entre le terrain et le plan de sol ajusté autour d'elle, avec sa marge : « Volume ≈ 96 m³ au-dessus du sol (± 12) ». Quand le relief ne sort pas de l'irrégularité du terrain voisin, le panneau l'écrit au lieu d'un chiffre. Un bourrelet de labour au pied d'un tertre fausse le plan : lisez ce volume comme un ordre de grandeur. Pieds déplacés, il prend le contour mis à leur échelle.
+**Le volume.** Pour une structure compacte, c'est le volume entre le terrain et le plan de sol ajusté autour d'elle, avec sa marge : « Volume ≈ 96 m³ au-dessus du sol (± 12) ». Quand le relief ne sort pas de l'irrégularité du terrain voisin, le panneau l'écrit au lieu d'un chiffre. Quand la terre manque d'un côté et s'ajoute de l'autre (une plateforme taillée dans la pente), les deux volumes sont donnés. S'il manque du terrain dans le contour, le panneau dit quelle part ; au-delà d'un cinquième, il ne donne plus de volume. Un bourrelet de labour au pied d'un tertre fausse le plan : lisez ce volume comme un ordre de grandeur. Pieds déplacés, il prend le contour mis à leur échelle.
 
 **Comparer au terrain voisin** (en bas du menu, structures compactes) refait la même mesure sur huit emplacements autour, là où rien n'est détecté, et les montre en barres et sur un plan. Survolez une barre pour allumer son emplacement. Si le terrain vide donne presque autant, la mesure ne prouve rien.
 
@@ -130,7 +132,7 @@ Toute couche de polygones, de lignes ou de points du projet figure dans la liste
 - **Le nom de l'objet**, en tête des mesures, est le nom d'affichage de la couche dans QGIS (Propriétés de la couche ▸ Affichage) ; sans lui, seul le numéro est donné.
 - **Une couche de plus de vingt mille objets** ne se parcourt pas par « Suivante » : sélectionnez sur la carte, ou commencez par **Montrer la première coupe**.
 
-**Le terrain lu.** Une détection se lit toujours sur le terrain de son traitement. Pour vos objets et vos traits, c'est le traitement le plus récent du projet qui les couvre ; s'il n'en couvre qu'une partie, la ligne du bas le dit. **Affichage ▾ › Modèle de terrain** permet d'en imposer un autre : un traitement précis, ou une couche d'altitude du projet à une seule bande et en mètres. Avec une telle couche, il n'y a ni bande « sol », ni nuage, ni vue 3D.
+**Le terrain lu.** Une détection se lit toujours sur le terrain de son traitement. Pour vos objets et vos traits, c'est le traitement le plus récent du projet qui les couvre ; s'il n'en couvre qu'une partie, la ligne du bas le dit. **Affichage ▾ › Modèle de terrain** permet d'en imposer un autre : un traitement précis, ou une couche d'altitude du projet à une seule bande et en mètres. Une couche dont l'unité n'est pas un vrai mètre (degrés, pieds, Web Mercator) y paraît grisée, avec la raison : ses mesures seraient fausses. Avec une couche d'altitude, il n'y a ni bande « sol », ni nuage, ni vue 3D.
 
 ## Comparer plusieurs coupes
 
@@ -161,7 +163,7 @@ La barre règle la lecture :
 - **Exagération des hauteurs** : ajustées au dessin, sans exagération, ou de deux à vingt fois.
 - **Trait de coupe sur la carte** : à décocher quand il gêne la lecture.
 - **Carte sous la coupe** : une bande de la carte le long du trait, alignée sur la coupe, large de 5 m ou de la bande choisie ci-dessous. En travers du trait l'image est resserrée ou étirée : une forme ronde peut y paraître aplatie, mais chaque tache reste à sa place sous la courbe.
-- **Largeur moyennée autour du trait** (coupe en bande) : le terrain est moyenné sur 2, 5 ou 10 m, et un voile montre le plus bas et le plus haut. Un relief de quelques décimètres ressort du bruit.
+- **Largeur moyennée autour du trait** (coupe en bande) : le terrain est moyenné sur 2, 5 ou 10 m, autant d'un côté du trait que de l'autre, et un voile montre le plus bas et le plus haut. Un relief de quelques décimètres ressort du bruit.
 - **Points du nuage : distance au trait** : jusqu'où les points sont pris de part et d'autre.
 
 La liste **Nuage** pose sur la coupe les points du LiDAR proches du trait : ceux du sol, ou toutes les classes ; la ligne du bas donne alors la hauteur de la végétation. Elle demande que les dalles du nuage soient encore dans le dossier technique.
