@@ -14,6 +14,9 @@ from qgis.PyQt.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -26,6 +29,26 @@ AIDE = ("La ligne en gras est la coupe affichée ; double-cliquez une autre pour
         "En gris : une hauteur qui ne sort pas de l'irrégularité du terrain.")
 
 
+class _EnCouleur(QStyledItemDelegate):
+    """Écrit une case dans la couleur qu'elle porte. Sous un QGIS sombre, la feuille qui garde la fenêtre claire
+    impose du noir à toutes les cases : ni la couleur des coupes ni le gris du bruit ne se voyaient."""
+
+    def paint(self, p, option, index):
+        encre = index.data(Qt.ItemDataRole.ForegroundRole)
+        if encre is None:
+            super().paint(p, option, index)
+            return
+        case = QStyleOptionViewItem(option)
+        self.initStyleOption(case, index)
+        texte, case.text = case.text, ""
+        case.widget.style().drawControl(QStyle.ControlElement.CE_ItemViewItem, case, p, case.widget)
+        p.save()
+        p.setFont(case.font)
+        p.setPen(encre.color())
+        p.drawText(case.rect.adjusted(4, 0, -4, 0), int(case.displayAlignment), texte)
+        p.restore()
+
+
 class TableauCoupes(QDialog):
     montree = pyqtSignal(int)                       # le style de la coupe à afficher
 
@@ -36,6 +59,7 @@ class TableauCoupes(QDialog):
         racine = QVBoxLayout(self)
         self.table = QTableWidget()
         self.table.verticalHeader().setVisible(False)
+        self.table.setItemDelegate(_EnCouleur(self.table))
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.cellDoubleClicked.connect(lambda i, _j: self.montree.emit(self._styles[i]))

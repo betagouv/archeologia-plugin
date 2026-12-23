@@ -265,12 +265,12 @@ class Coupe:
 
 def noms_a_l_etroit(coupes: Sequence[Coupe]) -> List[str]:
     """Le nom de chaque coupe quand la place manque : ce qui la distingue des autres, le plus tôt possible, car la
-    fin est coupée. D'une seule couche, son nom tombe : « 5 · n° 3 · Grand axe ». De plusieurs, son premier mot
+    fin est coupée. D'une seule couche, son nom tombe : « 5 · n° 3 · Grand axe ». De plusieurs, son premier vrai mot
     suit le numéro : « 1 · n° 1 Tumulus · Grand axe » (trois étiquettes « n° 1 » désignaient trois structures),
     sauf si une autre coupe est du même objet : « 2 · n° 1 · Au milieu · Talus »."""
     parties = [c.nom.rpartition(" n° ") for c in coupes]
     couches = {p[0] for p in parties if p[1]}
-    mots = {couche: re.split(r"[ _]", couche)[0] for couche in couches}
+    mots = {couche: next((mot for mot in re.split(r"[ _]", couche) if len(mot) > 3), couche) for couche in couches}
     if len(set(mots.values())) < len(couches):      # « Talus nord » et « Talus sud » : le premier mot ne suffit pas
         mots = {couche: couche for couche in couches}
     objets = [(couche, reste.partition(" · ")[0]) for couche, _n, reste in parties]

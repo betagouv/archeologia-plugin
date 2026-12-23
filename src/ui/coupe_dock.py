@@ -4931,7 +4931,7 @@ class CoupePanel(QWidget):
         t = cmp_.tableau(coupes, self._mesure)
         gardees = [j for j, e in enumerate(t.entetes) if j == 0 or e in cmp_.COLONNES_DE_LA_PLANCHE or j in t.fortes]
         haute = t.entetes.index(cmp_.COLONNES_MESURES[4])
-        images = [("Superposées" if len(coupes) < 2 else f"Superposées, a{dict(cmp_.CALES)[self._cale()][1:]}", self._dessin.image_de_la_comparaison("superposees"))]
+        images = [("La coupe" if len(coupes) < 2 else f"Superposées, a{dict(cmp_.CALES)[self._cale()][1:]}", self._dessin.image_de_la_comparaison("superposees"))]
         if len(coupes) > 1:
             images.append(("Côte à côte", self._dessin.image_de_la_comparaison("cote")))
         absentes = "" if self._pente.isChecked() else cmp_.sans_altitude(coupes).partition(" « Retirer")[0]
