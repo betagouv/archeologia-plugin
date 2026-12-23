@@ -1,4 +1,6 @@
 fileignoreconfig:
+- filename: aide/img/coupe-detections.png
+  checksum: 8212564fef7b9499ce82eb3d12961891b7f7c85f267278e1d514539f8a906364
 - filename: dev/controle_coupe_parcours.py
   checksum: 4599bf65f1364ca1dbafbed012513c6ad81e2b8571491c33adbae4fb0aca0b62
 - filename: src/ui/vue_3d.py
@@ -500,7 +502,7 @@ fileignoreconfig:
 - filename: tests/unit/test_opns.py
   checksum: c90bbdb89d9295a4e2854febfa8ee182435cf9389ada7067a5da2078b8d0707a
 - filename: metadata.txt
-  checksum: eaf94e62812d903c97b3f3ed32992d15c8571a60d5b47857cf980c5f3cd301e0
+  checksum: 476eaafbcc5a44a92d7c43fce1e95272e1f40fdc9f130e022447e2d4c1c7ce9d
 - filename: tests/unit/test_mnt_chien_de_garde.py
   checksum: 4bf501abc588dc6a09fb493a1ad28ea88e03e38fb7c6f51632cfcbbf2edf0fce
 - filename: src/pipeline/ign/products/mnt.py
@@ -520,7 +522,7 @@ fileignoreconfig:
 - filename: CLAUDE.md
   checksum: 7a2161643e4d0086b75ae6c747035922fe6a8291ae10acec23edb0cb0b211d3c
 - filename: README.md
-  checksum: 4c14d239f01614c7ae326a89e93561161dd04f967efcd952268ebf782a00ea8f
+  checksum: 541826a27c422ab7c7500c33ef1b2ac22d98037bae55f8539dff708d27a59e1a
 - filename: dev/docs/documentation_utilisateur_v1.docx
   checksum: 9984314b88553c8aa0de31f28403d664eba5a2426681c22a6b1c29e5c787cc5e
 - filename: dev/docs/specs/2026-06-11-produit-couverture-design.md
@@ -814,7 +816,7 @@ fileignoreconfig:
 - filename: src/pipeline/ign/quadrillage_paths.py
   checksum: 0fd8b8538bdf7e6517d67ea484aaf266e98a4e32b717715ddd4186ce46d69b85
 - filename: data/quadrillage_france.zip
-  checksum: 7c8315e0ab10082eb8b0de360f5bbd52769b7c5d741378ff267ea1ef421c82e5
+  checksum: 08c621a3b4d75b211e407496c4f4b1782e5c9b6214c60c66e4af68e38db3163b
 - filename: src/pipeline/ign/products/rvt_embarque/NOTICE
   checksum: 2093b71a8b36c33be1bba88e4435cb60afad13e0630502b376c08747d94d0b1c
 - filename: tests/unit/test_rvt_embarque.py
