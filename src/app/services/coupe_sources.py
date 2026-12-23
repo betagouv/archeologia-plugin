@@ -121,6 +121,16 @@ def choisir(terrains: Sequence[Terrain], bornes_dans: Callable[[str], Optional[B
     return None, False
 
 
+def nom_d_objet(valeur, fid) -> str:
+    """Le nom d'un objet de l'utilisateur, d'après le nom d'affichage de sa couche ; vide s'il n'en a pas, ou si ce
+    n'est que son identifiant."""
+    texte = "" if valeur is None or str(valeur) == "NULL" else " ".join(str(valeur).split())
+    if texte == str(fid):
+        return ""
+    texte = texte.replace(" n° ", " n°\u00a0")        # « n° » suivi d'une espace sépare la couche de l'objet
+    return texte if len(texte) <= 40 else texte[:39] + "…"
+
+
 # ── La géométrie d'un objet quelconque ───────────────────────────────────────────────────────────────
 
 def geometrie_de_coupe(geometrie, rayon: float = RAYON_POINT_M, largeur: float = LARGEUR_LIGNE_M):

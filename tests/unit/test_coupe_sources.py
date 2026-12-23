@@ -90,3 +90,13 @@ def test_chemin_des_coupes_gardees_hors_des_detections(tmp_path):
 def test_plus_d_ajout_de_structure():
     """Retiré à la demande de l'utilisateur (2026-12-19) : le panneau coupe et mesure, il ne crée pas de structure."""
     assert not hasattr(cs, "chemin_des_ajouts") and not hasattr(cs, "CHAMPS_AJOUTS")
+
+
+def test_nom_d_un_objet():
+    from src.app.services import coupe_sources as cs
+
+    assert cs.nom_d_objet("  grand tertre ", 1) == "grand tertre"
+    assert cs.nom_d_objet(None, 1) == cs.nom_d_objet("NULL", 1) == cs.nom_d_objet("", 1) == ""
+    assert cs.nom_d_objet(7, 7) == "" and cs.nom_d_objet("37", 7) == "37"        # l'identifiant ne se répète pas
+    assert cs.nom_d_objet("x" * 90, 1) == "x" * 39 + "…"
+    assert " n° " not in cs.nom_d_objet("Fosse n° 3", 1)      # « n° » sépare la couche de l'objet dans la comparaison

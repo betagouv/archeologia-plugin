@@ -164,6 +164,7 @@ class ProfilWidget(QWidget):
         self._cale, self._vue = "structure", "superposees"
         self._image: Optional[QImage] = None        # la carte sous le trait
         self.largeur_de_la_carte = cm.CARTE_SANS_BANDE_M        # et le terrain qu'elle montre, en mètres
+        self.designation = ""                       # l'objet montré, tel que la comparaison le nomme
         self.etiquettes: list = []                  # (quoi, cadre) des étiquettes du dernier dessin, posées hors de la courbe
         self.trait_a_supprimer = False              # la coupe montrée est celle d'un trait tracé
         self._echec_du_dessin = ""                  # la dernière erreur de dessin écrite au journal
@@ -521,7 +522,7 @@ class ProfilWidget(QWidget):
         lignes = [(trait_de_coupe(c.style), c.libelle) for c in self._visibles()]
         if self._courante is None:
             structure, fid, coupe, *_reste = self._export
-            nom = f"{structure} n° {fid} · {coupe}" if fid is not None else structure
+            nom = f"{self.designation or f'{structure} n° {fid}'} · {coupe}" if fid is not None else structure
             lignes.insert(0, (QPen(self.palette().color(QPalette.ColorRole.Text), 2.4), f"{nom} (la coupe du titre)"))
         return lignes
 
@@ -2622,6 +2623,7 @@ class CoupePanel(QWidget):
         if mnt is None:
             self._vider(cp.VIDE_SANS_MNT if detections else cs.AUCUN_TERRAIN)   # pas de coupe ; verdict et parcours restent
             self._fid, self._entite = ids[0], entite
+            self._titre.set_texte(self._nom_de_l_objet(self._couche, self._fid))
             self._attributs = self._attributs_de(entite, False, None)
             self._activer_gestes()
             return
@@ -2669,7 +2671,7 @@ class CoupePanel(QWidget):
                 self._longueur.blockSignals(False)
         self._poser_boutons_de_coupe(lineaire)
         # Le nom de la structure est dans la liste, juste à gauche : le titre ne le répète pas.
-        self._titre.set_texte(cp.titre("", self._attributs, sol_d_abord=True))
+        self._titre.set_texte(cp.titre(self._nom_de_l_objet(self._couche, self._fid), self._attributs, sol_d_abord=True))
         self._activer_gestes()
         self._suivre_en_3d()
         self._tracer()
@@ -3041,6 +3043,7 @@ class CoupePanel(QWidget):
         sans_bande = cp.DENSITE_ABSENTE if (self._densite is None and self._dossier is not None and droit) else ""
         self._dessin.montrer(profil, couleur, points, sans_bande, image=image)
         objet = cs.NOM_TRAIT if self._mode == "trait" else self._couche.name()
+        self._dessin.designation = "" if self._mode == "trait" else self._designer(self._couche, self._fid)
         self._dessin.decrire(objet, self._fid, coupe,
                              cp.entete_d_export(" · ".join(m for m in (objet, self._titre.texte()) if m),
                                                 coupe, profil.orientation), self._dossier)
@@ -3838,7 +3841,7 @@ class CoupePanel(QWidget):
         except Exception as e:  # noqa: BLE001 — le plan se lit aussi sans la carte
             logger.warning(f"Terrain voisin : carte non rendue ({e})")
             image = None
-        self._voisin = TerrainVoisin(f"{self._couche.name()} n° {self._fid}", voisinage, self._geometrie, cadre, image, self)
+        self._voisin = TerrainVoisin(self._designer(self._couche, self._fid), voisinage, self._geometrie, cadre, image, self)
         self._voisin.finished.connect(self._effacer_les_voisins)
         self._montrer_les_voisins(voisinage.places)
         self._voisin.show()
@@ -3909,7 +3912,7 @@ class CoupePanel(QWidget):
         marques = self._dessin.marques()
         mesures = cr.toutes(profil, self._mnt.resolution, self._volume_de_la_coupe(profil)[0])
         finis = [z for z in profil.altitudes if z == z]
-        objet = cs.NOM_TRAIT if self._mode == "trait" else f"{self._couche.name()} n° {self._fid}"
+        objet = cs.NOM_TRAIT if self._mode == "trait" else self._designer(self._couche, self._fid)
         valeurs = {"objet": objet, "coupe": self._dessin._export[2], "longueur_m": round(profil.longueur, 1),
                    "denivele_m": round(finis[-1] - finis[0], 2) if finis and not profil.en_ecarts else None,
                    "mesures": f"{mesures} · {self._origine()}" if mesures else "",
@@ -3934,10 +3937,28 @@ class CoupePanel(QWidget):
             self._comparer(None)
         self._action_profil_type.setChecked(self._dessin.comparaison() is not None)      # refusé : la case le dit
 
+    @staticmethod
+    def _nom_de_l_objet(couche, fid) -> str:
+        """Le nom d'un objet d'une couche de l'utilisateur : le nom d'affichage de QGIS (demande de l'utilisateur,
+        2026-12-23). Vide pour une détection, qui n'a qu'un numéro."""
+        if est_couche_de_detections(couche):
+            return ""
+        from qgis.core import QgsExpression, QgsExpressionContext, QgsExpressionContextUtils
+
+        entite = couche.getFeature(fid)
+        contexte = QgsExpressionContext(QgsExpressionContextUtils.globalProjectLayerScopes(couche))
+        contexte.setFeature(entite)
+        return cs.nom_d_objet(QgsExpression(couche.displayExpression()).evaluate(contexte), fid)
+
+    def _designer(self, couche, fid) -> str:
+        """« Tumulus n° 12 », « Sites connus n° 1 (grand tertre) »."""
+        nom = self._nom_de_l_objet(couche, fid)
+        return f"{couche.name()} n° {fid}" + (f" ({nom})" if nom else "")
+
     def _nom_de_la_coupe(self) -> str:
         """Le nom d'une coupe comparée : « Tumulus n° 12 · Grand axe », « Trait 2 »."""
         coupe = self._dessin._export[2]
-        nom = f"Trait {self._no_trait}" if self._mode == "trait" else f"{self._couche.name()} n° {self._fid} · {coupe}"
+        nom = f"Trait {self._no_trait}" if self._mode == "trait" else f"{self._designer(self._couche, self._fid)} · {coupe}"
         profil = self._dessin.profil()
         return nom + (f" · bande de {self._bande_m} m" if profil is not None and profil.enveloppe is not None else "")
 
@@ -4031,7 +4052,7 @@ class CoupePanel(QWidget):
         if couche is None:
             self._dire("alerte", cmp_.AUCUN_OBJET)
             return
-        nom = f"{couche.name()} n° {fid}"
+        nom = self._designer(couche, fid)
         deja = [c for c in self._comparees if c.objet == (couche.id(), fid)]
         if deja:
             self._comparees = [c for c in self._comparees if c not in deja]
