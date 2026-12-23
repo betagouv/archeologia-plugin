@@ -11,7 +11,7 @@ from qgis.PyQt.QtCore import QRectF, Qt
 from qgis.PyQt.QtGui import QColor, QFont, QFontMetrics, QPainter, QPalette
 from qgis.PyQt.QtWidgets import QSizePolicy, QWidget
 
-from ...app.services.coupe_releve import BANDEAU
+from ...app.services.coupe_releve import BANDEAU, regrouper
 
 ECART = 18
 
@@ -56,11 +56,12 @@ class BandeauMesures(QWidget):
         fm, fm_gras = QFontMetrics(self.font()), QFontMetrics(gras)
         fins = [" · ".join(m for m in (("⚠ " + self._alerte) if self._alerte else "", self._origine) if m),
                 ("⚠ " + self._alerte) if self._alerte else "", "⚠" if self._alerte else ""]
-        essais = [([(r.nom, r.valeur or f"— ({r.raison})") for r in self._releves], fins[0]),
-                  ([(r.court, r.valeur or f"— ({r.raison})") for r in self._releves], fins[0]),
-                  ([(r.court, r.valeur or f"— ({r.raison})") for r in self._releves], fins[1]),
-                  ([(r.court, r.valeur or "—") for r in self._releves], fins[1]),
-                  ([(r.court, r.valeur.partition(" ± ")[0] or "—") for r in self._releves], fins[2])]
+        longs, courts = regrouper(self._releves, courts=False), regrouper(self._releves)
+        essais = [([(n, v or f"— ({raison})") for n, v, raison in longs], fins[0]),
+                  ([(n, v or f"— ({raison})") for n, v, raison in courts], fins[0]),
+                  ([(n, v or f"— ({raison})") for n, v, raison in courts], fins[1]),
+                  ([(n, v or "—") for n, v, _raison in courts], fins[1]),
+                  ([(n, v.partition(" ± ")[0] or "—") for n, v, _raison in courts], fins[2])]
         def place(mots, fin) -> int:
             return sum(fm.horizontalAdvance(n + " ") + fm_gras.horizontalAdvance(v) + ECART for n, v in mots) + fm.horizontalAdvance(fin)
 
@@ -68,7 +69,7 @@ class BandeauMesures(QWidget):
             if place(mots, fin) <= largeur:
                 return mots, fin
         # Trop étroit pour toutes : la mesure demandée (la dernière, après celles de base) reste, les autres s'en vont.
-        demandee, fin = len(mots) > len(BANDEAU), f"{fin} …".strip()
+        demandee, fin = len(self._releves) > len(BANDEAU), f"{fin} …".strip()
         while len(mots) > 1 and place(mots, fin) > largeur:
             mots.pop(-2 if demandee else -1)
         return mots, fin

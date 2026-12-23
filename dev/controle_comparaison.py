@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -313,6 +314,20 @@ def objets_disparus(b: Banc, verdict) -> None:
     b.tumulus.setName("Tumulus")
 
 
+def bandeau_sans_donnee(b: Banc, verdict) -> None:
+    """Un trait hors de toute donnée, à côté d'une comparaison : le bandeau dit la même chose quel que soit le geste."""
+    b.montrer(b.tumulus, b.f[0])
+    b.comparer()
+    dessin, profil = b.p._dessin, b.p._dessin._profil
+    dessin._profil = replace(profil, altitudes=[float("nan")] * len(profil.altitudes))
+    b.p._poser_la_comparaison()
+    premier = b.p._bandeau.texte()
+    b.p._mesurer_la_coupe()
+    verdict("trait sans donnée, une comparaison en cours : un seul message au bandeau", premier == b.p._bandeau.texte() != "", f"« {premier} » puis « {b.p._bandeau.texte()} »")
+    dessin._profil = profil
+    b.p._poser_la_comparaison()
+
+
 def _feuille(chemin: Path, nom: str) -> list:
     """``[en-têtes, ligne, ligne…]`` d'une feuille d'un classeur ou d'une couche."""
     from osgeo import ogr
@@ -557,12 +572,18 @@ def ce_qui_distingue(b: Banc, verdict) -> None:
     verdict("planche d'une seule coupe : elle ne se dit pas « superposée »", [n for n, _i in p._page_de_la_comparaison().coupes] == ["La coupe"])
     claire, c.profil = QApplication.palette(), faible               # masquer la coupe affichée l'a remontrée, donc relue
     verdict("tableau, QGIS clair : la couleur de chaque coupe et le gris du bruit se voient", *_couleurs_du_tableau(b, claire))
+    p.resize(900, 300)
+    petite = p._page_de_la_comparaison().coupes[0][1].size()
+    p.resize(1280, 360)
+    verdict("planche de la comparaison : la même quelle que soit la taille du panneau", p._page_de_la_comparaison().coupes[0][1].size() == petite)
     sombre = QPalette(claire)
     for role, teinte in ((QPalette.ColorRole.Window, "#2b2b2b"), (QPalette.ColorRole.Base, "#1e1e1e"), (QPalette.ColorRole.Text, "#eeeeee"), (QPalette.ColorRole.WindowText, "#eeeeee")):
         sombre.setColor(role, QColor(teinte))
     QApplication.setPalette(sombre)
     try:
         verdict("tableau, QGIS sombre : elles se voient aussi", *_couleurs_du_tableau(b, sombre))
+        fond = p._page_de_la_comparaison().coupes[0][1].toImage().pixelColor(4, 4).lightness()
+        verdict("planche de la comparaison, QGIS sombre : fond blanc", fond > 240, f"clarté {fond}")
     finally:
         QApplication.setPalette(claire)
     for couche, nom in zip((b.tumulus, b.talus), noms):
@@ -596,14 +617,16 @@ def _couleurs_du_tableau(b: Banc, palette) -> tuple:
     return not manque, ", ".join(manque)
 
 
-def barre_de_titre(b: Banc) -> None:
+def barre_de_titre(b: Banc, verdict) -> None:
     """Le haut du panneau ancré (retour de l'utilisateur, 2026-12-23 : « trop simple ») : l'objet montré, et trois boutons."""
+    from types import SimpleNamespace
+
     from archeo.src.ui import coupe_dock as cd
     from qgis.PyQt.QtCore import QPoint, Qt
     from qgis.PyQt.QtTest import QTest
     from qgis.PyQt.QtWidgets import QMainWindow
 
-    p, verdict = b.p, b.verdict
+    p = b.p
     p.montrer_entite(b.tumulus, 2)
     barre = p.barre_titre
     verdict("barre de titre : l'objet montré, sa couleur et ses mesures en entier", "n° 2" in barre.objet.text() and barre._pastille.couleur is not None
@@ -632,7 +655,7 @@ def barre_de_titre(b: Banc) -> None:
     fenetre.close()
 
 
-PARTIES = (barre_de_titre, remontrer, limites_d_un_trait, objets_disparus, exports, ce_que_la_vue_ne_montre_pas, plusieurs_a_la_fois, ce_qui_distingue, panneau_range)
+PARTIES = (barre_de_titre, bandeau_sans_donnee, remontrer, limites_d_un_trait, objets_disparus, exports, ce_que_la_vue_ne_montre_pas, plusieurs_a_la_fois, ce_qui_distingue, panneau_range)
 
 
 if __name__ == "__main__":

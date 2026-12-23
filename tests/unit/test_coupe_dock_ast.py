@@ -1,5 +1,6 @@
 """Le panneau « Coupe » (``ui/coupe_dock.py``) n'est pas importable sans QGIS : ses règles se lisent dans le
 source. Énumérations Qt scopées (Qt6), nuage jamais ajouté au projet, entrée de menu retirée au déchargement."""
+import re
 import sys
 from pathlib import Path
 
@@ -193,7 +194,7 @@ def test_p1_passer_a_la_suivante_apres_le_verdict():
     assert 'self._enchainer = QCheckBox("Passer à la suivante après le verdict")' in DOCK
     assert "self._enchainer.setChecked(self._reglage(CLE_ENCHAINER, False))" in DOCK
     assert "if ok and enchainer and valeur is not None and self._enchainer.isChecked():" in DOCK
-    assert "QTimer.singleShot(DELAI_ENCHAINER_MS, lambda: self._aller(1))" in DOCK
+    assert "self._minuteur_suite.setInterval(DELAI_ENCHAINER_MS)" in DOCK and "singleShot(DELAI_ENCHAINER_MS" not in DOCK     # un seul, qui s'arrête
 
 
 def test_p2_les_touches_marchent_depuis_la_carte():
@@ -329,7 +330,8 @@ def test_p9_tourner_autour_de_la_detection_depuis_le_panneau():
     assert "def bouger(" in VUE and "self._viser(*v3.pose(" in VUE
     assert "for geste, libelle, touche, infobulle in v3.COMMANDES_CAMERA:" in DOCK
     assert "raccourci.setEnabled(ouverte)" in DOCK
-    assert DOCK.count("installEventFilter") == 1 and "champ.installEventFilter(self)" in DOCK      # Entrée dans un champ de nombre, rien d'autre
+    # Entrée dans un champ de nombre, double-clic sur un verdict : jamais un filtre sur la carte de QGIS.
+    assert sorted(re.findall(r"(\w+)\.installEventFilter", DOCK)) == ["b", "champ"]
 
 
 def test_p16_la_souris_de_la_vue_3d_est_celle_de_la_demonstration():
@@ -637,7 +639,7 @@ def test_les_reglages_de_la_coupe_sont_reunis_sous_elle():
     fixes, juste avant la ligne d'état : aucun bouton ne bouge quand ils apparaissent."""
     menus = _corps(DOCK, "CoupePanel", "_construire_menus")
     assert "QLabel(cm.TITRE_GLISSIERE)" in menus
-    assert "self._glissiere.setFixedWidth(" in menus and "self._ou.setFixedWidth(" in menus
+    assert "self._glissiere.setMaximumWidth(" in menus and "self._ou.setFixedWidth(" in menus
     groupe = menus.split("QLabel(cm.TITRE_GLISSIERE)")[1]
     assert groupe.index("bas.addWidget(element)") < groupe.index("for champ in (self._direction, self._longueur):")
     assert "bas.addWidget(champ)" in groupe
@@ -901,7 +903,7 @@ def test_le_panneau_detruit_n_ecoute_plus_les_couches():
     assert "self._ecoutes.append((signal, geste))" in _corps(DOCK, "CoupePanel", "_fids_de")
     corps = _corps(DOCK, "CoupePanel", "debrancher")
     assert "for signal, geste in self._ecoutes:" in corps and "signal.disconnect(geste)" in corps
-    assert "self._couches_suivies.difference_update(" in _corps(DOCK, "CoupePanel", "_couches_retirees")
+    assert "self._couches_suivies.discard(" in _corps(DOCK, "CoupePanel", "_couches_retirees")
 
 
 def test_le_lot_peut_etre_se_parcourt_meme_en_passant_les_validees():

@@ -271,14 +271,17 @@ def classe_densite(valeur: Optional[float]) -> Optional[int]:
 
 
 def resume_densite(p: Profil) -> str:
-    """« 3 m sur 58 sans point sol » ; « sol touché tout au long du trait » ; vide sans Densité."""
+    """« 3 m sur 58 sans point sol » ; « sol touché tout au long du trait », ou là où l'on
+    a une donnée ; vide sans Densité."""
     connus = [(de, a, v) for de, a, v in p.densite if v is not None]
     if not connus:
         return ""
     total = sum(a - de for de, a, _v in connus)
     sans = sum(a - de for de, a, v in connus if v <= 0)
     if sans < 0.5:
-        return "sol touché tout au long du trait"
+        if sum(a - de for de, a, _v in p.densite) - total < 0.5:
+            return "sol touché tout au long du trait"
+        return f"sol touché sur les {_m(total)} m où il y a une donnée"
     return f"{_m(sans)} m sur {_m(total)} sans point sol"
 
 
@@ -343,6 +346,19 @@ def contraste(a: Sequence[int], b: Sequence[int]) -> float:
 
     la, lb = luminance(a), luminance(b)
     return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+def teinte_lisible(couleur: Sequence[int], fond: Sequence[int]) -> tuple[int, int, int]:
+    """La couleur, mêlée de blanc par dixièmes tant qu'elle se lit mal sur un fond sombre. Sur un fond clair elle ne
+    change pas : c'est celle de la carte, et un liseré suffit."""
+    base = tuple(int(v) for v in couleur[:3])
+    if contraste(fond, (255, 255, 255)) < contraste(fond, (0, 0, 0)):
+        return base
+    for part in range(11):
+        teinte = tuple(round(v + (255 - v) * part / 10) for v in base)
+        if contraste(teinte, fond) >= CONTRASTE_MINIMAL:
+            break
+    return teinte
 
 
 #: Les raccourcis du panneau, montrés par son « ⓘ » : (touches, geste). Les mêmes qu'au manuel.
@@ -577,12 +593,15 @@ def basculer_marque(marques: Sequence[int], i: int) -> Tuple[List[int], Optional
 
 
 def marques_gardees(marques: Sequence[int], avant: Optional[Profil], apres: Profil) -> List[int]:
-    """Les marques restent quand la coupe redessinée est la même (pente retirée ou non, nuage) ; une autre
-    coupe ou une autre détection les efface : leurs positions n'y voudraient plus rien dire."""
+    """Les marques restent quand la coupe redessinée passe aux mêmes endroits (pente retirée ou non, nuage, bande) ;
+    une autre coupe ou une autre détection les efface : leurs positions n'y voudraient plus rien dire."""
     if avant is None or not marques:
         return []
-    meme = (avant.distances == apres.distances and avant.orientation == apres.orientation
-            and [z for z in avant.altitudes if z == z] == [z for z in apres.altitudes if z == z])
+    meme = avant.distances == apres.distances and avant.orientation == apres.orientation
+    if meme and avant.xy and apres.xy:
+        meme = all(math.hypot(a[0] - b[0], a[1] - b[1]) < 0.01 for a, b in zip(avant.xy, apres.xy))
+    elif meme:
+        meme = [z for z in avant.altitudes if z == z] == [z for z in apres.altitudes if z == z]
     return [m for m in marques if m < len(apres.distances)] if meme else []
 
 

@@ -75,6 +75,7 @@ class BarreDeTitre(QWidget):
         self.objet.setFont(gras)
         ligne.addWidget(self.objet)
         self.mesures = EtiquetteElidee("")
+        self.mesures.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)     # prend le reste, ne serre rien
         ligne.addWidget(self.mesures, 1)
         self._boutons = {}
         style = self.style()

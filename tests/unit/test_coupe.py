@@ -72,6 +72,9 @@ def test_bande_de_densite_par_metre_carre():
     plein = coupe.profil(_mnt(), TRAIT, EMPRISE, rd.Raster.depuis_tableau(np.full((60, 60), 8.0), 0.0, 120.0, 2.0))
     assert coupe.resume_densite(plein) == "sol touché tout au long du trait"
     assert coupe.resume_densite(coupe.profil(_mnt(), TRAIT, EMPRISE)) == ""       # sans Densité : rien
+    d[:, 30:35] = 12.0                                                           # le bout du trait sort de la Densité
+    p = coupe.profil(_mnt(), TRAIT, EMPRISE, rd.Raster.depuis_tableau(d, 0.0, 120.0, 2.0))
+    assert coupe.resume_densite(p) == "sol touché sur les 30 m où il y a une donnée"
 
 
 def test_graduations_rondes():
@@ -298,3 +301,11 @@ def test_les_marques_suivent_la_meme_coupe_seulement():
     autre = coupe.Profil(distances=[0.0, 5.0, 10.0], altitudes=[1.0, 2.0, 3.0], dedans=[False] * 3)
     assert coupe.marques_gardees([1, 3], p, autre) == []
     assert coupe.marques_gardees([1], None, p) == []
+
+
+def test_couleur_de_couche_lisible_sur_un_fond_sombre():
+    """Un bleu foncé sur le fond d'un QGIS sombre s'éclaircit ; sur un fond clair, la couleur reste celle de la carte."""
+    bleu, sombre, blanc = (20, 30, 90), (30, 30, 30), (255, 255, 255)
+    assert coupe.contraste(coupe.teinte_lisible(bleu, sombre), sombre) >= coupe.CONTRASTE_MINIMAL
+    assert coupe.teinte_lisible((230, 140, 40), sombre) == (230, 140, 40)
+    assert coupe.teinte_lisible((255, 255, 0), blanc) == (255, 255, 0)
