@@ -1107,8 +1107,17 @@ def controler(racine: Path, log) -> list:
                 and not panneau._dessin.a_une_coupe() and "Tracez un trait" in panneau._dessin._message
                 and not panneau._dessin.marques() and not bouton.isEnabled() and not any(k[0] == "trait" for k in panneau._pieds),
                 f"{panneau._mode} {panneau._combo.currentText()} {panneau._dessin._message!r} {panneau._dessin.marques()}")
+        verdict("trait supprimé : la ligne du bas ne parle plus de ses marques", panneau._message is None, str(panneau._message))
         panneau._lister_couches()
         reste = panneau._mode == "trait" and panneau._combo.currentText() == "Trait tracé sur la carte"
+        panneau.montrer_entite(tumulus, fids[1])
+        panneau._trait = None
+        panneau._lister_couches()
+        i = panneau._combo.findText("Trait tracé sur la carte")
+        if i >= 0:
+            panneau._combo.setCurrentIndex(i)
+        verdict("sans trait, depuis une détection : l'entrée est là et mène au dessin vide", i >= 0 and panneau._mode == "trait"
+                and "Tracez un trait" in panneau._dessin._message, f"{i} {panneau._mode}")
         panneau.montrer_entite(tumulus, fids[1])
         verdict("trait supprimé : une couche ajoutée n'y change rien, un objet choisi se montre", reste and panneau._fid == fids[1]
                 and panneau._dessin.a_une_coupe(), f"{reste} {panneau._fid}")
@@ -1160,7 +1169,27 @@ def controler(racine: Path, log) -> list:
     autre.clear()
     QApplication.processEvents()
     verdict("autre projet : le trait tracé et le profil type de l'ancien s'en vont",
-            a_une_coupe and neuf._trait is None and neuf._dessin.comparaison() is None and neuf._combo.count() == 0, f"{a_une_coupe} {neuf._trait} {neuf._combo.count()}")
+            a_une_coupe and neuf._trait is None and neuf._dessin.comparaison() is None and neuf._combo.count() <= 1, f"{a_une_coupe} {neuf._trait} {neuf._combo.count()}")
+    from qgis.core import QgsVectorLayer
+
+    provisoires = [QgsVectorLayer("Point?crs=EPSG:2154", nom, "memory") for nom in ("Une", "Deux")]
+    autre.addMapLayers(provisoires)
+    neuf._lister_couches()
+    premiere = neuf._combo.currentText()
+    montree = neuf._couche.name() if neuf._couche is not None else ""
+    autre.removeMapLayer(neuf._couche.id() if neuf._couche is not None else provisoires[0].id())
+    verdict("la couche montrée quitte le projet : une autre prend sa place, la liste la nomme", bool(premiere) and premiere == montree
+            and neuf._couche is not None and neuf._combo.currentText() == neuf._couche.name() != premiere,
+            f"{premiere!r} {montree!r} {neuf._combo.currentText()!r}")
+    autre.clear()
+    QApplication.processEvents()
+    vide = neuf._combo.count() == 1 and neuf._combo.currentIndex() == -1 and "Aucune couche de détections" in neuf._dessin._message
+    if neuf._combo.count():
+        neuf._combo.setCurrentIndex(0)
+    verdict("« Trait tracé sur la carte » : dans la liste même sans trait ni couche", vide and neuf._mode == "trait" and "Tracez un trait" in neuf._dessin._message,
+            f"{vide} {neuf._combo.count()} {neuf._mode} {neuf._dessin._message!r}")
+    neuf._mode = "detections"
+    neuf._lister_couches()
     refus: list = []
     for geste in (neuf._revenir_au_contour, lambda: neuf._exporter_des_planches(True), neuf._montrer_le_terrain_voisin, neuf._garder_la_coupe,
                   neuf._actions_mesures["vol"].trigger):

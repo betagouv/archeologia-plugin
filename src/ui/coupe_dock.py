@@ -1602,6 +1602,7 @@ class CoupePanel(QWidget):
         self._combo.setToolTip("Ce que montre la coupe : une couche de détections (parcourue par « Précédente » et "
                                "« Suivante »), une autre couche du projet, ou le trait tracé sur la carte")
         self._combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self._combo.setPlaceholderText("Choisir…")  # aucune couche à couper, et rien de choisi
         self._combo.currentIndexChanged.connect(self._couche_choisie)
         self._combo.activated.connect(self._structure_choisie)
         haut.addWidget(self._combo)
@@ -2390,17 +2391,17 @@ class CoupePanel(QWidget):
             self._combo.addItem(c.name(), c.id())
             self._combo.setItemData(self._combo.count() - 1, "Une couche du projet : la coupe et les mesures, sans verdict",
                                     Qt.ItemDataRole.ToolTipRole)
-        if self._trait is not None or self._mode == "trait":      # supprimé : l'entrée reste, vide
-            if self._combo.count():
-                self._combo.insertSeparator(self._combo.count())
-            self._combo.addItem(cs.NOM_TRAIT, CLE_TRAIT)
+        # Toujours là, même sans trait : il mène au dessin vide qui dit comment en tracer un (demande du 2026-12-23).
+        if self._combo.count():
+            self._combo.insertSeparator(self._combo.count())
+        self._combo.addItem(cs.NOM_TRAIT, CLE_TRAIT)
         cible = CLE_TRAIT if self._mode == "trait" else courante
         i = self._combo.findData(cible) if cible is not None else -1
-        if i >= 0:
-            self._combo.setCurrentIndex(i)
+        sans_couche = i < 0 and not detections and not autres
+        # Explicite : avec un texte d'attente, Qt 6 ne choisit plus de lui-même la première entrée.
+        self._combo.setCurrentIndex(i if i >= 0 or sans_couche else 0)
         self._combo.blockSignals(False)
-        self._combo.setVisible(self._combo.count() > 0)
-        if not self._combo.count():
+        if sans_couche:
             self._couche, self._fid = None, None
             self._vider(cp.VIDE_AUCUNE_COUCHE)
         elif i < 0:
@@ -3564,7 +3565,7 @@ class CoupePanel(QWidget):
         prêt pour un autre trait : il ne passe pas à une détection (retour de l'utilisateur, 2026-12-23)."""
         self._trait = None
         self._pieds = {k: v for k, v in self._pieds.items() if k[0] != "trait"}
-        self._mode = "trait"
+        self._mode, self._message = "trait", None      # la ligne d'état parlait de ses marques
         self._lister_couches()
         self._actualiser()
 
