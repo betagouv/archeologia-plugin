@@ -12,14 +12,11 @@ from qgis.PyQt.QtWidgets import QComboBox, QHBoxLayout, QSizePolicy, QToolButton
 from ...app.services import comparaison as cmp_
 
 LARGEUR_CROIX = 18
-_TRAITS = {"SolidLine": Qt.PenStyle.SolidLine, "DashLine": Qt.PenStyle.DashLine, "DotLine": Qt.PenStyle.DotLine,
-           "DashDotLine": Qt.PenStyle.DashDotLine, "DashDotDotLine": Qt.PenStyle.DashDotDotLine}
 
 
 def trait_de_coupe(style: int, epaisseur: float = 2.4) -> QPen:
     """Le trait d'une coupe comparée, le même sur la courbe, la puce et la légende."""
-    couleur, trait = cmp_.STYLES[style]
-    return QPen(QColor(couleur), epaisseur, _TRAITS[trait])
+    return QPen(QColor(cmp_.COULEURS[style]), epaisseur)
 
 
 class Puce(QWidget):

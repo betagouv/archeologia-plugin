@@ -810,7 +810,7 @@ class ProfilWidget(QWidget):
         for k, semis in self._nuages_compares():
             self._semer(p, semis, k.couleur, X, Y, bas, haut)
         if points and self._courante is not None and self._series():
-            self._semer(p, [(d, z) for d, z, _c in points if 0 <= d <= pr.longueur], cmp_.STYLES[self._courante][0], X, Y, bas, haut)
+            self._semer(p, [(d, z) for d, z, _c in points if 0 <= d <= pr.longueur], cmp_.COULEURS[self._courante], X, Y, bas, haut)
             points = []
         if points:
             p.setPen(Qt.PenStyle.NoPen)
@@ -1098,7 +1098,7 @@ class ProfilWidget(QWidget):
 
         c = cmp_.calage(self._profil, self._cale)
         morceaux = [(str(self._courante + 1) if self._courante is not None else "cette coupe",
-                     QColor(cmp_.STYLES[self._courante][0]) if self._courante is not None else texte, dit(z))]
+                     QColor(cmp_.COULEURS[self._courante]) if self._courante is not None else texte, dit(z))]
         for k, _serie in self._series():
             v = cmp_.valeur_a(k.profil, d - c + cmp_.calage(k.profil, self._cale), retiree)
             morceaux.append((str(k.numero), QColor(k.couleur), dit(v)))
@@ -4168,20 +4168,18 @@ class CoupePanel(QWidget):
                 logger.warning(f"Coupe comparée non dessinée sur la carte ({e})")
                 continue
             lisere, bande = (QgsRubberBand(self._canevas, QgsWkbTypes.GeometryType.LineGeometry) for _ in range(2))
-            crayon = trait_de_coupe(c.style)
-            for element, couleur, largeur, trait in ((lisere, QColor(255, 255, 255, 210), 5, Qt.PenStyle.SolidLine),
-                                                     (bande, crayon.color(), 3, crayon.style())):
+            teinte = QColor(c.couleur)
+            for element, couleur, largeur in ((lisere, QColor(255, 255, 255, 210), 5), (bande, teinte, 3)):
                 element.setColor(couleur)
                 element.setWidth(largeur)
-                element.setLineStyle(trait)
                 element.setToGeometry(QgsGeometry.fromPolylineXY(points), None)
             numero = LettreDeBout(self._canevas, str(c.numero))
-            numero.couleur = crayon.color()
+            numero.couleur = teinte
             numero.ecart = ECART * 5 // 2 if c.style == courante else ECART      # au-delà du « A » de la coupe affichée
             numero.placer(points[0], points[1])
             marqueur = QgsVertexMarker(self._canevas)
             marqueur.setIconType(QgsVertexMarker.IconType.ICON_CIRCLE)
-            marqueur.setColor(crayon.color())
+            marqueur.setColor(teinte)
             marqueur.setFillColor(QColor(255, 255, 255))
             marqueur.setIconSize(9)
             marqueur.setPenWidth(2)

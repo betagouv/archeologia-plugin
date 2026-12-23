@@ -776,6 +776,7 @@ def controler(racine: Path, log) -> list:
     avec_carte._ajouter_la_selection()
     verdict("quatre objets sélectionnés : leur petit axe", [c.nom.split(" · ")[1] for c in avec_carte._comparees] == ["Petit axe"] * 4,
             avec_carte._action_selection.text())
+    carte.grab().save(str(racine / "47_coupes_comparees_sur_la_carte.png"))
     avec_carte.montrer_trait([(X0 + 25, Y1 - COTE + 160), (X0 + 55, Y1 - COTE + 160)], l93)
     avec_carte.montrer_entite(tumulus, fids[3])
     verdict("retour d'un trait au même objet : sa coupe se montre", avec_carte._mode == "detections" and avec_carte._dessin.a_une_coupe())
@@ -1283,6 +1284,12 @@ def controler(racine: Path, log) -> list:
     verdict("« En long » impossible : son bouton ne reste pas enfoncé", cochee and cm.NOM_EN_LONG not in cochee, str(cochee))
     panneau._points_de_l_axe = axe
     panneau._choisir_coupe(1)
+
+    from archeo.src.ui.widgets.bande_comparaison import trait_de_coupe
+
+    crayons = [trait_de_coupe(k) for k in range(6)]
+    verdict("coupes comparées : toutes en trait plein, une couleur chacune", all(c.style() == Qt.PenStyle.SolidLine for c in crayons)
+            and len({c.color().name() for c in crayons}) == 6, str([(c.color().name(), str(c.style())) for c in crayons]))
 
     # ── supprimer la coupe tracée (demande de l'utilisateur, 2026-12-23) ───────────────────────────
     bouton = getattr(panneau, "_bouton_supprimer", None)

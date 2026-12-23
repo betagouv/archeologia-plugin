@@ -17,9 +17,9 @@ from . import coupe_releve as cr
 
 MAX_COUPES = 6                  # décision de l'utilisateur (2026-12-22)
 
-#: (couleur, style de trait Qt). Lisibles sur fond clair comme sombre ; le trait distingue aussi en noir et blanc.
-STYLES = (("#0072b2", "SolidLine"), ("#d55e00", "DashLine"), ("#009e73", "DotLine"),
-          ("#cc4c9b", "DashDotLine"), ("#7a5cc7", "DashDotDotLine"), ("#8a6d00", "SolidLine"))
+#: Lisibles sur fond clair comme sombre. Toutes les coupes sont en trait plein : seule la couleur change (décision de
+#: l'utilisateur, 2026-12-23) ; le numéro, partout à côté, distingue aussi en noir et blanc.
+COULEURS = ("#0072b2", "#d55e00", "#009e73", "#cc4c9b", "#7a5cc7", "#8a6d00")
 
 CALES = (("structure", "Alignées : structure"), ("a", "Alignées : point A"), ("extreme", "Alignées : sommet ou fond"))
 VUES = (("superposees", "Superposées"), ("cote", "Côte à côte"))
@@ -98,7 +98,7 @@ class Coupe:
 
     @property
     def couleur(self) -> str:
-        return STYLES[self.style][0]
+        return COULEURS[self.style]
 
     def cle(self) -> tuple:
         return cle(self.nom, self.points)

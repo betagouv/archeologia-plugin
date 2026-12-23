@@ -21,9 +21,10 @@ def _coupes(*profils) -> list:
     return [cmp_.Coupe(f"coupe {i}", p, [(0.0, float(i)), (40.0, float(i))], style=i) for i, p in enumerate(profils)]
 
 
-def test_six_styles_distincts_et_lisibles_sur_clair_et_sombre():
-    assert len(cmp_.STYLES) == cmp_.MAX_COUPES == 6 and len(set(cmp_.STYLES)) == 6
-    for couleur, _trait in cmp_.STYLES:
+def test_six_couleurs_distinctes_et_lisibles_sur_clair_et_sombre():
+    """Seule la couleur distingue les coupes comparées, toutes en trait plein (décision de l'utilisateur, 2026-12-23)."""
+    assert len(cmp_.COULEURS) == cmp_.MAX_COUPES == 6 and len(set(cmp_.COULEURS)) == 6
+    for couleur in cmp_.COULEURS:
         rvb = tuple(int(couleur[i:i + 2], 16) for i in (1, 3, 5))
         assert cp.contraste(rvb, (255, 255, 255)) >= 3 and cp.contraste(rvb, (30, 30, 30)) >= 3, couleur
 
