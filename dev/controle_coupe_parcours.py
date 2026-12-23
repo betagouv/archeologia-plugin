@@ -439,6 +439,20 @@ def _reglages(b: _Banc, verdict) -> None:
     verdict("trait en partie hors du terrain : dit une fois, sans « tout au long »",
             etat.count("⚠") == 1 and "tout au long" not in etat and "objet" not in etat, etat)
 
+    # Ligne à moitié hors du traitement : sa coupe en travers, elle, est couverte ; l'alerte parle de l'objet.
+    bord = QgsVectorLayer("LineString?crs=EPSG:2154&field=nom:string", "Au bord", "memory")
+    f = QgsFeature(bord.fields())
+    f.setGeometry(QgsGeometry.fromWkt(f"LINESTRING({X0 + 100} {Y1 - COTE - 40}, {X0 + 100} {Y1 - COTE + 160})"))
+    bord.dataProvider().addFeatures([f])
+    b.projet.addMapLayer(bord)
+    p.montrer_entite(bord, next(bord.getFeatures()).id())
+    b.souffler()
+    etat = p._etat.texte()
+    verdict("objet au bord du terrain, coupe couverte : l'alerte parle de l'objet, pas de la coupe",
+            "partie de cet objet" in etat and "sans donnée" not in etat, etat)
+    b.projet.removeMapLayer(bord.id())
+    b.souffler()
+
     # « Libre » part exactement de la coupe affichée.
     tal = sorted(f.id() for f in b.talus.getFeatures())[0]
     for couche, fid, bouton in ((b.tumulus, b.fids[0], "Petit axe"), (b.tumulus, b.fids[2], "Grand axe"), (b.talus, tal, "Au quart")):

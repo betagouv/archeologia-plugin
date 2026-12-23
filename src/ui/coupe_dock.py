@@ -3358,16 +3358,16 @@ class CoupePanel(QWidget):
         self._couche_cachee = self._est_cachee()
         if self._couche_cachee:
             alertes.append("Couche décochée dans l'arbre : ses contours ne sont pas sur la carte.")
+        objet = "ce trait" if self._mode == "trait" else "cet objet"
         if self._terrain_impose is not None and self._mode != "detections" and self._terrain is not None \
                 and self._terrain.cle != self._terrain_impose:
             choisi = next((t.libelle for t in self._terrains() if t.cle == self._terrain_impose), "")
-            objet = "ce trait" if self._mode == "trait" else "cet objet"
             alertes.append(f"Le terrain choisi (« {choisi} ») ne couvre pas {objet} : la coupe lit « {self._terrain.libelle} ».")
         if self._terrain_partiel:
-            alertes.append(cs.TERRAIN_PARTIEL)
+            alertes.append(cs.TERRAIN_PARTIEL.format(objet))
         if self._mode == "detections" and cp.sol_en_partie_interpole(self._attributs):
             alertes.append("Relief en partie interpolé : le sol n'a été touché que sur une part de la détection.")
-        if profil.partie_sans_donnee and not self._terrain_partiel:     # sinon l'alerte du terrain l'a déjà dit
+        if profil.partie_sans_donnee and not (self._terrain_partiel and self._mode == "trait"):     # un trait : déjà dit
             alertes.append(cp.PARTIE_SANS_DONNEE)
         if self._plusieurs and self._mode != "trait":
             alertes.append(cp.VIDE_PLUSIEURS)

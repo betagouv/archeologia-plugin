@@ -20,7 +20,7 @@ Bornes = Tuple[float, float, float, float]          # minx, miny, maxx, maxy
 CRS_PAR_DEFAUT = "EPSG:2154"
 AUCUN_TERRAIN = ("Aucun modèle de terrain du projet ne couvre cet endroit. Ajoutez un traitement au projet, ou "
                  "choisissez une couche d'altitude dans « Affichage ▾ › Modèle de terrain ».")
-TERRAIN_PARTIEL = "Le modèle de terrain ne couvre qu'une partie de la coupe."
+TERRAIN_PARTIEL = "Le modèle de terrain ne couvre qu'une partie de {}."          # l'objet, ou le trait
 TERRAIN_AUTO = "Terrain : le plus récent qui couvre l'objet"
 TERRAIN_EN_DEGRES = "Ce terrain est en degrés : il faut un modèle de terrain en mètres."
 
