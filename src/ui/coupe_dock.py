@@ -373,6 +373,14 @@ class ProfilWidget(QWidget):
     def a_une_coupe(self) -> bool:
         return self._profil is not None and self._profil.mesure and not self._appui
 
+    def montre_une_comparaison(self) -> bool:
+        """Le dessin porte d'autres coupes que celle affichée : son image est celle de la comparaison."""
+        return self._en_grille() or self._appui or any(c.style != self._courante for c in self._visibles())
+
+    def _nom_propose(self, extension: str) -> str:
+        structure, fid, coupe, *_reste = self._export
+        return f"{cmp_.NOM_DE_FICHIER}.{extension}" if self.montre_une_comparaison() else cp.nom_d_export(structure, fid, coupe, extension)
+
     def menu_export(self) -> QMenu:
         """Le menu d'export, le même au clic droit et sous le bouton « Exporter » du panneau."""
         if getattr(self, "_menu_export", None) is None:
@@ -385,13 +393,14 @@ class ProfilWidget(QWidget):
             images.addAction(cp.COPIER_IMAGE).triggered.connect(lambda _c=False: QApplication.clipboard().setPixmap(self.image()))
             self.menu_valeurs = menu.addMenu("En tableau ou en dessin")
             eclaircir(self.menu_valeurs)
-            for ext, libelle, _filtre in cm.FORMATS_VALEURS:
-                self.menu_valeurs.addAction(libelle).triggered.connect(lambda _c=False, e=ext: self.exporter_valeurs(e))
+            self.actions_valeurs = [self.menu_valeurs.addAction(libelle) for _ext, libelle, _filtre in cm.FORMATS_VALEURS]
+            for action, (ext, *_reste) in zip(self.actions_valeurs, cm.FORMATS_VALEURS):
+                action.triggered.connect(lambda _c=False, e=ext: self.exporter_valeurs(e))
             self._menu_export = menu
         return self._menu_export
 
     def contextMenuEvent(self, event):  # noqa: N802 — Qt
-        if not self.a_une_coupe():
+        if not self.a_une_coupe() and not self.montre_une_comparaison():
             return
         menu = QMenu(self)
         eclaircir(menu)
@@ -543,21 +552,25 @@ class ProfilWidget(QWidget):
     def _entete(self) -> str:
         if self._sans_entete:
             return ""
-        if self._en_grille() or self._appui:
-            n = len(self._visibles())
-            return f"Comparaison de {n} coupes, aux mêmes échelles" if n > 1 else "Une coupe comparée"
-        return self._export[3]
+        if not self.montre_une_comparaison():
+            return self._export[3]
+        visibles = self._visibles()                 # la coupe affichée sans être comparée est dessinée avec elles
+        n = len(visibles) + (not self._en_grille() and self._courante is None)
+        return f"Comparaison de {n} coupes, aux mêmes échelles" if n > 1 else visibles[0].libelle
 
     def _legende(self) -> list:
         """``(trait, nom)`` de chaque courbe d'un export ; vide sans comparaison, et côte à côte (chaque cadre
         porte son nom)."""
         if self._sans_entete or self._en_grille() or not self._visibles():
             return []
-        lignes = [(trait_de_coupe(c.style), c.libelle) for c in self._visibles()]
+        # Les mesures, les pieds et la zone colorée sont ceux d'une seule coupe : la légende dit laquelle.
+        affichee = " (coupe affichée)" if self.montre_une_comparaison() and not self._appui else ""
+        lignes = [(trait_de_coupe(c.style), c.libelle + (affichee if c.style == self._courante else "")) for c in self._visibles()]
         if self._courante is None:
             structure, fid, coupe, *_reste = self._export
             nom = f"{self.designation or f'{structure} n° {fid}'} · {coupe}" if fid is not None else structure
-            lignes.insert(0, (QPen(self.palette().color(QPalette.ColorRole.Text), 2.4), f"{nom} (la coupe du titre)"))
+            emprise = self._profil is not None and self._profil.emprise() is not None       # la structure est dans sa couleur
+            lignes.insert(0, (QPen(self._couleur if emprise else self.palette().color(QPalette.ColorRole.Text), 2.4), nom + affichee))
         return lignes
 
     def _hauteur_entete(self) -> int:
@@ -640,14 +653,14 @@ class ProfilWidget(QWidget):
             appareil.setResolution(dpi)
             appareil.setSize(QSize(largeur, hauteur))
             appareil.setViewBox(QRectF(0, 0, largeur, hauteur))
-            appareil.setTitle(self._export[3] or "Coupe")
+            appareil.setTitle(self._entete() or "Coupe")
         else:
             from qgis.PyQt.QtCore import QMarginsF
             from qgis.PyQt.QtGui import QPageLayout, QPageSize, QPdfWriter
 
             appareil = QPdfWriter(chemin)
             appareil.setResolution(dpi)
-            appareil.setTitle(self._export[3] or "Coupe")
+            appareil.setTitle(self._entete() or "Coupe")
             appareil.setPageLayout(QPageLayout(
                 QPageSize(QSizeF(largeur * 72 / dpi, hauteur * 72 / dpi), QPageSize.Unit.Point),
                 QPageLayout.Orientation.Portrait, QMarginsF(0, 0, 0, 0)))
@@ -662,11 +675,10 @@ class ProfilWidget(QWidget):
         """Demande où écrire la coupe, puis l'écrit ; l'issue va à la ligne d'état du panneau."""
         from qgis.core import QgsSettings
 
-        structure, fid, coupe, _entete, dossier = self._export
+        dossier, quoi = self._export[4], "Comparaison" if self.montre_une_comparaison() else "Coupe"
         filtre = next(f for e, _l, f in cp.FORMATS_EXPORT if e == extension)
         depart = QgsSettings().value(cp.CLE_DOSSIER_EXPORT, "", type=str) or (str(dossier) if dossier else str(Path.home()))
-        chemin, _f = QFileDialog.getSaveFileName(self, "Exporter la coupe",
-                                                 str(Path(depart) / cp.nom_d_export(structure, fid, coupe, extension)), filtre)
+        chemin, _f = QFileDialog.getSaveFileName(self, f"Exporter la {quoi.lower()}", str(Path(depart) / self._nom_propose(extension)), filtre)
         if not chemin:
             return
         chemin = cp.avec_extension(chemin, extension)
@@ -677,7 +689,7 @@ class ProfilWidget(QWidget):
             ok = False
         if ok:
             QgsSettings().setValue(cp.CLE_DOSSIER_EXPORT, str(Path(chemin).parent))
-            self.dit.emit("info", f"Coupe exportée : {Path(chemin).name}")
+            self.dit.emit("info", f"{quoi} exportée : {Path(chemin).name}")
         else:
             self.dit.emit("erreur", f"La coupe n'a pas pu être écrite dans {chemin}.")
 
@@ -1026,8 +1038,12 @@ class ProfilWidget(QWidget):
         p.setPen(texte)
         p.setFont(grasse)
         x_a, x_b = X(0.0), X(pr.longueur)           # les bouts du dessin, sauf si une coupe comparée le dépasse
-        p.drawText(QRectF(x_a, y_axe, large_a + 2, fm.height()), int(Qt.AlignmentFlag.AlignLeft), "A")
-        p.drawText(QRectF(x_b - large_fin - 2, y_axe, large_fin + 2, fm.height()), int(Qt.AlignmentFlag.AlignRight), fin)
+        if not self._appui or self._cale == "a":    # sans coupe affichée, le point A n'est commun qu'aligné dessus
+            p.drawText(QRectF(x_a, y_axe, large_a + 2, fm.height()), int(Qt.AlignmentFlag.AlignLeft), "A")
+        if self._appui:                             # et l'étendue est celle du dessin, pas d'une des coupes
+            x_a, x_b = zone.left(), zone.right()
+        else:
+            p.drawText(QRectF(x_b - large_fin - 2, y_axe, large_fin + 2, fm.height()), int(Qt.AlignmentFlag.AlignRight), fin)
         p.setFont(self.font())
         p.setPen(discret)
         # Coupe bien plus courte que celles qu'on lui compare : sans son orientation, la rangée n'a pas la place.
@@ -1035,7 +1051,8 @@ class ProfilWidget(QWidget):
         if not etroite and (self._i_survol is None or not self._series()):  # la lecture de plusieurs coupes prend toute la rangée
             p.drawText(QRectF(x_a + large_a, y_axe, zone.width() / 2, fm.height()), int(Qt.AlignmentFlag.AlignLeft), gauche)
             p.drawText(QRectF(x_b - zone.width() / 2, y_axe, zone.width() / 2 - large_fin, fm.height()), int(Qt.AlignmentFlag.AlignRight), droite)
-        milieu = f"{_nombre(pr.longueur, 0)} m · hauteurs × {_nombre(exag, 0) if exag >= 2 else _nombre(exag, 1)}"
+        de, a = self._domaine() if self._appui else (0.0, pr.longueur)
+        milieu = f"{_nombre(a - de, 0)} m · hauteurs × {_nombre(exag, 0) if exag >= 2 else _nombre(exag, 1)}"
         if pr.empilees:
             milieu += f" · {len(pr.empilees)} coupes empilées, médiane en gras"
         elif retiree:
@@ -1249,9 +1266,13 @@ class ProfilWidget(QWidget):
             p.setPen(discret)
             if s:
                 depuis, _fleche, vers = k.profil.orientation.partition(" → ")
-                p.drawText(QPointF(X(s[0][0]), zone.bottom() + fm.ascent() + 1), f"A · {depuis}" if depuis else "A")
-                fin = f"{vers} · B" if vers else "B"
-                p.drawText(QPointF(X(s[-1][0]) - fm.horizontalAdvance(fin), zone.bottom() + fm.ascent() + 1), fin)
+                longs, courts = (f"A · {depuis}" if depuis else "A", f"{vers} · B" if vers else "B"), ("A", "B")
+                debut, fin = X(s[0][0]), X(s[-1][0])        # une coupe courte à côté d'une longue : les lettres seules
+                for a_gauche, a_droite in (longs, courts):
+                    if fm.horizontalAdvance(a_gauche) + fm.horizontalAdvance(a_droite) + 8 <= fin - debut:
+                        p.drawText(QPointF(debut, zone.bottom() + fm.ascent() + 1), a_gauche)
+                        p.drawText(QPointF(fin - fm.horizontalAdvance(a_droite), zone.bottom() + fm.ascent() + 1), a_droite)
+                        break
         p.setPen(discret)
         p.drawText(QRectF(0, self.height() - fm.height() - 3, self.width(), fm.height()), int(Qt.AlignmentFlag.AlignHCenter),
                    f"mêmes échelles · {_nombre(a - de, 0)} m · hauteurs × {_nombre(exag, 0 if exag >= 2 else 1)}"
@@ -2085,7 +2106,7 @@ class CoupePanel(QWidget):
             bas.addWidget(champ)
 
         menu = self._dessin.menu_export()
-        garder = QAction("Dans le projet (couche « Coupes gardées »)", menu)
+        self._action_garder = garder = QAction("Dans le projet (couche « Coupes gardées »)", menu)
         garder.triggered.connect(lambda _c=False: self._garder_la_coupe())
         menu.insertAction(menu.actions()[0], garder)
         menu.insertSeparator(menu.actions()[1])
@@ -2111,6 +2132,8 @@ class CoupePanel(QWidget):
         self._actions_planches["comparaison"].setEnabled(any(c.visible for c in self._comparees))
         self._actions_planches["une"].setEnabled(self._dessin.a_une_coupe())
         self._actions_planches["oui"].setEnabled(self._mode == "detections")
+        for action in (self._action_garder, *self._dessin.actions_valeurs):     # la coupe affichée seule
+            action.setEnabled(self._dessin.a_une_coupe())
 
     # -- réglages des menus
     def _ordre_choisi(self, ordre: str) -> None:
@@ -4537,18 +4560,18 @@ class CoupePanel(QWidget):
         if not coupes:
             return False
         if extension == "xlsx":
-            return cmp_.ecrire_classeur(chemin, coupes, self._cale())
+            return cmp_.ecrire_classeur(chemin, coupes, self._cale(), self._mesure)
         if extension == "csv":
             Path(chemin).write_text(cmp_.csv(coupes, self._cale()), encoding="utf-8-sig")
             return True
-        return ce.ecrire_les_traits(self._projet, chemin, coupes)
+        return ce.ecrire_les_traits(self._projet, chemin, coupes, self._mesure)
 
     def _exporter_la_comparaison(self, extension: str) -> None:
         from qgis.core import QgsSettings
 
         filtre = next(f for e, _l, f in cmp_.FORMATS if e == extension)
         depart = QgsSettings().value(cp.CLE_DOSSIER_EXPORT, "", type=str) or (str(self._dossier) if self._dossier else str(Path.home()))
-        chemin, _f = QFileDialog.getSaveFileName(self, "Exporter la comparaison", str(Path(depart) / f"comparaison_de_coupes.{extension}"), filtre)
+        chemin, _f = QFileDialog.getSaveFileName(self, "Exporter la comparaison", str(Path(depart) / f"{cmp_.NOM_DE_FICHIER}.{extension}"), filtre)
         if not chemin:
             return
         chemin = cp.avec_extension(chemin, extension)
@@ -4559,7 +4582,7 @@ class CoupePanel(QWidget):
             ok = False
         if ok:
             QgsSettings().setValue(cp.CLE_DOSSIER_EXPORT, str(Path(chemin).parent))
-            self._dire("info", f"Comparaison exportée : {Path(chemin).name}")
+            self._dire("info", f"Comparaison exportée : {Path(chemin).name}" + cmp_.sans_les_masquees(self._comparees))
         else:
             self._dire("erreur", f"La comparaison n'a pas pu être écrite dans {chemin} (fichier ouvert ailleurs ?).")
 
@@ -4782,6 +4805,13 @@ class CoupePanel(QWidget):
             p.setBrush(QColor(255, 255, 255))
             p.drawEllipse(QPointF(x, y), rayon, rayon)
             p.drawText(QRectF(x - rayon, y - rayon, 2 * rayon, 2 * rayon), int(Qt.AlignmentFlag.AlignCenter), str(c.numero))
+        metres, noir, y = cm.barre(2 * demi), QColor(20, 20, 20), cote - 16       # un plan sans échelle ne se cite pas
+        long, mot = metres / (2 * demi) * cote, cm.libelle_barre(metres)
+        fm = QFontMetrics(police)
+        p.fillRect(QRectF(8, y - fm.height() - 6, max(long, fm.horizontalAdvance(mot)) + 16, fm.height() + 16), QColor(255, 255, 255, 215))
+        p.setPen(QPen(noir, 3))
+        p.drawLine(QPointF(16, y), QPointF(16 + long, y))
+        p.drawText(QPointF(16, y - 7), mot)
         p.end()
         return image
 
@@ -4793,7 +4823,7 @@ class CoupePanel(QWidget):
         coupes = [c for c in self._comparees if c.visible]
         t = cmp_.tableau(coupes, self._mesure)
         gardees = [j for j, e in enumerate(t.entetes) if j == 0 or e in cmp_.COLONNES_DE_LA_PLANCHE or j in t.fortes]
-        images = [("Superposées", self._dessin.image_de_la_comparaison("superposees"))]
+        images = [("Superposées" if len(coupes) < 2 else f"Superposées, a{dict(cmp_.CALES)[self._cale()][1:]}", self._dessin.image_de_la_comparaison("superposees"))]
         if len(coupes) > 1:
             images.append(("Côte à côte", self._dessin.image_de_la_comparaison("cote")))
         return Page(titre=f"Comparaison de {len(coupes)} coupes" if len(coupes) > 1 else coupes[0].nom, lignes=[""],
@@ -4880,10 +4910,10 @@ class CoupePanel(QWidget):
         if quoi == "une" and not self._dessin.a_une_coupe():
             self._dire("alerte", "Aucune coupe à mettre en planche.")
             return
-        objet = cs.NOM_TRAIT if self._mode == "trait" else self._couche.name()
-        if comparaison:
+        if comparaison:                             # elle se fait aussi sans objet affiché ni couche
             nom = "planche_comparaison.pdf"
         else:
+            objet = cs.NOM_TRAIT if self._mode == "trait" else self._couche.name()
             nom = cp.nom_d_export(objet, None if toutes_les_oui else self._fid, "valides_oui" if toutes_les_oui else "", "pdf")
             nom = nom.replace("coupe_", "planche_" if not toutes_les_oui else "planches_", 1)
         depart = QgsSettings().value(cp.CLE_DOSSIER_EXPORT, "", type=str) or (str(self._dossier) if self._dossier else str(Path.home()))

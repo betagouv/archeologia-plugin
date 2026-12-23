@@ -141,9 +141,18 @@ DEJA = "Cette coupe est déjà dans la comparaison : elle est mise à jour."
 PENTE_D_ENSEMBLE = (" Ce trait n'a pas de limites de structure : sa pente retirée est celle de tout le trait, son relief est "
                     "sous-estimé. Donnez ses limites avec « Mesurer ▾ » : la comparaison suit.")
 RIEN_A_AJOUTER = "Aucune coupe à comparer : montrez d'abord une coupe."
-AIDE_CALE = ("Ce qui est mis en face d'une coupe à l'autre : le milieu de la structure, le point A, ou le sommet "
-             "(le fond, pour un creux)")
+AIDE_CALE = ("Ce qui est mis en face d'une coupe à l'autre : le milieu de la structure (du trait entier, s'il n'a pas de "
+             "limites), le point A, ou le sommet (le fond, pour un creux)")
 AIDE_VUE = "Superposées sur la coupe affichée, ou chacune dans son cadre, toutes aux mêmes échelles"
+
+NOM_DE_FICHIER = "comparaison_de_coupes"
+
+
+def sans_les_masquees(coupes: Sequence["Coupe"]) -> str:
+    """Un fichier n'a que les coupes visibles : c'est dit quand il en manque."""
+    n = sum(not c.visible for c in coupes)
+    return f" (sans {'les' if n > 1 else 'la'} {f'{n} coupes masquées' if n > 1 else 'coupe masquée'})" if n else ""
+
 
 FORMATS = (("xlsx", "Exporter la comparaison en classeur Excel…", "Classeur Excel (*.xlsx)"),
            ("csv", "Exporter la comparaison en tableau CSV…", "Tableau CSV (*.csv)"),
@@ -387,7 +396,8 @@ def valeurs(coupes: Sequence[Coupe], cale: str) -> Tuple[List[str], List[list]]:
     entetes = [{"a": "Distance depuis A (m)", "structure": "Distance au milieu de la structure (m)"}.get(
         cale, "Distance au sommet ou au fond (m)")]
     for c in coupes:
-        entetes += [f"{c.libelle} - écart au sol (m)", f"{c.libelle} - altitude (m)"]
+        reference = "à sa pente d'ensemble" if cm.pour_comparer(c.profil).sol_d_ensemble else "au sol"
+        entetes += [f"{c.libelle} - écart {reference} (m)", f"{c.libelle} - altitude (m)"]
     lignes = []
     for i in range(debut, fin + 1):
         x = i * pas
@@ -410,8 +420,17 @@ def csv(coupes: Sequence[Coupe], cale: str) -> str:
     return "\n".join(";".join(_texte(v) for v in ligne) for ligne in [entetes, *lignes]) + "\n"
 
 
-def ecrire_classeur(chemin: str, coupes: Sequence[Coupe], cale: str) -> bool:
-    """Un classeur Excel de deux feuilles, « Mesures » et « Valeurs » (pilote XLSX de GDAL)."""
+def mesure_en_plus(coupes: Sequence[Coupe], mesure: str) -> Tuple[str, List[str]]:
+    """``(nom, valeur de chaque coupe)`` de la mesure demandée quand aucune colonne des fichiers ne la porte."""
+    t = tableau(coupes, mesure)
+    if len(t.entetes) == len(COLONNES_MESURES):
+        return "", []
+    return t.entetes[2], [ligne[2] for ligne in t.lignes]
+
+
+def ecrire_classeur(chemin: str, coupes: Sequence[Coupe], cale: str, mesure: str = "") -> bool:
+    """Un classeur Excel de deux feuilles, « Mesures » et « Valeurs » (pilote XLSX de GDAL). ``mesure`` : celle
+    demandée dans « Mesurer ▾ », en dernière colonne si aucune ne la porte déjà."""
     from osgeo import ogr
 
     pilote = ogr.GetDriverByName("XLSX")
@@ -422,10 +441,13 @@ def ecrire_classeur(chemin: str, coupes: Sequence[Coupe], cale: str) -> bool:
     source = pilote.CreateDataSource(str(chemin))
     if source is None:
         return False
-    for feuille, (entetes, lignes) in (("Mesures", (list(COLONNES_MESURES), mesures(coupes))), ("Valeurs", valeurs(coupes, cale))):
+    nom_en_plus, en_plus = mesure_en_plus(coupes, mesure)
+    table = [*COLONNES_MESURES, *([nom_en_plus] if en_plus else [])], [[*ligne, *en_plus[i:i + 1]] for i, ligne in enumerate(mesures(coupes))]
+    de_texte = (*COLONNES_DE_TEXTE, len(COLONNES_MESURES))
+    for feuille, (entetes, lignes) in (("Mesures", table), ("Valeurs", valeurs(coupes, cale))):
         couche = source.CreateLayer(feuille, geom_type=ogr.wkbNone)
         for i, nom in enumerate(entetes):
-            sorte = (ogr.OFTString if feuille == "Mesures" and i in COLONNES_DE_TEXTE else ogr.OFTInteger if feuille == "Mesures" and i == 0
+            sorte = (ogr.OFTString if feuille == "Mesures" and i in de_texte else ogr.OFTInteger if feuille == "Mesures" and i == 0
                      else ogr.OFTReal)
             couche.CreateField(ogr.FieldDefn(nom, sorte))
         for ligne in lignes:

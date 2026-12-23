@@ -802,7 +802,7 @@ def test_la_comparaison_tient_dans_le_cadre_et_dans_la_legende():
     echelle = _corps(DOCK, "ProfilWidget", "_echelle")
     assert "self._domaine()" in echelle and "(*self._series(), *self._nuages_compares())" in echelle
     assert "self._legende()" in _corps(DOCK, "ProfilWidget", "_peindre_l_export")
-    assert "la coupe du titre" in _corps(DOCK, "ProfilWidget", "_legende")
+    assert "(coupe affichée)" in _corps(DOCK, "ProfilWidget", "_legende")
 
 
 def test_une_couche_decochee_montre_quand_meme_sa_coupe():

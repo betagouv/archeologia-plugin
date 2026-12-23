@@ -735,8 +735,8 @@ def dxf_du_profil(p: cp.Profil, exageration: float = 1.0) -> str:
     return "\n".join(["0", "SECTION", "2", "ENTITIES", *corps, "0", "ENDSEC", "0", "EOF"]) + "\n"
 
 
-FORMATS_VALEURS = (("csv", "Exporter les valeurs en tableau CSV…", "Tableau CSV (*.csv)"),
-                   ("dxf", "Exporter le dessin en DXF…", "Dessin DXF (*.dxf)"))
+FORMATS_VALEURS = (("csv", "Exporter les valeurs de la coupe affichée en CSV…", "Tableau CSV (*.csv)"),
+                   ("dxf", "Exporter le dessin de la coupe affichée en DXF…", "Dessin DXF (*.dxf)"))
 
 
 # ── Nuage : hauteur de la végétation (A9) ────────────────────────────────────────────────────────────

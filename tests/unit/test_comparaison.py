@@ -111,13 +111,33 @@ def test_le_tableau_porte_la_mesure_demandee_de_chaque_coupe():
     assert len(t.a_copier().splitlines()) == 4
 
 
+def test_les_fichiers_ont_la_mesure_demandee_qu_aucune_colonne_ne_porte():
+    """Le classeur n'avait pas la colonne que le tableau montrait en gras."""
+    coupes = _coupes(_bosse(20), _bosse(20, emprise=False))
+    assert cmp_.mesure_en_plus(coupes, "mi") == ("", []) == cmp_.mesure_en_plus(coupes, "")
+    nom, valeurs = cmp_.mesure_en_plus(coupes, "corde")
+    assert nom == "Profondeur entre les bords" and valeurs[0].endswith("m") and valeurs[1] == ""
+
+
+def test_un_fichier_dit_les_coupes_masquees_et_l_ecart_a_la_pente():
+    d = [float(i) for i in range(31)]
+    coupes = _coupes(_bosse(20), cp.Profil(distances=d, altitudes=[163.0 - 0.17 * x for x in d], dedans=[False] * 31))
+    entetes = cmp_.valeurs(coupes, "a")[0]
+    assert entetes[1].endswith("écart au sol (m)") and entetes[3].endswith("écart à sa pente d'ensemble (m)")
+    assert cmp_.sans_les_masquees(coupes) == ""
+    coupes[0].visible = False
+    assert cmp_.sans_les_masquees(coupes) == " (sans la coupe masquée)"
+    coupes[1].visible = False
+    assert cmp_.sans_les_masquees(coupes) == " (sans les 2 coupes masquées)"
+
+
 def test_les_traits_exportes_ont_une_colonne_par_mesure():
     """Il en manquait : les suivantes étaient décalées, l'irrégularité du sol lue comme une largeur."""
     import re
 
     source = (Path(__file__).resolve().parents[2] / "src" / "ui" / "coupe_ecritures.py").read_text(encoding="utf-8")
     champs = re.findall(r'\("(\w+)", "(?:réel|texte)"\)', source.split("def ecrire_les_traits")[1].split("memoire =")[0])
-    assert len(champs) == len(cmp_.COLONNES_MESURES) + 1 and champs[-1] == "couleur"
+    assert len(champs) == len(cmp_.COLONNES_MESURES) + 2 and champs[-2:] == ["couleur", "mesure_demandee"]
     for nom, colonne in zip(champs, cmp_.COLONNES_MESURES):
         assert nom.split("_")[0][:4] in colonne.lower().replace("é", "e").replace("°", "") or nom in ("numero", "nom", "marge_volume_m3", "pris_ou"), (nom, colonne)
 

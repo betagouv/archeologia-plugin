@@ -312,7 +312,73 @@ def objets_disparus(b: Banc, verdict) -> None:
     b.tumulus.setName("Tumulus")
 
 
-PARTIES = (remontrer, limites_d_un_trait, objets_disparus)
+def _feuille(chemin: Path, nom: str) -> list:
+    """``[en-têtes, ligne, ligne…]`` d'une feuille d'un classeur ou d'une couche."""
+    from osgeo import ogr
+
+    source = ogr.Open(str(chemin))
+    couche = source.GetLayerByName(nom)
+    defn = couche.GetLayerDefn()
+    return [[defn.GetFieldDefn(j).GetName() for j in range(defn.GetFieldCount())],
+            *[[e.GetField(j) for j in range(defn.GetFieldCount())] for e in couche]]
+
+
+def exports(b: Banc, verdict) -> None:
+    """Un fichier dit la même chose que l'écran, et porte le nom de ce qu'il contient."""
+    p, garder = b.p, b.p._bouton_export
+    b.montrer(b.tumulus, b.f[0])
+    b.comparer()
+    b.choisir(garder, "En image", "Exporter la coupe en image PNG")
+    verdict("image d'une seule coupe : elle porte son nom", b.dialogues[-1][1].startswith("coupe_tumulus_1"), b.dialogues[-1])
+    b.montrer(b.talus, b.t[0])
+    b.comparer()
+    b.tracer((25, 160), (55, 160))
+    b.comparer()
+    b.choisir(garder, "En image", "Exporter la coupe en image PNG")
+    dessin = p._dessin
+    verdict("image à plusieurs coupes : « comparaison », et la légende dit à qui sont les mesures",
+            b.dialogues[-1][1] == "comparaison_de_coupes.png" and "Comparaison de 3 coupes" in dessin._entete()
+            and [n for _t, n in dessin._legende()][2] == f"3 · {b.coupe()} (coupe affichée)", f"{b.dialogues[-1]} {dessin._entete()}")
+    b.montrer(b.tumulus, b.f[1])
+    crayon, nom = dessin._legende()[0]
+    verdict("coupe affichée sans être comparée : la légende la nomme, dans la couleur de sa courbe",
+            "n° 2" in nom and crayon.color().name() == dessin._couleur.name() and "Comparaison de 4 coupes" in dessin._entete(), f"{nom} {crayon.color().name()}")
+    b.choisir(p._bouton_mesurer, "Dénivelé")
+    b.masquer(1)
+    b.clic("Tableau")
+    for sorte in ("Exporter la comparaison en classeur", "Exporter la comparaison en tableau CSV", "Exporter les traits"):
+        b.choisir(garder, "En tableau", sorte)
+        verdict(f"« {sorte}… » : dit qu'une coupe masquée n'y est pas", "sans la coupe masquée" in b.etat(), b.etat())
+    table = p._tableau.table
+    ecran = {table.item(i, 0).text(): table.item(i, 2).text() for i in range(table.rowCount())}
+    entetes, *lignes = _feuille(b.racine / "comparaison_de_coupes.xlsx", "Mesures")
+    verdict("classeur : la mesure demandée y est, comme au tableau", entetes[-1] == "Dénivelé de la marche" and len(lignes) == 2
+            and all((ligne[-1] or "—") == ecran[str(ligne[0])] for ligne in lignes), f"{entetes[-1]} {[ligne[-1] for ligne in lignes]}")
+    entetes, *lignes = _feuille(b.racine / "comparaison_de_coupes.gpkg", "traits_de_coupe")
+    verdict("couche des traits : la mesure demandée y est aussi", entetes[-1] == "mesure_demandee" and str(lignes[0][-1]).startswith("Dénivelé de la marche : "), lignes[0][-1])
+    entetes = (b.racine / "comparaison_de_coupes.csv").read_text(encoding="utf-8-sig").splitlines()[0]
+    verdict("valeurs : un trait sans limites donne l'écart à sa pente, pas « au sol »",
+            "2 · Talus et fossés n° 1 · Au milieu - écart au sol (m)" in entetes and " - écart à sa pente d'ensemble (m);3 · " in entetes, entetes)
+    b.masquer(1)
+    b.liste(p._bande_comparaison._vue, 1)
+    b.choisir(garder, "En image", "Exporter la coupe en PDF")
+    verdict("côte à côte : l'image est celle de la comparaison", b.dialogues[-1][1] == "comparaison_de_coupes.pdf", b.dialogues[-1])
+    b.liste(p._bande_comparaison._vue, 0)
+    b.tracer((85, 100), (115, 100))
+    b.clic("Supprimer")
+    b.choisir(garder, "En image", "Exporter la coupe en SVG")
+    svg = (b.racine / "comparaison_de_coupes.svg").read_text(encoding="utf-8")
+    verdict("sans coupe affichée : l'image porte le nom et le titre de la comparaison",
+            b.dialogues[-1][1] == "comparaison_de_coupes.svg" and "Comparaison de 3 coupes" in svg, b.dialogues[-1])
+    grises = [b.entree(garder, "En tableau", mot).isEnabled() for mot in ("Exporter les valeurs de la coupe affichée", "Exporter le dessin")]
+    verdict("sans coupe affichée : ce qui ne vaut que pour elle est grisé", not any(grises) and not b.entree(garder, "Dans le projet").isEnabled())
+    couche, p._couche, p._mode = p._couche, None, "detections"
+    b.choisir(garder, "En planche", "Planche de la comparaison")
+    p._couche, p._mode = couche, "trait"
+    verdict("planche de la comparaison sans aucune couche affichée", b.dialogues[-1][1] == "planche_comparaison.pdf" and "1 planche écrite" in b.etat(), b.etat())
+
+
+PARTIES = (remontrer, limites_d_un_trait, objets_disparus, exports)
 
 
 if __name__ == "__main__":

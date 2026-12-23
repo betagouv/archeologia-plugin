@@ -108,9 +108,9 @@ def couche_des_mesures(projet, dossier, crs):
     return couche(projet, chemin, cs.COUCHE_MESURES, cs.NOM_COUCHE_MESURES, cs.CHAMPS_MESURES, "LineString", crs)
 
 
-def ecrire_les_traits(projet, chemin: str, coupes) -> bool:
+def ecrire_les_traits(projet, chemin: str, coupes, mesure: str = "") -> bool:
     """Les traits des coupes comparées dans un GeoPackage neuf, avec leurs mesures, tous dans le système de
-    coordonnées de la première."""
+    coordonnées de la première. ``mesure`` : celle demandée, écrite en toutes lettres si aucun champ ne la porte."""
     from qgis.core import QgsCoordinateTransform, QgsGeometry, QgsPointXY, QgsVectorFileWriter, QgsVectorLayer
 
     from ..app.services import comparaison as cmp_
@@ -121,15 +121,18 @@ def ecrire_les_traits(projet, chemin: str, coupes) -> bool:
               # étaient décalées (l'irrégularité du sol sous « largeur à mi-hauteur », 2026-12-23).
               ("irregularite_m", "réel"), ("largeur_mi_hauteur_m", "réel"), ("largeur_au_pied_m", "réel"), ("flanc_a_pct", "réel"),
               ("flanc_b_pct", "réel"), ("section_dessus_m2", "réel"), ("section_dessous_m2", "réel"), ("volume_m3", "réel"),
-              ("marge_volume_m3", "réel"), ("altitude_min_m", "réel"), ("altitude_max_m", "réel"), ("pris_ou", "texte"), ("couleur", "texte"))
+              ("marge_volume_m3", "réel"), ("altitude_min_m", "réel"), ("altitude_max_m", "réel"), ("pris_ou", "texte"), ("couleur", "texte"),
+              ("mesure_demandee", "texte"))
     memoire = QgsVectorLayer(f"LineString?crs={crs.authid() or crs.toWkt()}", "traits", "memory")
     memoire.dataProvider().addAttributes([_champ(n, s) for n, s in champs])
     memoire.updateFields()
-    for c, ligne in zip(coupes, cmp_.mesures(coupes)):
+    nom, en_plus = cmp_.mesure_en_plus(coupes, mesure)
+    for i, (c, ligne) in enumerate(zip(coupes, cmp_.mesures(coupes))):
+        demandee = f"{nom} : {en_plus[i]}" if en_plus and en_plus[i] else None
         trait = QgsGeometry.fromPolylineXY([QgsPointXY(x, y) for x, y in c.points])
         if c.crs is not None and c.crs != crs:
             trait.transform(QgsCoordinateTransform(c.crs, crs, projet))
-        if ajouter(memoire, trait, dict(zip((n for n, _s in champs), [*ligne, c.couleur]))) is None:
+        if ajouter(memoire, trait, dict(zip((n for n, _s in champs), [*ligne, c.couleur, demandee]))) is None:
             return False
     options = QgsVectorFileWriter.SaveVectorOptions()
     options.driverName, options.layerName = "GPKG", "traits_de_coupe"
