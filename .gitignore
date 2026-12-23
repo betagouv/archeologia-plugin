@@ -11,6 +11,8 @@ __pycache__/
 !.claude/skills/manuel-integre/
 # Runbooks du projet (aucun secret : l'adresse du dépôt vit dans deploy.config.json)
 !.claude/commands/
+# Règles par sujet, chargées selon le fichier ouvert (cf. CLAUDE.md § Règles spécialisées)
+!.claude/rules/
 .superpowers/
 
 # PyInstaller (dev/runner_onnx build artifacts)

@@ -1,0 +1,17 @@
+---
+paths:
+  - "dev/package_plugin.py"
+  - "dev/build_quadrillage_from_wfs.py"
+  - "metadata.txt"
+  - "src/pipeline/ign/quadrillage_paths.py"
+  - ".claude/commands/livraison.md"
+  - "tests/unit/test_{package_plugin,zip_reel}.py"
+---
+
+# Empaquetage du ZIP et grille IGN
+
+Déplacé tel quel de `CLAUDE.md` (2026-12-22) : chargé seulement quand un fichier concerné est ouvert.
+
+`dev/package_plugin.py` produces `archeologia.<version>.zip` (e.g. `archeologia.0.7.0.zip`) — `zip_filename()` = `<PLUGIN_NAME>.<version>` from `metadata.txt`'s `version`. **The prefix before the first dot MUST equal the ZIP's internal root folder (`archeologia`)**: on a *repository* install QGIS derives the install-dir name from the zip filename split on the first `.`, so a mismatch fails with "répertoire mal nommé" (the old `ArcheologIA_v<version>.zip` → expected dir `ArcheologIA_v0` ≠ `archeologia`; `Install from ZIP`, which reads `metadata.txt` instead, still worked — masking the bug). Pass `--repo-url <base>` to also emit a matching `plugins.xml` (`file_name`/`download_url` stay in sync with the zip; the repo URL is a CLI arg, **never committed** — it points at the private OVH repo). Defaults for `--repo-url`/`--output-dir` are read from the gitignored `dev/docs/_local/deploy.config.json` (template `dev/deploy.config.example.json`), so a bare `python dev/package_plugin.py` emits both the zip and `plugins.xml` into `_local/depot` **without hardcoding the private URL** in a committed file. The root folder `archeologia` is the QGIS plugin identity, never versioned. It excludes `dev/`, `tests/`, `.git/`, `.githooks/`, `__pycache__/`, virtualenvs, and named files (`config.json`, `pytest.ini`, `conftest.py`, `run_tests.py`, `.talismanrc`, `.gitignore`). It also strips `.pt`/`.pth` checkpoints (only `.onnx` ships). When adding new dev-only files, either put them under `dev/` or extend the exclusion lists in `package_plugin.py` — otherwise they end up in users' QGIS profile.
+
+The `data/` directory is partially gitignored: `data/models/**`, `data/quadrillage_france/`, and the compiled CV runner binaries are NOT versioned (see `.gitignore`). The quadrillage ships **inside** the ZIP (test PKG-02) as the IGN shapefile **plus its `.qix` spatial index** — the index is what makes the on-canvas tile selection (and `tile_resolver`) responsive on ~525 k features. The IGN zip (`diffusion-lidarhd.ign.fr`) is dead (503 since the Géoplateforme migration): the grid is now rebuilt from the WFS layer `IGNF_LIDAR-HD_METADONNEE:metadata` by `python dev/build_quadrillage_from_wfs.py` (same schema `nom_pkk`/`url_telech`, pagination 5 000, http→https, dash-named tiles fixed, previous set moved to `dev/docs/_local/`, `.qix` rebuilt) — **run it before each release**, the IGN adds ~2 500 tiles every 1–3 weeks. (A GeoPackage was evaluated and rejected: measured *larger* than `.shp`+`.qix`, with no row-drop benefit since every tile has a URL.) **GitHub copy (2026-10-09)** : the raw `.dbf` (~123 MB) exceeds GitHub's 100 MB per-file limit, so the repo versions the grid **compressed**, `data/quadrillage_france.zip` (~23 MB, rewritten by the same script — commit it with each release); `quadrillage_paths.assurer_quadrillage` decompresses it at first need (`tile_resolver`, `grid_layer`; extraction to a sibling folder, `.shp` moved last) and `quadrillage_info` reads the date from inside the archive. The plugin ZIP excludes the archive (it already ships the decompressed grid).

@@ -1,5 +1,6 @@
 """Le panneau « Coupe » (``ui/coupe_dock.py``) n'est pas importable sans QGIS : ses règles se lisent dans le
 source. Énumérations Qt scopées (Qt6), nuage jamais ajouté au projet, entrée de menu retirée au déchargement."""
+import re
 import sys
 from pathlib import Path
 
@@ -120,7 +121,8 @@ def test_le_trait_de_coupe_se_masque_dans_la_vue_3d():
     """Le trait de coupe peut gêner la lecture de la détection : une case du panneau le retire de la carte
     et du relief de la vue 3D ; la coupe dessinée ne change pas."""
     assert "def montrer_trait(" in VUE and "self.trait" in VUE
-    assert "self._trait_case = QCheckBox(" in DOCK and ".montrer_trait(" in DOCK
+    assert 'self._trait_case = QAction("Trait de coupe sur la carte", self)' in DOCK and ".montrer_trait(" in DOCK
+    assert "menu.addAction(self._trait_case)" in DOCK          # dans « Affichage ▾ » depuis le 2026-12-19
     assert "self._bande.setVisible(self._trait_case.isChecked())" in DOCK
 
 
@@ -192,7 +194,7 @@ def test_p1_passer_a_la_suivante_apres_le_verdict():
     assert 'self._enchainer = QCheckBox("Passer à la suivante après le verdict")' in DOCK
     assert "self._enchainer.setChecked(self._reglage(CLE_ENCHAINER, False))" in DOCK
     assert "if ok and enchainer and valeur is not None and self._enchainer.isChecked():" in DOCK
-    assert "QTimer.singleShot(DELAI_ENCHAINER_MS, lambda: self._aller(1))" in DOCK
+    assert "self._minuteur_suite.setInterval(DELAI_ENCHAINER_MS)" in DOCK and "singleShot(DELAI_ENCHAINER_MS" not in DOCK     # un seul, qui s'arrête
 
 
 def test_p2_les_touches_marchent_depuis_la_carte():
@@ -225,7 +227,7 @@ def test_p10_verdict_donne_visible_et_compteur_de_ce_qui_reste():
     celles des couches) ; le compteur dit aussi combien de détections affichées ont un verdict, compte tenu
     à jour par le signal ``attributeValueChanged`` de la couche (panneau, formulaire ou table)."""
     assert 'b.setText(("✓ " if donne else "") + self._libelles[verdict])' in DOCK and "police.setBold(donne)" in DOCK
-    assert "avec verdict" in DOCK and "couche.attributeValueChanged.connect(" in DOCK
+    assert "avec verdict" in DOCK and "(couche.attributeValueChanged," in DOCK
     assert "def _valeur_changee(" in DOCK and "self._verdicts_donnes.clear()" in DOCK
     assert "setStyleSheet" not in DOCK[DOCK.index("    def _activer_gestes("):DOCK.index("    def _texte_du_rang(")]
 
@@ -235,7 +237,7 @@ def test_p11_ce_qui_ne_peut_rien_faire_est_grise():
     ne s'active qu'avec une détection sélectionnée et le MNT du traitement dans le projet, et son infobulle
     dit ce qui manque. La vue ne s'ouvre plus sur toute l'étendue de la carte."""
     gestes = DOCK[DOCK.index("    def _activer_gestes("):DOCK.index("    def _texte_du_rang(")]
-    assert "self._pente.setEnabled(coupe_montree)" in gestes and "self._trait_case.setEnabled(coupe_montree)" in gestes
+    assert "self._regler_la_pente()" in gestes and "self._trait_case.setEnabled(coupe_montree)" in gestes
     assert "self._bouton_3d.setEnabled(refus is None)" in gestes and "refus or self._infobulle_3d" in gestes
     assert "def possible(" in VUE and "v3.SANS_DETECTION" in DOCK
     assert "if self._vue3d is None or self._refus_3d() is not None:" in DOCK
@@ -243,16 +245,17 @@ def test_p11_ce_qui_ne_peut_rien_faire_est_grise():
 
 def test_p13_les_champs_de_la_coupe_libre_se_nomment():
     """« 0 ° » et « 60 m » sans étiquette ne se devinaient pas : chaque champ porte son nom en préfixe, et
-    la direction s'écrit aussi en clair (« nord → sud », la même fonction que sous la coupe)."""
+    la direction s'écrit aussi en clair (« nord → sud », la même fonction que sous la coupe) : sous le dessin
+    (« A · nord … sud · B ») et, depuis le 2026-12-19, dans l'infobulle du champ plutôt que dans un texte à côté."""
     assert 'self._direction.setPrefix("direction ")' in DOCK and 'self._longueur.setPrefix("longueur ")' in DOCK
-    assert "self._sens_libre.setText(profil.orientation)" in DOCK
+    assert "self._direction.setToolTip(f\"{AIDE_DIRECTION} Ici : {profil.orientation}.\"" in DOCK
 
 
 def test_p5_titre_et_etat_elides_et_structure_ecrite_une_fois():
     """Le titre et la ligne d'état étaient coupés net, au milieu d'un mot sous Qt6 : étiquettes élidées (points
     de suspension, texte entier en infobulle). Le nom de la structure, déjà dans la liste voisine, quitte le titre."""
-    assert DOCK.count("EtiquetteElidee(") == 2 and "self._etat.setText(" not in DOCK and "self._titre.setText(" not in DOCK
-    assert 'cp.titre("", self._attributs, sol_d_abord=True)' in DOCK
+    assert DOCK.count("EtiquetteElidee(") == 1 and "self._etat.setText(" not in DOCK and "self._titre.setText(" not in DOCK
+    assert 'cp.titre(self._nom_de_l_objet(self._couche, self._fid), self._attributs, sol_d_abord=True)' in DOCK
     elide = (RACINE / "src" / "ui" / "widgets" / "etiquette_elidee.py").read_text(encoding="utf-8")
     assert enums_plats(elide) == [] and "ElideRight" in elide and "def texte(" in elide
 
@@ -262,7 +265,7 @@ def test_p4_le_mode_d_emploi_quitte_la_ligne_d_etat():
     (``coupe.ligne_d_etat``) ; « tirets : ligne de sol » s'écrit dans le dessin, la phrase entière dans son
     infobulle, qui ne s'ouvre pas sur le tracé (le survol y lit les valeurs)."""
     assert "self._etat.set_texte(" in DOCK and DOCK.count("self._etat.set_texte(") == 1
-    assert "cp.ligne_d_etat(self._message, self._alertes, self._faits)" in DOCK
+    assert "cp.ligne_d_etat(self._message, [*self._alertes, *self._alertes_de_la_comparaison()], self._faits)" in DOCK
     assert "cp.LEGENDE_SOL" in DOCK and "cp.AIDE_PENTE_RETIREE" in DOCK and "QEvent.Type.ToolTip" in DOCK
     assert 'self._dire("erreur", "Le verdict n' in DOCK
     assert "Hauteurs par rapport à la ligne de sol (tirets).\"" not in DOCK
@@ -288,7 +291,7 @@ def test_p12_contrastes_du_dessin_et_lisere_du_trait_sur_la_carte():
     assert "OPACITE_DISCRET = 165" in DOCK and "discret.setAlpha(OPACITE_DISCRET)" in DOCK
     assert "cp.contraste(self._couleur.getRgb(), fond.getRgb()) < cp.CONTRASTE_MINIMAL" in DOCK
     assert "self._lisere = QgsRubberBand(" in DOCK and "self._lisere.setVisible(self._trait_case.isChecked())" in DOCK
-    assert "for element in (self._bande, self._lisere, self._marqueur):" in DOCK
+    assert "for element in (self._bande, self._lisere, self._emprise_bande, self._marqueur, self._lisere_des_pieds," in DOCK
 
 
 def test_p8_la_barre_3d_est_repliee_tant_que_la_vue_est_fermee():
@@ -326,7 +329,9 @@ def test_p9_tourner_autour_de_la_detection_depuis_le_panneau():
     assert [c[0] for c in vue_3d.COMMANDES_CAMERA] == ["gauche", "droite", "haut", "bas", "loin", "pres", "dessus"]
     assert "def bouger(" in VUE and "self._viser(*v3.pose(" in VUE
     assert "for geste, libelle, touche, infobulle in v3.COMMANDES_CAMERA:" in DOCK
-    assert "raccourci.setEnabled(ouverte)" in DOCK and "installEventFilter" not in DOCK
+    assert "raccourci.setEnabled(ouverte)" in DOCK
+    # Entrée dans un champ de nombre, double-clic sur un verdict : jamais un filtre sur la carte de QGIS.
+    assert sorted(re.findall(r"(\w+)\.installEventFilter", DOCK)) == ["b", "champ"]
 
 
 def test_p16_la_souris_de_la_vue_3d_est_celle_de_la_demonstration():
@@ -359,17 +364,18 @@ def test_p17_le_panneau_s_ouvre_depuis_la_barre_d_outils():
     """Une icône à côté de celle de l'assistant : une case qui suit la visibilité du panneau, retirée de la
     barre d'outils au déchargement."""
     assert "self.iface.addToolBarIcon(self.coupe_action)" in MAIN and "self.iface.removeToolBarIcon(self.coupe_action)" in MAIN
-    assert "self.coupe_action.setCheckable(True)" in MAIN and "icon_coupe.svg" in MAIN
-    assert (RACINE / "data" / "icon_coupe.svg").is_file()
+    assert "self.coupe_action.setCheckable(True)" in MAIN and "icon_coupe.png" in MAIN
+    assert (RACINE / "data" / "icon_coupe.png").is_file()
     assert 'NOM_ACTION = "ArcheologiaCoupeAction"' in DOCK and 'setObjectName("ArcheologiaCoupeAction")' in MAIN
     assert "self._action.setChecked(not self.isHidden())" in DOCK and "def masquer(" in DOCK
 
 
 def test_p7_le_manuel_decrit_le_panneau():
-    """Règle du projet : toute fonctionnalité visible a son chapitre. Le panneau a sa section dans « Vos
-    résultats dans QGIS », avec son image et ses touches."""
-    chapitre = (RACINE / "aide" / "08-resultats.md").read_text(encoding="utf-8")
-    assert "## Valider avec la coupe" in chapitre and "img/coupe-detections.png" in chapitre
+    """Règle du projet : toute fonctionnalité visible a son chapitre. Le panneau a le sien depuis le
+    2026-12-23 (cinq mille mots noyaient « Vos résultats »), avec son image et ses touches ; « Aide » l'ouvre."""
+    assert 'cle="coupe"' in _corps(DOCK, "CoupePanel", "_ouvrir_l_aide")
+    chapitre = (RACINE / "aide" / "09-coupe.md").read_text(encoding="utf-8")
+    assert "## Donner un verdict" in chapitre and "img/coupe-detections.png" in chapitre
     assert (RACINE / "aide" / "img" / "coupe-detections.png").is_file()
     for mot in ("Passer à la suivante après le verdict", "Souris : tourner autour de la détection", "Suppr", "Maj+Espace", "Recadre"):
         assert mot.lower() in chapitre.lower(), mot
@@ -384,8 +390,8 @@ def test_un_i_montre_les_raccourcis_du_panneau():
     for touche in ("O · P · N", "Suppr", "Maj+Espace", "1 · 2 · 3 · L", "←"):
         assert touche in html
     assert 'QPushButton("ⓘ")' in DOCK and "cp.raccourcis_html()" in DOCK and "Qt.FocusPolicy.NoFocus" in DOCK
-    manuel = (RACINE / "aide" / "08-resultats.md").read_text(encoding="utf-8")
-    assert "ⓘ" in manuel[manuel.index("## Valider avec la coupe"):manuel.index("## Les traces d'un traitement")]
+    manuel = (RACINE / "aide" / "09-coupe.md").read_text(encoding="utf-8")
+    assert "ⓘ" in manuel
 
 
 def test_la_coupe_libre_s_allonge_devant_une_detection_plus_grande():
@@ -541,3 +547,408 @@ def test_des_marques_se_posent_d_un_clic_sur_la_coupe():
     assert "cp.EFFACER_MARQUES" in _corps(DOCK, "ProfilWidget", "contextMenuEvent")
     dessin = _corps(DOCK, "ProfilWidget", "_dessiner_les_marques")
     assert "cp.cote_entre(" in dessin
+
+
+# ── coupe ouverte (2026-12-19) : au-delà des détections ──────────────────────────────────────────────
+
+def test_le_panneau_n_ecrit_jamais_dans_une_couche_de_l_utilisateur():
+    """Décision du 2026-12-19 : devant une couche de l'archéologue, le panneau mesure et n'écrit rien. Les
+    touches O, P, N restent des raccourcis du panneau : chaque geste d'écriture refuse hors des détections."""
+    ecrire = _corps(DOCK, "CoupePanel", "_ecrire_champ")
+    assert "not est_couche_de_detections(couche)" in ecrire and ecrire.index("est_couche_de_detections") < ecrire.index("indexFromName")
+    assert 'self._mode != "detections"' in _corps(DOCK, "CoupePanel", "_donner_verdict").split("idx")[0]
+    activer = _corps(DOCK, "CoupePanel", "_activer_gestes")
+    assert "for element in self._bloc_verdict" in activer and "element.setVisible(detections)" in activer
+
+
+def test_les_coupes_gardees_vont_dans_leur_propre_fichier():
+    """Jamais dans le GeoPackage des détections : une relance ne les écrase pas. L'ajout d'une structure a été
+    retiré à la demande de l'utilisateur (2026-12-19) : il ne doit pas revenir par un autre chemin."""
+    ecritures = (RACINE / "src" / "ui" / "coupe_ecritures.py").read_text(encoding="utf-8")
+    assert "cs.chemin_des_mesures(dossier)" in ecritures and "ajouts" not in ecritures
+    assert "_ajouter_la_structure" not in DOCK and "QDialog" not in DOCK
+    assert "detections" not in ecritures.split('"""', 2)[2]                          # le code, sans la note d'en-tête
+    assert "ce.couche_des_mesures(" in _corps(DOCK, "CoupePanel", "_garder_la_coupe")
+    # La couche des coupes gardées n'est pas proposée à la coupe (on couperait en travers de ses propres traits).
+    assert "cs.NOM_COUCHE_MESURES" in DOCK.split("def couches_de_l_utilisateur")[1].split("\nclass ")[0]
+
+
+def test_l_outil_de_trace_rend_la_carte():
+    """Le tracé prend l'outil de la carte : il le rend à la fin, à l'abandon, et quand le panneau se range."""
+    assert "self._lacher_l_outil()" in _corps(DOCK, "CoupePanel", "ranger")
+    assert "self._lacher_l_outil()" in _corps(DOCK, "CoupePanel", "_outil_fini")
+    lacher = _corps(DOCK, "CoupePanel", "_lacher_l_outil")
+    assert "setMapTool(precedent)" in lacher and "RuntimeError" in lacher
+    outil = (RACINE / "src" / "ui" / "map_tools" / "tracer_tool.py").read_text(encoding="utf-8")
+    assert "int(event.key())" in outil and "_code(Qt.Key.Key_Escape)" in outil      # Qt6 : Qt.Key n'est plus un entier
+
+
+def test_une_grande_couche_de_l_utilisateur_ne_se_parcourt_pas():
+    """La grille IGN (525 000 dalles) dans le projet ne doit pas être lue en entier à chaque objet montré."""
+    fids = _corps(DOCK, "CoupePanel", "_fids_de")
+    assert "couche.featureCount() > PARCOURS_MAX" in fids and fids.index("PARCOURS_MAX") < fids.index("self._fiches_de(")
+    # Choisir une couche dans la liste montre aussitôt un objet (retour du 2026-12-19), sauf une couche trop grande.
+    choisie = _corps(DOCK, "CoupePanel", "_structure_choisie")
+    assert "self._couche.id() in self._trop_grande" in choisie
+    assert choisie.index("self._trop_grande") < choisie.index("self._aller(1)")
+
+
+def test_le_terrain_se_trouve_par_l_emprise_et_une_couche_d_altitude_ne_se_prend_que_choisie():
+    trouver = _corps(DOCK, "CoupePanel", "_trouver_terrain")
+    assert "cs.choisir(" in trouver and "t.dossier is not None or t.cle == self._terrain_impose" in trouver
+    assert "isGeographic()" in _corps(DOCK, "CoupePanel", "_terrains")              # jamais un terrain en degrés
+    assert "self._crs" in _corps(DOCK, "CoupePanel", "_vers_carte")                 # le trait vit dans le CRS du terrain
+
+
+def test_les_menus_gardent_la_largeur_du_panneau_et_marchent_sous_qt6():
+    choix = _corps(DOCK, "CoupePanel", "_choix")
+    assert "from qgis.PyQt.QtGui import QActionGroup" in choix and "from qgis.PyQt.QtWidgets import QActionGroup" in choix
+    menus = _corps(DOCK, "CoupePanel", "_construire_menus")
+    for libelle in ("Mesurer ▾", "Affichage ▾"):
+        assert libelle in menus
+    assert "bas.addWidget(self._bouton_parcours)" in menus     # dans la colonne des verdicts, il rognait le compteur
+    assert "cm.FORMATS_PLANCHE" in menus and '"Tracer une coupe"' in _corps(DOCK, "CoupePanel", "_construire")
+
+
+def test_rien_ne_bouge_quand_on_pose_une_marque():
+    """Retour de l'utilisateur (2026-12-19) : la première marque faisait descendre la courbe (rangée des
+    numéros réservée seulement une fois posée)."""
+    zone = _corps(DOCK, "ProfilWidget", "_zone")
+    assert "rangee = fm.height() + 6\n" in zone and "if self._marques" not in zone
+
+
+def test_la_carte_montre_ce_qui_est_coupe():
+    """Retour de l'utilisateur (2026-12-19) : « Empilées » et « En long » dessinaient le même trait sur la carte
+    (l'axe). Les coupes empilées y dessinent leur peigne de coupes en travers."""
+    assert "self._montrer_trait(trait, peigne=profil.traits, " in _corps(DOCK, "CoupePanel", "_tracer")
+    assert "fromMultiPolylineXY" in _corps(DOCK, "CoupePanel", "_montrer_trait")
+
+
+def test_la_coupe_de_comparaison_reste_dans_le_cadre():
+    """Retour de l'utilisateur (2026-12-19) : un profil type plus haut que la détection montrée sortait du
+    cadre par le haut. L'échelle ajustée tient compte de la coupe de comparaison, comme des points du nuage."""
+    echelle = _corps(DOCK, "ProfilWidget", "_echelle")
+    assert "self._fantome_dessine()" in echelle and echelle.index("_fantome_dessine") < echelle.index("impose is not None")
+    assert "self._fantome_dessine()" in _corps(DOCK, "ProfilWidget", "_peindre")
+
+
+def test_les_reglages_de_la_coupe_sont_reunis_sous_elle():
+    """Retours de l'utilisateur (2026-12-19) : déplacer la coupe le long d'un talus ; une première glissière, en
+    haut, sans étiquette et cachée pour la coupe libre, ne se trouvait pas ; puis « ce n'est pas logique que ce
+    paramètre soit séparé de ceux gérant la longueur de la coupe et l'angle ». Les trois réglages (où la coupe
+    passe le long du tracé, sa direction, sa longueur) sont côte à côte sous la coupe, nommés, à largeurs
+    fixes, juste avant la ligne d'état : aucun bouton ne bouge quand ils apparaissent."""
+    menus = _corps(DOCK, "CoupePanel", "_construire_menus")
+    assert "QLabel(cm.TITRE_GLISSIERE)" in menus
+    assert "self._glissiere.setMaximumWidth(" in menus and "self._ou.setFixedWidth(" in menus
+    groupe = menus.split("QLabel(cm.TITRE_GLISSIERE)")[1]
+    assert groupe.index("bas.addWidget(element)") < groupe.index("for champ in (self._direction, self._longueur):")
+    assert "bas.addWidget(champ)" in groupe
+    assert menus.index("bas.addWidget(self._bouton_parcours)") < menus.index("QLabel(cm.TITRE_GLISSIERE)")
+    construire = _corps(DOCK, "CoupePanel", "_construire")
+    assert "haut.addWidget(champ)" not in construire and "_sens_libre" not in DOCK
+    regler = _corps(DOCK, "CoupePanel", "_regler_la_glissiere")
+    assert "visible = part is not None and not self._speciale" in regler            # montrée aussi pour la coupe libre
+    segment = _corps(DOCK, "CoupePanel", "_segment")
+    assert "cm.coupe_en_travers(" in segment and "cm.point_du_trace(" in segment
+    assert "self._position = None" in _corps(DOCK, "CoupePanel", "_choisir_coupe")
+    actualiser = _corps(DOCK, "CoupePanel", "_actualiser")
+    assert actualiser.index("!= self._objet_montre") < actualiser.index("self._position = None")
+    assert "setTracking(not self._nuage.currentData())" in construire
+
+
+def test_on_peut_retirer_la_pente_d_un_trait_trace():
+    """Retour de l'utilisateur (2026-12-19) : « pourquoi quand je trace une coupe moi-même, je ne peux pas
+    retirer la pente ? », puis « fais les deux ». Sans structure désignée : la pente d'ensemble du trait, et le
+    dessin le dit (ce n'est pas une ligne de sol). Deux marques désignent la structure : vraie ligne de sol."""
+    courante = _corps(DOCK, "CoupePanel", "_coupe_courante")
+    assert "cr.avec_pieds(profil, *pieds, self._mnt.resolution)" in _corps(DOCK, "CoupePanel", "_avec_les_pieds")
+    assert "cm.avec_pente_d_ensemble(profil)" in courante
+    dessin = _corps(DOCK, "ProfilWidget", "_peindre")
+    assert "pr.sol is not None and not pr.sol_d_ensemble and" in dessin      # « tirets : … » retiré le 2026-12-22
+    assert "pente d'ensemble retirée" in dessin
+    assert 'if k[0] != "trait"' in _corps(DOCK, "CoupePanel", "montrer_trait")
+
+
+def test_mesures_automatiques_sur_un_trait_agit_des_le_clic():
+    """Retours de l'utilisateur (2026-12-23) : « j'ai cliqué sur mesure automatique mais ça n'a rien fait », puis,
+    deux marques posées, « toujours rien », et « je ne comprends pas le principe de la structure est entre les
+    marques ». Deux marques sont les limites ; sans elles, le dessin demande un pied puis l'autre."""
+    demander = _corps(DOCK, "CoupePanel", "_demander")
+    assert "self._poser_les_limites(" in demander and "self._suivre_la_mesure()" in demander
+    assert "and not sans_pieds" in demander         # sans limites, un second clic ne retire pas la mesure : il guide
+    suivre = _corps(DOCK, "CoupePanel", "_suivre_la_mesure")
+    assert "cm.MESURER_UN_PIED" in suivre and "cm.MESURER_L_AUTRE_PIED" in suivre
+    assert "self._dessin.marquee.connect(self._suivre_la_mesure)" in DOCK
+    assert "self._consigne and not self._en_export" in _corps(DOCK, "ProfilWidget", "_peindre")
+    assert "STRUCTURE_ENTRE_LES_MARQUES" not in DOCK
+
+
+def test_la_carte_montre_la_largeur_de_la_coupe_en_bande():
+    """Retour de l'utilisateur (2026-12-19) : « pour la coupe en bande, peux-tu afficher la largeur autour du
+    trait de coupe ? ». La bande moyennée se dessine sur la carte, sous le trait, et suit la case du trait."""
+    assert "largeur=self._bande_m if profil.enveloppe is not None else 0" in _corps(DOCK, "CoupePanel", "_tracer")
+    montrer = _corps(DOCK, "CoupePanel", "_montrer_trait")
+    assert "cm.contour_de_la_bande(" in montrer and "self._emprise_bande.setToGeometry(" in montrer
+    assert montrer.index("self._emprise_bande.reset(") < montrer.index("if segment is None:")     # effacée à chaque trait
+    assert "self._emprise_bande.setVisible(self._trait_case.isChecked())" in _corps(DOCK, "CoupePanel", "_trait_change")
+    assert "self._emprise_bande" in _corps(DOCK, "CoupePanel", "ranger")
+
+
+def test_la_carte_sous_la_coupe_suit_un_changement_de_fond():
+    """Retour de l'utilisateur (2026-12-19) : « pour l'affichage de la carte sous la coupe, ça ne s'actualise
+    pas si je change de fond ». Le changement des couches affichées refait la bande, après un court délai."""
+    debut = _corps(DOCK, "CoupePanel", "__init__")
+    assert "canevas.layersChanged.connect(self._minuteur_carte.start)" in debut and "setSingleShot(True)" in debut
+    refaire = _corps(DOCK, "CoupePanel", "_rafraichir_la_carte_sous_la_coupe")
+    assert "self._action_image.isChecked()" in refaire and "self._dessin.poser_l_image(self._image_sous(" in refaire
+
+
+def test_un_bouton_efface_toutes_les_marques():
+    """Retour de l'utilisateur (2026-12-19) : « mets un bouton qui apparaît quand on place des points sur le
+    graph et qui permet de tous les supprimer ». Posé par-dessus le dessin, dans la rangée des numéros déjà
+    réservée (rien ne bouge) ; caché sans marque, et absent des fichiers exportés."""
+    debut = _corps(DOCK, "ProfilWidget", "__init__")
+    assert "self._bouton_effacer = QToolButton(self)" in debut and "self._effacer_les_marques()" in debut
+    assert "self._bouton_effacer.hide()" in debut and "NoFocus" in debut
+    placer = _corps(DOCK, "ProfilWidget", "_placer_le_bouton_effacer")
+    assert "setVisible(bool(self._marques)" in placer and "self._zone().right()" in placer
+    assert "self._placer_le_bouton_effacer()" in _corps(DOCK, "ProfilWidget", "_poser_les_marques")
+    export = _corps(DOCK, "ProfilWidget", "_peindre_l_export")
+    assert "(self._bouton_effacer, self._bouton_revenir)" in export
+    assert export.index("bouton.hide()") < export.index("self.render(") < export.index("bouton.show()")
+
+
+def test_la_carte_se_cadre_dans_son_propre_systeme():
+    """Séance du 2026-12-22 dans le QGIS de l'utilisateur : la carte et la coupe ne montraient pas le même
+    endroit. L'emprise est ramenée dans le système de la carte **avant** le calcul du cadre."""
+    cadrer = _corps(DOCK, "CoupePanel", "_cadrer")
+    assert cadrer.index("geometrie.transform(") < cadrer.index("cm.cadre(") < cadrer.index("self._canevas.setExtent(")
+    assert "en_degres=cible.isValid() and cible.isGeographic()" in cadrer
+
+
+def test_la_carte_nomme_les_deux_bouts_du_trait():
+    """Demande de l'utilisateur (2026-12-22) : « écris A et B aux bouts du trait sur la carte ». La coupe se lit
+    de A, à gauche, vers B ; pour un trait presque nord-sud le côté gauche change d'un coup (0° : A au nord ;
+    5° : A au sud) et rien sur la carte ne le disait."""
+    montrer = _corps(DOCK, "CoupePanel", "_montrer_trait")
+    assert 'LettreDeBout(self._canevas, "A"), LettreDeBout(self._canevas, "B")' in montrer
+    assert "self._lettres[rang].placer(point, autre, cm.lettre(rang))" in montrer
+    # « ajoute des lettres si j'ajoute des clics à la coupe » : un trait tracé nomme chacun de ses points, sur la
+    # carte comme dans la coupe ; l'axe d'un profil en long, seulement ses deux bouts.
+    assert 'if len(bouts) > 2 and self._mode != "trait":' in montrer
+    assert "nommer_les_sommets=True" in _corps(DOCK, "CoupePanel", "_coupe_courante")
+    dessin = _corps(DOCK, "ProfilWidget", "_peindre")
+    assert "cm.lettre(len(pr.sommets) - 1) if pr.sommets else \"B\"" in dessin and "(pr.sommets or [])[1:-1]" in dessin
+    assert montrer.index("lettre.placer(None, None)") < montrer.index("if segment is None:")     # retirées à chaque trait
+    assert "*self._lettres" in _corps(DOCK, "CoupePanel", "ranger")
+    assert "lettre.setVisible(self._trait_case.isChecked()" in _corps(DOCK, "CoupePanel", "_trait_change")
+    item = (RACINE / "src" / "ui" / "map_tools" / "lettre_item.py").read_text(encoding="utf-8")
+    assert "def updatePosition(self)" in item and "self.toCanvasCoordinates(self._bout)" in item   # suit zoom et déplacement
+
+
+def test_un_panneau_detruit_ne_repond_plus_au_projet():
+    """Séance du 2026-12-22 : après un rechargement de l'extension (une mise à jour, donc), charger un projet
+    levait « wrapped C/C++ object of type QComboBox has been deleted » : l'ancien panneau, détruit, restait
+    branché sur les signaux du projet par des fonctions anonymes, que Qt ne débranche pas à la destruction.
+    Les signaux du projet vont à des méthodes du panneau, débranchées quand l'extension se décharge."""
+    debut = _corps(DOCK, "CoupePanel", "__init__")
+    assert "projet.layersAdded.connect(self._couches_ajoutees)" in debut
+    assert "projet.layersRemoved.connect(self._couches_retirees)" in debut
+    assert "projet.layersAdded.connect(lambda" not in DOCK and "projet.layersRemoved.connect(lambda" not in DOCK
+    debrancher = _corps(DOCK, "CoupePanel", "debrancher")
+    for signal in ("layersAdded.disconnect(self._couches_ajoutees)", "layersRemoved.disconnect(self._couches_retirees)",
+                   "selectionChanged.disconnect(self._selection_changee)"):
+        assert signal in debrancher
+    fermer = DOCK[DOCK.index("def fermer(iface)"):]
+    assert fermer.index("_dock.panneau.debrancher()") < fermer.index("_dock.deleteLater()")
+
+
+def test_les_lettres_de_la_coupe_sont_en_gras():
+    """Demande de l'utilisateur (2026-12-22) : « rends les lettres plus visibles sur le graph (en gras) »."""
+    dessin = _corps(DOCK, "ProfilWidget", "_peindre")
+    assert "grasse.setBold(True)" in dessin
+    assert dessin.count("p.setFont(grasse)") >= 2          # les deux bouts, et les points intermédiaires
+    assert 'int(Qt.AlignmentFlag.AlignLeft), "A")' in dessin and "int(Qt.AlignmentFlag.AlignRight), fin)" in dessin
+
+
+# ── comparer plusieurs coupes (2026-12-22) ───────────────────────────────────────────────────────────
+
+def test_une_coupe_ne_rejoint_la_comparaison_que_par_le_bouton():
+    """Six coupes au plus (décision de l'utilisateur) ; un nouveau trait n'y entre jamais de lui-même."""
+    assert DOCK.count("cmp_.Coupe(") == 1 and "cmp_.Coupe(" in _corps(DOCK, "CoupePanel", "_coupe_montree")
+    assert DOCK.count("[*self._comparees") == 1
+    ajouter = _corps(DOCK, "CoupePanel", "_ajouter_a_la_comparaison")
+    assert "if style is None:" in ajouter and "cmp_.PLEINE" in ajouter
+    assert "_ajouter_a_la_comparaison" not in _corps(DOCK, "CoupePanel", "montrer_trait")
+
+
+def test_la_comparaison_quitte_la_carte_le_projet_et_les_planches():
+    assert "self._effacer_les_comparees()" in _corps(DOCK, "CoupePanel", "ranger")
+    assert "projet.cleared.connect(self._projet_vide)" in _corps(DOCK, "CoupePanel", "__init__")
+    assert "self._vider_la_comparaison()" in _corps(DOCK, "CoupePanel", "_projet_vide")
+    assert "cleared.disconnect(self._projet_vide)" in _corps(DOCK, "CoupePanel", "debrancher")
+    planches = _corps(DOCK, "CoupePanel", "ecrire_des_planches")
+    assert "comparees, self._comparees = self._comparees, []" in planches and "self._comparees = comparees" in planches.split("finally:")[1]
+
+
+def test_un_seul_tableau_qui_suit_la_comparaison():
+    """Chaque clic sur « Tableau » ouvrait une fenêtre de plus (signalé par l'utilisateur, 2026-12-23)."""
+    assert DOCK.count("TableauCoupes(self") == 1 and "if self._tableau is None:" in _corps(DOCK, "CoupePanel", "_montrer_le_tableau")
+    for methode in ("_poser_la_comparaison", "_mesurer_la_coupe"):
+        assert "self._suivre_le_tableau()" in _corps(DOCK, "CoupePanel", methode), methode
+    assert "self._bandeau.designer(" in _corps(DOCK, "CoupePanel", "_poser_la_comparaison")
+
+
+def test_la_comparaison_tient_dans_le_cadre_et_dans_la_legende():
+    """L'axe s'élargit aux coupes plus longues que celle montrée ; un export nomme chacune de ses courbes."""
+    echelle = _corps(DOCK, "ProfilWidget", "_echelle")
+    assert "self._domaine()" in echelle and "(*self._series(), *self._nuages_compares())" in echelle
+    assert "self._legende()" in _corps(DOCK, "ProfilWidget", "_peindre_l_export")
+    assert "(coupe affichée)" in _corps(DOCK, "ProfilWidget", "_legende")
+
+
+def test_une_couche_decochee_montre_quand_meme_sa_coupe():
+    """Signalé le 2026-12-19 (« quand je change de type de site, ça doit switch directement »), reproduit le 22
+    dans le QGIS de l'utilisateur : la carte ne signale la sélection que d'une couche affichée ; choisir une
+    structure décochée dans l'arbre ne montrait rien."""
+    aller = _corps(DOCK, "CoupePanel", "_montrer_l_objet")
+    assert aller.index("couche.selectByIds([courant])") < aller.index("if self._fid != courant:")
+    assert "self._est_cachee()" in _corps(DOCK, "CoupePanel", "_tracer")
+
+
+def test_toutes_les_coupes_d_un_trace_passent_par_la_meme_orientation():
+    assert "cm.orienter(s, axe) for s in rd.coupes_d_une_emprise(" in _corps(DOCK, "CoupePanel", "_segments_de")
+    assert "self._segments_de(" in _corps(DOCK, "CoupePanel", "_actualiser") and "self._segments_de(" in _corps(DOCK, "CoupePanel", "_coupes_d_un_objet")
+    segment = _corps(DOCK, "CoupePanel", "_segment")
+    assert segment.count("cm.orienter(") == 2 and "de_gauche_a_droite" not in segment       # glissière et coupe libre
+
+
+def test_chaque_coupe_comparee_a_les_points_de_son_nuage():
+    lire = _corps(DOCK, "CoupePanel", "_lire_les_nuages_compares")
+    assert "self._points_du_nuage(c.dossier, " in lire                       # le nuage du traitement de la coupe
+    assert "self._lire_les_nuages_compares()" in _corps(DOCK, "CoupePanel", "_poser_la_comparaison")
+    assert "self._semer(p, semis, k.couleur" in _corps(DOCK, "ProfilWidget", "_peindre")
+    assert "self._semer(" in _corps(DOCK, "ProfilWidget", "_peindre_la_grille")
+
+
+def test_on_choisit_les_objets_a_comparer_sur_la_carte():
+    """Retour de l'utilisateur (2026-12-22) : « je dois les retrouver avec « Suivant », ce n'est pas pratique »."""
+    construire = _corps(DOCK, "CoupePanel", "_construire")
+    assert "cmp_.SUR_LA_CARTE" in construire and "MenuButtonPopup" in construire      # le clic simple reste direct
+    choisi = _corps(DOCK, "CoupePanel", "_objet_choisi")
+    assert "self._retirer_des_comparees(" in choisi and "self._ajouter_les_coupes(" in choisi
+    assert "self._lacher_l_outil()" in _corps(DOCK, "CoupePanel", "_fin_du_choix")
+    assert "self._geometrie is None" in _corps(DOCK, "CoupePanel", "montrer_entite")    # après un trait tracé, même objet
+
+
+def test_une_etiquette_a_l_etroit_garde_le_numero_de_l_objet():
+    """Barre pleine : couper au milieu donnait « 3 · n…d axe », le numéro de l'objet disparaissait."""
+    from pathlib import Path
+    source = (Path(__file__).resolve().parents[2] / "src/ui/widgets/bande_comparaison.py").read_text(encoding="utf-8")
+    assert "noms_a_l_etroit" in source
+    assert "TextElideMode.ElideRight" in source and "ElideMiddle" not in source
+
+
+def test_le_message_d_accueil_porte_un_bouton_qui_montre_la_premiere_coupe():
+    """« Sélectionnez une détection… » laissait chercher « Suivante » : le bouton est sous le message (2026-12-22).
+    Il montre toujours quelque chose, même tout validé ou couche trop grande pour le parcours."""
+    assert "proposer_la_premiere=message in (cp.VIDE_SELECTION, VIDE_SELECTION_COUCHE)" in _corps(DOCK, "CoupePanel", "_vider")
+    corps = _corps(DOCK, "CoupePanel", "_montrer_la_premiere")
+    assert "self._aller(1)" in corps and "fids[0]" in corps and "_trop_grande" in corps
+    assert "not self._en_grille()" in _corps(DOCK, "ProfilWidget", "_placer_le_bouton_premiere")
+
+
+def test_le_panneau_ne_recharge_jamais_les_couches_de_la_carte():
+    """Signalé le 2026-12-22 : QGIS réduit puis rouvert, la coupe avait disparu. ``refreshAllLayers`` recharge
+    les données des couches et vide leur sélection ; redessiner suffit."""
+    assert "refreshAllLayers()" not in DOCK
+    assert "redrawAllLayers()" in _corps(DOCK, "CoupePanel", "_alleger_la_selection")
+    assert "redrawAllLayers()" in _corps(DOCK, "CoupePanel", "_rendre_la_selection")
+
+
+def test_suivante_dit_quand_il_ne_reste_qu_une_detection_sans_verdict():
+    """Signalé le 2026-12-23 : six tumulus, cinq validés, « Suivante » retombait sur le même sans rien dire."""
+    aller = _corps(DOCK, "CoupePanel", "_aller")
+    assert "courant == self._fid and (len(fids) > 1 or a_revoir)" in aller
+    assert aller.index("self._montrer_l_objet(couche, courant)") < aller.index("cp.SEULE_SANS_VERDICT")
+
+
+def test_la_selection_reste_en_contour_seul_quand_un_projet_s_ouvre():
+    """Signalé le 2026-12-23 : panneau déjà ouvert, un projet chargé remet le jaune plein de QGIS, qui cache la
+    détection. La couleur est revue à chaque objet montré, pas seulement à l'ouverture du panneau."""
+    actualiser = _corps(DOCK, "CoupePanel", "_actualiser")
+    assert "if self.isVisible():" in actualiser and "self._alleger_la_selection()" in actualiser
+
+
+def test_un_niveau_coche_dans_la_legende_entre_dans_la_revue():
+    """Signalé le 2026-12-23 : douteuses et possibles cochées pendant la revue, « Suivante » les ignorait. Une case
+    de la légende émet ``styleChanged``, pas ``rendererChanged`` : la liste gardée en mémoire restait l'ancienne."""
+    assert "(couche.styleChanged, self._legende_changee)" in _corps(DOCK, "CoupePanel", "_fids_de")
+    corps = _corps(DOCK, "CoupePanel", "_legende_changee")
+    assert "self._fids_visibles.clear()" in corps and "self._minuteur_rang.start()" in corps
+
+
+def test_l_objet_montre_garde_le_trait_de_son_niveau():
+    """Signalé le 2026-12-23 : une « douteuse » montrée perdait ses pointillés. QGIS trace un objet sélectionné en
+    fin et plein : la carte ne dessine plus l'effet de sélection, sauf quand plusieurs objets sont sélectionnés."""
+    assert "self._dessiner_la_selection(self._couche.selectedFeatureCount() > 1)" in _corps(DOCK, "CoupePanel", "_actualiser")
+    assert "MapSettingsFlag.DrawSelection" in _corps(DOCK, "CoupePanel", "_dessiner_la_selection")
+    assert "self._dessiner_la_selection(True)" in _corps(DOCK, "CoupePanel", "_rendre_la_selection")
+    assert "DrawSelection, False" in _corps(DOCK, "CoupePanel", "_rendre")       # les planches aussi
+
+
+def test_le_panneau_detruit_n_ecoute_plus_les_couches():
+    """Signalé le 2026-12-23 : extension rechargée, un verdict rappelait l'ancien panneau (« wrapped C/C++ object of
+    type QLabel has been deleted »). Une ``lambda`` branchée sur une couche survit au panneau : elle se débranche."""
+    assert "self._ecoutes.append((signal, geste))" in _corps(DOCK, "CoupePanel", "_fids_de")
+    corps = _corps(DOCK, "CoupePanel", "debrancher")
+    assert "for signal, geste in self._ecoutes:" in corps and "signal.disconnect(geste)" in corps
+    assert "self._couches_suivies.discard(" in _corps(DOCK, "CoupePanel", "_couches_retirees")
+
+
+def test_le_lot_peut_etre_se_parcourt_meme_en_passant_les_validees():
+    """Signalé le 2026-12-23 : « peut-être » est un verdict, « Passer les détections déjà validées » (cochée par
+    défaut) sautait donc tout le lot. Et choisir un lot montre aussitôt sa première détection."""
+    aller = _corps(DOCK, "CoupePanel", "_aller")
+    assert "a_revoir = cm.VERDICT_DU_LOT.get(self._lot)" in aller and "if a_revoir else" in aller
+    assert "self._aller(1)" in _corps(DOCK, "CoupePanel", "_lot_choisi")
+
+
+def test_chaque_lot_dit_son_nombre_et_la_carte_est_figee_au_choix():
+    """Lots ajoutés le 2026-12-23. « Suivante » recadre la carte : le lot « visibles » garde celle du choix."""
+    compter = _corps(DOCK, "CoupePanel", "_compter_les_lots")
+    assert "cm.compte_des_lots(" in compter and "a.setEnabled(" in compter
+    assert "self._cadre_du_lot = self._cadre_de_la_carte()" in _corps(DOCK, "CoupePanel", "_lot_choisi")
+    assert "self._cadre_du_lot if self._lot" in _corps(DOCK, "CoupePanel", "_fids_de")
+
+
+def test_le_menu_mesurer_ne_conseille_rien():
+    """Décision de l'utilisateur (2026-12-23) : ni « Conseillées pour cette structure » ni « Peu adaptées ici » ;
+    une seule liste, dans le même ordre, quelle que soit la structure."""
+    menus = _corps(DOCK, "CoupePanel", "_construire_menus")
+    assert "for cle, nom, _court in cr.MESURES:" in menus and "onseill" not in menus and "adaptée" not in menus
+    assert "self._titre_de_menu(menu, \"Le terrain lu\")" in menus
+
+
+def test_les_mesures_ont_une_place_fixe():
+    """Le bandeau est toujours dans la fenêtre, à hauteur fixe : une mesure ne fait rien bouger."""
+    assert "self._bandeau.setVisible" not in DOCK
+    bandeau = (RACINE / "src/ui/widgets/bandeau_mesures.py").read_text(encoding="utf-8")
+    assert "self.setFixedHeight(" in bandeau
+
+
+def test_un_pied_se_tire_et_ne_pose_pas_de_marque():
+    clic = _corps(DOCK, "ProfilWidget", "mousePressEvent")
+    assert clic.index("self._pied_a(") < clic.index("cp.basculer_marque(")
+    assert "not self._en_export" in DOCK[DOCK.index("self._dessiner_les_pieds(p, zone") - 160:DOCK.index("self._dessiner_les_pieds(p, zone")]
+
+
+def test_le_message_sans_terrain_nomme_un_menu_qui_existe():
+    """Il renvoyait à « Terrain », rangé depuis dans « Affichage ▾ » (retour de l'utilisateur, 2026-12-23)."""
+    from src.app.services.coupe_sources import AUCUN_TERRAIN
+
+    chemin = AUCUN_TERRAIN.split("« ")[1].split(" »")[0].split(" › ")
+    assert chemin == ["Affichage ▾", "Modèle de terrain"]
+    menus = _corps(DOCK, "CoupePanel", "_construire_menus")
+    assert all(f'"{nom}"' in menus for nom in chemin)
