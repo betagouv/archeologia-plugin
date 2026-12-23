@@ -1765,7 +1765,7 @@ class CoupePanel(QWidget):
         self._groupe_coupes = QButtonGroup(self)
         self._groupe_coupes.setExclusive(True)
         self._direction = QSpinBox()
-        self._direction.setRange(0, 175)
+        self._direction.setRange(0, 179)            # au degré : « Libre » reprend la coupe affichée telle quelle
         self._direction.setSingleStep(5)
         self._direction.setWrapping(True)
         self._direction.setPrefix("direction ")     # les champs de la coupe libre se nomment eux-mêmes
@@ -1778,7 +1778,6 @@ class CoupePanel(QWidget):
         self._longueur.setPrefix("longueur ")
         self._longueur.setSuffix(" m")
         self._longueur.setValue(80)
-        self._longueur.setToolTip("Longueur de la coupe libre, centrée sur la détection")
         for champ in (self._direction, self._longueur):
             champ.valueChanged.connect(lambda _v: self._tracer())
             champ.installEventFilter(self)
@@ -1896,18 +1895,16 @@ class CoupePanel(QWidget):
         self._note.editingFinished.connect(self._ecrire_la_note)
         gestes.addWidget(self._note)
         self._note_cle, self._note_ecrite = None, None      # (couche, détection) de la note montrée, et son texte écrit
+        self._oui_en_tout = 0                       # les « oui » de la couche, quand leurs planches s'écrivent
         self._a_quitter = None                      # (couche, détection) jugée, que « Passer à la suivante » va quitter
         self._natures: dict = {}                    # ce que « Autre nature » propose, par couche
 
         ligne = QHBoxLayout()
         ligne.setSpacing(2)
         self._precedente = QPushButton("◀ Précédente")
-        self._precedente.setToolTip("Revient à la détection précédente de la couche (touche Maj+Espace, ou Maj+Entrée)")
         self._precedente.clicked.connect(lambda: self._aller(-1))
         self._raccourci("Shift+Space", self._precedente.click)
         self._suivante = QPushButton("Suivante ▶")
-        self._suivante.setToolTip("Sélectionne la détection suivante de la couche et cadre la carte sur elle "
-                                  "(touche Espace ; Entrée, aussi depuis la carte)")
         self._suivante.clicked.connect(lambda: self._aller(1))
         self._raccourci("Space", self._suivante.click)
         for touche in ("Return", "Enter"):          # les mêmes touches que depuis la carte
@@ -2226,14 +2223,27 @@ class CoupePanel(QWidget):
     def _tolerance_choisie(self, tolerance: float) -> None:
         self._tolerance = float(tolerance)
         self._tracer()
+        if not cp.classes_du_nuage(self._nuage.currentData()):
+            self._dire("info", "Distance au trait retenue : elle servira quand les points du nuage seront montrés (liste sous la coupe).")
 
     def _rayon_choisi(self, rayon: int) -> None:
         self._rayon = float(rayon)
         self._actualiser()
+        if not self._montre_des(points=True):
+            self._dire("info", f"Rayon de {rayon} m retenu : il vaut pour vos couches de points, pas pour ce qui est affiché.")
 
     def _largeur_choisie(self, largeur: int) -> None:
         self._largeur = float(largeur)
         self._actualiser()
+        if not self._montre_des(points=False):
+            self._dire("info", f"Largeur de {largeur} m retenue : elle vaut pour vos couches de lignes, pas pour ce qui est affiché.")
+
+    def _montre_des(self, points: bool) -> bool:
+        """L'objet montré vient d'une couche de l'utilisateur, faite de points (sinon : de lignes)."""
+        from qgis.core import QgsWkbTypes
+
+        sorte = QgsWkbTypes.GeometryType.PointGeometry if points else QgsWkbTypes.GeometryType.LineGeometry
+        return self._mode == "couche" and self._couche_vivante() and self._couche.geometryType() == sorte
 
     def _remplir_le_menu_terrain(self) -> None:
         self._menu_terrain.clear()
@@ -2586,6 +2596,9 @@ class CoupePanel(QWidget):
         if evenement.type() == QEvent.Type.ShortcutOverride and int(evenement.key()) in _TOUCHES_ENTREE:
             evenement.accept()
             return True
+        if evenement.type() == QEvent.Type.ShortcutOverride and (evenement.text().isalpha() or evenement.text() == " "):
+            evenement.ignore()                      # O, P, N, L, Espace… : le champ n'en fait rien, le panneau si
+            return True
         if evenement.type() == QEvent.Type.KeyPress and int(evenement.key()) in _TOUCHES_ENTREE:
             objet.interpretText()
             objet.selectAll()
@@ -2827,8 +2840,8 @@ class CoupePanel(QWidget):
         if mnt is None:
             self._vider(cp.VIDE_SANS_MNT if detections else cs.AUCUN_TERRAIN)   # pas de coupe ; verdict et parcours restent
             self._fid, self._entite = ids[0], entite
-            self._titre.set_texte(self._nom_de_l_objet(self._couche, self._fid))
             self._attributs = self._attributs_de(entite, False, None)
+            self._titre.set_texte(cp.titre(self._nom_de_l_objet(self._couche, self._fid), self._attributs) or self._designer(self._couche, self._fid))
             self._activer_gestes()
             return
         self._poser_le_terrain(terrain, mnt, densite, complet, self._couche.crs() if detections else None)
@@ -3053,7 +3066,7 @@ class CoupePanel(QWidget):
         if self._segments:
             b = QPushButton("Libre")
             b.setCheckable(True)
-            b.setToolTip("Une coupe centrée sur la détection, dans la direction et de la longueur de votre choix (touche L)")
+            b.setToolTip(f"Une coupe centrée sur {self._mot_objet()}, dans la direction et de la longueur de votre choix (touche L)")
             b.clicked.connect(lambda _coche=False: self._choisir_coupe(-1))
             self._groupe_coupes.addButton(b, len(self._segments))
             self._ligne_coupes.addWidget(b)
@@ -3080,9 +3093,11 @@ class CoupePanel(QWidget):
     def _choisir_coupe(self, i: int) -> None:
         """``i`` : une des coupes proposées ; −1 : la coupe libre, qui part de la coupe affichée."""
         if i < 0 and not self._libre:
-            (x0, y0), (x1, y1) = self._segments[self._i_coupe]
-            for champ, valeur in ((self._direction, round(math.degrees(math.atan2(x1 - x0, y1 - y0)) % 180 / 5) * 5 % 180),
-                                  (self._longueur, round(math.hypot(x1 - x0, y1 - y0) / 10) * 10)):
+            # La coupe glissée le long d'un tracé compte aussi ; empilées ou en long, il n'y a pas un trait à reprendre.
+            (x0, y0), (x1, y1) = (self._trait_montre if len(self._trait_montre) == 2 and not self._speciale
+                                  else self._segments[self._i_coupe])
+            for champ, valeur in ((self._direction, round(math.degrees(math.atan2(x1 - x0, y1 - y0))) % 180),
+                                  (self._longueur, round(math.hypot(x1 - x0, y1 - y0)))):
                 champ.blockSignals(True)
                 champ.setValue(int(valeur))
                 champ.blockSignals(False)
@@ -3293,6 +3308,10 @@ class CoupePanel(QWidget):
         self._couche_cachee = self._est_cachee()
         if self._couche_cachee:
             alertes.append("Couche décochée dans l'arbre : ses contours ne sont pas sur la carte.")
+        if self._terrain_impose is not None and self._mode != "detections" and self._terrain is not None \
+                and self._terrain.cle != self._terrain_impose:
+            choisi = next((t.libelle for t in self._terrains() if t.cle == self._terrain_impose), "")
+            alertes.append(f"Le terrain choisi (« {choisi} ») ne couvre pas cet objet : la coupe lit « {self._terrain.libelle} ».")
         if self._terrain_partiel:
             alertes.append(cs.TERRAIN_PARTIEL)
         if self._mode == "detections" and cp.sol_en_partie_interpole(self._attributs):
@@ -3402,6 +3421,11 @@ class CoupePanel(QWidget):
             element.setVisible(detections)
         self._dessin.trait_a_supprimer = self._mode == "trait" and self._trait is not None
         self._bouton_supprimer.setEnabled(self._dessin.trait_a_supprimer)
+        suivant = "la détection {}e" if detections else "l'objet {}"
+        self._precedente.setToolTip(f"Revient à {suivant.format('précédent')} de la couche (touche Maj+Espace, ou Maj+Entrée)")
+        self._suivante.setToolTip(f"Sélectionne {suivant.format('suivant')} de la couche et cadre la carte dessus "
+                                  "(touche Espace ; Entrée, aussi depuis la carte)")
+        self._longueur.setToolTip(f"Longueur de la coupe libre, centrée sur {self._mot_objet()}")
         a_un_champ = detections and couche is not None and couche.fields().indexFromName("validation") >= 0
         valeur = str(self._attributs.get("validation") or "")
         for verdict, b in self._verdicts.items():
@@ -3429,6 +3453,9 @@ class CoupePanel(QWidget):
         refus = self._refus_3d()
         self._bouton_3d.setEnabled(refus is None)
         self._bouton_3d.setToolTip(refus or self._infobulle_3d)
+
+    def _mot_objet(self) -> str:
+        return "la détection" if self._mode == "detections" else "l'objet"
 
     def _poser_les_complements(self, couche, actif: bool, verdict: str) -> None:
         """Raison, nature et note de la détection montrée. Autre détection : la note en cours d'écriture part
@@ -5015,8 +5042,9 @@ class CoupePanel(QWidget):
                     pages.append(self._page_de_planche())
             elif self._mode == "detections" and self._couche_vivante():
                 idx = self._couche.fields().indexFromName("validation")
-                oui = [f.id() for f in self._couche.getFeatures() if idx >= 0 and str(f[idx]) == "oui"][:cm.PLANCHES_MAX]
-                for fid in oui:
+                oui = [f.id() for f in self._couche.getFeatures() if idx >= 0 and str(f[idx]) == "oui"]
+                self._oui_en_tout = len(oui)
+                for fid in oui[:cm.PLANCHES_MAX]:
                     self._couche.selectByIds([fid])
                     self._actualiser()
                     if self._dessin.a_une_coupe():
@@ -5060,8 +5088,11 @@ class CoupePanel(QWidget):
         ecrites = self.ecrire_des_planches(chemin, quoi)
         if ecrites:
             QgsSettings().setValue(cp.CLE_DOSSIER_EXPORT, str(Path(chemin).parent))
+            manquent = self._oui_en_tout - ecrites if toutes_les_oui else 0
             seule = quoi == "une" and any(c.visible for c in self._comparees)
             self._dire("info", f"{ecrites} planche{'s' if ecrites > 1 else ''} écrite{'s' if ecrites > 1 else ''} : {Path(chemin).name}"
+                       + (f" (sur {self._oui_en_tout} « oui » : {cm.PLANCHES_MAX} planches au plus par fichier)" if manquent and ecrites == cm.PLANCHES_MAX
+                          else f" (sur {self._oui_en_tout} « oui » : pas de coupe possible pour les autres)" if manquent else "")
                        + (" (la structure affichée seule ; les coupes comparées ont leur planche)" if seule else ""))
         else:
             self._dire("erreur", "Aucune planche écrite : pas de détection validée « oui », ou fichier refusé."

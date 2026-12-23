@@ -419,7 +419,122 @@ def _retours(b: _Banc, verdict) -> None:
     verdict("même projet rouvert : le compteur relit la couche", f"{len(b.fids)} avec verdict" in p._rang.text(), f"{avant} → {p._rang.text()}")
 
 
-SUJETS = (_verdicts, _geometries, _planche, _exports, _retours)
+def _reglages(b: _Banc, verdict) -> None:
+    """Un réglage agit, ou le panneau dit pourquoi ; un raccourci marche où qu'on ait cliqué dans le panneau."""
+    from unittest import mock
+
+    from qgis.core import QgsFeature, QgsGeometry, QgsRasterLayer, QgsVectorLayer
+    from qgis.PyQt.QtCore import QEvent, Qt
+    from qgis.PyQt.QtGui import QKeyEvent
+    from qgis.PyQt.QtTest import QTest
+    from qgis.PyQt.QtWidgets import QApplication, QFileDialog
+
+    p, d, cm = b.p, b.d, b.cd.cm
+    # « Libre » part exactement de la coupe affichée.
+    tal = sorted(f.id() for f in b.talus.getFeatures())[0]
+    for couche, fid, bouton in ((b.tumulus, b.fids[0], "Petit axe"), (b.tumulus, b.fids[2], "Grand axe"), (b.talus, tal, "Au quart")):
+        p.montrer_entite(couche, fid)
+        b.bouton(bouton).click()
+        (xa, ya), (xb, yb) = p._trait_montre
+        b.bouton("Libre").click()
+        (ua, va), (ub, vb) = p._trait_montre
+        import math
+
+        la, lb = math.hypot(xb - xa, yb - ya), math.hypot(ub - ua, vb - va)
+        angle = abs(math.degrees(math.atan2(xb - xa, yb - ya)) - math.degrees(math.atan2(ub - ua, vb - va))) % 180
+        verdict(f"« Libre » depuis « {bouton} » ({couche.name()}) : même direction, même longueur", abs(la - lb) <= 1.1 and min(angle, 180 - angle) <= 1.0,
+                f"{la:.1f} m → {lb:.1f} m, écart d'angle {min(angle, 180 - angle):.1f}°")
+        b.bouton(bouton).click()
+    verdict("direction libre : tous les degrés, de 0 à 179", (p._direction.minimum(), p._direction.maximum()) == (0, 179), str(p._direction.maximum()))
+
+    # Un réglage sans effet sur ce qui est montré le dit.
+    p.montrer_entite(b.tumulus, b.fids[0])
+    for nom, geste, mots in (("rayon des points", lambda: p._rayon_choisi(20), ("rayon", "couches de points")),
+                             ("largeur des lignes", lambda: p._largeur_choisie(10), ("largeur", "couches de lignes")),
+                             ("distance des points du nuage", lambda: p._tolerance_choisie(2.0), ("distance", "nuage"))):
+        p._message = None
+        p._composer_etat()
+        geste()
+        texte = p._etat.texte().lower()
+        verdict(f"{nom} sans effet ici : la ligne d'état le dit", all(m in texte for m in mots), p._etat.texte())
+    points = QgsVectorLayer("Point?crs=EPSG:2154", "Sites", "memory")
+    f = QgsFeature(points.fields())
+    f.setGeometry(QgsGeometry.fromWkt(f"POINT({X0 + 100} {Y1 - COTE + 100})"))
+    points.dataProvider().addFeatures([f])
+    b.ajouter(points)
+    b.souffler()
+    p.montrer_entite(points, 1)
+    p._message = None
+    p._rayon_choisi(15)
+    verdict("rayon des points devant un point : il agit, sans message", "rayon" not in p._etat.texte().lower(), p._etat.texte())
+    verdict("devant une couche à vous, les infobulles parlent d'objet, pas de détection", not any("détection" in w.toolTip() for w in
+            (p._suivante, p._precedente, p._longueur, b.bouton("Libre"))), " | ".join(w.toolTip() for w in (p._suivante, p._precedente, p._longueur, b.bouton("Libre"))))
+    p.montrer_entite(b.tumulus, b.fids[0])
+    verdict("devant une détection, elles parlent de détection", all("détection" in w.toolTip() for w in (p._suivante, p._precedente, p._longueur, b.bouton("Libre"))))
+
+    # Un terrain imposé qui ne couvre pas l'objet : on lit l'autre, et c'est dit.
+    from osgeo import gdal, osr
+
+    chemin = str(b.racine / "ailleurs.tif")
+    r = gdal.GetDriverByName("GTiff").Create(chemin, 40, 40, 1, gdal.GDT_Float32)
+    r.SetGeoTransform((X0 + 5000, 0.5, 0, Y1 + 5000, 0, -0.5))
+    srs = osr.SpatialReference()
+    srs.ImportFromEPSG(2154)
+    r.SetProjection(srs.ExportToWkt())
+    r.GetRasterBand(1).Fill(12.0)
+    r = None
+    ailleurs = b.ajouter(QgsRasterLayer(chemin, "terrain d'ailleurs"))
+    b.souffler()
+    p.montrer_entite(points, 1)
+    p._remplir_le_menu_terrain()
+    p._terrain_choisi(b.cd.CLE_COUCHE + ailleurs.id())
+    verdict("terrain choisi qui ne couvre pas l'objet : la ligne d'état le dit", "terrain d'ailleurs" in p._etat.texte() and d.a_une_coupe(), p._etat.texte())
+    p._terrain_choisi(None)
+
+    # Les touches, quand un champ de nombre a la main.
+    p.activateWindow()
+    b.souffler(50)
+    p.montrer_entite(b.tumulus, b.fids[0])
+    if b.verdict_ecrit(b.fids[0]) is not None:
+        p._effacer_verdict()
+    p._enchainer.setChecked(False)
+    b.bouton("Libre").click()
+    p._direction.setFocus()
+
+    def garde(touche, texte):
+        e = QKeyEvent(QEvent.Type.ShortcutOverride, touche, Qt.KeyboardModifier.NoModifier, texte)
+        e.ignore()
+        QApplication.sendEvent(p._direction, e)
+        return e.isAccepted()
+
+    K = Qt.Key
+    verdict("dans le champ « direction », les lettres et Espace restent aux raccourcis", not any(garde(t, x) for t, x in ((K.Key_O, "o"), (K.Key_N, "n"), (K.Key_L, "l"), (K.Key_Space, " "))))
+    verdict("dans le champ « direction », les chiffres et Suppr restent au champ", all(garde(t, x) for t, x in ((K.Key_1, "1"), (K.Key_Delete, ""))))
+    QTest.keyClick(p._direction, K.Key_O)
+    b.souffler()
+    verdict("« O » tapé dans le champ « direction » donne le verdict", b.verdict_ecrit(b.fids[0]) == "oui", str(b.verdict_ecrit(b.fids[0])))
+    b.bouton("Grand axe").click()
+
+    # Les planches en lot disent ce qui n'y est pas.
+    p._passer.setChecked(False)
+    for fid in b.fids[:4]:
+        p.montrer_entite(b.tumulus, fid)
+        p._donner_verdict("oui", bascule=False)
+    with mock.patch.object(QFileDialog, "getSaveFileName", return_value=(str(b.racine / "oui.pdf"), "")), mock.patch.object(cm, "PLANCHES_MAX", 2):
+        p._exporter_des_planches("oui")
+    verdict("planches des « oui » au-delà de la limite : le message dit combien manquent", "2 planches" in p._etat.texte()
+            and f"sur {sum(b.verdict_ecrit(f) == 'oui' for f in b.fids)} " in p._etat.texte(), p._etat.texte())
+
+    # Un traitement sans modèle de terrain : pas de coupe, mais on sait encore ce qu'on juge.
+    p.montrer_entite(b.tumulus, b.fids[1])
+    with mock.patch.object(p, "_ouvrir", return_value=(None, None)):
+        p.montrer_entite(b.tumulus, b.fids[2])
+        p._actualiser()
+        titre, actif = p._titre.texte(), p._verdicts["oui"].isEnabled()
+    verdict("sans modèle de terrain : le titre et les verdicts restent", titre != "" and actif, f"{titre!r} · {actif}")
+
+
+SUJETS = (_verdicts, _geometries, _planche, _exports, _retours, _reglages)
 
 
 def controler(racine: Path, verdict, fabriquer, reperes) -> None:
