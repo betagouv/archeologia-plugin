@@ -773,6 +773,12 @@ FORMATS_PLANCHE = (("comparaison", "Planche de la comparaison, toutes ses coupes
                    ("oui", "Planches de toutes les validées « oui » (PDF)…"))
 
 
+def bouts_du_trait(points: Sequence[Tuple[float, float]], crs: str = "") -> str:
+    """« De A : 600070 ; 6800100 à B : 600130 ; 6800100 (EPSG:2154) » : où refaire le même trait."""
+    (xa, ya), (xb, yb) = points[0], points[-1]
+    return (f"De A : {_fr(xa, 0)} ; {_fr(ya, 0)} à {lettre(len(points) - 1)} : {_fr(xb, 0)} ; {_fr(yb, 0)}" + (f" ({crs})" if crs else ""))
+
+
 def lignes_de_planche(structure: str, numero, attributs, mesures: str = "", volume: str = "",
                       centre: Optional[Tuple[float, float]] = None, crs: str = "") -> List[str]:
     """Le texte d'une planche, une information par ligne ; rien pour ce qui n'est pas renseigné."""

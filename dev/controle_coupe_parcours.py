@@ -181,7 +181,85 @@ def _geometries(b: _Banc, verdict) -> None:
     verdict("suppression abandonnée : le compteur remonte", p._rang.text().startswith(str(len(b.fids))), p._rang.text())
 
 
-SUJETS = (_verdicts, _geometries)
+def _planche(b: _Banc, verdict) -> None:
+    """La planche d'une structure montre ce que l'utilisateur a réglé : ses marques, la coupe glissée, ses pieds."""
+    p, d = b.p, b.d
+    p.montrer_entite(b.tumulus, b.fids[0])
+    b.bouton("Petit axe").click()
+    sans = dict(p._page_de_planche().coupes)
+    b.bouton("Petit axe").click()
+    b.marquer(0.3)
+    b.marquer(0.6)
+    page = p._page_de_planche()
+    avec = dict(page.coupes)
+    petit = next(n for n in avec if n.startswith("Petit axe"))
+    verdict("planche : les marques posées sur « Petit axe » y sont", avec[petit].toImage() != sans.get(petit, avec[petit]).toImage(), petit)
+    b.bouton("Petit axe").click()
+    noms = [n for n, _i in page.coupes]
+    verdict("planche : chaque coupe porte ses propres mesures", len(noms) == 2 and all("Hauteur" in n and "→" in n for n in noms), str(noms))
+    p._actions_mesures["base"].trigger()
+    noms = [n for n, _i in p._page_de_planche().coupes]
+    verdict("planche : la mesure demandée y est", all("Au pied" in n for n in noms), str(noms))
+    p._actions_mesures["base"].trigger()
+    b.bouton("Petit axe").click()
+    de, a = d.profil().emprise()
+    d.pieds_poses.emit(de - 3.0, a + 3.0)
+    b.souffler()
+    page = p._page_de_planche()
+    noms = [n for n, _i in page.coupes]
+    verdict("planche : une coupe aux pieds déplacés le dit, l'autre reste au contour", b.cd.cr.AUX_PIEDS in noms[1] and b.cd.cr.AU_CONTOUR in noms[0], str(noms))
+    verdict("planche : le volume dit alors qu'il est pris au contour", any("olume" in x and "contour" in x for x in page.lignes), str(page.lignes))
+
+    # Un tracé : la coupe posée par la glissière est celle qu'on regarde.
+    tal = sorted(f.id() for f in b.talus.getFeatures())[0]
+    p.montrer_entite(b.talus, tal)
+    carte = p._page_de_planche().carte
+    p._glissiere.setValue(130)
+    b.souffler()
+    nom = d._export[2]
+    page = p._page_de_planche()
+    verdict("planche d'un tracé : la coupe glissée y est, en tête", len(page.coupes) == 4 and page.coupes[0][0].startswith(nom), str([n for n, _i in page.coupes]))
+    verdict("planche d'un tracé : son trait est sur l'extrait de carte", page.carte != carte)
+    p._glissiere.setValue(131)
+    b.souffler()
+    nom = d._export[2]
+    verdict("planche : la coupe glissée reste affichée ensuite", p.ecrire_des_planches(str(b.racine / "planche_glissee.pdf")) == 1 and d._export[2] == nom, d._export[2])
+    x0, y0, x1, y1 = p._geometrie.bounds
+    cadre = p._cadre_de_planche()
+    verdict("planche d'un tracé long : la carte le cadre sans le noyer", cadre.width() <= 2 * max(x1 - x0, y1 - y0, 60) and cadre.contains(b.talus.getFeature(tal).geometry().boundingBox()),
+            f"{cadre.width():.0f} m pour {max(x1 - x0, y1 - y0):.0f} m")
+
+    # Un trait tracé : ses mesures, sa longueur et ses bouts sont écrits.
+    p.montrer_trait([(X0 + 70, Y1 - COTE + 100), (X0 + 130, Y1 - COTE + 100)], b.l93)
+    page = p._page_de_planche()
+    verdict("planche d'un trait : sa longueur et ses deux bouts", any("60 m" in x for x in page.lignes) and any("A :" in x and "B :" in x for x in page.lignes), str(page.lignes))
+    p._poser_les_limites(22.0, 38.0)
+    page = p._page_de_planche()
+    verdict("planche d'un trait : les mesures entre ses pieds", "Hauteur" in page.coupes[0][0], str(page.coupes[0][0]))
+
+    # La taille du panneau ni son thème ne font la planche.
+    from qgis.PyQt.QtGui import QColor, QPalette
+
+    large = page.coupes[0][1].size()
+    sombre = QPalette(p.palette())
+    sombre.setColor(QPalette.ColorRole.Base, QColor(30, 30, 30))
+    sombre.setColor(QPalette.ColorRole.Text, QColor(230, 230, 230))
+    d.setPalette(sombre)
+    p.resize(820, 230)
+    b.souffler()
+    ecran = d.size()
+    dessin = p._page_de_planche().coupes[0][1]
+    verdict("planche : même dessin, panneau étroit ou large", dessin.size() == large and d.size() == ecran, f"{large} → {dessin.size()} · {ecran} → {d.size()}")
+    verdict("planche : sur fond blanc, même avec un QGIS sombre", dessin.toImage().pixelColor(3, 3).lightness() > 240 and d.palette().color(QPalette.ColorRole.Base).lightness() < 60,
+            str(dessin.toImage().pixelColor(3, 3).lightness()))
+    p.montrer_entite(b.tumulus, b.fids[0])
+    b.bouton("Libre").click()
+    p._longueur.setValue(10)
+    noms = [n for n, v in p._bandeau.morceaux(2000)[0]]
+    verdict("coupe trop courte : sa raison ne se lit qu'une fois dans le bandeau", noms == ["Hauteur ou profondeur, largeur à mi-hauteur, pente des flancs"], str(noms))
+
+
+SUJETS = (_verdicts, _geometries, _planche)
 
 
 def controler(racine: Path, verdict, fabriquer, reperes) -> None:

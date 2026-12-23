@@ -31,6 +31,14 @@ def test_menu_dans_le_meme_ordre_et_chaque_mesure_a_son_aide():
     assert cr.du_bandeau("vol") == ("haut", "mi", "flanc", "vol")
 
 
+def test_une_raison_commune_ne_se_lit_qu_une_fois():
+    """Coupe libre trop courte : « pas de ligne de sol » était répété pour chacune des trois mesures."""
+    trois = [cr.Releve("haut", raison="pas de sol"), cr.Releve("mi", raison="pas de sol"), cr.Releve("vol", valeur="≈ 9 m³"),
+             cr.Releve("flanc", raison="pas de sol"), cr.Releve("replat", raison="aucun")]
+    assert cr.regrouper(trois) == [("Hauteur, Mi-hauteur, Flancs", "", "pas de sol"), ("Volume", "≈ 9 m³", ""), ("Replat", "", "aucun")]
+    assert cr.regrouper(trois, courts=False)[0][0] == "Hauteur ou profondeur, largeur à mi-hauteur, pente des flancs"
+
+
 def test_une_butte():
     p = _profil(lambda x: 100 + _butte(x))
     assert cr.relever("haut", p, R).valeur == "+1,00 m ± 0,01"

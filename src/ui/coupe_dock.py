@@ -613,6 +613,25 @@ class ProfilWidget(QWidget):
                 setattr(self, nom, valeur)
             self.update()
 
+    def image_de_planche(self, largeur: int, hauteur: int) -> QPixmap:
+        """La coupe montrée pour une page : sans l'en-tête (la page nomme la coupe), à une taille qui ne dépend pas
+        de celle du panneau, et sur fond blanc même dans un QGIS sombre."""
+        taille, papier = self.size(), QPalette(self.palette())
+        # Rendue ensuite telle quelle, ou de nouveau héritée du panneau : elle suit alors le thème de QGIS.
+        avant = QPalette(self.palette()) if self.testAttribute(Qt.WidgetAttribute.WA_SetPalette) else QPalette()
+        for role, teinte in ((QPalette.ColorRole.Base, "#ffffff"), (QPalette.ColorRole.Text, "#141414"),
+                             (QPalette.ColorRole.Highlight, "#1f6fb5")):
+            papier.setColor(role, QColor(teinte))
+        try:
+            self._sans_entete = True
+            self.setPalette(papier)
+            self.resize(largeur, hauteur)
+            return self.image()
+        finally:
+            self._sans_entete = False
+            self.setPalette(avant)
+            self.resize(taille)
+
     def image(self, echelle: int = 2) -> QPixmap:
         """La coupe et son en-tête, en double résolution."""
         largeur, hauteur = self.width(), self.height() + self._hauteur_entete()
@@ -3930,12 +3949,16 @@ class CoupePanel(QWidget):
             self._dessin.montrer_le_releve(None)
             self._bandeau.dire(cr.SANS_PIEDS)
             return
-        volume, sans = self._volume_de_la_coupe(profil) if self._mesure == "vol" else (None, "")
-        releves = [cr.relever(c, profil, self._mnt.resolution, volume, sans) for c in cr.du_bandeau(self._mesure)]
+        releves = self._releves(profil)
         droit = self._mode != "trait" and not self._speciale
         contraires = droit and cr.signes_contraires(self._attributs.get("relief_m"), profil)
         self._bandeau.poser(releves, self._origine(), cr.SIGNES_CONTRAIRES if contraires else "")
         self._dessin.montrer_le_releve(next((r for r in releves if r.cle == self._mesure), None))
+
+    def _releves(self, profil) -> list:
+        """Les trois mesures du bandeau et celle demandée, pour la coupe ``profil``."""
+        volume, sans = self._volume_de_la_coupe(profil) if self._mesure == "vol" else (None, "")
+        return [cr.relever(c, profil, self._mnt.resolution, volume, sans) for c in cr.du_bandeau(self._mesure)]
 
     def _demander(self, cle: str) -> None:
         """Une mesure de « Mesurer ▾ » : écrite dans le bandeau et dessinée ; choisie à nouveau, elle s'en va (en
@@ -4726,23 +4749,28 @@ class CoupePanel(QWidget):
         if len(self._trait_montre) == 2 and not self._speciale:
             self._dessin.poser_l_image(self._image_sous((self._trait_montre[0], self._trait_montre[1])))
 
-    def _image_de_carte(self, cote: int = 640) -> Optional[QImage]:
-        """L'extrait de carte d'une planche : l'objet au centre, quatre fois sa taille (120 m au moins), son
-        contour et les traits de ses coupes par-dessus."""
+    def _cadre_de_planche(self, traits=()):
+        """Ce que montre l'extrait de carte d'une planche : l'objet, les traits de ses coupes et un peu de ce qui
+        les entoure (120 m au moins). Un tracé long n'y est plus noyé dans quatre fois sa taille."""
         from qgis.core import QgsRectangle
 
-        if self._crs is None or (self._geometrie is None and not self._trait_terrain):
-            return None
+        points = [q for trait in traits for q in trait]
         if self._geometrie is not None:
             x0, y0, x1, y1 = self._geometrie.bounds
-        else:
-            xs, ys = [q[0] for q in self._trait_terrain], [q[1] for q in self._trait_terrain]
-            x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
-        demi = max(max(x1 - x0, y1 - y0) * 4, 120.0) / 2
+            points += [(x0, y0), (x1, y1)]
+        points = points or list(self._trait_terrain)
+        x0, x1 = min(q[0] for q in points), max(q[0] for q in points)
+        y0, y1 = min(q[1] for q in points), max(q[1] for q in points)
+        demi = max(max(x1 - x0, y1 - y0) * 1.5, 120.0) / 2
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        return QgsRectangle(cx - demi, cy - demi, cx + demi, cy + demi)
+
+    def _image_de_carte(self, traits, cote: int = 640) -> Optional[QImage]:
+        """L'extrait de carte d'une planche : l'objet au centre, son contour et les ``traits`` de ses coupes par-dessus."""
+        if self._crs is None or (self._geometrie is None and not self._trait_terrain):
+            return None
         try:
-            image, reglages = self._rendre(self._couches_de_la_carte(), QgsRectangle(cx - demi, cy - demi, cx + demi, cy + demi),
-                                           cote, cote)
+            image, reglages = self._rendre(self._couches_de_la_carte(), self._cadre_de_planche(traits), cote, cote)
         except Exception as e:  # noqa: BLE001
             logger.warning(f"Coupe : extrait de carte non rendu ({e})")
             return None
@@ -4754,7 +4782,6 @@ class CoupePanel(QWidget):
 
         p = QPainter(image)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        traits = [list(s) for s in self._segments] or ([self._trait_terrain] if self._trait_terrain else [])
         for stylo in (QPen(QColor(255, 255, 255, 220), 4), QPen(QColor(20, 20, 20), 1.6, Qt.PenStyle.DashLine)):
             p.setPen(stylo)
             for trait in traits:
@@ -4857,26 +4884,52 @@ class CoupePanel(QWidget):
         from .planche_coupe import Page
 
         objet = cs.NOM_TRAIT if self._mode == "trait" else self._couche.name()
-        coupes, mesures = [], ""
-        if self._mode != "trait" and (self._libre or self._speciale):      # celle que l'utilisateur a réglée y est aussi
-            coupes.append((f"{self._dessin._export[2]} · {self._dessin.profil().orientation}".strip(" ·"), self._dessin.image()))
-        if self._mode == "trait":
-            coupes.append(("Trait", self._dessin.image()))
-        else:
-            for i in range(len(self._segments)):
-                self._choisir_coupe(i)
-                coupes.append((cp.nom_de_coupe(i, len(self._segments), self._lineaire), self._dessin.image()))
-                if i == 0:
-                    auto = cm.mesures_auto(self._dessin.profil())
-                    mesures = auto.texte() + (f" ({self._origine()})" if self._cle_de_la_coupe() in self._pieds else "") if auto is not None else ""
+        dessin, coupes, traits, deplaces = self._dessin, [], [], False
+        reglee = self._mode != "trait" and bool(self._libre or self._speciale or (self._lineaire and self._position is not None))
+        montree, marques = self._i_coupe, dessin.marques()
+        combien = 1 if self._mode == "trait" else len(self._segments) + int(reglee)
+        hauteur = {1: 380, 2: 320, 3: 215}.get(combien, 160) + (40 if combien > 2 and self._action_image.isChecked() else 0)
+
+        def prendre() -> None:
+            nonlocal deplaces
+            profil = dessin.profil()
+            if profil is None:
+                return
+            deplaces = deplaces or self._cle_de_la_coupe() in self._pieds
+            nom = " · ".join(m for m in (dessin._export[2], profil.orientation) if m)
+            coupes.append((" : ".join(m for m in (nom, self._mesures_de_planche(profil)) if m), dessin.image_de_planche(820, hauteur)))
+            traits.append(list(self._trait_montre))
+
+        if self._mode == "trait" or reglee:         # celle que l'utilisateur a réglée, telle qu'il la voit
+            prendre()
+        for i in range(len(self._segments)) if self._mode != "trait" else ():
+            self._choisir_coupe(i)
+            if i == montree and not reglee:         # et ses marques, si c'est une des coupes proposées
+                dessin._poser_les_marques(marques, dire=False)
+            prendre()
         centre = None
         if self._geometrie is not None:
             c = self._geometrie.representative_point()
             centre = (c.x, c.y)
         volume = self._volume.texte() if self._volume is not None else ""
-        lignes = cm.lignes_de_planche(objet, self._fid, self._attributs, mesures, volume, centre,
-                                      self._crs.authid() if self._crs is not None else "")
-        return Page(titre=lignes[0], lignes=lignes, carte=self._image_de_carte(), coupes=coupes)
+        if volume and deplaces:                     # les coupes, elles, sont mesurées aux pieds donnés
+            volume += ", pris au contour"
+        crs = self._crs.authid() if self._crs is not None else ""
+        lignes = cm.lignes_de_planche(objet, self._fid, self._attributs, "", volume, centre, crs)
+        if self._mode == "trait":
+            lignes += [self._titre.texte(), cm.bouts_du_trait(self._trait_terrain, crs)]
+        return Page(titre=lignes[0], lignes=lignes, carte=self._image_de_carte(traits), coupes=coupes)
+
+    def _mesures_de_planche(self, profil) -> str:
+        """Ce que le bandeau dirait de cette coupe, et d'où viennent ses pieds."""
+        if profil.empilees:
+            return cm.constance(profil)
+        if profil.en_ecarts:
+            return ""
+        if profil.emprise() is None:                # un trait sans pieds, un profil en long : ce qui se lit d'un bout à l'autre
+            finis = [z for z in profil.altitudes if z == z]
+            return f"dénivelé de A à {cm.lettre(len(profil.sommets) - 1) if profil.sommets else 'B'} {_ecart(finis[-1] - finis[0])} m" if finis else ""
+        return " · ".join(f"{n} {v or f'— ({raison})'}" for n, v, raison in cr.regrouper(self._releves(profil))) + f" ({self._origine()})"
 
     def ecrire_des_planches(self, chemin: str, quoi: str = "une") -> int:
         """Écrit dans ``chemin`` la planche de l'objet montré (« une »), celles de toutes les détections validées

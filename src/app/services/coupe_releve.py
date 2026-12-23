@@ -417,6 +417,20 @@ def relever(cle: str, p: Optional[cp.Profil], resolution: float, volume: Optiona
     return r
 
 
+def regrouper(releves: Sequence[Releve], courts: bool = True) -> List[Tuple[str, str, str]]:
+    """``(nom, valeur, raison)`` de chaque mesure ; celles qui manquent pour la même raison n'en font qu'une :
+    « Hauteur, Mi-hauteur, Flancs : — (pas de ligne de sol) » plutôt que trois fois la même phrase."""
+    lignes: List[Tuple[str, str, str]] = []
+    for r in releves:
+        nom = r.court if courts else r.nom
+        k = next((k for k, (_n, valeur, raison) in enumerate(lignes) if not r.valeur and not valeur and raison == r.raison), None)
+        if k is None:
+            lignes.append((nom, r.valeur, r.raison))
+        else:
+            lignes[k] = (f"{lignes[k][0]}, {nom if courts else nom[:1].lower() + nom[1:]}", "", r.raison)
+    return lignes
+
+
 def du_bandeau(demandee: str) -> Tuple[str, ...]:
     return BANDEAU + ((demandee,) if demandee and demandee not in BANDEAU else ())
 

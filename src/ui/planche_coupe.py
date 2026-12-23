@@ -129,9 +129,12 @@ def ecrire(chemin: str, pages: Sequence[Page], police: QFont, pied: str = "") ->
             for nom, image in page.coupes:
                 p.setFont(normale)
                 p.setPen(encre)
-                p.drawText(QRectF(marge, y, largeur - 2 * marge, interligne), int(Qt.AlignmentFlag.AlignLeft), nom)
-                y_image = y + interligne * 1.2
-                dispo_l, dispo_h = largeur - 2 * marge, part - interligne * 1.2 - _mm(3)
+                cadre = QRectF(marge, y, largeur - 2 * marge, interligne * 4)      # le nom et ses mesures : deux lignes au besoin
+                drapeaux = int(Qt.AlignmentFlag.AlignLeft) | int(Qt.TextFlag.TextWordWrap)
+                haut_nom = p.boundingRect(cadre, drapeaux, nom).height()
+                p.drawText(cadre, drapeaux, nom)
+                y_image = y + haut_nom + interligne * 0.2
+                dispo_l, dispo_h = largeur - 2 * marge, part - (y_image - y) - _mm(3)
                 dessin = image.toImage() if hasattr(image, "toImage") else image    # les pixels réels, sans la densité d'écran
                 echelle = min(dispo_l / max(dessin.width(), 1), dispo_h / max(dessin.height(), 1))
                 p.drawImage(QRectF(marge, y_image, dessin.width() * echelle, dessin.height() * echelle), dessin)
