@@ -1587,6 +1587,7 @@ class CoupePanel(QWidget):
         self._volume = None
         self._trop_grande: set = set()              # couches de l'utilisateur trop grandes pour le parcours
         self._comparees: List[cmp_.Coupe] = []      # jusqu'à six coupes comparées (``comparaison``)
+        self._coupes_survolees: dict = {}           # objet → ses coupes proposées, le temps d'un choix sur la carte
         self._prise = "grand"                       # ce qu'un objet choisi sur la carte apporte (``COUPES_PRISES``)
         self._cale_choisie: Optional[str] = None    # l'alignement choisi ; ``None`` : selon les coupes
         self._vue_comparee = "superposees"
@@ -1867,6 +1868,8 @@ class CoupePanel(QWidget):
         self._bande_comparaison.cale.connect(self._cale_de_la_comparaison)
         self._bande_comparaison.vue.connect(self._vue_de_la_comparaison)
         self._bande_comparaison.tableau.connect(self._montrer_le_tableau)
+        self._bande_comparaison.bouton_carte.setEnabled(self._canevas is not None)
+        self._bande_comparaison.sur_la_carte.connect(lambda oui: self._choisir_sur_la_carte() if oui else self._fin_du_choix())
         racine.addWidget(self._bande_comparaison)
 
         # Sous la coupe : ce qu'on y montre, puis ce qu'il faut savoir pour la lire.
@@ -2672,25 +2675,14 @@ class CoupePanel(QWidget):
         self._entite = entite
         self._plusieurs = len(ids) > 1
         geometrie = self._dans_le_terrain(entite.geometry(), self._couche.crs())
-        if detections:
-            lineaire, axe = self._est_lineaire(), None
-            if lineaire:
-                try:
-                    from ..pipeline.cv.formes import axe as _axe
-
-                    axe = _axe(geometrie)
-                except Exception:  # noqa: BLE001 — géométrie dégénérée : coupes d'une structure compacte
-                    axe, lineaire = None, False
-        else:
-            geometrie, axe, lineaire = cs.geometrie_de_coupe(geometrie, self._rayon, self._largeur)
-            if geometrie is None:
-                self._vider(VIDE_SELECTION_COUCHE)
-                return
+        geometrie, axe, lineaire = self._forme(self._couche, geometrie)
+        if geometrie is None:
+            self._vider(VIDE_SELECTION_COUCHE)
+            return
         self._geometrie, self._axe, self._lineaire = geometrie, axe, lineaire
         if not lineaire:
             self._speciale, self._position = "", None
-        self._segments = [cm.orienter(s, axe) for s in rd.coupes_d_une_emprise(
-            self._geometrie, mnt.resolution, (mnt.origine_x, mnt.origine_y), axe=axe)]
+        self._segments = self._segments_de(self._geometrie, axe, mnt)
         self._i_coupe = min(self._i_coupe, max(len(self._segments) - 1, 0)) if not lineaire else min(1, len(self._segments) - 1)
         self._attributs = self._attributs_de(entite, lineaire, axe)
         self._volume = None
@@ -2715,6 +2707,23 @@ class CoupePanel(QWidget):
         self._activer_gestes()
         self._suivre_en_3d()
         self._tracer()
+
+    def _forme(self, couche, geometrie) -> tuple:
+        """``(emprise, axe, linéaire)`` d'un objet : ce dont se déduisent ses coupes proposées."""
+        if not est_couche_de_detections(couche):
+            return cs.geometrie_de_coupe(geometrie, self._rayon, self._largeur)
+        if not self._est_lineaire(couche):
+            return geometrie, None, False
+        try:
+            from ..pipeline.cv.formes import axe as _axe
+
+            return geometrie, _axe(geometrie), True
+        except Exception:  # noqa: BLE001 — géométrie dégénérée : coupes d'une structure compacte
+            return geometrie, None, False
+
+    @staticmethod
+    def _segments_de(geometrie, axe, mnt) -> list:
+        return [cm.orienter(s, axe) for s in rd.coupes_d_une_emprise(geometrie, mnt.resolution, (mnt.origine_x, mnt.origine_y), axe=axe)]
 
     def _actualiser_le_trait(self) -> None:
         """Le trait tracé sur la carte : un terrain qui le couvre, puis son profil."""
@@ -2807,21 +2816,23 @@ class CoupePanel(QWidget):
         self._dossier = Path(terrain.dossier) if terrain.dossier is not None else None
         self._crs = crs if crs is not None else QgsCoordinateReferenceSystem(terrain.crs)
 
-    def _dans_le_terrain(self, geometrie, crs):
-        """La géométrie QGIS ``geometrie`` (dans ``crs``), en shapely dans le système du terrain."""
+    def _dans_le_terrain(self, geometrie, crs, cible=None):
+        """La géométrie QGIS ``geometrie`` (dans ``crs``), en shapely dans le système du terrain (``cible`` : d'un
+        autre que celui de la coupe affichée)."""
         from qgis.core import QgsCoordinateTransform, QgsGeometry
         from shapely import wkb
 
         g = QgsGeometry(geometrie)
-        if self._crs is not None and crs.isValid() and self._crs.isValid() and crs != self._crs:
-            g.transform(QgsCoordinateTransform(crs, self._crs, self._projet))
+        cible = cible if cible is not None else self._crs
+        if cible is not None and crs.isValid() and cible.isValid() and crs != cible:
+            g.transform(QgsCoordinateTransform(crs, cible, self._projet))
         return wkb.loads(bytes(g.asWkb()))
 
-    def _est_lineaire(self) -> bool:
+    def _est_lineaire(self, couche) -> bool:
         from ..app.services import contexte_gpkg
         from ..app.services.contexte_moderne import est_lineaire
 
-        source = self._couche.source()
+        source = couche.source()
         gpkg = Path(source.split("|")[0])
         table = source.partition("layername=")[2].split("|")[0] or gpkg.stem
         det_dir = cp.dossier_du_traitement(source) / "livrable" / "detections"
@@ -4070,55 +4081,135 @@ class CoupePanel(QWidget):
             self._dire("info" if entres == len(ids) else "alerte", cmp_.bilan_de_la_selection(entres, len(ids)))
 
     def _choisir_sur_la_carte(self) -> None:
-        """Chaque clic sur la carte ajoute un objet, ou le retire s'il est déjà comparé."""
+        """Chaque clic sur la carte ajoute une coupe d'un objet, ou la retire si elle est déjà comparée. La coupe
+        affichée est la première : elle disparaissait au premier clic, remplacée par l'objet cliqué."""
         if self._canevas is None:
             return
-        from .map_tools.objet_tool import INVITE, ChoisirObjetsMapTool
+        from .map_tools.objet_tool import ChoisirObjetsMapTool
 
         self._lacher_l_outil()
+        if not self._comparees and self._dessin.a_une_coupe():
+            self._ajouter_a_la_comparaison()
         self._outil_precedent = self._canevas.mapTool()
-        self._outil = ChoisirObjetsMapTool(self._canevas, lambda: couches_de_detections(self._projet) + couches_de_l_utilisateur(self._projet))
-        self._outil.choisi.connect(self._objet_choisi)
-        self._outil.abandonne.connect(self._fin_du_choix)
-        self._canevas.setMapTool(self._outil)
+        self._outil = outil = ChoisirObjetsMapTool(
+            self._canevas, lambda: couches_de_detections(self._projet) + couches_de_l_utilisateur(self._projet), self._proposition)
+        self._coupes_survolees = {}
+        outil.choisi.connect(self._objet_choisi)
+        outil.abandonne.connect(self._fin_du_choix)
+        outil.quitte.connect(lambda: self._outil_quitte(outil))
+        self._canevas.setMapTool(outil)
         self._canevas.setFocus()
-        self._dire("info", INVITE)
+        self._bande_comparaison.bouton_carte.setChecked(True)
+        self._dire("info", cmp_.CONSIGNE)
+        outil.dire(cmp_.compte(len(self._comparees)), cmp_.CONSIGNE)
+
+    def _outil_quitte(self, outil) -> None:
+        """L'outil a rendu la carte : par « Terminer », ou parce qu'un autre outil de QGIS a été pris."""
+        try:
+            if self._outil is outil:
+                self._outil = self._outil_precedent = None
+            self._bande_comparaison.bouton_carte.setChecked(False)
+        except RuntimeError:                        # panneau détruit
+            pass
 
     def _fin_du_choix(self) -> None:
         self._lacher_l_outil()
         self._dire("info", f"{len(self._comparees)} coupe{'s' if len(self._comparees) > 1 else ''} dans la comparaison.")
 
-    def _objet_choisi(self, couche, fid) -> None:
-        if couche is None:
-            self._dire("alerte", cmp_.AUCUN_OBJET)
+    def _coupes_d_un_objet(self, couche, entite) -> tuple:
+        """``(segments, système, linéaire)`` des coupes proposées d'un objet, sans le montrer ; sans terrain, aucune."""
+        detections = est_couche_de_detections(couche)
+        terrain = (self._terrain_du_dossier(cp.dossier_du_traitement(couche.source())) if detections
+                   else self._trouver_terrain(entite.geometry().boundingBox(), couche.crs())[0])
+        mnt = self._ouvrir(terrain)[0] if terrain is not None else None
+        if mnt is None:
+            return [], None, False
+        from qgis.core import QgsCoordinateReferenceSystem
+
+        crs = couche.crs() if detections else QgsCoordinateReferenceSystem(terrain.crs)
+        geometrie, axe, lineaire = self._forme(couche, self._dans_le_terrain(entite.geometry(), couche.crs(), crs))
+        return ([], None, False) if geometrie is None else (self._segments_de(geometrie, axe, mnt), crs, lineaire)
+
+    def _proposition(self, couche, entite) -> cmp_.Proposition:
+        """Ce que l'objet survolé peut apporter à la comparaison, et ce qu'elle a déjà de lui."""
+        cle = couche.id(), entite.id()
+        if cle not in self._coupes_survolees:       # un objet reste longtemps sous le curseur
+            try:
+                self._coupes_survolees[cle] = (*self._coupes_d_un_objet(couche, entite), self._designer(couche, entite.id()))
+            except Exception as e:  # noqa: BLE001 — géométrie dégénérée, hors projection : pas de coupe, et c'est dit
+                logger.warning(f"Coupes d'un objet survolé non calculées ({e})")
+                self._coupes_survolees[cle] = [], None, False, self._designer(couche, entite.id())
+        segments, crs, lineaire, nom = self._coupes_survolees[cle]
+
+        def sur_la_carte(points, systeme) -> tuple:
+            return tuple((q.x(), q.y()) for q in (self._point_de_carte(x, y, systeme) for x, y in points))
+
+        prises = {cmp_.cle("", c.points)[1]: c for c in self._comparees if c.objet == cle}
+        coupes = []
+        for i, segment in enumerate(segments):
+            prise = prises.pop(cmp_.cle("", segment)[1], None)
+            coupes.append(cmp_.CoupeProposee(i, cp.nom_de_coupe(i, len(segments), lineaire), sur_la_carte(segment, crs), prise.style if prise else None))
+        for c in prises.values():                   # une coupe libre, ou glissée le long du tracé
+            coupes.append(cmp_.CoupeProposee(None, c.nom.rpartition(" · ")[2], sur_la_carte(c.points, c.crs), c.style))
+        habituelles = () if lineaire and self._prise != "toutes" else tuple(cmp_.rangs_pris(self._prise, len(segments), lineaire))
+        return cmp_.Proposition(nom, tuple(coupes), habituelles, cmp_.style_libre(self._comparees) is None)
+
+    def _objet_choisi(self, couche, fid, visee) -> None:
+        """Un clic sur la carte : ``visee`` dit les coupes à prendre ou à retirer. L'issue s'écrit aussi sur la carte."""
+        niveau, texte = "alerte", cmp_.AUCUN_OBJET
+        if couche is not None and visee.refus:
+            texte = f"{self._designer(couche, fid)} : {visee.refus[0].lower()}{visee.refus[1:]}."
+        elif couche is not None:
+            nom, noms = self._designer(couche, fid), " et ".join(c.nom for c in visee.coupes)
+            if visee.retire:
+                self._retirer_des_comparees({c.style for c in visee.coupes})
+                niveau, texte = "info", f"Retiré : {noms} de {nom}."
+            else:
+                self.montrer_entite(couche, fid)
+                if self._ajouter_les_coupes([c.rang for c in visee.coupes]):
+                    niveau, texte = "info", f"Ajouté : {noms} de {nom}."
+                else:
+                    texte = f"{nom} n'a pas pu être ajouté : aucune coupe calculée."
+        self._dire(niveau, texte)
+        if self._outil is not None:
+            self._outil.dire(cmp_.compte(len(self._comparees)), texte + " " + cmp_.CONSIGNE if niveau == "info" else texte)
+
+    def _montrer_une_comparee(self) -> None:
+        """La coupe affichée vient d'être retirée ou masquée : sa courbe restait dessinée, en noir (signalé par
+        l'utilisateur, 2026-12-23). La dernière coupe visible d'un objet prend sa place ; s'il ne reste que des
+        traits, le dessin les garde sans coupe affichée ; s'il ne reste rien, la comparaison est finie et rien ne change."""
+        visibles = [c for c in self._comparees if c.visible]
+        for c in reversed(visibles):
+            couche = self._projet.mapLayer(c.objet[0]) if c.objet is not None else None
+            if couche is None:
+                continue
+            self.montrer_entite(couche, c.objet[1])
+            cle = cmp_.cle("", c.points)[1]
+            rang = next((i for i, s in enumerate(self._segments) if cmp_.cle("", s)[1] == cle), None)
+            if rang is not None:
+                self._choisir_coupe(rang)
             return
-        nom = self._designer(couche, fid)
-        deja = [c for c in self._comparees if c.objet == (couche.id(), fid)]
-        if deja:
-            self._comparees = [c for c in self._comparees if c not in deja]
-            self._dire("info", f"{nom} retiré. Clic droit pour finir.")
-            self._poser_la_comparaison()
-            return
-        if cmp_.style_libre(self._comparees) is None:
-            self._dire("alerte", cmp_.PLEINE)
-            return
-        entrees = self._ajouter_un_objet(couche, fid)
-        if not entrees:
-            self._dire("alerte", f"{nom} n'a pas de coupe : aucun modèle de terrain ne le couvre.")
-        elif cmp_.style_libre(self._comparees) is None:
-            self._dire("info", f"{nom} ajouté. La comparaison est pleine ({cmp_.MAX_COUPES} coupes).")
-        else:
-            self._dire("info", f"{nom} ajouté ({entrees} coupe{'s' if entrees > 1 else ''}). Cliquez un autre objet, clic droit pour finir.")
+        if visibles:
+            self.supprimer_le_trait()
 
     def _basculer_une_comparee(self, style: int) -> None:
+        montree = self._comparee_affichee() == style
         for c in self._comparees:
             if c.style == style:
                 c.visible = not c.visible
         self._poser_la_comparaison()
+        if montree:
+            self._montrer_une_comparee()
 
     def _retirer_une_comparee(self, style: int) -> None:
-        self._comparees = [c for c in self._comparees if c.style != style]
+        self._retirer_des_comparees({style})
+
+    def _retirer_des_comparees(self, styles) -> None:
+        montree = self._comparee_affichee() in styles
+        self._comparees = [c for c in self._comparees if c.style not in styles]
         self._poser_la_comparaison()
+        if montree:
+            self._montrer_une_comparee()
 
     def _vider_la_comparaison(self) -> None:
         self._comparees, self._cale_choisie, self._vue_comparee = [], None, "superposees"
@@ -4149,6 +4240,8 @@ class CoupePanel(QWidget):
             self._dessin.comparer_a(self._comparees, courante, cale, self._vue_comparee)
             # La barre est refaite au retour à la boucle d'événements : le geste vient souvent d'une de ses puces.
             QTimer.singleShot(0, lambda: self._montrer_la_bande(courante, cale))
+            if hasattr(self._outil, "bandeau"):     # en plein choix sur la carte : son compte suit, d'où que vienne le geste
+                self._outil.dire(cmp_.compte(len(self._comparees)))
             for action in self._exports_comparaison:
                 action.setEnabled(any(c.visible for c in self._comparees))
         except RuntimeError:                        # panneau détruit (déchargement de l'extension)

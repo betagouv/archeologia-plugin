@@ -805,7 +805,8 @@ def test_une_couche_decochee_montre_quand_meme_sa_coupe():
 
 
 def test_toutes_les_coupes_d_un_trace_passent_par_la_meme_orientation():
-    assert "cm.orienter(s, axe) for s in rd.coupes_d_une_emprise(" in _corps(DOCK, "CoupePanel", "_actualiser")
+    assert "cm.orienter(s, axe) for s in rd.coupes_d_une_emprise(" in _corps(DOCK, "CoupePanel", "_segments_de")
+    assert "self._segments_de(" in _corps(DOCK, "CoupePanel", "_actualiser") and "self._segments_de(" in _corps(DOCK, "CoupePanel", "_coupes_d_un_objet")
     segment = _corps(DOCK, "CoupePanel", "_segment")
     assert segment.count("cm.orienter(") == 2 and "de_gauche_a_droite" not in segment       # glissière et coupe libre
 
@@ -823,7 +824,7 @@ def test_on_choisit_les_objets_a_comparer_sur_la_carte():
     construire = _corps(DOCK, "CoupePanel", "_construire")
     assert "cmp_.SUR_LA_CARTE" in construire and "MenuButtonPopup" in construire      # le clic simple reste direct
     choisi = _corps(DOCK, "CoupePanel", "_objet_choisi")
-    assert "c.objet == (couche.id(), fid)" in choisi and "self._ajouter_un_objet(couche, fid)" in choisi
+    assert "self._retirer_des_comparees(" in choisi and "self._ajouter_les_coupes(" in choisi
     assert "self._lacher_l_outil()" in _corps(DOCK, "CoupePanel", "_fin_du_choix")
     assert "self._geometrie is None" in _corps(DOCK, "CoupePanel", "montrer_entite")    # après un trait tracé, même objet
 

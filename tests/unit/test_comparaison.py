@@ -123,3 +123,32 @@ def test_a_l_etroit_l_etiquette_garde_ce_qui_distingue_la_coupe():
     p = _bosse(20)
     assert cmp_.Coupe("Dépressions circulaires grandes n° 3 · Grand axe", p, [], style=4).libelle_court == "5 · n° 3 · Grand axe"
     assert cmp_.Coupe("Trait 2", p, [], style=1).libelle_court == "2 · Trait 2"
+
+
+def _proposition(styles=(None, None), habituelles=(0,), pleine=False):
+    noms = ("Grand axe", "Petit axe", "Aux trois quarts")
+    return cmp_.Proposition("Tumulus n° 3", tuple(cmp_.CoupeProposee(i, noms[i], ((0.0, 0.0), (1.0, 1.0)), s) for i, s in enumerate(styles)),
+                            habituelles, pleine)
+
+
+def test_choisir_sur_la_carte_le_trait_vise_ou_la_coupe_habituelle():
+    """Question de l'utilisateur (2026-12-23) : la coupe prise au clic n'est pas toujours la bonne."""
+    p = _proposition()
+    assert p.viser([30, 25]).rangs == (0,)              # dans l'objet, loin des traits : l'habituelle
+    assert p.viser([30, 3]).rangs == (1,)               # sur l'autre trait : lui
+    assert p.viser([4, 1]).rangs == (0,)                # au croisement : l'habituelle
+    assert p.viser([30, 3]).texte == "Ajouter : Petit axe\nTumulus n° 3"
+
+
+def test_recliquer_un_objet_le_retire_meme_pris_par_son_autre_axe():
+    p = _proposition(styles=(None, 4))
+    v = p.viser([1, 1])
+    assert v.retire and v.rangs == (1,) and "Retirer : Petit axe (coupe 5)" in v.texte
+    assert not p.viser([2, 30]).retire and p.viser([2, 30]).rangs == (0,)       # son autre trait s'ajoute
+
+
+def test_un_trace_prend_la_coupe_la_plus_proche_et_une_comparaison_pleine_refuse():
+    assert _proposition(styles=(None, None, None), habituelles=()).viser([90, 60, 20]).rangs == (2,)
+    assert _proposition(pleine=True).viser([50, 50]).refus == cmp_.PLEINE_ICI
+    assert _proposition(styles=(2, None), pleine=True).viser([50, 50]).retire         # pleine, on peut encore retirer
+    assert _proposition(styles=(), habituelles=()).viser([]).refus == cmp_.SANS_TERRAIN

@@ -89,7 +89,7 @@ class Puce(QWidget):
 class _RangeeDePuces(QWidget):
     """Les puces côte à côte : les noms courts en entier, les longs se partagent le reste. Une disposition de Qt
     retranchait la même largeur à toutes, et « Trait 1 » devenait « … »."""
-    MINIMUM, ECART = 42, 4
+    MINIMUM, ECART = 40, 4
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -129,6 +129,7 @@ class BandeComparaison(QWidget):
     cale = pyqtSignal(str)
     vue = pyqtSignal(str)
     tableau = pyqtSignal()
+    sur_la_carte = pyqtSignal(bool)                 # prendre l'outil qui choisit les objets, ou le rendre
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -137,6 +138,13 @@ class BandeComparaison(QWidget):
         ligne.setSpacing(4)
         self._puces, self._montre = _RangeeDePuces(), None
         ligne.addWidget(self._puces, 1)
+        self.bouton_carte = QToolButton()           # juste après les puces : ajouter d'autres coupes
+        self.bouton_carte.setText(cmp_.BOUTON_CARTE)
+        self.bouton_carte.setToolTip(cmp_.AIDE_BOUTON_CARTE)
+        self.bouton_carte.setCheckable(True)
+        self.bouton_carte.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.bouton_carte.clicked.connect(self.sur_la_carte)
+        ligne.addWidget(self.bouton_carte)
         self._cale, self._vue = QComboBox(), QComboBox()
         for liste, choix, aide, signal in ((self._cale, cmp_.CALES, cmp_.AIDE_CALE, self.cale), (self._vue, cmp_.VUES, cmp_.AIDE_VUE, self.vue)):
             for valeur, libelle in choix:
@@ -144,6 +152,7 @@ class BandeComparaison(QWidget):
             liste.setToolTip(aide)
             liste.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
             liste.setMinimumContentsLength(13)
+            liste.setMinimumWidth(100)              # panneau étroit : la liste cède, son texte se lit déroulée
             liste.activated.connect(lambda i, li=liste, s=signal: s.emit(li.itemData(i)))
             ligne.addWidget(liste)
         for libelle, aide, signal in (("Tableau", "Les mesures de toutes les coupes comparées, à lire ou à copier", self.tableau),

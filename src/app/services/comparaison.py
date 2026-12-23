@@ -47,7 +47,79 @@ def rangs_pris(prise: str, nombre: int, lineaire: bool) -> List[int]:
     return [1 if prise == "petit" else 0]
 
 
+# ── Choisir sur la carte ─────────────────────────────────────────────────────────────────────────────
+
+TOLERANCE_TRAIT_PX = 8
+
+
+@dataclass(frozen=True)
+class CoupeProposee:
+    """Une coupe d'un objet survolé. ``rang`` : parmi ses coupes proposées, ``None`` pour une coupe libre déjà
+    comparée ; ``style`` : le sien dans la comparaison, ``None`` si elle n'y est pas ; ``points`` : sur la carte."""
+    rang: Optional[int]
+    nom: str
+    points: Tuple[Tuple[float, float], ...]
+    style: Optional[int] = None
+
+
+@dataclass(frozen=True)
+class Visee:
+    """Ce que fera le clic : les coupes ``rangs`` (dans ``Proposition.coupes``) entrent, ou sortent si ``retire``."""
+    rangs: Tuple[int, ...] = ()
+    coupes: Tuple[CoupeProposee, ...] = ()
+    retire: bool = False
+    refus: str = ""
+    texte: str = ""
+
+
+@dataclass(frozen=True)
+class Proposition:
+    """Les coupes d'un objet survolé, et celles que prend un clic dans l'objet (``habituelles`` ; vide pour un
+    tracé, où l'endroit du clic désigne la plus proche)."""
+    objet: str
+    coupes: Tuple[CoupeProposee, ...] = ()
+    habituelles: Tuple[int, ...] = ()
+    pleine: bool = False
+
+    def viser(self, distances: Sequence[float]) -> Visee:
+        """``distances`` : du curseur à chaque coupe, en pixels. Sur un trait, ce trait. Ailleurs dans l'objet, ou au
+        croisement : les coupes déjà prises de l'objet sortent, sinon l'habituelle entre — des clics au hasard ne
+        mêlent pas grands et petits axes."""
+        if not self.coupes:
+            return Visee(refus=SANS_TERRAIN, texte=f"{self.objet}\n{SANS_TERRAIN}")
+        deja = tuple(i for i, c in enumerate(self.coupes) if c.style is not None)
+        dessus = [i for i in range(len(self.coupes)) if distances[i] <= TOLERANCE_TRAIT_PX]
+        if len(dessus) == 1:
+            rangs = (dessus[0],)
+        elif self.habituelles:
+            rangs = deja or self.habituelles
+        else:                                       # un tracé : la coupe la plus proche de l'endroit visé
+            rangs = (min(range(len(self.coupes)), key=lambda i: distances[i]),)
+        prises = tuple(i for i in rangs if i in deja)
+        rangs = prises or rangs
+        coupes = tuple(self.coupes[i] for i in rangs)
+        noms = " et ".join(c.nom for c in coupes)
+        if prises:
+            numeros = " et ".join(str(c.style + 1) for c in coupes)
+            return Visee(rangs, coupes, True, "", f"Retirer : {noms} (coupe {numeros})\n{self.objet}")
+        if self.pleine:
+            return Visee(rangs, coupes, False, PLEINE_ICI, f"{PLEINE_ICI}\n{self.objet} · {noms}")
+        return Visee(rangs, coupes, False, "", f"Ajouter : {noms}\n{self.objet}")
+
+
+SANS_TERRAIN = "Pas de coupe possible : aucun modèle de terrain ici"
+PLEINE_ICI = f"Comparaison pleine ({MAX_COUPES} coupes) : retirez-en une d'abord"
+CONSIGNE = "Cliquez un objet, ou l'une de ses coupes ; recliquez pour retirer. Glisser déplace la carte."
+
+
+def compte(n: int) -> str:
+    return f"{n} coupe{'s' if n > 1 else ''} sur {MAX_COUPES}"
+
+
 BOUTON = "+ Comparer"
+BOUTON_CARTE = "Sur la carte"
+AIDE_BOUTON_CARTE = ("Choisir sur la carte les objets à comparer, et la coupe voulue de chacun. Cliquez à nouveau ce bouton, "
+                     "ou « Terminer » sur la carte, pour finir")
 SUR_LA_CARTE = "Choisir les objets sur la carte…"
 CET_OBJET = "Ajouter toutes les coupes de l'objet affiché"
 AUCUN_OBJET = "Aucun objet ici. Cliquez une détection ou un objet d'une couche affichée ; clic droit pour finir."

@@ -748,8 +748,113 @@ def controler(racine: Path, log) -> list:
             QApplication.sendEvent(carte.viewport(), QMouseEvent(sorte, QPointF(q.x(), q.y()), QPointF(q.x(), q.y()), bouton, bouton, Qt.KeyboardModifier.NoModifier))
         QApplication.processEvents()
 
+    # ── choisir sur la carte, comme quelqu'un qui découvre l'outil (retour de l'utilisateur, 2026-12-23) ──
+    from qgis.gui import QgsMapToolPan
+
+    def souris(sorte, x, y, bouton, tenus):
+        QApplication.sendEvent(carte.viewport(), QMouseEvent(sorte, QPointF(x, y), QPointF(x, y), bouton, tenus, Qt.KeyboardModifier.NoModifier))
+
+    def au_centre(fid):
+        c = tumulus.getFeature(fid).geometry().centroid().asPoint()
+        q = carte.getCoordinateTransform().transform(c)
+        return q.x(), q.y()
+
+    gauche, aucun, T = Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton, QEvent.Type
+    avec_carte._vider_la_comparaison()
+    avec_carte.montrer_entite(tumulus, fids[0])
+    avec_carte._choisir_sur_la_carte()
+    outil = avec_carte._outil
+    dit = lambda: outil.bandeau.texte() if getattr(outil, "bandeau", None) is not None else ""  # noqa: E731
+    verdict("choisir sur la carte : l'objet affiché est la première coupe, et la carte le dit",
+            [c.objet for c in avec_carte._comparees] == [(tumulus.id(), fids[0])] and "1 coupe sur 6" in dit() and "Terminer" in dit(), dit())
+    lire = lambda: outil.etiquette.text() if getattr(outil, "etiquette", None) is not None else ""  # noqa: E731
+    souris(T.MouseMove, *au_centre(fids[1]), aucun, aucun)
+    QTest.qWait(120)
+    neuf_dit = lire()
+    souris(T.MouseMove, *au_centre(fids[0]), aucun, aucun)
+    QTest.qWait(120)
+    verdict("survol : ajouter ou retirer, et quel objet", "Ajouter" in neuf_dit and f"n° {fids[1]}" in neuf_dit and "Retirer" in lire()
+            and f"n° {fids[0]}" in lire(), f"{neuf_dit!r} {lire()!r}")
+    la = au_centre(fids[1])
+    for sorte, tenus in ((T.MouseButtonPress, gauche), (T.MouseButtonRelease, aucun), (T.MouseButtonDblClick, gauche), (T.MouseButtonRelease, aucun)):
+        souris(sorte, *la, gauche, tenus)
+    QApplication.processEvents()
+    verdict("double-clic : l'objet est ajouté, pas ajouté puis retiré", [c.objet[1] for c in avec_carte._comparees] == [fids[0], fids[1]],
+            str([c.nom for c in avec_carte._comparees]))
+    souris(T.MouseMove, *au_centre(fids[2]), aucun, aucun)
+    QTest.qWait(120)
+    carte.grab().save(str(racine / "49_choisir_sur_la_carte.png"))
+    avant, (x, y) = carte.extent(), au_centre(fids[2])
+    souris(T.MouseButtonPress, x - 60, y - 40, gauche, gauche)
+    for k in range(1, 7):
+        souris(T.MouseMove, x - 60 + 10 * k, y - 40 + 40 * k / 6, aucun, gauche)
+    souris(T.MouseButtonRelease, x, y, gauche, aucun)
+    QApplication.processEvents()
+    verdict("glisser déplace la carte et ne choisit rien", len(avec_carte._comparees) == 2 and abs(carte.extent().xMinimum() - avant.xMinimum()) > 1,
+            f"{len(avec_carte._comparees)} {carte.extent().xMinimum() - avant.xMinimum():.1f}")
+    carte.setExtent(avant)
+    QApplication.processEvents()
+    la = au_centre(fids[1])
+    souris(T.MouseButtonPress, *la, gauche, gauche)
+    souris(T.MouseButtonRelease, *la, gauche, aucun)
+    QApplication.processEvents()
+    verdict("retirer l'objet affiché : le panneau revient à un objet encore comparé", [c.objet[1] for c in avec_carte._comparees] == [fids[0]]
+            and avec_carte._fid == fids[0] and avec_carte._comparee_affichee() == 0, f"{avec_carte._fid} {avec_carte._comparee_affichee()}")
+    bouton_carte = getattr(avec_carte._bande_comparaison, "bouton_carte", None)
+    enfonce = bouton_carte is not None and bouton_carte.isChecked()
+    autre_outil = QgsMapToolPan(carte)
+    carte.setMapTool(autre_outil)
+    QApplication.processEvents()
+    verdict("un autre outil de QGIS pris : le bouton « Sur la carte » se relève, le bandeau s'en va", enfonce and not bouton_carte.isChecked()
+            and avec_carte._outil is None and getattr(outil, "bandeau", 1) is None, f"{enfonce} {avec_carte._outil}")
+    if bouton_carte is not None:
+        bouton_carte.click()
+        repris = avec_carte._outil is not None and len(avec_carte._comparees) == 1
+        bouton_carte.click()
+        verdict("bouton « Sur la carte » de la barre : prend l'outil, puis le rend", repris and avec_carte._outil is None and carte.mapTool() is autre_outil)
+
+    # Un trait proposé, cliqué loin du croisement : c'est lui qui est pris (question de l'utilisateur, 2026-12-23).
     avec_carte._vider_la_comparaison()
     avec_carte._choisir_sur_la_carte()
+    avec_carte._vider_la_comparaison()
+    outil = avec_carte._outil
+    souris(T.MouseMove, *au_centre(fids[2]), aucun, aucun)
+    QTest.qWait(120)
+    verdict("comparaison vidée depuis le panneau : le compte de la carte suit", "0 coupe sur 6" in outil.bandeau.texte(), outil.bandeau.texte())
+    proposition = avec_carte._proposition(tumulus, tumulus.getFeature(fids[2]))
+    (xa, ya), (xb, yb) = proposition.coupes[1].points
+    q = carte.getCoordinateTransform().transform(xa + 0.12 * (xb - xa), ya + 0.12 * (yb - ya))
+    souris(T.MouseMove, q.x(), q.y(), aucun, aucun)
+    QTest.qWait(120)
+    carte.grab().save(str(racine / "50_choisir_le_petit_axe.png"))
+    annonce = lire()
+    souris(T.MouseButtonPress, q.x(), q.y(), gauche, gauche)
+    souris(T.MouseButtonRelease, q.x(), q.y(), gauche, aucun)
+    QApplication.processEvents()
+    verdict("cliquer un autre trait de l'objet prend cette coupe-là", "Petit axe" in annonce and [c.nom.rpartition(" · ")[2] for c in avec_carte._comparees] == ["Petit axe"],
+            f"{annonce!r} {[c.nom for c in avec_carte._comparees]}")
+    # La croix, ou un clic sur l'étiquette, de la coupe affichée (défaut signalé par l'utilisateur, 2026-12-23).
+    for fid in (fids[0], fids[1]):
+        avec_carte.montrer_entite(tumulus, fid)
+        avec_carte._choisir_coupe(0)
+        avec_carte._ajouter_a_la_comparaison()
+    avec_carte._retirer_une_comparee(2)
+    apres_croix = avec_carte._fid, avec_carte._comparee_affichee()
+    avec_carte._basculer_une_comparee(1)
+    apres_masque = avec_carte._fid, avec_carte._comparee_affichee()
+    verdict("coupe affichée retirée par sa croix, ou masquée : elle quitte aussi le dessin", apres_croix == (fids[0], 1) and apres_masque == (fids[2], 0),
+            f"{apres_croix} {apres_masque}")
+    avec_carte._vider_la_comparaison()
+    for x in (25, 35):
+        avec_carte.montrer_trait([(X0 + x, Y1 - COTE + 160), (X0 + x + 30, Y1 - COTE + 160)], l93)
+        avec_carte._ajouter_a_la_comparaison()
+    avec_carte._retirer_une_comparee(1)
+    verdict("trait affiché retiré par sa croix : seul l'autre trait comparé reste dessiné", avec_carte._trait is None and avec_carte._dessin._appui
+            and avec_carte._dessin._courante == 0, f"{avec_carte._trait} {avec_carte._dessin._courante}")
+    avec_carte._lacher_l_outil()
+
+    avec_carte._choisir_sur_la_carte()
+    avec_carte._vider_la_comparaison()
     cliquer(100, 100)
     cliquer(160, 160)
     cliquer(100, 40)                                      # un talus, d'une autre couche
