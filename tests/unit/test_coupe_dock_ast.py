@@ -853,3 +853,11 @@ def test_la_selection_reste_en_contour_seul_quand_un_projet_s_ouvre():
     détection. La couleur est revue à chaque objet montré, pas seulement à l'ouverture du panneau."""
     actualiser = _corps(DOCK, "CoupePanel", "_actualiser")
     assert "if self.isVisible():" in actualiser and "self._alleger_la_selection()" in actualiser
+
+
+def test_un_niveau_coche_dans_la_legende_entre_dans_la_revue():
+    """Signalé le 2026-12-23 : douteuses et possibles cochées pendant la revue, « Suivante » les ignorait. Une case
+    de la légende émet ``styleChanged``, pas ``rendererChanged`` : la liste gardée en mémoire restait l'ancienne."""
+    assert "couche.styleChanged.connect(self._legende_changee)" in _corps(DOCK, "CoupePanel", "_fids_de")
+    corps = _corps(DOCK, "CoupePanel", "_legende_changee")
+    assert "self._fids_visibles.clear()" in corps and "self._minuteur_rang.start()" in corps

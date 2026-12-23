@@ -21,6 +21,7 @@ import argparse
 import json
 import shutil
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -646,6 +647,32 @@ def controler(racine: Path, log) -> list:
     avec_carte.montrer_trait([(X0 + 25, Y1 - COTE + 160), (X0 + 55, Y1 - COTE + 160)], l93)
     avec_carte.montrer_entite(tumulus, fids[3])
     verdict("retour d'un trait au même objet : sa coupe se montre", avec_carte._mode == "detections" and avec_carte._dessin.a_une_coupe())
+    # Un niveau coché dans la légende pendant la revue : ses détections entrent dans le parcours.
+    from qgis.core import QgsCategorizedSymbolRenderer, QgsFillSymbol, QgsLayerTreeModel, QgsRendererCategory
+
+    ancien = tumulus.renderer().clone()
+    tumulus.setRenderer(QgsCategorizedSymbolRenderer("fiabilite", [
+        QgsRendererCategory(n, QgsFillSymbol.createSimple({}), n, n == "probable") for n in ("probable", "possible", "douteux")]))
+    modele = QgsLayerTreeModel(projet.layerTreeRoot())
+    legende = {str(n.data(Qt.ItemDataRole.DisplayRole)).split(" ")[0]: n
+               for n in modele.layerLegendNodes(projet.layerTreeRoot().findLayer(tumulus.id()))}
+    avec_carte._passer.setChecked(False)
+    avec_carte.montrer_entite(tumulus, fids[0])
+    au_depart = len(avec_carte._fids_de(tumulus))
+    legende["douteux"].setData(Qt.CheckState.Checked, Qt.ItemDataRole.CheckStateRole)
+    fin = time.monotonic() + 0.6
+    while time.monotonic() < fin:
+        QApplication.processEvents()
+    compteur = avec_carte._rang.text()
+    avec_carte._suivante.click()
+    verdict("un niveau coché dans la légende entre aussitôt dans la revue, et le compteur suit",
+            au_depart == 2 and "sur 5" in compteur and avec_carte._fid == fids[1], f"{au_depart} puis « {compteur} », objet {avec_carte._fid}")
+    legende["douteux"].setData(Qt.CheckState.Unchecked, Qt.ItemDataRole.CheckStateRole)
+    avec_carte._suivante.click()
+    verdict("décoché : la revue revient aux niveaux affichés", avec_carte._fid in (fids[0], fids[5]), f"objet {avec_carte._fid}")
+    tumulus.setRenderer(ancien)
+    avec_carte._passer.setChecked(True)
+    avec_carte.montrer_entite(tumulus, fids[3])
     # Fenêtre de QGIS réduite puis rouverte : le panneau est rangé, puis réaffiché.
     avec_carte._dessin.mesurer()
     marques = avec_carte._dessin.marques()

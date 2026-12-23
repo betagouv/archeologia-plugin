@@ -1285,6 +1285,10 @@ class CoupePanel(QWidget):
             canevas.layersChanged.connect(self._minuteur_carte.start)
         # Des méthodes du panneau, jamais des fonctions anonymes : Qt ne débranche pas celles-ci quand le panneau
         # est détruit, et le projet (qui lui survit) rappelait alors un panneau mort (``debrancher``).
+        self._minuteur_rang = QTimer(self)
+        self._minuteur_rang.setSingleShot(True)
+        self._minuteur_rang.setInterval(150)
+        self._minuteur_rang.timeout.connect(self._dire_le_rang)
         projet.layersAdded.connect(self._couches_ajoutees)
         projet.layersRemoved.connect(self._couches_retirees)
         projet.cleared.connect(self._vider_la_comparaison)     # un autre projet : ces coupes n'y sont plus nulle part
@@ -2757,6 +2761,18 @@ class CoupePanel(QWidget):
         if couche is self._couche:
             self._rang.setText(self._texte_du_rang())
 
+    def _legende_changee(self) -> None:
+        """Un niveau coché ou décoché, un style changé : la liste à parcourir est relue, et le compteur suit."""
+        self._fids_visibles.clear()
+        try:
+            self._minuteur_rang.start()             # une fois pour toutes les cases d'un même geste
+        except RuntimeError:                        # panneau détruit (extension rechargée), couche encore là
+            pass
+
+    def _dire_le_rang(self) -> None:
+        if self.isVisible():
+            self._rang.setText(self._texte_du_rang())
+
     def _fids_de(self, couche) -> list:
         """Les objets que la légende affiche (niveaux cochés), dans l'ordre et le lot choisis dans « Parcours » :
         on parcourt ce qu'on voit. Gardé en mémoire jusqu'au prochain changement de style de la couche. Une
@@ -2808,7 +2824,8 @@ class CoupePanel(QWidget):
             if cle not in self._couches_suivies:
                 self._couches_suivies.add(cle)
                 try:
-                    couche.rendererChanged.connect(lambda cle=cle: self._fids_visibles.pop(cle, None))
+                    couche.rendererChanged.connect(self._legende_changee)
+                    couche.styleChanged.connect(self._legende_changee)      # une case de la légende n'émet que celui-ci
                     couche.attributeValueChanged.connect(
                         lambda fid, i, valeur, cle=cle: self._valeur_changee(cle, fid, i, valeur))
                 except Exception:  # noqa: BLE001
