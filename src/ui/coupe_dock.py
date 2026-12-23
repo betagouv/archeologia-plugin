@@ -1189,22 +1189,28 @@ class ProfilWidget(QWidget):
         fm = QFontMetrics(self.font())
         grasse = QFont(self.font())
         grasse.setBold(True)
-        debut = f"à {_nombre(d)} m de A"
-        largeur = fm.horizontalAdvance(debut) + sum(20 + fm_gras.horizontalAdvance(n) + fm.horizontalAdvance(v + " m") for n, _c, v in morceaux)
+        lettres = 2 * (fm_gras.horizontalAdvance("A") + 6)
+        for debut, ecart, colle, unite in ((f"à {_nombre(d)} m de A", 14, 6, " m"), (f"à {_nombre(d)} m", 7, 3, "")):
+            lus = [("·" if n == "cette coupe" and not unite else n, couleur, v if v == "—" else v + unite) for n, couleur, v in morceaux]
+            largeur = fm.horizontalAdvance(debut) + sum(ecart + colle + fm_gras.horizontalAdvance(n) + fm.horizontalAdvance(v) for n, _c, v in lus)
+            if largeur <= zone.width() - lettres:       # sinon, panneau étroit : la lecture courte (elle débordait sur « B »)
+                break
+        self.lecture_large = largeur
         x = max(zone.center().x() - largeur / 2, zone.left() + fm_gras.horizontalAdvance("A") + 6)
+        p.fillRect(QRectF(x - 4, y_axe, largeur + 8, fm.height()), self.palette().color(QPalette.ColorRole.Base))     # les lettres d'une coupe courte
         p.setPen(texte)
         p.drawText(QPointF(x, y_axe + fm.ascent()), debut)
         x += fm.horizontalAdvance(debut)
-        for nom, couleur, v in morceaux:
-            x += 14
+        for nom, couleur, v in lus:
+            x += ecart
             p.setFont(grasse)
             p.setPen(couleur)
             p.drawText(QPointF(x, y_axe + fm.ascent()), nom)
-            x += fm_gras.horizontalAdvance(nom) + 6
+            x += fm_gras.horizontalAdvance(nom) + colle
             p.setFont(self.font())
             p.setPen(texte)
-            p.drawText(QPointF(x, y_axe + fm.ascent()), v + " m")
-            x += fm.horizontalAdvance(v + " m")
+            p.drawText(QPointF(x, y_axe + fm.ascent()), v)
+            x += fm.horizontalAdvance(v)
 
     def _peindre_la_grille(self, p, texte, discret) -> None:
         """« Côte à côte » : un cadre par coupe comparée, tous aux mêmes échelles, alignés sur le même point."""
@@ -1261,9 +1267,11 @@ class ProfilWidget(QWidget):
             p.setFont(grasse)
             p.setPen(texte)
             p.drawText(QRectF(zone.left(), zone.top() - fm.height() - 3, zone.width(), fm.height()), int(Qt.AlignmentFlag.AlignLeft),
-                       QFontMetrics(grasse).elidedText(k.libelle, Qt.TextElideMode.ElideRight, int(zone.width())))
+                       QFontMetrics(grasse).elidedText(k.libelle + (" (affichée)" if k.style == self._courante and not self._en_export and n > 1 else ""), Qt.TextElideMode.ElideRight, int(zone.width())))
             p.setFont(self.font())
             p.setPen(discret)
+            if not s:
+                p.drawText(zone, int(Qt.AlignmentFlag.AlignCenter) | int(Qt.TextFlag.TextWordWrap), "coupes empilées : pas d'altitude")
             if s:
                 depuis, _fleche, vers = k.profil.orientation.partition(" → ")
                 longs, courts = (f"A · {depuis}" if depuis else "A", f"{vers} · B" if vers else "B"), ("A", "B")
@@ -1276,7 +1284,8 @@ class ProfilWidget(QWidget):
         p.setPen(discret)
         p.drawText(QRectF(0, self.height() - fm.height() - 3, self.width(), fm.height()), int(Qt.AlignmentFlag.AlignHCenter),
                    f"mêmes échelles · {_nombre(a - de, 0)} m · hauteurs × {_nombre(exag, 0 if exag >= 2 else 1)}"
-                   + (" · pente retirée" if ecarts else ""))
+                   + (" · pente retirée" if ecarts else "")
+                   + (" · " + cmp_.ABSENTE_DE_LA_VUE if self._courante is None and self.a_une_coupe() and not self._en_export else ""))
 
     def _dessiner_les_pieds(self, p, zone, X, Y, pr, pieds, fond) -> None:
         """La ligne de cote (choix de l'utilisateur parmi six dessins, 2026-12-23) : un fil du terrain à l'axe à
@@ -1609,6 +1618,8 @@ class CoupePanel(QWidget):
         self._marqueur = None
         self._attributs: dict = {}
         self._points_gardes: dict = {}                # (dalle, trait, classes, distance) → points
+        self._dalles_vues: dict = {}                # (traitement, kilomètre) → y a-t-il encore sa dalle ?
+        self._nuage_ici = False                     # la coupe affichée a-t-elle un nuage ?
         self._plusieurs = False
         self._entite = None
         self._libre = False                         # coupe libre : direction et longueur choisies
@@ -1764,7 +1775,8 @@ class CoupePanel(QWidget):
         self._action_carte.triggered.connect(lambda _c=False: self._choisir_sur_la_carte())
         self._action_selection = menu.addAction("Ajouter les objets sélectionnés")
         self._action_selection.triggered.connect(lambda _c=False: self._ajouter_la_selection())
-        menu.addAction(cmp_.CET_OBJET).triggered.connect(lambda _c=False: self._ajouter_les_coupes(range(len(self._segments))))
+        self._action_cet_objet = menu.addAction(cmp_.CET_OBJET)
+        self._action_cet_objet.triggered.connect(lambda _c=False: self._ajouter_tout_l_objet())
         menu.addSeparator()
         self._choix(menu, cmp_.COUPES_PRISES, self._prise, lambda prise: setattr(self, "_prise", prise))
         menu.addSeparator()
@@ -1772,6 +1784,7 @@ class CoupePanel(QWidget):
         self._action_profil_type.setCheckable(True)
         self._action_profil_type.setToolTip("Dessine, derrière la coupe, la médiane des détections validées « oui » de la couche")
         self._action_profil_type.triggered.connect(self._profil_type_choisi)
+        menu.setToolTipsVisible(True)
         menu.aboutToShow.connect(self._compter_la_selection)
         self._bouton_comparer.setMenu(menu)
         self._bouton_comparer.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
@@ -1865,6 +1878,7 @@ class CoupePanel(QWidget):
         for touche in ("Return", "Enter"):          # les mêmes touches que depuis la carte
             self._raccourci(touche, self._entree)
             self._raccourci(f"Shift+{touche}", self._precedente.click)
+        self._raccourci("Escape", self._echap)
         ligne.addWidget(self._precedente)
         ligne.addWidget(self._suivante)
         gestes.addLayout(ligne)
@@ -2486,12 +2500,33 @@ class CoupePanel(QWidget):
         """La ligne d'état : message du dernier geste, alertes de la détection, puis ses faits. Une alerte
         s'écrit dans la couleur pleine du texte, une erreur en gras ; le reste en gris. La couleur est relue
         à chaque fois : elle suit un changement de thème."""
-        niveau, texte = cp.ligne_d_etat(self._message, self._alertes, self._faits)
+        niveau, texte = cp.ligne_d_etat(self._message, [*self._alertes, *self._alertes_de_la_comparaison()], self._faits)
         couleur = self.palette().color(QPalette.ColorRole.Text)
         self._etat.setStyleSheet(
             f"color: rgba({couleur.red()}, {couleur.green()}, {couleur.blue()}, {170 if niveau == 'info' else 255});"
             + (" font-weight: bold;" if niveau == "erreur" else ""))
         self._etat.set_texte(texte)
+
+    def _alertes_de_la_comparaison(self) -> list:
+        """Ce que l'utilisateur a demandé et que le dessin de la comparaison ne montre pas. Relu à chaque fois : une
+        coupe retirée ou une vue changée ne laisse rien de périmé."""
+        visibles, dessin, alertes = [c for c in self._comparees if c.visible], self._dessin, []
+        if not visibles:
+            return alertes
+        if dessin._en_grille():
+            muets = [nom for nom, actif in (("la mesure demandée", dessin.a_une_coupe() and self._mesure and dessin.profil().emprise() is not None),
+                                            ("la forme habituelle des « oui »", dessin.comparaison() is not None),
+                                            ("la carte sous la coupe", dessin.a_une_coupe() and self._action_image.isChecked()),
+                                            ("les marques", dessin.marques())) if actif]
+            if muets:
+                alertes.append(cmp_.hors_de_la_vue(muets))
+        if not self._pente.isChecked() and cmp_.sans_altitude(visibles) and not (dessin.a_une_coupe() and dessin.profil().en_ecarts):
+            alertes.append(cmp_.sans_altitude(visibles))
+        if cp.classes_du_nuage(self._nuage.currentData()) and self._nuage.isEnabled():
+            sans = [str(c.numero) for c in visibles if not c.nuage]
+            if sans:
+                alertes.append(f"Pas de points du nuage pour {'les coupes' if len(sans) > 1 else 'la coupe'} {', '.join(sans)}.")
+        return alertes
 
     def _pente_changee(self, oui: bool) -> None:
         self._dessin.retirer_la_pente(oui)
@@ -2525,6 +2560,14 @@ class CoupePanel(QWidget):
             self._fin_du_choix()
         else:
             self._suivante.click()
+
+    def _echap(self) -> None:
+        """Échap : fin du choix sur la carte, ou du tracé, que la touche soit tapée sur la carte ou dans le panneau."""
+        if hasattr(self._outil, "bandeau"):
+            self._fin_du_choix()
+        elif self._outil is not None:
+            self._lacher_l_outil()
+            self._dire("info", "")
 
     def eventFilter(self, objet, evenement):  # noqa: N802 — Qt
         """Entrée dans un champ de nombre valide ce nombre : elle passait à l'objet suivant (signalé par
@@ -2732,6 +2775,7 @@ class CoupePanel(QWidget):
     def _actualiser(self) -> None:
         """Lit ce qui est à montrer (la sélection de la couche courante, ou le trait tracé), lui trouve un
         terrain et montre sa coupe."""
+        self._coupes_survolees.clear()              # terrain, disque ou ruban ont pu changer
         if self.isVisible():                        # un projet ouvert panneau affiché remet le jaune plein de QGIS
             self._alleger_la_selection()
         if self._mode == "trait":
@@ -3175,7 +3219,7 @@ class CoupePanel(QWidget):
         carte = self._action_image.isChecked()
         if not droit:
             muets = [nom for nom, actif in ((f"la bande de {self._bande_m} m", self._bande_m), ("la carte", carte),
-                                            ("le nuage", self._nuage.isEnabled() and cp.classes_du_nuage(self._nuage.currentData()))) if actif]
+                                            ("le nuage", self._nuage_ici and cp.classes_du_nuage(self._nuage.currentData()))) if actif]
             return [f"Montré sur une coupe droite seulement : {', '.join(muets)}."] if muets else []
         return ["Carte sous la coupe : aucune image affichée sur la carte de QGIS."] if carte and image is None else []
 
@@ -3203,7 +3247,7 @@ class CoupePanel(QWidget):
         profil = self._avec_les_pieds(profil)
         droit = len(trait) == 2 and not self._speciale       # un seul tronçon : nuage, densité et carte s'y alignent
         segment = (trait[0], trait[1]) if droit else None
-        classes = cp.classes_du_nuage(self._nuage.currentData()) if self._nuage.isEnabled() and droit else ()
+        classes = cp.classes_du_nuage(self._nuage.currentData()) if self._nuage_ici and droit else ()
         points = self._points_du_nuage(self._dossier, segment, classes) if classes else []
         image = self._image_sous(segment) if droit and self._action_image.isChecked() else None
         couleur = _couleur_de(self._couche) if self._mode != "trait" else QColor("#b05a00")
@@ -3253,10 +3297,6 @@ class CoupePanel(QWidget):
             vegetation = cm.hauteur_de_vegetation(profil, points, cp.CLASSES_NUAGE[0][2])
             if vegetation is not None:
                 faits.append(f"végétation jusqu'à {_nombre(vegetation, 0 if vegetation >= 10 else 1)} m au-dessus du sol")
-        if classes:
-            sans = [str(c.numero) for c in self._comparees if c.visible and not c.nuage]
-            if sans:
-                alertes.append(f"Pas de points du nuage pour {'les coupes' if len(sans) > 1 else 'la coupe'} {', '.join(sans)}.")
         alertes.extend(self._reglages_sans_effet(droit, image))
         if profil.densite:
             aide.append(cp.AIDE_BANDE)
@@ -3315,6 +3355,20 @@ class CoupePanel(QWidget):
         finally:
             QApplication.restoreOverrideCursor()
 
+    def _regler_le_nuage(self) -> None:
+        """La liste « Nuage » agit dès qu'une des coupes dessinées a des points : la coupe affichée sans dalle la
+        grisait, et effaçait ceux des coupes comparées."""
+        self._nuage.setEnabled(self._nuage_ici or any(c.visible and self._a_des_points(c) for c in self._comparees))
+
+    def _a_des_points(self, c) -> bool:
+        if c.dossier is None or len(c.points) != 2 or c.profil.en_ecarts:
+            return False
+        x, y = ((a + b) / 2 for a, b in zip(*c.points))
+        cle = str(c.dossier), int(x // 1000), int(y // 1000)
+        if cle not in self._dalles_vues:
+            self._dalles_vues[cle] = cp.dalle_du_nuage(c.dossier, x, y) is not None
+        return self._dalles_vues[cle]
+
     def _etat_du_nuage(self) -> Tuple[bool, str]:
         if self._dossier is None or (self._geometrie is None and not self._trait_terrain):
             return False, "" if self._mnt is None else cp.NUAGE_ABSENT
@@ -3353,14 +3407,14 @@ class CoupePanel(QWidget):
         self._precedente.setEnabled(parcourable)
         self._suivante.setEnabled(parcourable)
         self._bouton_parcours.setEnabled(detections and couche is not None)
-        possible, infobulle = self._etat_du_nuage()
-        self._nuage.setEnabled(possible)
+        self._nuage_ici, infobulle = self._etat_du_nuage()
         self._nuage.setToolTip(infobulle)
+        self._regler_le_nuage()
         # Ce qui ne peut rien faire est grisé : les cases et les mesures sans coupe, la vue 3D sans rien à montrer.
         coupe_montree = (self._geometrie is not None and bool(self._segments)) or bool(self._trait_terrain)
         self._regler_la_pente()
         self._trait_case.setEnabled(coupe_montree)
-        self._bouton_mesurer.setEnabled(coupe_montree)
+        self._bouton_mesurer.setEnabled(coupe_montree or bool(self._comparees))    # sans coupe affichée, elle vaut pour le tableau
         refus = self._refus_3d()
         self._bouton_3d.setEnabled(refus is None)
         self._bouton_3d.setToolTip(refus or self._infobulle_3d)
@@ -3876,6 +3930,7 @@ class CoupePanel(QWidget):
         self._action_contour.setText(cr.REVENIR_AU_CONTOUR if self._emprise_du_contour is not None else cm.OUBLIER_LA_STRUCTURE)
         self._action_contour.setEnabled(profil is not None and not profil.en_ecarts and self._cle_de_la_coupe() in self._pieds)
         self._suivre_le_tableau()                   # la mesure demandée a pu changer
+        self._composer_etat()                       # côte à côte, elle ne se dessine pas
         if profil is None or not profil.mesure:
             self._bandeau.dire(cmp_.VOIR_LE_TABLEAU if self._comparees and profil is None else "")
             return
@@ -3902,9 +3957,13 @@ class CoupePanel(QWidget):
             self._dessin.demander("")
         self._mesure = "" if cle == self._mesure and not sans_pieds else cle
         self._cocher_la_mesure()
-        if profil is None:
+        if profil is None:                          # pas de coupe affichée : la mesure de toutes se lit au tableau
+            if self._comparees and self._mesure and (self._tableau is None or not self._tableau.isVisible()):
+                self._montrer_le_tableau()
             self._suivre_le_tableau()
             return
+        if sans_pieds and self._dessin._en_grille():        # les deux pieds se cliquent sur la coupe, absente de cette vue
+            self._vue_de_la_comparaison("superposees")
         if not sans_pieds:
             self._mesurer_la_coupe()
             return
@@ -4194,7 +4253,7 @@ class CoupePanel(QWidget):
         if connue is not None:
             connue.visible = True                   # masquée, elle ne suivait plus : ses pieds ont pu changer
             connue.reprendre(nouvelle)
-            self._dire("info", cmp_.DEJA)
+            self._dire("info", cmp_.deja(connue.numero))
             self._poser_la_comparaison()
             return
         style = cmp_.style_libre(self._comparees)
@@ -4221,6 +4280,20 @@ class CoupePanel(QWidget):
             self._dire("alerte", cmp_.RIEN_A_AJOUTER)
         return len(self._comparees) - avant
 
+    def _ajouter_tout_l_objet(self) -> None:
+        """« Ajouter toutes les coupes de l'objet affiché » : la ligne d'état dit combien sont entrées."""
+        avant, n = {c.style for c in self._comparees}, len(self._segments)
+        self._ajouter_les_coupes(range(n))
+        entrees = [c for c in self._comparees if c.style not in avant]
+        pleine = cmp_.style_libre(self._comparees) is None
+        self._dire("alerte" if pleine and len(entrees) < n else "info",
+                   cmp_.PLEINE if pleine and not entrees else
+                   cmp_.bilan_des_coupes([self._sans_l_objet(c.nom) for c in entrees], n if pleine else len(entrees), self._designer(self._couche, self._fid))
+                   if entrees or not pleine and n else cmp_.RIEN_A_AJOUTER)
+
+    def _sans_l_objet(self, nom: str) -> str:
+        return nom.removeprefix(self._designer(self._couche, self._fid) + " · ")
+
     def _ajouter_un_objet(self, couche, fid: int) -> int:
         """Montre un objet et ajoute ses coupes, selon le choix du menu ; rend le nombre de coupes entrées."""
         self.montrer_entite(couche, fid)
@@ -4230,18 +4303,21 @@ class CoupePanel(QWidget):
         n = self._couche.selectedFeatureCount() if self._mode != "trait" and self._couche_vivante() else 0
         self._action_selection.setText(f"Ajouter les {n} objets sélectionnés" if n > 1 else "Ajouter les objets sélectionnés (sélectionnez-en plusieurs)")
         self._action_selection.setEnabled(n > 1)
+        self._action_cet_objet.setEnabled(bool(self._segments))
+        self._action_cet_objet.setToolTip("" if self._segments else "Un trait tracé n'a qu'une coupe : « + Comparer » l'ajoute" if self._mode == "trait"
+                                          else "Montrez d'abord un objet")
 
     def _ajouter_la_selection(self) -> None:
         couche = self._couche
         ids = sorted(couche.selectedFeatureIds())
-        entres = 0
+        entres, pleine = 0, False
         for fid in ids:
-            if cmp_.style_libre(self._comparees) is None:
-                self._dire("alerte", cmp_.PLEINE)
+            pleine = cmp_.style_libre(self._comparees) is None
+            if pleine:
                 break
             entres += self._ajouter_un_objet(couche, fid) > 0
-        else:
-            self._dire("info" if entres == len(ids) else "alerte", cmp_.bilan_de_la_selection(entres, len(ids)))
+        pleine = pleine or self._message is not None and self._message[1] == cmp_.PLEINE      # la dernière coupe du dernier objet
+        self._dire("info" if entres == len(ids) and not pleine else "alerte", cmp_.bilan_de_la_selection(entres, len(ids), pleine))
 
     def _choisir_sur_la_carte(self) -> None:
         """Chaque clic sur la carte ajoute une coupe d'un objet, ou la retire si elle est déjà comparée. La coupe
@@ -4256,7 +4332,6 @@ class CoupePanel(QWidget):
         self._outil_precedent = self._canevas.mapTool()
         self._outil = outil = ChoisirObjetsMapTool(
             self._canevas, lambda: couches_de_detections(self._projet) + couches_de_l_utilisateur(self._projet), self._proposition)
-        self._coupes_survolees = {}
         outil.choisi.connect(self._objet_choisi)
         outil.abandonne.connect(self._fin_du_choix)
         outil.quitte.connect(lambda: self._outil_quitte(outil))
@@ -4330,9 +4405,11 @@ class CoupePanel(QWidget):
                 niveau, texte = "info", f"Retiré : {noms} de {nom}."
             else:
                 self.montrer_entite(couche, fid)
+                avant = {c.style for c in self._comparees}
                 if self._ajouter_les_coupes([c.rang for c in visee.coupes]):
+                    entrees = [self._sans_l_objet(c.nom) for c in self._comparees if c.style not in avant]
                     niveau, texte = "info", (cmp_.reglee(self._en_main + 1, self._nom_de_la_coupe()).strip()
-                                             if len(visee.coupes) == 1 and self._en_main is not None else f"Ajouté : {noms} de {nom}.")
+                                             if len(visee.coupes) == 1 and self._en_main is not None else cmp_.bilan_des_coupes(entrees, len(visee.coupes), nom))
                 else:
                     texte = f"{nom} n'a pas pu être ajouté : aucune coupe calculée."
         self._dire(niveau, texte)
@@ -4424,6 +4501,7 @@ class CoupePanel(QWidget):
     def _poser_la_comparaison(self) -> None:
         """La comparaison telle qu'elle est maintenant : le dessin, la barre, les exports et la carte."""
         try:
+            self._regler_le_nuage()
             self._lire_les_nuages_compares()
             courante, cale = self._comparee_affichee(), self._cale()
             self._dessin.comparer_a(self._comparees, courante, cale, self._vue_comparee)
@@ -4441,6 +4519,8 @@ class CoupePanel(QWidget):
                 self._outil.dire(cmp_.compte(len(self._comparees)))
             for action in self._exports_comparaison:
                 action.setEnabled(any(c.visible for c in self._comparees))
+            self._bouton_mesurer.setEnabled(bool(self._comparees) or self._dessin.a_une_coupe())
+            self._composer_etat()                   # ce que cette vue ne montre pas
         except RuntimeError:                        # panneau détruit (déchargement de l'extension)
             return
         self._montrer_les_comparees(courante)
@@ -4588,8 +4668,11 @@ class CoupePanel(QWidget):
 
     def _montrer_le_profil_type(self) -> None:
         """La médiane des coupes des détections validées « oui » de la couche, en comparaison."""
-        if self._mode != "detections" or not self._couche_vivante() or self._mnt is None:
+        if self._mode != "detections" or not self._couche_vivante():
             self._dire("alerte", "Le profil type se calcule sur les détections validées « oui » d'une couche de détections.")
+            return
+        if self._mnt is None:
+            self._dire("alerte", "Pour le profil type, montrez d'abord une détection de la couche (« Suivante »).")
             return
         idx = self._couche.fields().indexFromName("validation")
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
@@ -4826,7 +4909,8 @@ class CoupePanel(QWidget):
         images = [("Superposées" if len(coupes) < 2 else f"Superposées, a{dict(cmp_.CALES)[self._cale()][1:]}", self._dessin.image_de_la_comparaison("superposees"))]
         if len(coupes) > 1:
             images.append(("Côte à côte", self._dessin.image_de_la_comparaison("cote")))
-        return Page(titre=f"Comparaison de {len(coupes)} coupes" if len(coupes) > 1 else coupes[0].nom, lignes=[""],
+        absentes = "" if self._pente.isChecked() else cmp_.sans_altitude(coupes).partition(" « Retirer")[0]
+        return Page(titre=f"Comparaison de {len(coupes)} coupes" if len(coupes) > 1 else coupes[0].nom, lignes=["", *filter(None, [absentes])],
                     carte=self._carte_de_la_comparaison(coupes), coupes=images,
                     legende=[(c.couleur, str(c.numero), c.nom + (f" ({c.profil.orientation})" if c.profil.orientation else "")) for c in coupes],
                     tableau=([t.entetes[j] for j in gardees], [[ligne[j] for j in gardees] for ligne in t.lignes]))
@@ -5131,6 +5215,7 @@ class CoupePanel(QWidget):
         self._effacer_les_comparees()
         self._nuages.clear()
         self._points_gardes.clear()
+        self._dalles_vues.clear()
         self._rasters.clear()
         self._fids_visibles.clear()
         self._verdicts_donnes.clear()

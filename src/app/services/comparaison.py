@@ -30,8 +30,25 @@ COUPES_PRISES = (("grand", "De chaque objet : son grand axe (un tracé : au mili
                  ("toutes", "De chaque objet : toutes ses coupes proposées"))
 
 
-def bilan_de_la_selection(entres: int, demandes: int) -> str:
-    """« 3 objets ajoutés… », et ceux qui ne le sont pas : sans terrain, ou déjà là."""
+def _liste(mots: Sequence[object]) -> str:
+    mots = [str(m) for m in mots]
+    return ", ".join(mots[:-1]) + " et " + mots[-1] if len(mots) > 1 else "".join(mots)
+
+
+def bilan_des_coupes(entrees: Sequence[str], demandees: int, objet: str) -> str:
+    """Ce qui est entré des coupes demandées d'un objet : toutes, une partie faute de place, ou aucune."""
+    if len(entrees) == demandees:
+        return f"Ajouté : {_liste(entrees)} de {objet}."
+    if entrees:
+        return f"Ajouté : {_liste(entrees)} de {objet}, sans la suite : la comparaison est pleine ({MAX_COUPES} coupes)."
+    return f"Rien d'ajouté de {objet} : ses coupes y sont déjà."
+
+
+def bilan_de_la_selection(entres: int, demandes: int, pleine: bool = False) -> str:
+    """« 3 objets ajoutés… », et ceux qui ne le sont pas : sans terrain, déjà là, ou plus de place (``pleine``)."""
+    if pleine:
+        return (f"{entres} objet{'s' if entres > 1 else ''} sur {demandes} dans la comparaison, en tout ou en partie : elle est pleine "
+                f"({MAX_COUPES} coupes).") if entres else PLEINE
     debut = f"{entres} objet{'s' if entres > 1 else ''} ajouté{'s' if entres > 1 else ''} à la comparaison." if entres else "Aucun objet ajouté."
     reste = demandes - entres
     return debut + (f" {reste} autre{'s' if reste > 1 else ''} : pas de modèle de terrain, ou déjà dans la comparaison." if entres and reste else
@@ -101,7 +118,7 @@ class Proposition:
         noms = " et ".join(c.nom for c in coupes)
         if prises:
             numeros = " et ".join(str(c.style + 1) for c in coupes)
-            return Visee(rangs, coupes, True, "", f"Retirer : {noms} (coupe {numeros})\n{self.objet}")
+            return Visee(rangs, coupes, True, "", f"Retirer : {noms} (coupe{'s' if len(coupes) > 1 else ''} {numeros})\n{self.objet}")
         if self.pleine:
             return Visee(rangs, coupes, False, PLEINE_ICI, f"{PLEINE_ICI}\n{self.objet} · {noms}")
         return Visee(rangs, coupes, False, "", f"Ajouter : {noms}\n{self.objet}")
@@ -133,11 +150,30 @@ AIDE_BOUTON_CARTE = ("Choisir sur la carte les objets à comparer, et la coupe v
                      "ou « Terminer » sur la carte, pour finir")
 SUR_LA_CARTE = "Choisir les objets sur la carte…"
 CET_OBJET = "Ajouter toutes les coupes de l'objet affiché"
+ABSENTE_DE_LA_VUE = "la coupe affichée n'y est pas : « + Comparer » l'ajoute"
+
+
+def hors_de_la_vue(quoi: Sequence[str]) -> str:
+    return f"{_liste(quoi)[:1].upper()}{_liste(quoi)[1:]} : à voir en « Superposées », pas côte à côte."
+
+
+def sans_altitude(coupes: Sequence["Coupe"]) -> str:
+    """Les coupes empilées n'ont que des écarts au sol : absentes d'un dessin d'altitudes, il faut le dire."""
+    n = [c.numero for c in coupes if c.profil.en_ecarts]
+    return "" if not n else (f"Pas dessinée{'s' if len(n) > 1 else ''} : coupe{'s' if len(n) > 1 else ''} {_liste(n)}, empilée"
+                             f"{'s' if len(n) > 1 else ''}, donc sans altitude. « Retirer la pente » {'les' if len(n) > 1 else 'la'} montre.")
+
+
 AUCUN_OBJET = "Aucun objet ici. Cliquez une détection ou un objet d'une couche affichée ; clic droit pour finir."
 AIDE_BOUTON = ("Ajoute la coupe affichée à la comparaison (six au plus). Montrez ensuite une autre détection, un objet de "
                "vos couches ou un autre trait, et ajoutez-le de la même façon. La flèche : choisir les objets sur la carte")
 PLEINE = f"La comparaison a déjà {MAX_COUPES} coupes : retirez-en une (✕) pour en ajouter une autre."
-DEJA = "Cette coupe est déjà dans la comparaison : elle est mise à jour."
+
+
+def deja(numero: int) -> str:
+    return f"Cette coupe est déjà dans la comparaison : c'est la {numero}."
+
+
 PENTE_D_ENSEMBLE = (" Ce trait n'a pas de limites de structure : sa pente retirée est celle de tout le trait, son relief est "
                     "sous-estimé. Donnez ses limites avec « Mesurer ▾ » : la comparaison suit.")
 RIEN_A_AJOUTER = "Aucune coupe à comparer : montrez d'abord une coupe."

@@ -101,7 +101,7 @@ class Banc:
         """L'entrée de menu dont chaque étage commence par un mot de ``chemin``."""
         menu = bouton.menu()
         for mot in chemin:
-            menu.aboutToShow.emit()
+            menu.aboutToShow.emit()                 # les libellés comptés à l'ouverture se refont
             action = next(a for a in menu.actions() if a.text().startswith(mot))
             menu = action.menu()
         return action
@@ -378,7 +378,95 @@ def exports(b: Banc, verdict) -> None:
     verdict("planche de la comparaison sans aucune couche affichée", b.dialogues[-1][1] == "planche_comparaison.pdf" and "1 planche écrite" in b.etat(), b.etat())
 
 
-PARTIES = (remontrer, limites_d_un_trait, objets_disparus, exports)
+def ce_que_la_vue_ne_montre_pas(b: Banc, verdict) -> None:
+    """Un réglage demandé qui ne se voit pas dans la vue en cours : le panneau dit pourquoi."""
+    from qgis.PyQt.QtTest import QTest
+
+    p, vue, mesurer = b.p, b.p._bande_comparaison._vue, b.p._bouton_mesurer
+    b.montrer(b.talus, b.t[0])
+    b.clic("Empilées")
+    b.comparer()
+    b.clic("Au milieu")
+    b.comparer()
+    p._pente.setChecked(False)
+    attendre()
+    verdict("altitudes : les coupes empilées, qui n'en ont pas, sont dites absentes", "Pas dessinée : coupe 1, empilée" in b.etat(), b.etat())
+    verdict("… sur la planche aussi", "Pas dessinée : coupe 1" in " ".join(p._page_de_la_comparaison().lignes))
+    p._pente.setChecked(True)
+    attendre()
+    verdict("pente retirée : le message s'en va", "Pas dessinée" not in b.etat(), b.etat())
+    b.montrer(b.tumulus, b.f[0])
+    b.comparer()
+    b.liste(vue, 1)
+    b.choisir(mesurer, "Largeur au pied")
+    verdict("côte à côte : une mesure demandée ne s'y dessine pas, c'est dit", "à voir en « Superposées »" in b.etat(), b.etat())
+    b.photo("cote_a_cote")
+    b.choisir(mesurer, "Largeur au pied")
+    verdict("mesure retirée : le message s'en va", "Superposées" not in b.etat(), b.etat())
+    b.tracer((25, 160), (55, 160))
+    b.photo("cote_a_cote_absente")
+    b.choisir(mesurer, "Largeur au pied")
+    verdict("côte à côte, une mesure qui attend ses deux pieds : la vue revient à la coupe à cliquer",
+            not p._dessin._en_grille() and p._dessin._consigne and vue.currentData() == "superposees", p._dessin._consigne)
+    b.clic("Supprimer")
+    b.choisir(mesurer, "Largeur au pied")            # abandonne celle en cours
+    if p._tableau is not None:
+        p._tableau.close()
+    b.choisir(mesurer, "Pente générale" if any(a.text().startswith("Pente générale") for a in mesurer.menu().actions()) else "Dénivelé")
+    verdict("sans coupe affichée, « Mesurer ▾ » agit : le tableau s'ouvre sur la mesure de toutes", p._tableau is not None and p._tableau.isVisible()
+            and bool(p._tableau._contenu.fortes))
+    b.clic("Tout retirer")
+    b.montrer(b.tumulus, b.f[0])
+    for n in range(2):
+        p.resize(780 + 500 * n, 330 + 30 * n)
+        attendre(30)
+        if not p._comparees:
+            for k in range(6):
+                b.montrer(b.tumulus, b.f[k % 6])
+                b.comparer()
+        dessin = p._dessin
+        QTest.mouseMove(dessin, dessin.rect().center())
+        dessin._i_survol = 30
+        b.photo(f"survol_{p.width()}")
+        verdict(f"survol de six coupes, panneau de {p.width()} px : la lecture tient entre A et B", dessin.lecture_large < dessin._zone().width() - 30,
+                f"{dessin.lecture_large} px sur {dessin._zone().width():.0f}")
+        dessin._i_survol = None
+    b.clic("Sur la carte")
+    p._echap()                                      # hors écran, Qt ne déclenche pas les raccourcis
+    verdict("Échap dans le panneau termine aussi le choix sur la carte", p._outil is None and not p._bande_comparaison.bouton_carte.isChecked())
+
+
+def plusieurs_a_la_fois(b: Banc, verdict) -> None:
+    """« Toutes ses coupes » et la sélection, quand la place manque : la ligne d'état dit ce qui est entré."""
+    p, plus = b.p, b.p._bouton_comparer
+    b.montrer(b.tumulus, b.f[0])
+    b.choisir(plus, "Ajouter toutes")
+    verdict("toutes les coupes d'un objet : le message les nomme", "Ajouté : Grand axe et Petit axe de Tumulus n° 1" in b.etat(), b.etat())
+    b.montrer(b.talus, b.t[0])
+    b.choisir(plus, "Ajouter toutes")
+    b.montrer(b.tumulus, b.f[1])
+    b.choisir(plus, "Ajouter toutes")
+    verdict("plus de place : seule celle qui est entrée est annoncée", "Ajouté : Grand axe de Tumulus n° 2, sans la suite" in b.etat() and len(p._comparees) == 6, b.etat())
+    b.comparer()
+    b.clic("Tout retirer")
+    b.choisir(plus, "De chaque objet : toutes")
+    b.tumulus.selectByIds(b.f[:4])
+    attendre()
+    b.choisir(plus, "Ajouter les 4")
+    verdict("sélection trop grande : combien d'objets y sont", "3 objets sur 4" in b.etat() and "pleine" in b.etat(), b.etat())
+    b.retirer(6)
+    b.choisir(plus, "Choisir les objets")
+    b.clic_sur_la_carte(40, 100)
+    dit = p._outil.bandeau.texte()
+    verdict("sur la carte, une place pour deux coupes : le bandeau dit laquelle est entrée", "Ajouté : Grand axe de Tumulus n° 4, sans la suite" in dit, dit)
+    p._echap()
+    b.choisir(plus, "De chaque objet : son grand")
+    b.tracer((25, 160), (55, 160))
+    verdict("devant un trait, « Ajouter toutes les coupes de l'objet » est grisé, et dit pourquoi",
+            not b.entree(plus, "Ajouter toutes").isEnabled() and "trait" in p._action_cet_objet.toolTip(), p._action_cet_objet.toolTip())
+
+
+PARTIES = (remontrer, limites_d_un_trait, objets_disparus, exports, ce_que_la_vue_ne_montre_pas, plusieurs_a_la_fois)
 
 
 if __name__ == "__main__":

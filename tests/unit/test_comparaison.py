@@ -111,6 +111,20 @@ def test_le_tableau_porte_la_mesure_demandee_de_chaque_coupe():
     assert len(t.a_copier().splitlines()) == 4
 
 
+def test_ce_qui_est_entre_quand_la_place_manque():
+    """« Ajouté : Grand axe et Petit axe » alors qu'une seule coupe tenait."""
+    assert cmp_.bilan_des_coupes(["Au quart", "Au milieu", "Aux trois quarts"], 3, "Talus n° 1") == "Ajouté : Au quart, Au milieu et Aux trois quarts de Talus n° 1."
+    assert "Ajouté : Grand axe de Tumulus n° 2, sans la suite" in cmp_.bilan_des_coupes(["Grand axe"], 2, "Tumulus n° 2")
+    assert cmp_.bilan_de_la_selection(3, 5, True).startswith("3 objets sur 5") and cmp_.bilan_de_la_selection(0, 5, True) == cmp_.PLEINE
+
+
+def test_les_coupes_sans_altitude_sont_dites():
+    coupes = _coupes(_bosse(20), _bosse(20))
+    assert cmp_.sans_altitude(coupes) == ""
+    coupes[1].profil.empilees = [[0.0]]
+    assert "coupe 2, empilée, donc sans altitude" in cmp_.sans_altitude(coupes)
+
+
 def test_les_fichiers_ont_la_mesure_demandee_qu_aucune_colonne_ne_porte():
     """Le classeur n'avait pas la colonne que le tableau montrait en gras."""
     coupes = _coupes(_bosse(20), _bosse(20, emprise=False))

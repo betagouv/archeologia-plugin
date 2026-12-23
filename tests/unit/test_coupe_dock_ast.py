@@ -264,7 +264,7 @@ def test_p4_le_mode_d_emploi_quitte_la_ligne_d_etat():
     (``coupe.ligne_d_etat``) ; « tirets : ligne de sol » s'écrit dans le dessin, la phrase entière dans son
     infobulle, qui ne s'ouvre pas sur le tracé (le survol y lit les valeurs)."""
     assert "self._etat.set_texte(" in DOCK and DOCK.count("self._etat.set_texte(") == 1
-    assert "cp.ligne_d_etat(self._message, self._alertes, self._faits)" in DOCK
+    assert "cp.ligne_d_etat(self._message, [*self._alertes, *self._alertes_de_la_comparaison()], self._faits)" in DOCK
     assert "cp.LEGENDE_SOL" in DOCK and "cp.AIDE_PENTE_RETIREE" in DOCK and "QEvent.Type.ToolTip" in DOCK
     assert 'self._dire("erreur", "Le verdict n' in DOCK
     assert "Hauteurs par rapport à la ligne de sol (tirets).\"" not in DOCK
