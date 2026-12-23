@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import shutil
 import sys
 import time
@@ -599,8 +600,7 @@ def controler(racine: Path, log) -> list:
     p = panneau._dessin.profil()
     verdict("couche de points en degrés : disque coupé sur le terrain du traitement",
             panneau._mode == "couche" and p is not None and p.sol is not None and "relief" in panneau._titre.texte().lower(), panneau._titre.texte())
-    verdict("verdict caché hors des détections", not panneau._question.isVisible() and not panneau._verdicts["oui"].isVisible()
-            and not panneau._bouton_3d.isEnabled())
+    verdict("verdict caché hors des détections", not panneau._question.isVisible() and not panneau._verdicts["oui"].isVisible())
     capture("10_couche_de_points")
     lignes_u = QgsVectorLayer("LineString?crs=EPSG:2154", "Relevé de talus", "memory")
     f = QgsFeature(lignes_u.fields())
@@ -839,7 +839,7 @@ def controler(racine: Path, log) -> list:
     avec_carte.montrer_entite(tumulus, fids[0])
     avec_carte.show()
     QApplication.processEvents()
-    avec_carte._vue3d = SimpleNamespace(ouverte=lambda: True, montrer=lambda *_a: None,
+    avec_carte._vue3d = SimpleNamespace(ouverte=lambda: True, montrer=lambda *_a, **_k: None,
                                         tracer=lambda _segment, _repere=None, pieds=(): recus.append(len(pieds)))
     avec_carte._minuteur_3d = QTimer(avec_carte)
     avec_carte._minuteur_3d.setSingleShot(True)
@@ -887,6 +887,69 @@ def controler(racine: Path, log) -> list:
     vue.tracer(segment, (X0 + 100, Y1 - 100), pieds=[list(segment)] * 3)
     roles = sorted(f["role"] for f in vue._trait.getFeatures()) if vue._trait.fields().count() else []
     verdict("vue 3D : le trait, le point survolé et les pieds, chacun dans son style", roles == ["pied"] * 3 + ["repere", "trait"], str(roles))
+    # ── la vue 3D sur un trait tracé et sur un objet de l'utilisateur (demande du 2026-12-23) ─────────
+    from qgis._3d import Qgs3DMapSettings
+    from qgis.core import QgsVector3D
+
+    class Camera:
+        vise = None
+
+        def setLookingAtMapPoint(self, point, distance, inclinaison, cap):  # noqa: N802 — QGIS
+            self.vise, self._pose = (point.x(), point.y(), point.z()), (distance, inclinaison, cap)
+
+        distance, pitch, yaw = (lambda self: self._pose[0]), (lambda self: self._pose[1]), (lambda self: self._pose[2])
+        lookingAtPoint = lambda self: QgsVector3D(0, 0, 0)  # noqa: E731, N815
+
+    fausse = SimpleNamespace(reglages=Qgs3DMapSettings(), camera=Camera())
+    fausse.mapSettings, fausse.cameraController = (lambda: fausse.reglages), (lambda: fausse.camera)
+    ouvertes: list = []
+
+    def creer(_nom):
+        ouvertes.append(fausse)
+        return fausse
+
+    vue = vue_3d.Vue3D(SimpleNamespace(createNewMapCanvas3D=creer, mapCanvases3D=lambda: list(ouvertes), mapCanvas=lambda: carte, mainWindow=lambda: None))
+    avec_carte.brancher_3d(vue)
+    avec_carte._souris_3d.setChecked(False)
+    avec_carte._mode, avec_carte._trait = "trait", None
+    avec_carte._actualiser()
+    verdict("vue 3D, aucun trait : bouton grisé, et l'infobulle le dit", not avec_carte._bouton_3d.isEnabled() and "trait" in avec_carte._bouton_3d.toolTip(),
+            avec_carte._bouton_3d.toolTip())
+    coude = [(X0 + 60, Y1 - 100), (X0 + 100, Y1 - 100), (X0 + 100, Y1 - 60)]
+    avec_carte.montrer_trait(coude, l93)
+    actif = avec_carte._bouton_3d.isEnabled()
+    avec_carte._voir_3d()
+
+    def en_3d(role):
+        return [[(round(q.x(), 1), round(q.y(), 1)) for q in (g.asMultiPolyline()[0] if g.isMultipart() else g.asPolyline())]
+                for g in (f.geometry() for f in vue._trait.getFeatures() if f["role"] == role)] if vue._trait is not None else []
+
+    verdict("vue 3D sur un trait tracé : elle s'ouvre, centrée sur lui, avec tous ses tronçons",
+            actif and len(ouvertes) == 1 and fausse.camera.vise is not None and math.hypot(fausse.camera.vise[0] - X0 - 80, fausse.camera.vise[1] - Y1 + 80) < 1
+            and en_3d("trait") == [[(round(x, 1), round(y, 1)) for x, y in coude]], f"{actif} {len(ouvertes)} {fausse.camera.vise} {en_3d('trait')}")
+    vue.tracer(tuple(coude), (X0 + 100, Y1 - 80))
+    tiret = en_3d("repere")
+    verdict("vue 3D : sur un trait brisé, le point survolé est en travers de son tronçon", bool(tiret) and abs(tiret[0][0][1] - tiret[0][1][1]) < 0.2
+            and abs(tiret[0][0][0] - tiret[0][1][0]) > 2, str(tiret))
+    avec_carte.montrer_trait([(X0 + 20, Y1 - 40), (X0 + 60, Y1 - 40)], l93)
+    verdict("vue 3D : un autre trait, elle le suit", fausse.camera.vise is not None and math.hypot(fausse.camera.vise[0] - X0 - 40, fausse.camera.vise[1] - Y1 + 40) < 1 and len(en_3d("trait")) == 1,
+            str(fausse.camera.vise))
+    avec_carte.supprimer_le_trait()
+    verdict("vue 3D : le trait supprimé quitte aussi le relief", vue._trait is not None and not en_3d("trait"), str(en_3d("trait")))
+    objet = next(points.getFeatures())
+    avec_carte.montrer_entite(points, objet.id())
+    centre = avec_carte._geometrie.centroid
+    verdict("vue 3D sur un objet de l'utilisateur : elle le suit, sans le remplir de jaune",
+            avec_carte._bouton_3d.isEnabled() and fausse.camera.vise is not None and math.hypot(fausse.camera.vise[0] - centre.x, fausse.camera.vise[1] - centre.y) < 1
+            and not any(getattr(c, "selectedFeatureCount", lambda: 0)() for c in fausse.reglages.layers()), f"{fausse.camera.vise} {centre}")
+    avec_carte.montrer_entite(tumulus, fids[1])
+    centre = avec_carte._geometrie.centroid
+    verdict("vue 3D : retour à une détection, elle la suit", fausse.camera.vise is not None and math.hypot(fausse.camera.vise[0] - centre.x, fausse.camera.vise[1] - centre.y) < 6
+            and len(en_3d("trait")) == 1, f"{fausse.camera.vise} {centre}")
+    ouvertes.clear()
+    avec_carte._suivre_la_vue()
+    vue._ecouter_la_carte(False)
+    avec_carte._vue3d = None
     avec_carte.montrer_entite(tumulus, fids[3])
     # Fenêtre de QGIS réduite puis rouverte : le panneau est rangé, puis réaffiché.
     trois_marques(avec_carte)
@@ -1086,6 +1149,32 @@ def controler(racine: Path, log) -> list:
     panneau._actions_mesures["haut"].trigger()
     verdict("mesure en attente de ses pieds : la redemander l'abandonne", demande and not panneau._dessin._consigne and not panneau._mesure,
             f"{demande} {panneau._dessin._consigne!r} {panneau._mesure!r}")
+
+    # ── la coche de « Mesurer ▾ » dit ce qui est dessiné ou attendu (retour de l'utilisateur, 2026-12-23) ──
+    def cochees():
+        return [c for c, a in panneau._actions_mesures.items() if a.isChecked()]
+
+    panneau.montrer_trait([(X0 + 60, Y1 - 100), (X0 + 140, Y1 - 100)], l93)
+    panneau._actions_mesures["haut"].trigger()
+    attendue = cochees()
+    n = len(panneau._dessin.profil().distances)
+    panneau._poser_les_limites(panneau._dessin.profil().distances[n // 3], panneau._dessin.profil().distances[2 * n // 3])
+    mesuree, texte = cochees(), panneau._bandeau.texte()
+    panneau._revenir_au_contour()
+    oubliee = cochees()
+    panneau._actions_mesures["haut"].trigger()
+    verdict("limites oubliées : la mesure n'est plus cochée, et un clic la relance", attendue == mesuree == ["haut"] and "Hauteur" in texte and oubliee == []
+            and cochees() == ["haut"] and "pied" in panneau._dessin._consigne, f"{attendue} {mesuree} {oubliee} {cochees()} {panneau._dessin._consigne!r}")
+    panneau._actions_mesures["haut"].trigger()
+    panneau.montrer_entite(tumulus, fids[1])
+    panneau._actions_mesures["haut"].trigger()
+    sur_objet = cochees()
+    panneau.montrer_trait([(X0 + 60, Y1 - 100), (X0 + 140, Y1 - 100)], l93)
+    sur_trait = cochees()
+    panneau.montrer_entite(tumulus, fids[1])
+    verdict("un trait sans limites n'hérite d'aucune coche, l'objet retrouve la sienne", sur_objet == ["haut"] and sur_trait == [] and cochees() == ["haut"],
+            f"{sur_objet} {sur_trait} {cochees()}")
+    panneau._actions_mesures["haut"].trigger()
 
     # ── supprimer la coupe tracée (demande de l'utilisateur, 2026-12-23) ───────────────────────────
     bouton = getattr(panneau, "_bouton_supprimer", None)

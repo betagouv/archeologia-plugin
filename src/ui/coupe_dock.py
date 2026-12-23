@@ -2196,7 +2196,8 @@ class CoupePanel(QWidget):
         de ses images calculées présentes dans le projet."""
         if self._vue3d is None:
             return
-        proposes = self._vue3d.habillages(self._couche if self._couche_vivante() else None)
+        sujet = self._sujet_3d()
+        proposes = self._vue3d.habillages(sujet["couche"], sujet.get("terrain"))
         if proposes == [(self._habillage.itemData(i), self._habillage.itemText(i)) for i in range(self._habillage.count())]:
             return
         courant = self._habillage.currentData()
@@ -2211,8 +2212,30 @@ class CoupePanel(QWidget):
         if self._habillage.currentData() != courant:
             self._regler_3d()
 
+    def _sujet_3d(self) -> dict:
+        """Ce que la vue 3D montre (arguments de ``Vue3D.montrer``) : la détection, ou bien l'objet de l'utilisateur
+        ou le trait tracé, par le terrain que la coupe lit."""
+        if self._mode == "detections":
+            return {"couche": self._couche if self._couche_vivante() else None, "entite": self._entite}
+        points = self._trait_terrain if self._mode == "trait" else []
+        bornes = ((min(x for x, _y in points), min(y for _x, y in points), max(x for x, _y in points), max(y for _x, y in points)) if points
+                  else self._geometrie.bounds if self._geometrie is not None else None)
+        return {"couche": None, "terrain": self._terrain, "emprise": bornes}
+
+    def _suivre_en_3d(self) -> None:
+        """La vue 3D ouverte se déplace sur ce que le panneau montre."""
+        if self._vue3d is not None and self._vue3d.ouverte():
+            if self._mode != "detections":          # une détection les a déjà remplis, avant sa coupe
+                self._remplir_habillages()
+            self._vue3d.montrer(**self._sujet_3d())
+
     def _refus_3d(self) -> Optional[str]:
         """Pourquoi « Voir le relief en 3D » ne peut rien faire ; ``None`` s'il le peut."""
+        if self._mode != "detections":
+            sujet = self._sujet_3d()
+            if sujet["terrain"] is None or sujet["emprise"] is None:
+                return v3.SANS_TRAIT if self._mode == "trait" else v3.SANS_OBJET
+            return self._vue3d.possible(None, sujet["terrain"]) if self._vue3d is not None else None
         if not self._couche_vivante() or self._fid is None or self._entite is None:
             return v3.SANS_DETECTION
         return self._vue3d.possible(self._couche) if self._vue3d is not None else None
@@ -2222,8 +2245,8 @@ class CoupePanel(QWidget):
             return
         self._message = None
         self._remplir_habillages()
-        # Vue déjà ouverte : le même bouton recadre (détection au centre, trois quarts, nord en haut).
-        message = self._vue3d.montrer(self._couche, self._entite, recadrer=self._vue3d.ouverte())
+        # Vue déjà ouverte : le même bouton recadre (l'objet au centre, trois quarts, nord en haut).
+        message = self._vue3d.montrer(**self._sujet_3d(), recadrer=self._vue3d.ouverte())
         if message:
             self._dire("erreur" if message == v3.ECHEC else "alerte", message)
             return
@@ -2268,8 +2291,8 @@ class CoupePanel(QWidget):
     def _tracer_3d(self, repere=None) -> None:
         """Le trait de coupe (et le point survolé) reporté sur le relief de la vue 3D, si elle est ouverte."""
         if self._vue3d is not None and self._vue3d.ouverte():
-            droit = self._mode == "detections" and self._geometrie is not None and not self._speciale
-            self._vue3d.tracer(self._segment() if droit else None, repere, pieds=self._cote_a_reporter() if droit else ())
+            une = len(self._trait_montre) >= 2 and (self._mode == "trait" or not self._speciale)   # ni « Empilées » ni « En long »
+            self._vue3d.tracer(tuple(self._trait_montre) if une else None, repere, pieds=self._cote_a_reporter() if une else ())
 
     def _trait_change(self, _oui: bool) -> None:
         """La case « Trait de coupe » : le trait quitte ou retrouve la carte et la vue 3D ; la coupe reste."""
@@ -2523,7 +2546,8 @@ class CoupePanel(QWidget):
         if self.isVisible():
             self._dessiner_la_selection(self._couche.selectedFeatureCount() > 1)
         detections = self._mode == "detections"
-        self._remplir_habillages()
+        if detections:                              # sinon une fois son terrain connu (``_suivre_en_3d``)
+            self._remplir_habillages()
         ids = sorted(self._couche.selectedFeatureIds())
         if not ids:
             self._vider(cp.VIDE_SELECTION if detections else VIDE_SELECTION_COUCHE)
@@ -2596,8 +2620,7 @@ class CoupePanel(QWidget):
         # Le nom de la structure est dans la liste, juste à gauche : le titre ne le répète pas.
         self._titre.set_texte(cp.titre("", self._attributs, sol_d_abord=True))
         self._activer_gestes()
-        if detections and self._vue3d is not None and self._vue3d.ouverte():      # la vue 3D suit la détection
-            self._vue3d.montrer(self._couche, entite)
+        self._suivre_en_3d()
         self._tracer()
 
     def _actualiser_le_trait(self) -> None:
@@ -2625,6 +2648,7 @@ class CoupePanel(QWidget):
             return
         self._titre.set_texte(f"Trait de {_nombre(longueur, 0)} m" + (f" en {len(points) - 1} tronçons" if len(points) > 2 else ""))
         self._activer_gestes()
+        self._suivre_en_3d()
         self._tracer()
 
     # -- terrain
@@ -3097,12 +3121,12 @@ class CoupePanel(QWidget):
         possible, infobulle = self._etat_du_nuage()
         self._nuage.setEnabled(possible)
         self._nuage.setToolTip(infobulle)
-        # Ce qui ne peut rien faire est grisé : les cases et les mesures sans coupe, la vue 3D sans détection.
+        # Ce qui ne peut rien faire est grisé : les cases et les mesures sans coupe, la vue 3D sans rien à montrer.
         coupe_montree = (self._geometrie is not None and bool(self._segments)) or bool(self._trait_terrain)
         self._pente.setEnabled(coupe_montree)
         self._trait_case.setEnabled(coupe_montree)
         self._bouton_mesurer.setEnabled(coupe_montree)
-        refus = self._refus_3d() if detections else "La vue 3D suit les détections d'un traitement."
+        refus = self._refus_3d()
         self._bouton_3d.setEnabled(refus is None)
         self._bouton_3d.setToolTip(refus or self._infobulle_3d)
 
@@ -3568,6 +3592,7 @@ class CoupePanel(QWidget):
         self._mode, self._message = "trait", None      # la ligne d'état parlait de ses marques
         self._lister_couches()
         self._actualiser()
+        self._tracer_3d()
 
     # -- mesurer
     def _cle_de_la_coupe(self) -> tuple:
@@ -3608,6 +3633,7 @@ class CoupePanel(QWidget):
     def _mesurer_la_coupe(self) -> None:
         """Le bandeau et le trait de la mesure demandée, d'après la coupe dessinée (pied en cours de geste compris)."""
         profil = self._dessin.profil()
+        self._cocher_la_mesure()
         self._montrer_la_cote()
         self._action_contour.setText(cr.REVENIR_AU_CONTOUR if self._emprise_du_contour is not None else cm.OUBLIER_LA_STRUCTURE)
         self._action_contour.setEnabled(profil is not None and not profil.en_ecarts and self._cle_de_la_coupe() in self._pieds)
@@ -3636,8 +3662,7 @@ class CoupePanel(QWidget):
             self._mesure_guidee, sans_pieds = False, False
             self._dessin.demander("")
         self._mesure = "" if cle == self._mesure and not sans_pieds else cle
-        for c, action in self._actions_mesures.items():
-            action.setChecked(c == self._mesure)
+        self._cocher_la_mesure()
         if profil is None:
             return
         if not sans_pieds:
@@ -3648,7 +3673,16 @@ class CoupePanel(QWidget):
             self._poser_les_limites(profil.distances[min(marques)], profil.distances[max(marques)])
         else:
             self._mesure_guidee = True
+            self._cocher_la_mesure()
             self._suivre_la_mesure()
+
+    def _cocher_la_mesure(self) -> None:
+        """La coche de « Mesurer ▾ » : la mesure dessinée, ou celle qui attend ses pieds. Un trait sans limites n'en
+        montre aucune, même si celle demandée ailleurs est gardée pour le retour à un objet."""
+        profil = self._dessin.profil()
+        la = self._mesure_guidee or profil is None or profil.emprise() is not None
+        for c, action in self._actions_mesures.items():
+            action.setChecked(la and c == self._mesure)
 
     def _suivre_la_mesure(self) -> None:
         """Une mesure sans limites : le dessin demande un pied, puis l'autre, puis mesure."""
@@ -3674,6 +3708,7 @@ class CoupePanel(QWidget):
         self._pieds.pop(cle, None)
         self._tracer()
         self._mesure_guidee = True
+        self._cocher_la_mesure()
         self._dessin.demander(raison)
 
     def _pieds_poses(self, de: float, a: float) -> None:
@@ -3689,6 +3724,8 @@ class CoupePanel(QWidget):
         if self._dessin.profil() is None:
             return
         self._pieds.pop(self._cle_de_la_coupe(), None)
+        if self._emprise_du_contour is None:        # trait tracé : sans limites, la mesure demandée s'en va aussi
+            self._mesure = ""
         self._tracer()
         self._suivre_dans_la_comparaison()
 

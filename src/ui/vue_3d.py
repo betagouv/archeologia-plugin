@@ -101,11 +101,23 @@ def _rasters_du_traitement(projet, dossier) -> dict:
     return trouves
 
 
+def _origine(projet, couche, terrain) -> tuple:
+    """``(dossier, rasters)`` de ce que montre le panneau : le traitement d'une couche de détections, sinon le
+    terrain que la coupe lit (celui d'un traitement, ou une couche d'altitude du projet)."""
+    if terrain is not None and terrain.dossier is None:
+        mnt = projet.mapLayer(v3.couche_de(terrain.cle) or "")
+        return None, {"MNT": mnt} if mnt is not None and mnt.isValid() else {}
+    dossier = terrain.dossier if terrain is not None else cp.dossier_du_traitement(couche.source()) if couche is not None else None
+    return dossier, _rasters_du_traitement(projet, dossier) if dossier is not None else {}
+
+
 def _images_du_traitement(projet, dossier) -> list:
     """Les images calculées du traitement présentes dans le projet (courbes de niveau exclues), dans
     l'ordre de l'arbre des couches."""
     from qgis.core import QgsRasterLayer
 
+    if dossier is None:
+        return []
     return [c for c in projet.layerTreeRoot().layerOrder()
             if isinstance(c, QgsRasterLayer) and c.isValid() and v3.produit_de(c.source(), dossier)
             and c.renderer() is not None and c.renderer().type() != "contour"]
@@ -113,6 +125,11 @@ def _images_du_traitement(projet, dossier) -> list:
 
 def _est_detection(couche) -> bool:
     return cp.dossier_du_traitement(couche.source()) is not None
+
+
+def _a_copier(couche) -> bool:
+    """Une détection, ou une couche dont un objet est sélectionné (``_sans_selection``)."""
+    return _est_detection(couche) or getattr(couche, "selectedFeatureCount", lambda: 0)() > 0
 
 
 class Vue3D:
@@ -182,22 +199,19 @@ class Vue3D:
     def produits(self) -> set:
         return set(self._rasters)
 
-    def habillages(self, couche) -> list:
-        """Ce que le panneau propose pour le traitement de ``couche`` : (clé, libellé)."""
+    def habillages(self, couche, terrain=None) -> list:
+        """Ce que le panneau propose pour le traitement de ``couche``, ou de ``terrain`` : (clé, libellé)."""
         from qgis.core import QgsProject
 
-        dossier = cp.dossier_du_traitement(couche.source()) if couche is not None else None
-        images = _images_du_traitement(QgsProject.instance(), dossier) if dossier is not None else []
+        images = _images_du_traitement(QgsProject.instance(), _origine(QgsProject.instance(), couche, terrain)[0])
         return v3.habillages([(c.id(), c.name()) for c in images])
 
-    def possible(self, couche) -> Optional[str]:
-        """``None`` si la vue peut s'ouvrir sur le traitement de ``couche`` ; sinon la phrase qui dit pourquoi
-        (son modèle de terrain n'est pas dans le projet)."""
+    def possible(self, couche, terrain=None) -> Optional[str]:
+        """``None`` si la vue peut s'ouvrir sur le traitement de ``couche``, ou sur ``terrain`` ; sinon la phrase
+        qui dit pourquoi (son modèle de terrain n'est pas dans le projet)."""
         from qgis.core import QgsProject
 
-        dossier = cp.dossier_du_traitement(couche.source()) if couche is not None else None
-        rasters = _rasters_du_traitement(QgsProject.instance(), dossier) if dossier is not None else {}
-        return None if "MNT" in rasters else v3.SANS_MNT
+        return None if "MNT" in _origine(QgsProject.instance(), couche, terrain)[1] else v3.SANS_MNT
 
     def _ecouter_la_carte(self, oui: bool) -> None:
         """QGIS redonne à la vue 3D les couches du projet à chaque changement des couches de la carte (vu
@@ -243,16 +257,16 @@ class Vue3D:
             pass
 
     # -- ouvrir, suivre
-    def montrer(self, couche, entite=None, recadrer: bool = False) -> Optional[str]:
+    def montrer(self, couche, entite=None, recadrer: bool = False, terrain=None, emprise=None) -> Optional[str]:
         """Ouvre la vue, ou la déplace si elle l'est déjà, sur ``entite`` (sans elle : sur l'étendue de la
         carte). ``recadrer`` : vue ouverte, revenir au point de vue de départ (trois quarts, nord en haut)
-        au lieu de garder celui de l'utilisateur. Rend ``None``, ou la phrase qui dit pourquoi rien ne
+        au lieu de garder celui de l'utilisateur. Un trait tracé, un objet de l'utilisateur : ``terrain`` (celui
+        de la coupe) et ``emprise`` (xmin, ymin, xmax, ymax, dans son système), sans couche ni entité. Rend ``None``, ou la phrase qui dit pourquoi rien ne
         s'est ouvert."""
         import qgis._3d  # noqa: F401 — avant createNewMapCanvas3D : sans lui, sip fait tomber QGIS 3.44 (2026-12-12)
         from qgis.core import QgsProject, QgsRectangle
 
-        dossier = cp.dossier_du_traitement(couche.source())
-        rasters = _rasters_du_traitement(QgsProject.instance(), dossier) if dossier is not None else {}
+        dossier, rasters = _origine(QgsProject.instance(), couche, terrain)
         if "MNT" not in rasters:
             return v3.SANS_MNT
         nouvelle = not self.ouverte()
@@ -271,18 +285,19 @@ class Vue3D:
         self._mnt, self._rasters = rasters["MNT"], rasters
         self._lacher_les_copies()               # autre détection : style, filtre et verdicts relus
         self._zones = next((c for c in QgsProject.instance().mapLayers().values()
-                            if c.isValid() and v3.est_zones_mal_couvertes(c.source(), dossier)), None)
+                            if dossier is not None and c.isValid() and v3.est_zones_mal_couvertes(c.source(), dossier)), None)
         if not v3.habillage_possible(self.habillage, rasters,
                                      [c.id() for c in _images_du_traitement(QgsProject.instance(), dossier)]):
             self.habillage = "couches"
-        geometrie = entite.geometry() if entite is not None and entite.hasGeometry() else None
-        boite = geometrie.boundingBox() if geometrie is not None else self._iface.mapCanvas().extent()
-        self._centre = boite.center()
-        cote = v3.cote_de_scene(boite.width(), boite.height()) if geometrie is not None else max(boite.width(), boite.height())
+        sujet = (QgsRectangle(*emprise) if emprise is not None
+                 else entite.geometry().boundingBox() if entite is not None and entite.hasGeometry() else None)
         try:
             reglages = self._vue.mapSettings()
             if not reglages.crs().isValid():       # projet sans système de coordonnées : la scène resterait blanche
                 reglages.setCrs(self._mnt.crs())
+            boite = self._vers_la_scene().transformBoundingBox(sujet) if sujet is not None else self._iface.mapCanvas().extent()
+            self._centre = boite.center()           # dans le système de la scène, celui du projet
+            cote = v3.cote_de_scene(boite.width(), boite.height()) if sujet is not None else max(boite.width(), boite.height())
             reglages.setExtent(QgsRectangle(self._centre.x() - cote / 2, self._centre.y() - cote / 2,
                                             self._centre.x() + cote / 2, self._centre.y() + cote / 2))
             self._terrain()
@@ -298,13 +313,20 @@ class Vue3D:
             return v3.ECHEC
         return None
 
+    def _vers_la_scene(self):
+        """Du système du terrain à celui de la scène."""
+        from qgis.core import QgsCoordinateTransform, QgsProject
+
+        return QgsCoordinateTransform(self._mnt.crs(), self._vue.mapSettings().crs(), QgsProject.instance())
+
     def _viser(self, distance: float, inclinaison: float, cap: float) -> None:
-        from qgis.core import QgsVector3D
+        from qgis.core import Qgis, QgsVector3D
 
         camera = self._vue.cameraController()
         if self._centre is None or not hasattr(camera, "setLookingAtMapPoint"):
             return
-        z, ok = self._mnt.dataProvider().sample(self._centre, 1)
+        ici = self._vers_la_scene().transform(self._centre, Qgis.TransformDirection.Reverse)
+        z, ok = self._mnt.dataProvider().sample(ici, 1)
         z = z if ok and z == z else 0.0
         camera.setLookingAtMapPoint(QgsVector3D(self._centre.x(), self._centre.y(), z * self.exageration),
                                     distance, inclinaison, cap)
@@ -436,7 +458,7 @@ class Vue3D:
         if v3.couche_de(self.habillage) is not None and image is None:
             self.habillage = "couches"              # image retirée du projet entre-temps
         if self.habillage == "couches":
-            couches = [self._sans_selection(c) if _est_detection(c) else c
+            couches = [self._sans_selection(c) if _a_copier(c) else c
                        for c in affichees if self.detections or not _est_detection(c)]
         else:
             fond = (image if image is not None else self._relief_ombre() if self.habillage == "ombre"
@@ -462,7 +484,7 @@ class Vue3D:
 
     # -- trait de coupe et repère sur le relief
     def tracer(self, segment, repere=None, pieds=()) -> None:
-        """Reporte sur le relief le trait de coupe (``None`` l'efface), le point survolé sur la coupe, et les
+        """Reporte sur le relief le trait de coupe (ses points ; ``None`` l'efface), le point survolé sur la coupe, et les
         lignes ``pieds`` de la cote (``coupe_releve.cote_sur_la_carte``)."""
         if (segment, repere, list(pieds)) == (self._segment, self._repere, self._pieds):
             return
@@ -479,15 +501,17 @@ class Vue3D:
         fournisseur.truncate()
         entites = []
         if segment is not None:
-            (x0, y0), (x1, y1) = segment
             trait = QgsFeature(self._trait.fields())
             trait["role"] = "trait"
-            trait.setGeometry(QgsGeometry.fromPolylineXY([QgsPointXY(x0, y0), QgsPointXY(x1, y1)]))
+            trait.setGeometry(QgsGeometry.fromPolylineXY([QgsPointXY(x, y) for x, y in segment]))
             entites.append(trait)
             if repere is not None:                  # un tiret en travers du trait : le point survolé
                 x, y = repere
+                r = max(sum(math.dist(a, b) for a, b in zip(segment, segment[1:])) / 14, 1.5)
+                # Trait brisé : en travers du tronçon qui porte le point (le détour par lui y est nul).
+                (x0, y0), (x1, y1) = min(zip(segment, segment[1:]),
+                                         key=lambda ab: math.dist(ab[0], repere) + math.dist(repere, ab[1]) - math.dist(*ab))
                 n = math.hypot(x1 - x0, y1 - y0) or 1.0
-                r = max(n / 14, 1.5)
                 ux, uy = (x1 - x0) / n, (y1 - y0) / n
                 croix = QgsFeature(self._trait.fields())
                 croix["role"] = "repere"
