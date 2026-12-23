@@ -2843,7 +2843,7 @@ class CoupePanel(QWidget):
         fids = self._fids_de(couche)
         if not fids:
             self._dire("alerte", cp.VIDE_RIEN_D_AFFICHE if self._lot == "toutes" or self._mode != "detections"
-                       else "Aucune détection affichée dans ce lot : choisissez-en un autre dans « Parcours ».")
+                       else "Aucune détection affichée dans ce lot : cochez d'autres niveaux dans la légende, ou changez de lot dans « Parcours ».")
             return
         idx = couche.fields().indexFromName("validation") if self._mode == "detections" else -1
         courant = self._fid

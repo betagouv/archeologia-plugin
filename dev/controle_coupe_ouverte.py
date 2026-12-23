@@ -96,7 +96,7 @@ def fabriquer(racine: Path) -> Path:
     gdal.BuildVRT(str(dens / "index_DENSITE.vrt"), [str(dens / "dalle_densite.tif")])
     # Une image : sa valeur croît vers l'est (contrôle du sens de la carte sous la coupe).
     _ecrire_tif(sortie / "livrable" / "indices" / "SVF" / "tif" / "dalle_SVF.tif", (X / COTE * 255).astype("float32"), X0, Y1, RES)
-    fiab = ("probable", "douteux", "douteux", "possible", "douteux", "probable")
+    fiab = ("Probable", "Douteux", "Douteux", "Possible", "Douteux", "Probable")      # écrits comme par un vrai traitement
     conf = (0.8, 0.22, 0.12, 0.45, 0.18, 0.7)
     _ecrire_gpkg(sortie / "livrable" / "detections" / "tumulus" / "tumulus.gpkg", "tumulus",
                  [(Point(X0 + x, Y1 - COTE + y).buffer(2.5 * s), {"fiabilite": fiab[i], "confidence": conf[i],
@@ -105,8 +105,8 @@ def fabriquer(racine: Path) -> Path:
     talus = LineString([(X0 + 30, Y1 - COTE + 40), (X0 + 170, Y1 - COTE + 40)]).buffer(3.0, cap_style=2)
     variable = LineString([(X0 + 30, Y1 - COTE + 130), (X0 + 170, Y1 - COTE + 130)]).buffer(3.0, cap_style=2)
     _ecrire_gpkg(sortie / "livrable" / "detections" / "talus_fosses" / "talus.gpkg", "talus",
-                 [(talus, {"fiabilite": "probable", "confidence": 0.6, "validation": None}),
-                  (variable, {"fiabilite": "possible", "confidence": 0.4, "validation": None})])
+                 [(talus, {"fiabilite": "Probable", "confidence": 0.6, "validation": None}),
+                  (variable, {"fiabilite": "Possible", "confidence": 0.4, "validation": None})])
     (sortie / "livrable" / "traitement.json").write_text(json.dumps({"crs": "EPSG:2154", "arborescence": 3}), encoding="utf-8")
     # Une couche d'altitude sans traitement, 100 km plus à l'est : un plan et une butte.
     Xa, Ya = np.meshgrid((np.arange(200) + 0.5) * 1.0, 200.0 - (np.arange(200) + 0.5) * 1.0)
@@ -682,14 +682,14 @@ def controler(racine: Path, log) -> list:
 
     ancien = tumulus.renderer().clone()
     tumulus.setRenderer(QgsCategorizedSymbolRenderer("fiabilite", [
-        QgsRendererCategory(n, QgsFillSymbol.createSimple({}), n, n == "probable") for n in ("probable", "possible", "douteux")]))
+        QgsRendererCategory(n, QgsFillSymbol.createSimple({}), n, n == "Probable") for n in ("Probable", "Possible", "Douteux")]))
     modele = QgsLayerTreeModel(projet.layerTreeRoot())
     legende = {str(n.data(Qt.ItemDataRole.DisplayRole)).split(" ")[0]: n
                for n in modele.layerLegendNodes(projet.layerTreeRoot().findLayer(tumulus.id()))}
     avec_carte._passer.setChecked(False)
     avec_carte.montrer_entite(tumulus, fids[0])
     au_depart = len(avec_carte._fids_de(tumulus))
-    legende["douteux"].setData(Qt.CheckState.Checked, Qt.ItemDataRole.CheckStateRole)
+    legende["Douteux"].setData(Qt.CheckState.Checked, Qt.ItemDataRole.CheckStateRole)
     fin = time.monotonic() + 0.6
     while time.monotonic() < fin:
         QApplication.processEvents()
@@ -697,7 +697,7 @@ def controler(racine: Path, log) -> list:
     avec_carte._suivante.click()
     verdict("un niveau coché dans la légende entre aussitôt dans la revue, et le compteur suit",
             au_depart == 2 and "sur 5" in compteur and avec_carte._fid == fids[1], f"{au_depart} puis « {compteur} », objet {avec_carte._fid}")
-    legende["douteux"].setData(Qt.CheckState.Unchecked, Qt.ItemDataRole.CheckStateRole)
+    legende["Douteux"].setData(Qt.CheckState.Unchecked, Qt.ItemDataRole.CheckStateRole)
     avec_carte._suivante.click()
     verdict("décoché : la revue revient aux niveaux affichés", avec_carte._fid in (fids[0], fids[5]), f"objet {avec_carte._fid}")
     tumulus.setRenderer(ancien)

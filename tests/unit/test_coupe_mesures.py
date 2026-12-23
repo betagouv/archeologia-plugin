@@ -406,3 +406,15 @@ def test_la_carte_sous_la_coupe_montre_la_largeur_de_la_bande():
     assert haut == 60 and abs(long_ / haut - 50.0) < 0.5                   # plus basse : rendue plus fin, jamais floue
     long_, haut = cm.taille_de_rendu(5000.0, 2.0, 900, 60)
     assert long_ == 4000 and haut >= 1
+
+
+def test_le_parcours_reconnait_les_niveaux_ecrits_par_un_vrai_traitement():
+    """Signalé le 2026-12-23 : « Seulement les « douteux » » ne trouvait rien parmi 88 « Douteux » ; les couches
+    écrivent le libellé de la légende, avec sa majuscule, et l'essai était en minuscules."""
+    from app.services import coupe_mesures as cm
+    from app.services import fiabilite
+
+    libelles = fiabilite.LABELS_FR
+    fiches = [cm.Fiche(i, fiabilite=libelles[c], confiance=0.5) for i, c in enumerate(("quasi_certain", "possible", "douteux", "probable"), 1)]
+    assert cm.parcours(fiches, lot="douteux") == [3]
+    assert cm.parcours(fiches, "douteux") == [3, 2, 4, 1]

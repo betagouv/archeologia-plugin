@@ -524,16 +524,21 @@ class Fiche:
     forme: str = ""
 
 
+def _niveau(f: Fiche) -> str:
+    """Le niveau de fiabilité, sans sa casse : les couches écrivent le libellé de la légende (« Douteux »)."""
+    return f.fiabilite.strip().casefold()
+
+
 def parcours(fiches: Sequence[Fiche], ordre: str = "couche", lot: str = "toutes") -> List[int]:
     """Les identifiants à parcourir : ceux du ``lot``, rangés selon ``ordre``. Une valeur inconnue (confiance,
     relief) va à la fin ; à égalité, l'ordre de la couche."""
     garde = {"toutes": lambda f: True,
-             "douteux": lambda f: f.fiabilite == "douteux",
+             "douteux": lambda f: _niveau(f) == "douteux",
              "peut-etre": lambda f: f.validation == "peut-être",
              "sans-forme": lambda f: not f.forme}.get(lot, lambda f: True)
     lot_ = sorted((f for f in fiches if garde(f)), key=lambda f: f.fid)
     if ordre == "douteux":
-        lot_.sort(key=lambda f: (_RANG_FIABILITE.get(f.fiabilite, 9), f.confiance if f.confiance is not None else 9.0, f.fid))
+        lot_.sort(key=lambda f: (_RANG_FIABILITE.get(_niveau(f), 9), f.confiance if f.confiance is not None else 9.0, f.fid))
     elif ordre == "relief":
         lot_.sort(key=lambda f: (-(abs(f.relief)) if f.relief is not None else 1.0, f.fid))
     elif ordre == "proche" and len(lot_) > 2:
