@@ -92,7 +92,8 @@ VIDE_TRAIT_COURT = "Trait trop court pour une coupe : tracez-le plus long."
 VIDE_TRAIT = "Tracez un trait sur la carte : « Tracer une coupe », puis les points du trait et un clic droit."
 AIDE_DIRECTION = "Direction de la coupe libre, en degrés depuis le nord : 0 = du nord au sud, 90 = d'ouest en est."
 HAUTEUR_IMAGE = 60                              # la carte sous le trait : la même hauteur quelle que soit la bande
-POIGNEE_LARGE, POIGNEE_HAUT = 11, 22            # la poignée d'un pied, au bas du tracé
+POIGNEE_LARGE, POIGNEE_HAUT = 11, 22            # où se saisit le bout de la ligne de cote (un pied), au bas du tracé
+PLACE_DE_LA_COTE = 20                           # la bande laissée sous la courbe pour cette ligne
 HAUTEUR_IMAGE_MIN = 26                          # dans un panneau très bas, elle cède la place à la courbe
 COULEURS_DENSITE = ("#c62828", "#cfe3f3", "#9cc5e6", "#5f9fd3", "#2f78b7", "#124f86")
 
@@ -676,6 +677,11 @@ class ProfilWidget(QWidget):
             # En haut, la même marge que pour le terrain (15 %) : la place du mot écrit sur l'emprise.
             bas, haut = min(bas, min(zs) - 0.05 * etendue), max(haut, max(zs) + 0.15 * etendue)
             exag = (zone.height() / (haut - bas)) / (zone.width() / etendue_d)
+        if impose is None and not self._profil.en_ecarts:       # la ligne de cote ne passe jamais sur le fond d'un creux ;
+            part = min(PLACE_DE_LA_COTE, zone.height() / 5) / zone.height()     # réservée même sans pieds : les donner
+            fond = min((z for z in self._affiche().altitudes if z == z), default=bas)      # ne fait rien bouger
+            bas = min(bas, (fond - haut * part) / (1 - part))
+            exag = (zone.height() / (haut - bas)) / (zone.width() / etendue_d)
         return (zone, bas, haut, exag,
                 lambda d: zone.left() + (d - de) / etendue_d * zone.width(),
                 lambda z: zone.bottom() - (z - bas) / (haut - bas) * zone.height())
@@ -927,7 +933,7 @@ class ProfilWidget(QWidget):
             p.setPen(QPen(discret, 1, Qt.PenStyle.DotLine))
             p.drawLine(QPointF(X(d), zone.top()), QPointF(X(d), zone.bottom()))
             cote_l = fm_gras.horizontalAdvance(cm.lettre(rang)) + 8
-            cadre_l = QRectF(X(d) - cote_l / 2, zone.bottom() - fm.height() - 2, cote_l, fm.height())
+            cadre_l = QRectF(X(d) - cote_l / 2, zone.bottom() - fm.height() - PLACE_DE_LA_COTE, cote_l, fm.height())
             fond_l = QColor(fond)
             fond_l.setAlpha(220)
             p.fillRect(cadre_l, fond_l)
@@ -1019,12 +1025,9 @@ class ProfilWidget(QWidget):
 
         if self._releve is not None and self._releve.traits:
             self._dessiner_le_releve(p, zone, X, Y, fm, fond)
-        if deplaces:                                # où l'utilisateur a mis les pieds, jusqu'en haut (à l'export aussi)
-            p.setPen(QPen(texte, 1.2, Qt.PenStyle.DashDotLine))
-            for d in pieds:
-                p.drawLine(QPointF(X(d), zone.top()), QPointF(X(d), zone.bottom()))
-        if pieds is not None and not self._en_export and not pr.en_ecarts and not self._en_grille():
-            self._dessiner_les_pieds(p, zone, X, pieds, texte, fond)
+        # À l'export : seulement des pieds déplacés, et sans la flèche (les barres d'échelle sont à cette hauteur).
+        if pieds is not None and not pr.en_ecarts and (deplaces or not self._en_export):
+            self._dessiner_les_pieds(p, zone, X, Y, pr, pieds, fond)
 
         # Marques : un fil, un point sur la courbe, son numéro et sa valeur ; entre deux voisines, la cote.
         if self._marques:
@@ -1164,18 +1167,46 @@ class ProfilWidget(QWidget):
                    f"mêmes échelles · {_nombre(a - de, 0)} m · hauteurs × {_nombre(exag, 0 if exag >= 2 else 1)}"
                    + (" · pente retirée" if ecarts else ""))
 
-    def _dessiner_les_pieds(self, p, zone, X, emprise, texte, fond) -> None:
-        """Une poignée au bas de chaque bord de la structure : elle se tire."""
-        for k, d in enumerate(emprise):
+    def _dessiner_les_pieds(self, p, zone, X, Y, pr, pieds, fond) -> None:
+        """La ligne de cote (choix de l'utilisateur parmi six dessins, 2026-12-23) : un fil du terrain à l'axe à
+        chaque pied, une flèche double entre les deux, et la largeur. Chaque bout se tire."""
+        couleur, y = self.palette().color(QPalette.ColorRole.Highlight), zone.bottom() - 9
+        xs = [X(d) for d in pieds]
+        for k, d in enumerate(pieds):
             actif = k in (self._pied_tenu, self._pied_survole)
-            cadre = QRectF(X(d) - POIGNEE_LARGE / 2, zone.bottom() - POIGNEE_HAUT, POIGNEE_LARGE, POIGNEE_HAUT)
-            p.setPen(QPen(texte, 2 if actif else 1))
-            p.setBrush(self.palette().color(QPalette.ColorRole.Highlight) if actif else fond)
-            p.drawRoundedRect(cadre, 3, 3)
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.setPen(QPen(self.palette().color(QPalette.ColorRole.HighlightedText) if actif else texte, 1))
-            for dx in (-1.5, 1.5):
-                p.drawLine(QPointF(X(d) + dx, cadre.top() + 5), QPointF(X(d) + dx, cadre.bottom() - 5))
+            z = pr.altitudes[min(range(len(pr.distances)), key=lambda i: abs(pr.distances[i] - d))]
+            haut = min(max(Y(z), zone.top()), zone.bottom()) if z == z else zone.top()
+            p.setPen(QPen(couleur, 2.6 if actif else 1.4))
+            p.drawLine(QPointF(xs[k], haut), QPointF(xs[k], zone.bottom()))
+            if actif:
+                halo = QColor(couleur)
+                halo.setAlpha(60)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(halo)
+                p.drawEllipse(QPointF(xs[k], y), 12, 12)
+                p.setBrush(Qt.BrushStyle.NoBrush)
+        if self._en_export:
+            return
+        pointe = min(11.0, (xs[1] - xs[0]) / 2)
+        p.setPen(QPen(couleur, 1.6))
+        p.drawLine(QPointF(xs[0] + pointe, y), QPointF(xs[1] - pointe, y))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(couleur)
+        for x, sens in ((xs[0], 1), (xs[1], -1)):
+            p.drawPolygon(QPolygonF([QPointF(x, y), QPointF(x + sens * pointe, y - 5), QPointF(x + sens * pointe, y + 5)]))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        police = QFont(self.font())
+        police.setBold(True)
+        fm, mot = QFontMetrics(police), f"{_nombre(pieds[1] - pieds[0])} m"
+        largeur = fm.horizontalAdvance(mot) + 10
+        if xs[1] - xs[0] < largeur + 2 * pointe + 12:       # trop étroit : la flèche seule
+            return
+        cadre = QRectF((xs[0] + xs[1] - largeur) / 2, y - fm.height() / 2, largeur, fm.height())
+        p.fillRect(cadre, fond)
+        p.setPen(self.palette().color(QPalette.ColorRole.Text))
+        p.setFont(police)
+        p.drawText(cadre, int(Qt.AlignmentFlag.AlignCenter), mot)
+        p.setFont(self.font())
 
     def _dessiner_le_releve(self, p, zone, X, Y, fm, fond) -> None:
         """La mesure demandée : ses traits, et sa valeur à côté."""

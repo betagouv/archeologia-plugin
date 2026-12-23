@@ -884,6 +884,26 @@ def controler(racine: Path, log) -> list:
         vus.add(avec_carte._fid)
     verdict("lot des « oui » : tous relus, « Passer… » cochée", len(vus) == 5, str(sorted(vus)))
     lots["toutes"].trigger()
+    # ── la ligne de cote : d'un pied à l'autre, sous la courbe (choix de l'utilisateur, 2026-12-23) ───
+    from qgis.PyQt.QtGui import QPalette
+
+    def sous_la_courbe() -> tuple:
+        """(la cote est-elle dessinée, la place laissée sous le point le plus bas de la courbe)."""
+        QApplication.processEvents()
+        zone, _bas, _haut, _exag, X, Y = dessin._echelle()
+        accent, image = dessin.palette().color(QPalette.ColorRole.Highlight).hslHue(), dessin.grab().toImage()
+        a, b = dessin.profil().emprise()
+        bleus = sum(abs(image.pixelColor(x, y).hslHue() - accent) < 12 and image.pixelColor(x, y).hslSaturation() > 90 for x in range(round(X(a)) + 16, round(X(b)) - 16) for y in range(round(zone.bottom()) - 14, round(zone.bottom())))
+        return bleus > (X(b) - X(a)) / 3, zone.bottom() - max(Y(z) for z in dessin.affiche().altitudes if z == z)
+
+    vues = []
+    if panneau._mesure:
+        panneau._actions_mesures[panneau._mesure].trigger()
+    for k in range(3):
+        panneau.montrer_entite(tumulus, fids[k])
+        vues.append(sous_la_courbe())
+    capture("39_ligne_de_cote")
+    verdict("ligne de cote entre les pieds, sous la courbe, jamais dessus", all(vu and place >= 17 for vu, place in vues), str(vues))
     # ── la zone colorée reste sur la détection ; un bouton ramène les pieds (2026-12-23) ─────────────
     panneau._vider_la_comparaison()
     panneau.montrer_entite(tumulus, fids[0])
