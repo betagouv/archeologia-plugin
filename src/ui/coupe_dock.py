@@ -1617,6 +1617,8 @@ class CoupePanel(QWidget):
         self._fid: Optional[int] = None
         self._segments: list = []
         self._i_coupe = 0
+        self._i_compacte = 0                        # « Grand axe » ou « Petit axe » : gardé quand on passe par un tracé
+        self._trait_dessine = 0                     # le rang du trait tracé dont le dessin porte les marques
         self._geometrie = None
         self._rasters: dict = {}                    # dossier du traitement → (MNT, Densité)
         self._nuages: dict = {}                     # dalle → QgsPointCloudLayer (jamais dans le projet)
@@ -2200,6 +2202,13 @@ class CoupePanel(QWidget):
                 a.setText(f"{libelles[a.data()]} ({compte[a.data()]})")
                 a.setEnabled(compte[a.data()] > 0 or a.data() == "toutes")
 
+    def _revenir_a_toutes(self) -> None:
+        """Le lot redevient « Toutes les détections affichées », coche du menu comprise."""
+        for a in self._menu_lots.actions():
+            if a.data() == "toutes":
+                a.setChecked(True)
+        self._lot_choisi("toutes")
+
     def _lot_choisi(self, lot: str) -> None:
         self._lot = lot
         if lot == "visibles":                       # la carte telle qu'elle est maintenant : « Suivante » la déplacera
@@ -2596,7 +2605,11 @@ class CoupePanel(QWidget):
         QTimer.singleShot(0, self._lister_couches)
 
     def _couches_retirees(self, _identifiants=None) -> None:
-        self._couches_suivies.difference_update(_identifiants or ())     # le même projet rouvert : mêmes identifiants, autres couches
+        for cle in _identifiants or ():             # le même projet rouvert : mêmes identifiants, autres couches
+            self._couches_suivies.discard(cle)
+            self._trop_grande.discard(cle)
+            for memoire in (self._fids_visibles, self._verdicts_donnes, self._natures):
+                memoire.pop(cle, None)
         self._lister_couches()
 
     def _projet_vide(self) -> None:
@@ -2605,16 +2618,16 @@ class CoupePanel(QWidget):
             self._trait, self._terrain_impose = None, None
             self._pieds.clear()
             self._rasters.clear()
+            self._natures.clear()
+            self._trop_grande.clear()
+            self._objet_montre = None
             self._fermer_le_voisinage()
             if self._mode == "trait":
                 self._mode = "detections"
             self._comparer(None)
             self._vider_la_comparaison()
             if self._lot == "visibles":             # le cadre était celui de l'ancien projet
-                for a in self._menu_lots.actions():
-                    if a.data() == "toutes":
-                        a.setChecked(True)
-                self._lot_choisi("toutes")
+                self._revenir_a_toutes()
             self._lister_couches()
         except RuntimeError:                        # panneau détruit (déchargement de l'extension)
             pass
@@ -2802,6 +2815,7 @@ class CoupePanel(QWidget):
             return
         if (self._couche.id(), ids[0]) != self._objet_montre and self._voisin is not None:
             self._fermer_le_voisinage()             # elle parlait de l'objet précédent
+        meme = (self._couche.id(), ids[0]) == self._objet_montre and self._fid == ids[0]
         if (self._couche.id(), ids[0]) != self._objet_montre:    # un autre objet : le message du geste précédent s'en va,
             self._objet_montre, self._message = (self._couche.id(), ids[0]), None
             self._position = None                               # et la coupe en travers repart du milieu du tracé
@@ -2830,7 +2844,9 @@ class CoupePanel(QWidget):
         if not lineaire:
             self._speciale, self._position = "", None
         self._segments = self._segments_de(self._geometrie, axe, mnt)
-        self._i_coupe = min(self._i_coupe, max(len(self._segments) - 1, 0)) if not lineaire else min(1, len(self._segments) - 1)
+        # Le même objet relu garde sa coupe. Sinon : celle qu'on regarde d'habitude sur une structure compacte, le milieu d'un tracé.
+        voulue = self._i_coupe if meme else 1 if lineaire else self._i_compacte
+        self._i_coupe = min(voulue, max(len(self._segments) - 1, 0))
         self._attributs = self._attributs_de(entite, lineaire, axe)
         self._volume = None
         if not lineaire:
@@ -2887,7 +2903,10 @@ class CoupePanel(QWidget):
         if mnt is None:
             self._vider(cs.AUCUN_TERRAIN)
             return
+        # Le même trait relu (panneau rouvert, autre terrain) garde ses marques ; un autre n'en a pas.
+        garde = (self._dessin.profil(), self._dessin.marques()) if self._trait_dessine == self._no_trait else (None, [])
         self._vider("")
+        self._trait_dessine = self._no_trait
         self._poser_le_terrain(terrain, mnt, densite, complet, None)
         vers = QgsCoordinateTransform(crs_carte, self._crs, self._projet)
         self._trait_terrain = [(q.x(), q.y()) for q in (vers.transform(QgsPointXY(x, y)) for x, y in points)]
@@ -2899,6 +2918,8 @@ class CoupePanel(QWidget):
         self._activer_gestes()
         self._suivre_en_3d()
         self._tracer()
+        if garde[1] and self._dessin.profil() is not None:
+            self._dessin._poser_les_marques(cp.marques_gardees(garde[1], garde[0], self._dessin.profil()), dire=False)
 
     # -- terrain
     def _terrain_du_dossier(self, dossier) -> Optional[cs.Terrain]:
@@ -3070,6 +3091,8 @@ class CoupePanel(QWidget):
         self._message = None
         if i >= 0:
             self._i_coupe = i
+            if not self._lineaire:
+                self._i_compacte = i
             self._position = None                   # une des coupes proposées : la glissière s'y range
         bouton = self._groupe_coupes.button(len(self._segments) if i < 0 else i)
         if bouton is not None:                      # appelé sans clic (touche, script) : le bouton suit
@@ -3629,6 +3652,8 @@ class CoupePanel(QWidget):
         if not fids:
             self._dire("alerte", cp.VIDE_RIEN_D_AFFICHE if self._lot == "toutes" or self._mode != "detections"
                        else "Aucune détection affichée dans ce lot : cochez d'autres niveaux dans la légende, ou changez de lot dans « Parcours ».")
+            if self._lot != "toutes" and self._mode == "detections" and not self._dessin.a_une_coupe():
+                self._dessin.dire(cm.lot_vide(self._lot), proposer_la_premiere=True)      # le lot vient d'une autre couche
             return
         idx = couche.fields().indexFromName("validation") if self._mode == "detections" else -1
         courant = self._fid
@@ -3656,7 +3681,10 @@ class CoupePanel(QWidget):
 
     def _montrer_la_premiere(self) -> None:
         """« Montrer la première coupe » : la première à valider, comme « Suivante » ; toutes validées, la première
-        du parcours ; couche trop grande pour le parcours, son premier objet. Jamais un clic sans effet."""
+        du parcours ; couche trop grande pour le parcours, son premier objet ; lot vide, retour à toutes les
+        détections. Jamais un clic sans effet."""
+        if self._mode == "detections" and self._lot != "toutes" and self._couche_vivante() and not self._fids_de(self._couche):
+            self._revenir_a_toutes()                # montre déjà sa première détection
         self._aller(1)
         if self._fid is not None or self._mode == "trait" or not self._couche_vivante():
             return
@@ -3915,7 +3943,7 @@ class CoupePanel(QWidget):
         self._trait = (list(points), crs)
         self._no_trait += 1
         self._pieds = {k: v for k, v in self._pieds.items() if k[0] != "trait"}      # un autre trait : rien de donné
-        self._mode = "trait"
+        self._mode, self._message = "trait", None      # la ligne d'état parlait des marques du précédent
         self._lister_couches()
         self._actualiser()
 
@@ -4839,6 +4867,8 @@ class CoupePanel(QWidget):
             champ.setValue(valeur)
             champ.blockSignals(False)
         self._i_coupe = min(i, len(self._segments) - 1)
+        if not self._lineaire:
+            self._i_compacte = self._i_coupe
         if speciale:
             self._position = position
             self._choisir_speciale(speciale)
@@ -5155,7 +5185,7 @@ class CoupePanel(QWidget):
             self._veille_3d.start()
             self._suivre_la_vue()
         self._lister_couches()
-        if self._couche_vivante():
+        if self._mode == "trait" or self._couche_vivante():
             self._actualiser()
         self._poser_la_comparaison()
 

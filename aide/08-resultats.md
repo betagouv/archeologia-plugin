@@ -332,7 +332,7 @@ Un trait tracé dont vous n'avez pas donné les limites a un relief sous-estimé
 - **La détection** : les « douteux » ; celles sans relief net, dont le terrain ne dit ni bosse ni creux (faux positifs, ou structures très érodées) ; celles vues aussi comme une autre structure ; celles proches d'un élément connu (cours d'eau, bâtiment, site connu…).
 - **La carte** : celles visibles sur la carte au moment où vous choisissez ce lot. « Suivante » recadre ensuite la carte sans changer le lot ; pour un autre secteur, déplacez la carte et choisissez-le à nouveau.
 
-Choisir un lot montre aussitôt sa première détection. Dans un lot fait de verdicts ou de notes, « Suivante » les passe toutes, même si « Passer les détections déjà validées » est cochée ; une détection dont vous changez le verdict sort du lot.
+Choisir un lot montre aussitôt sa première détection. Le lot reste choisi quand vous changez de couche ; s'il est vide dans la nouvelle, le dessin le dit et un bouton revient à toutes les détections. Dans un lot fait de verdicts ou de notes, « Suivante » les passe toutes, même si « Passer les détections déjà validées » est cochée ; une détection dont vous changez le verdict sort du lot.
 
 **Exporter une comparaison.** Une image, un SVG ou un PDF exportés pendant une comparaison portent la légende de chaque courbe. Le menu **Garder ▾ › En tableau ou en dessin** écrit aussi les coupes visibles en **classeur Excel** (une feuille de mesures, une feuille de valeurs avec deux colonnes par coupe : écart au sol et altitude), en **tableau CSV** (les valeurs seules), et leurs traits en **couche** GeoPackage avec leurs mesures.
 

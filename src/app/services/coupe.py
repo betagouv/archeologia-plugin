@@ -577,12 +577,15 @@ def basculer_marque(marques: Sequence[int], i: int) -> Tuple[List[int], Optional
 
 
 def marques_gardees(marques: Sequence[int], avant: Optional[Profil], apres: Profil) -> List[int]:
-    """Les marques restent quand la coupe redessinée est la même (pente retirée ou non, nuage) ; une autre
-    coupe ou une autre détection les efface : leurs positions n'y voudraient plus rien dire."""
+    """Les marques restent quand la coupe redessinée passe aux mêmes endroits (pente retirée ou non, nuage, bande) ;
+    une autre coupe ou une autre détection les efface : leurs positions n'y voudraient plus rien dire."""
     if avant is None or not marques:
         return []
-    meme = (avant.distances == apres.distances and avant.orientation == apres.orientation
-            and [z for z in avant.altitudes if z == z] == [z for z in apres.altitudes if z == z])
+    meme = avant.distances == apres.distances and avant.orientation == apres.orientation
+    if meme and avant.xy and apres.xy:
+        meme = all(math.hypot(a[0] - b[0], a[1] - b[1]) < 0.01 for a, b in zip(avant.xy, apres.xy))
+    elif meme:
+        meme = [z for z in avant.altitudes if z == z] == [z for z in apres.altitudes if z == z]
     return [m for m in marques if m < len(apres.distances)] if meme else []
 
 

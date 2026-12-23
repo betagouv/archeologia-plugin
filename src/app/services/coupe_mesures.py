@@ -529,6 +529,12 @@ def titre_des_lots(lot: str) -> str:
     return f"Ne parcourir que : {libelle[0].lower()}{libelle[1:]}" if lot != LOTS[0][0] else "Ne parcourir que…"
 
 
+def lot_vide(lot: str) -> str:
+    """Le dessin vide d'une couche où le lot en cours n'a rien ; son bouton revient à toutes les détections."""
+    libelle = dict(LOTS)[lot]
+    return f"Aucune détection à montrer dans cette couche : vous ne parcourez que {libelle[0].lower()}{libelle[1:]}. Pour les revoir toutes :"
+
+
 _RANG_FIABILITE = {"douteux": 0, "possible": 1, "probable": 2, "très probable": 3, "quasi_certain": 3}
 
 

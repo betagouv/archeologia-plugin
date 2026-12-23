@@ -902,7 +902,7 @@ def test_le_panneau_detruit_n_ecoute_plus_les_couches():
     assert "self._ecoutes.append((signal, geste))" in _corps(DOCK, "CoupePanel", "_fids_de")
     corps = _corps(DOCK, "CoupePanel", "debrancher")
     assert "for signal, geste in self._ecoutes:" in corps and "signal.disconnect(geste)" in corps
-    assert "self._couches_suivies.difference_update(" in _corps(DOCK, "CoupePanel", "_couches_retirees")
+    assert "self._couches_suivies.discard(" in _corps(DOCK, "CoupePanel", "_couches_retirees")
 
 
 def test_le_lot_peut_etre_se_parcourt_meme_en_passant_les_validees():

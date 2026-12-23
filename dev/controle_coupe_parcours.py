@@ -331,7 +331,95 @@ def _exports(b: _Banc, verdict) -> None:
     p._pente.setChecked(True)
 
 
-SUJETS = (_verdicts, _geometries, _planche, _exports)
+def _retours(b: _Banc, verdict) -> None:
+    """Ce que l'utilisateur a réglé est encore là quand il revient ; ce qui n'a plus de sens s'en va et le dit."""
+    from qgis.PyQt.QtWidgets import QApplication, QPushButton
+
+    p, d = b.p, b.d
+    coupe = lambda: d._export[2]
+    tal = sorted(f.id() for f in b.talus.getFeatures())[0]
+    p.montrer_entite(b.tumulus, b.fids[0])
+    b.bouton("Grand axe").click()
+    p.montrer_entite(b.talus, tal)
+    p.montrer_entite(b.tumulus, b.fids[1])
+    verdict("« Grand axe », un talus, puis un tumulus : toujours « Grand axe »", coupe() == "Grand axe", coupe())
+    b.bouton("Petit axe").click()
+    p.montrer_entite(b.talus, tal)
+    p.montrer_entite(b.tumulus, b.fids[2])
+    verdict("« Petit axe » choisi est gardé de même", coupe() == "Petit axe", coupe())
+    b.bouton("Grand axe").click()
+    p.ecrire_des_planches(str(b.racine / "planche.pdf"))
+    p.montrer_entite(b.tumulus, b.fids[3])
+    verdict("une planche écrite ne change pas la coupe habituelle", coupe() == "Grand axe", coupe())
+
+    p.montrer_entite(b.talus, tal)
+    b.bouton("Aux trois quarts").click()
+    p.ranger()
+    p.afficher()
+    verdict("panneau rangé puis rouvert : la même coupe du tracé", coupe() == "Aux trois quarts", coupe())
+
+    # Les marques.
+    p.montrer_trait([(X0 + 70, Y1 - COTE + 100), (X0 + 130, Y1 - COTE + 100)], b.l93)
+    b.marquer(0.3)
+    b.marquer(0.6)
+    marques = d.marques()
+    p.ranger()
+    p.afficher()
+    verdict("trait tracé : ses marques restent quand le panneau se range et se rouvre", len(marques) == 2 and d.marques() == marques, f"{marques} → {d.marques()}")
+    p._bande_choisie(5)
+    verdict("ses marques restent aussi en coupe en bande : ce sont les mêmes endroits", d.marques() == marques, f"{marques} → {d.marques()}")
+    p._bande_choisie(0)
+    p.montrer_trait([(X0 + 70, Y1 - COTE + 40), (X0 + 130, Y1 - COTE + 40)], b.l93)
+    verdict("un autre trait : ni les marques du précédent, ni leur lecture", d.marques() == [] and "Marque" not in p._etat.texte(), f"{d.marques()} · {p._etat.texte()}")
+    p.ranger()
+    p._couche = None
+    p.afficher()
+    verdict("trait tracé, panneau rouvert : son trait est de nouveau sur la carte", p._bande is not None and p._bande.asGeometry() is not None
+            and not p._bande.asGeometry().isEmpty())
+
+    # Un lot sans objet dans la couche choisie.
+    lot = lambda cle: next(a for a in p._menu_lots.actions() if a.data() == cle)
+    p.montrer_entite(b.tumulus, b.fids[0])
+    b.talus.removeSelection()
+    lot("douteux").trigger()
+    p._combo.setCurrentIndex(p._combo.findData(b.talus.id()))
+    p._combo.activated.emit(p._combo.currentIndex())
+    b.souffler()
+    verdict("lot vide dans la couche choisie : le dessin le dit", "douteux" in d._message and p._fid is None, d._message)
+    bouton = next((x for x in d.findChildren(QPushButton) if x.isVisible()), None)
+    if bouton is not None:
+        bouton.click()
+    QApplication.processEvents()
+    verdict("lot vide : son bouton revient à toutes les détections et en montre une", p._fid is not None and p._lot == "toutes" and lot("toutes").isChecked()
+            and "Ne parcourir que…" in p._menu_lots.title(), f"{p._fid} · {p._lot} · {p._menu_lots.title()}")
+
+    # Le même projet rouvert : mêmes identifiants de couche, autres données.
+    p.montrer_entite(b.tumulus, b.fids[0])
+    chemin = str(b.racine / "projet.qgs")
+    p._passer.setChecked(False)
+    sans = [f for f in b.fids if b.verdict_ecrit(f) is None]
+    for f in b.fids:
+        if f not in sans:
+            p.montrer_entite(b.tumulus, f)
+            p._effacer_verdict()
+    b.projet.write(chemin)
+    avant = p._rang.text()
+    from osgeo import ogr
+
+    source = b.tumulus.source()
+    b.projet.clear()
+    b.souffler()
+    base = ogr.Open(source.split("|")[0], 1)
+    base.ExecuteSQL("UPDATE tumulus SET validation = 'oui'")
+    base = None
+    b.projet.read(chemin)
+    b.souffler(50)
+    b.tumulus = next(c for c in b.projet.mapLayers().values() if c.name() == "Tumulus")
+    p.montrer_entite(b.tumulus, b.fids[0])
+    verdict("même projet rouvert : le compteur relit la couche", f"{len(b.fids)} avec verdict" in p._rang.text(), f"{avant} → {p._rang.text()}")
+
+
+SUJETS = (_verdicts, _geometries, _planche, _exports, _retours)
 
 
 def controler(racine: Path, verdict, fabriquer, reperes) -> None:
