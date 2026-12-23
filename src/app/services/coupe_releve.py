@@ -32,7 +32,7 @@ MESURES = (("haut", "Hauteur ou profondeur", "Hauteur"),
 AIDES = {
     "haut": "L'écart le plus fort à la ligne de sol, entre les pieds, avec l'irrégularité du terrain autour pour marge",
     "mi": "La largeur de la structure à la moitié de sa hauteur",
-    "flanc": "La pente moyenne de chaque flanc, du pied à l'extrême",
+    "flanc": "La pente moyenne de chaque flanc, d'un dixième à neuf dixièmes de la hauteur : un sommet plat n'y compte pas",
     "vol": "Le volume au-dessus ou au-dessous du plan de sol, sur toute la surface du contour",
     "corde": "L'écart le plus fort à une droite tendue d'un pied à l'autre, comme un cordeau",
     "base": "La largeur là où la structure rejoint le sol (un dixième de sa hauteur)",
@@ -47,6 +47,7 @@ SANS_PIEDS = "Aucune mesure : « Mesurer ▾ » demande les deux pieds de la str
 AU_CONTOUR, AUX_PIEDS, AUX_LIMITES = "mesuré au contour", "mesuré à vos pieds", "mesuré à vos limites"
 REVENIR_AU_CONTOUR = "Revenir au contour"
 DANS_LE_BRUIT = "dans le bruit"
+INTERROMPU = "la coupe s'arrête ou s'interrompt avant"
 SIGNES_CONTRAIRES = "signe contraire au relief de la surface"
 TIRER_UN_PIED = "Tirez ce pied pour dire où la structure s'arrête"
 
@@ -184,23 +185,10 @@ def _droite(xs, ys) -> Tuple[float, float]:
     return pente, my - pente * mx
 
 
-def largeur_au_pied(p: cp.Profil, m: cm.MesuresAuto) -> Tuple[float, float]:
-    """Les deux distances où la structure retombe à un dixième de sa hauteur."""
-    e = [p.ecart_au_sol(i) for i in range(len(p.distances))]
-    s, seuil = (1.0 if m.hauteur > 0 else -1.0), abs(e[m.i_extreme]) * cm.PIED_PART
-
-    def descendre(pas: int) -> float:
-        i = m.i_extreme
-        while 0 <= i + pas < len(e) and e[i + pas] is not None and s * e[i + pas] > seuil:
-            i += pas
-        j = i + pas
-        if not 0 <= j < len(e) or e[j] is None:
-            return p.distances[i]
-        haut, bas = s * e[i], s * e[j]
-        t = 0.0 if haut == bas else min(max((haut - seuil) / (haut - bas), 0.0), 1.0)
-        return p.distances[i] + t * (p.distances[j] - p.distances[i])
-
-    return descendre(-1), descendre(1)
+def largeur_au_pied(p: cp.Profil, m: cm.MesuresAuto) -> Optional[Tuple[float, float]]:
+    """Les deux distances où la structure retombe à un dixième de sa hauteur ; ``None`` si le terrain s'interrompt avant."""
+    (_i, g, a_gauche), (_j, d, a_droite) = (cm.descente(p, m.i_extreme, pas, cm.PIED_PART) for pas in (-1, 1))
+    return (g, d) if a_gauche and a_droite else None
 
 
 def section(p: cp.Profil) -> Optional[Tuple[float, float]]:
@@ -401,19 +389,25 @@ def relever(cle: str, p: Optional[cp.Profil], resolution: float, volume: Optiona
         r.valeur = _avec_marge(m.hauteur, irregularite(p))
         r.traits = [[(d[k], p.sol[k]), (d[k], z[k])]]
     elif cle == "mi":
+        if m.largeur_mi_hauteur is None:
+            r.raison = INTERROMPU
+            return r
         r.valeur = f"{cm._fr(m.largeur_mi_hauteur)} m"
         r.traits = [[(d[i], p.sol[i] + m.hauteur / 2) for i in (m.i_gauche, m.i_droite)]]
     elif cle == "base":
-        g, b = largeur_au_pied(p, m)
+        pied = largeur_au_pied(p, m)
+        if pied is None:
+            r.raison = INTERROMPU
+            return r
+        g, b = pied
         r.valeur = f"{cm._fr(b - g)} m"
         pente = (p.sol[-1] - p.sol[0]) / (p.longueur or 1.0)
         r.traits = [[(x, p.sol[0] + pente * (x - d[0]) + m.hauteur * cm.PIED_PART) for x in (g, b)]]
     elif cle == "flanc":
         cotes = [f"{cote} {cm._fr(v, 0)} %" for cote, v in (("A", m.pente_gauche_pct), ("B", m.pente_droite_pct)) if v is not None]
         r.valeur, r.raison = " · ".join(cotes), "" if cotes else SANS_RELIEF
-        g, b = largeur_au_pied(p, m)
-        i, j = (min(range(len(d)), key=lambda q: abs(d[q] - v)) for v in (g, b))
-        r.traits = [[(d[i], z[i]), (d[k], z[k]), (d[j], z[j])]] if z[i] == z[i] and z[j] == z[j] else []
+        bouts = [sorted(b) for b in (cm.flanc(p, k, -1), cm.flanc(p, k, 1)) if b is not None]
+        r.traits = [[(d[i], z[i]), (d[j], z[j])] for i, j in bouts]
     return r
 
 

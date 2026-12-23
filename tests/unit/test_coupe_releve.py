@@ -52,6 +52,35 @@ def test_une_butte():
     assert cr.relever("replat", p, R).raison and cr.relever("sillons", p, R).raison
 
 
+def _trapeze(x):
+    """1 m de haut, plat de 24 à 36 m, flancs de 4 m : 25 % de chaque côté."""
+    return min(max(1.0 - max(abs(x - 30.0) - 6.0, 0.0) / 4.0, 0.0), 1.0)
+
+
+def test_flancs_d_un_sommet_plat():
+    """La pente allait jusqu'au premier point du plat, donc tout le plat comptait d'un côté : « A 50 % · B 12 % »."""
+    p = _profil(lambda x: 100 + 2 * _trapeze(x), de=18.0, a=42.0)
+    m = cm.mesures_auto(p)
+    assert m.pente_gauche_pct == pytest.approx(50, abs=3) and m.pente_droite_pct == pytest.approx(50, abs=3)
+    fond = cm.mesures_auto(_profil(lambda x: 100 - _trapeze(x), de=18.0, a=42.0))
+    assert fond.pente_gauche_pct == pytest.approx(25, abs=2) and fond.pente_droite_pct == pytest.approx(25, abs=2)
+    pointe = cm.mesures_auto(_profil(lambda x: 100 + max(0.0, 1 - abs(x - 30) / 8), de=20.0, a=40.0))
+    assert pointe.pente_gauche_pct == pytest.approx(12.5, abs=1) and pointe.pente_droite_pct == pytest.approx(12.5, abs=1)
+    trait = cr.relever("flanc", p, R).traits
+    assert len(trait) == 2 and trait[0][-1][0] == pytest.approx(24, abs=0.6) and trait[1][0][0] == pytest.approx(36, abs=0.6)
+
+
+def test_largeurs_interrompues_par_un_trou_de_donnee():
+    """Un trou sur un flanc : la largeur s'arrêtait au bord du trou, et passait pour vraie."""
+    p = _profil(lambda x: math.nan if 24.0 <= x <= 27.0 else 100 + _butte(x))
+    assert cm.mesures_auto(p).largeur_mi_hauteur is None
+    for cle in ("mi", "base"):
+        r = cr.relever(cle, p, R)
+        assert not r.valeur and r.raison == cr.INTERROMPU and not r.traits
+    assert cr.relever("haut", p, R).valeur.startswith("+1,00 m")
+    assert "largeur" not in cm.mesures_auto(p).texte()
+
+
 def test_une_mesure_porte_ce_qui_la_dessine():
     p = _profil(lambda x: 100 + _butte(x))
     (bas, haut), = cr.relever("haut", p, R).traits

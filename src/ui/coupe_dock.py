@@ -1369,7 +1369,7 @@ class ProfilWidget(QWidget):
         p.restore()
         for trait in self._releve.traits:
             occupe.ligne([(X(d), Y(z - s0 - pente * d)) for d, z in trait if z == z])
-        (d0, z0), (d1, z1) = self._releve.traits[0][0], self._releve.traits[0][-1]
+        (d0, z0), (d1, z1) = self._releve.traits[0][0], self._releve.traits[-1 if self._releve.cle == "flanc" else 0][-1]
         xm, ym = X((d0 + d1) / 2), Y((z0 + z1) / 2 - s0 - pente * (d0 + d1) / 2)
         police = QFont(self.font())
         police.setBold(True)

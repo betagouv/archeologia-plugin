@@ -30,6 +30,7 @@ def _signe(v: float, decimales: int = 2) -> str:
 # ── Mesures automatiques (A1) ────────────────────────────────────────────────────────────────────────
 
 PIED_PART = 0.10            # le pied d'un flanc : là où l'écart au sol retombe sous 10 % de l'extrême
+TETE_PART = 0.90            # et sa tête : au-delà commence le sommet ou le fond, qui peut être plat
 
 
 @dataclass
@@ -38,7 +39,7 @@ class MesuresAuto:
     i_gauche: int               # mi-hauteur côté A
     i_droite: int               # mi-hauteur côté B
     hauteur: float              # écart au sol de l'extrême, signé
-    largeur_mi_hauteur: float
+    largeur_mi_hauteur: Optional[float]     # ``None`` : le terrain s'interrompt avant
     pente_gauche_pct: Optional[float]
     pente_droite_pct: Optional[float]
 
@@ -47,17 +48,49 @@ class MesuresAuto:
 
     def texte(self) -> str:
         mot = "Hauteur" if self.hauteur >= 0 else "Profondeur"
-        morceaux = [f"{mot} max {_signe(self.hauteur)} m", f"largeur à mi-hauteur {_fr(self.largeur_mi_hauteur)} m"]
+        morceaux = [f"{mot} max {_signe(self.hauteur)} m"]
+        if self.largeur_mi_hauteur is not None:
+            morceaux.append(f"largeur à mi-hauteur {_fr(self.largeur_mi_hauteur)} m")
         for cote, pente in (("A", self.pente_gauche_pct), ("B", self.pente_droite_pct)):
             if pente is not None:
                 morceaux.append(f"flanc côté {cote} {_fr(pente, 0)} %")
         return " · ".join(morceaux)
 
 
+def descente(p: cp.Profil, k: int, pas: int, part: float) -> Tuple[int, float, bool]:
+    """Depuis l'extrême ``k``, vers A (``pas`` −1) ou vers B (1), où l'écart au sol retombe à ``part`` de sa valeur :
+    l'échantillon le plus proche, la distance (interpolée), et si ce point existe (``False`` : trou de donnée ou bout
+    de la coupe atteint avant ; l'échantillon est alors le dernier lu)."""
+    h = p.ecart_au_sol(k) or 0.0
+    s, seuil, n, i = (1.0 if h > 0 else -1.0), abs(h) * part, len(p.distances), k
+    while 0 <= i + pas < n and p.ecart_au_sol(i + pas) is not None and s * p.ecart_au_sol(i + pas) > seuil:
+        i += pas
+    j = i + pas
+    if not (0 <= j < n) or p.ecart_au_sol(j) is None:
+        return i, p.distances[i], False
+    haut, bas = s * p.ecart_au_sol(i), s * p.ecart_au_sol(j)
+    t = 0.0 if haut == bas else min(max((haut - seuil) / (haut - bas), 0.0), 1.0)
+    return (j if t >= 0.5 else i), p.distances[i] + t * (p.distances[j] - p.distances[i]), True
+
+
+def flanc(p: cp.Profil, k: int, pas: int) -> Optional[Tuple[int, int]]:
+    """``(tête, pied)`` du flanc côté A (``pas`` −1) ou B (1) : de neuf dixièmes à un dixième de l'extrême ``k``. Un
+    sommet ou un fond plat n'y compte pas : il tirait la pente d'un seul côté vers zéro. ``None`` : pas de flanc lu."""
+    s = 1.0 if (p.ecart_au_sol(k) or 0.0) > 0 else -1.0
+    h = abs(p.ecart_au_sol(k) or 0.0)
+    pied, _d, _atteint = descente(p, k, pas, PIED_PART)
+    ecart = lambda i: s * p.ecart_au_sol(i)         # noqa: E731
+    if ecart(pied) >= TETE_PART * h and 0 <= pied + pas < len(p.distances) and p.ecart_au_sol(pied + pas) is not None:
+        pied += pas                                 # une marche d'un seul pas de terrain
+    tete = pied
+    while tete != k and ecart(tete) < TETE_PART * h:
+        tete -= pas
+    return (tete, pied) if tete != pied and ecart(pied) <= h / 2 else None
+
+
 def mesures_auto(p: cp.Profil) -> Optional[MesuresAuto]:
     """L'extrême de l'écart au sol dans l'emprise, les deux points à mi-hauteur de part et d'autre, et la
-    pente moyenne de chaque flanc, du pied (10 % de l'extrême) à l'extrême. ``None`` sans ligne de sol, sans
-    emprise, ou pour un relief nul."""
+    pente moyenne de chaque flanc (:func:`flanc`). ``None`` sans ligne de sol, sans emprise, ou pour un relief nul."""
     if p.sol is None or not any(p.dedans):
         return None
     n = len(p.distances)
@@ -69,29 +102,16 @@ def mesures_auto(p: cp.Profil) -> Optional[MesuresAuto]:
     h = e[k]
     if abs(h) < 0.01:
         return None
-    s = 1.0 if h > 0 else -1.0
+    (ig, dg, a_gauche), (id_, dd, a_droite) = descente(p, k, -1, 0.5), descente(p, k, 1, 0.5)
 
-    def descendre(pas: int, seuil: float) -> Tuple[int, float]:
-        """L'échantillon le plus proche du point où l'écart retombe à ``seuil``, et la distance de ce point
-        (interpolée entre les deux échantillons qui l'encadrent)."""
-        i = k
-        while 0 <= i + pas < n and e[i + pas] is not None and s * e[i + pas] > seuil:
-            i += pas
-        j = i + pas
-        if not (0 <= j < n) or e[j] is None:
-            return i, p.distances[i]
-        haut, bas = s * e[i], s * e[j]
-        t = 0.0 if haut == bas else min(max((haut - seuil) / (haut - bas), 0.0), 1.0)
-        return (j if t >= 0.5 else i), p.distances[i] + t * (p.distances[j] - p.distances[i])
+    def pente(pas: int) -> Optional[float]:
+        bouts = flanc(p, k, pas)
+        if bouts is None:
+            return None
+        (i, j) = bouts
+        return round(100.0 * abs(e[i] - e[j]) / abs(p.distances[i] - p.distances[j]), 1)
 
-    (ig, dg), (id_, dd) = descendre(-1, abs(h) / 2), descendre(1, abs(h) / 2)
-    (pg, _dpg), (pd, _dpd) = descendre(-1, abs(h) * PIED_PART), descendre(1, abs(h) * PIED_PART)
-
-    def pente(i: int) -> Optional[float]:
-        portee = abs(p.distances[k] - p.distances[i])
-        return None if portee <= 0 else round(100.0 * abs(h - e[i]) / portee, 1)
-
-    return MesuresAuto(k, ig, id_, round(h, 2), round(dd - dg, 1), pente(pg), pente(pd))
+    return MesuresAuto(k, ig, id_, round(h, 2), round(dd - dg, 1) if a_gauche and a_droite else None, pente(-1), pente(1))
 
 
 # ── Cadrer la carte sur l'objet montré ───────────────────────────────────────────────────────────────

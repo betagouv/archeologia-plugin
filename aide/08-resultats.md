@@ -269,13 +269,13 @@ Le panneau **Coupe** ne sert pas qu'à valider : il coupe le terrain partout où
 **Mesurer ▾**, sous la coupe :
 
 - choisissez une mesure : elle s'écrit dans le **bandeau** sous la coupe et se dessine sur la coupe ; choisie à nouveau, elle s'en va. Elle reste demandée quand vous passez à l'objet suivant.
-- le bandeau donne toujours la hauteur, la largeur à mi-hauteur et la pente des flancs, puis la mesure demandée, et dit à droite d'où elles viennent : du contour, ou de vos pieds. Une mesure impossible dit pourquoi.
+- le bandeau donne toujours la hauteur, la largeur à mi-hauteur et la pente des flancs, puis la mesure demandée, et dit à droite d'où elles viennent : du contour, ou de vos pieds. Une mesure impossible dit pourquoi, y compris une largeur dont un côté tombe dans une zone sans donnée ou au-delà du bout de la coupe.
 
 | Mesure | Ce qu'elle dit |
 |---|---|
 | Hauteur ou profondeur | L'écart le plus fort à la ligne de sol, avec sa marge (l'irrégularité du terrain autour). « Dans le bruit » : moins de 10 cm, ou de trois fois cette irrégularité |
 | Largeur à mi-hauteur | La largeur à la moitié de la hauteur : peu sensible à la place des pieds |
-| Pente des flancs | La pente moyenne de chaque côté, du pied au sommet ou au fond |
+| Pente des flancs | La pente moyenne de chaque côté, entre un dixième et neuf dixièmes de la hauteur : le plat d'un sommet ou d'un fond n'y compte pas |
 | Volume | Au-dessus ou au-dessous du sol, sur toute la surface du contour (voir plus bas) |
 | Profondeur entre les bords | L'écart à une droite tendue d'un pied à l'autre, comme un cordeau |
 | Largeur au pied | La largeur là où la structure rejoint le sol |
