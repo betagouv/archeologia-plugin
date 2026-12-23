@@ -226,7 +226,7 @@ def test_p10_verdict_donne_visible_et_compteur_de_ce_qui_reste():
     celles des couches) ; le compteur dit aussi combien de détections affichées ont un verdict, compte tenu
     à jour par le signal ``attributeValueChanged`` de la couche (panneau, formulaire ou table)."""
     assert 'b.setText(("✓ " if donne else "") + self._libelles[verdict])' in DOCK and "police.setBold(donne)" in DOCK
-    assert "avec verdict" in DOCK and "couche.attributeValueChanged.connect(" in DOCK
+    assert "avec verdict" in DOCK and "(couche.attributeValueChanged," in DOCK
     assert "def _valeur_changee(" in DOCK and "self._verdicts_donnes.clear()" in DOCK
     assert "setStyleSheet" not in DOCK[DOCK.index("    def _activer_gestes("):DOCK.index("    def _texte_du_rang(")]
 
@@ -858,7 +858,7 @@ def test_la_selection_reste_en_contour_seul_quand_un_projet_s_ouvre():
 def test_un_niveau_coche_dans_la_legende_entre_dans_la_revue():
     """Signalé le 2026-12-23 : douteuses et possibles cochées pendant la revue, « Suivante » les ignorait. Une case
     de la légende émet ``styleChanged``, pas ``rendererChanged`` : la liste gardée en mémoire restait l'ancienne."""
-    assert "couche.styleChanged.connect(self._legende_changee)" in _corps(DOCK, "CoupePanel", "_fids_de")
+    assert "(couche.styleChanged, self._legende_changee)" in _corps(DOCK, "CoupePanel", "_fids_de")
     corps = _corps(DOCK, "CoupePanel", "_legende_changee")
     assert "self._fids_visibles.clear()" in corps and "self._minuteur_rang.start()" in corps
 
@@ -870,3 +870,12 @@ def test_l_objet_montre_garde_le_trait_de_son_niveau():
     assert "MapSettingsFlag.DrawSelection" in _corps(DOCK, "CoupePanel", "_dessiner_la_selection")
     assert "self._dessiner_la_selection(True)" in _corps(DOCK, "CoupePanel", "_rendre_la_selection")
     assert "DrawSelection, False" in _corps(DOCK, "CoupePanel", "_rendre")       # les planches aussi
+
+
+def test_le_panneau_detruit_n_ecoute_plus_les_couches():
+    """Signalé le 2026-12-23 : extension rechargée, un verdict rappelait l'ancien panneau (« wrapped C/C++ object of
+    type QLabel has been deleted »). Une ``lambda`` branchée sur une couche survit au panneau : elle se débranche."""
+    assert "self._ecoutes.append((signal, geste))" in _corps(DOCK, "CoupePanel", "_fids_de")
+    corps = _corps(DOCK, "CoupePanel", "debrancher")
+    assert "for signal, geste in self._ecoutes:" in corps and "signal.disconnect(geste)" in corps
+    assert "self._couches_suivies.difference_update(" in _corps(DOCK, "CoupePanel", "_couches_retirees")

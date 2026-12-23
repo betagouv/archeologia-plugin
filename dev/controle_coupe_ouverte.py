@@ -724,8 +724,25 @@ def controler(racine: Path, log) -> list:
     verdict("QGIS réduit puis rouvert : la même coupe, avec ses marques",
             avec_carte._fid == fids[3] and avec_carte._dessin.a_une_coupe() and len(marques) == 3 and avec_carte._dessin.marques() == marques,
             f"objet {avec_carte._fid}, marques {avec_carte._dessin.marques()}")
+    # Extension rechargée : le panneau est détruit, les couches restent ; un verdict ne le rappelle plus.
+    from qgis.PyQt import sip
+
     avec_carte.ranger()
+    avec_carte._fids_de(tumulus)
     avec_carte.debrancher()
+    panneau.ranger()
+    panneau.debrancher()
+    erreurs: list = []
+    crochet, sys.excepthook = sys.excepthook, lambda _t, e, _tb: erreurs.append(str(e))
+    try:
+        sip.delete(avec_carte)
+        tumulus.startEditing()
+        tumulus.changeAttributeValue(fids[0], idx, "non")
+        QApplication.processEvents()
+        tumulus.rollBack()
+    finally:
+        sys.excepthook = crochet
+    verdict("panneau détruit : un verdict dans la couche ne lève aucune erreur", not erreurs, str(erreurs))
     return verdicts
 
 

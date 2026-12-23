@@ -1225,6 +1225,7 @@ class CoupePanel(QWidget):
         self._nuages: dict = {}                     # dalle → QgsPointCloudLayer (jamais dans le projet)
         self._fids_visibles: dict = {}              # id de couche → identifiants affichés par la légende
         self._verdicts_donnes: dict = {}            # id de couche → identifiants qui ont un verdict
+        self._ecoutes: list = []                    # (signal d'une couche, geste) branchés, à rendre en partant
         self._couches_suivies: set = set()          # couches dont le style et les verdicts sont écoutés
         self._bande = None
         self._lisere = None                         # liseré blanc sous le trait de coupe de la carte
@@ -1953,6 +1954,7 @@ class CoupePanel(QWidget):
         QTimer.singleShot(0, self._lister_couches)
 
     def _couches_retirees(self, _identifiants=None) -> None:
+        self._couches_suivies.difference_update(_identifiants or ())     # le même projet rouvert : mêmes identifiants, autres couches
         self._lister_couches()
 
     def debrancher(self) -> None:
@@ -1968,6 +1970,12 @@ class CoupePanel(QWidget):
                 debranchement()
             except (RuntimeError, TypeError, AttributeError):   # déjà débranché, objet détruit, pas de carte
                 pass
+        for signal, geste in self._ecoutes:
+            try:
+                signal.disconnect(geste)
+            except (RuntimeError, TypeError):       # couche retirée du projet entre-temps
+                pass
+        self._ecoutes.clear()
 
     def _lister_couches(self) -> None:
         try:
@@ -2826,13 +2834,12 @@ class CoupePanel(QWidget):
                 self._verdicts_donnes[cle] = donnes
             if cle not in self._couches_suivies:
                 self._couches_suivies.add(cle)
-                try:
-                    couche.rendererChanged.connect(self._legende_changee)
-                    couche.styleChanged.connect(self._legende_changee)      # une case de la légende n'émet que celui-ci
-                    couche.attributeValueChanged.connect(
-                        lambda fid, i, valeur, cle=cle: self._valeur_changee(cle, fid, i, valeur))
-                except Exception:  # noqa: BLE001
-                    pass
+                for signal, geste in ((couche.rendererChanged, self._legende_changee),
+                                      (couche.styleChanged, self._legende_changee),     # une case de la légende n'émet que celui-ci
+                                      (couche.attributeValueChanged,
+                                       lambda fid, i, valeur, cle=cle: self._valeur_changee(cle, fid, i, valeur))):
+                    signal.connect(geste)
+                    self._ecoutes.append((signal, geste))       # la couche survit au panneau : « debrancher » les rend
         return self._fids_visibles[cle]
 
     def _aller(self, sens: int) -> None:
