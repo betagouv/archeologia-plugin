@@ -420,7 +420,7 @@ def gestes(b, verdict) -> None:
         b.clic("Aide")
     finally:
         aide_dialog.ouvrir_aide = ouvrir
-    verdict("113.89 « Aide » ouvre le manuel à « Valider avec la coupe »", demandes == [("resultats", "valider-avec-la-coupe")], str(demandes))
+    verdict("113.89 « Aide » ouvre le manuel au chapitre de la coupe", demandes == [("coupe", "")], str(demandes))
 
 
 def toutes_les_coupes(b, verdict) -> None:

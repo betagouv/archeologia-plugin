@@ -4462,7 +4462,7 @@ class CoupePanel(QWidget):
     def _ouvrir_l_aide(self) -> None:
         from .dialogs.aide_dialog import ouvrir_aide
 
-        ouvrir_aide(Path(__file__).resolve().parents[2] / "aide", parent=self.window(), cle="resultats", ancre="valider-avec-la-coupe")
+        ouvrir_aide(Path(__file__).resolve().parents[2] / "aide", parent=self.window(), cle="coupe")
 
     def _nom_de_la_coupe(self) -> str:
         """Le nom d'une coupe comparée : « Tumulus n° 12 · Grand axe », « Trait 2 »."""

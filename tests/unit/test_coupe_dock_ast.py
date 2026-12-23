@@ -371,10 +371,11 @@ def test_p17_le_panneau_s_ouvre_depuis_la_barre_d_outils():
 
 
 def test_p7_le_manuel_decrit_le_panneau():
-    """Règle du projet : toute fonctionnalité visible a son chapitre. Le panneau a sa section dans « Vos
-    résultats dans QGIS », avec son image et ses touches."""
-    chapitre = (RACINE / "aide" / "08-resultats.md").read_text(encoding="utf-8")
-    assert "## Valider avec la coupe" in chapitre and "img/coupe-detections.png" in chapitre
+    """Règle du projet : toute fonctionnalité visible a son chapitre. Le panneau a le sien depuis le
+    2026-12-23 (cinq mille mots noyaient « Vos résultats »), avec son image et ses touches ; « Aide » l'ouvre."""
+    assert 'cle="coupe"' in _corps(DOCK, "CoupePanel", "_ouvrir_l_aide")
+    chapitre = (RACINE / "aide" / "09-coupe.md").read_text(encoding="utf-8")
+    assert "## Donner un verdict" in chapitre and "img/coupe-detections.png" in chapitre
     assert (RACINE / "aide" / "img" / "coupe-detections.png").is_file()
     for mot in ("Passer à la suivante après le verdict", "Souris : tourner autour de la détection", "Suppr", "Maj+Espace", "Recadre"):
         assert mot.lower() in chapitre.lower(), mot
@@ -389,8 +390,8 @@ def test_un_i_montre_les_raccourcis_du_panneau():
     for touche in ("O · P · N", "Suppr", "Maj+Espace", "1 · 2 · 3 · L", "←"):
         assert touche in html
     assert 'QPushButton("ⓘ")' in DOCK and "cp.raccourcis_html()" in DOCK and "Qt.FocusPolicy.NoFocus" in DOCK
-    manuel = (RACINE / "aide" / "08-resultats.md").read_text(encoding="utf-8")
-    assert "ⓘ" in manuel[manuel.index("## Valider avec la coupe"):manuel.index("## Les traces d'un traitement")]
+    manuel = (RACINE / "aide" / "09-coupe.md").read_text(encoding="utf-8")
+    assert "ⓘ" in manuel
 
 
 def test_la_coupe_libre_s_allonge_devant_une_detection_plus_grande():

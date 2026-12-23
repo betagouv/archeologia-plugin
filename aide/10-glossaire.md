@@ -5,8 +5,8 @@
 | Analyse | Le passage d'un modèle sur un indice de visualisation, pour une ou plusieurs structures ; la carte « Ce qui sera analysé » de l'étape 3 les liste |
 | Carte graphique | Processeur graphique de l'ordinateur, que l'étape 4 peut faire servir à la détection (par DirectML sous Windows, par CUDA sous Linux avec une carte NVIDIA) après vérification contre le processeur |
 | Cible dérivée | Résultat d'un regroupement présenté comme une structure cochable à part entière, par exemple le Regroupement de cratères |
-| Coupe en bande | Coupe où le terrain est moyenné sur quelques mètres autour du trait, pour faire ressortir un relief faible. Voir [Mesurer, comparer et documenter](resultats.md#mesurer-comparer-et-documenter). |
-| Coupes empilées | Toutes les coupes en travers d'un tracé, superposées autour de leur médiane. Voir [Mesurer, comparer et documenter](resultats.md#mesurer-comparer-et-documenter). |
+| Coupe en bande | Coupe où le terrain est moyenné sur quelques mètres autour du trait, pour faire ressortir un relief faible. Voir [Régler l'affichage](coupe.md#regler-l-affichage). |
+| Coupes empilées | Toutes les coupes en travers d'un tracé, superposées autour de leur médiane. Voir [Choisir où passe la coupe](coupe.md#choisir-ou-passe-la-coupe). |
 | Couverture | Part des cellules du MNT réellement appuyées sur des points sol, par opposition aux cellules interpolées ; un indicateur de qualité de la donnée |
 | Critère de l'axe | Règle d'évaluation des classes linéaires : une détection est vraie si son axe longe un tracé annoté à quelques mètres près (5 m), quelle que soit sa largeur ; la fiabilité des linéaires est mesurée ainsi, par polygone fusionné |
 | Dalle | Un carré d'un kilomètre de côté de la grille LiDAR HD de l'IGN, unité de téléchargement et de calcul |

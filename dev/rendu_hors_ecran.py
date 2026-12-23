@@ -1490,6 +1490,20 @@ def coupe(app, sortie: Path, log, dossier: str, nombre: int = 3, image_manuel: b
         attendu = fids[1] if len(fids) > 1 else fids[0]
         log("  suivante :", panneau._fid == attendu, panneau._rang.text())
         ko += 0 if panneau._fid == attendu else 1
+    if image_manuel:                                # trois coupes comparées, de la première couche compacte qui en a trois
+        for c in couches:
+            fids = sorted(f.id() for f in c.getFeatures())[:3]
+            panneau.montrer_entite(c, fids[0])
+            app.processEvents()
+            if len(fids) == 3 and "Grand axe" in [b.text() for b in panneau._groupe_coupes.buttons()]:
+                for fid in fids:
+                    panneau.montrer_entite(c, fid)
+                    panneau._choisir_coupe(0)
+                    panneau._ajouter_a_la_comparaison()
+                app.processEvents()
+                panneau.grab().save(str(RACINE / "aide" / "img" / "coupe-comparaison.png"))
+                panneau._vider_la_comparaison()
+                break
     # Survol : la lecture en clair au milieu de la coupe.
     d = panneau._dessin
     if d.profil() is not None:
@@ -1732,7 +1746,7 @@ def main(argv=None) -> int:
     parser.add_argument("commande", choices=("captures", "manuel", "profil", "journal", "arbre", "coupe"))
     parser.add_argument("--dossier", default="", help="coupe : dossier de sortie d'un traitement (lu, jamais écrit)")
     parser.add_argument("--manuel", action="store_true",
-                        help="coupe : écrire aussi aide/img/coupe-detections.png (à lancer avec --echelle 2)")
+                        help="coupe : écrire aussi aide/img/coupe-detections.png et coupe-comparaison.png (à lancer avec --echelle 2)")
     parser.add_argument("--fixture", default="", help="arbre : copier le projet.qgs écrit vers ce chemin")
     parser.add_argument("--sortie", type=Path, default=RACINE / "dev" / "docs" / "_local" / "rendu",
                         help="dossier des PNG de contrôle (gitignoré par défaut)")
