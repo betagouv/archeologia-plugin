@@ -755,6 +755,35 @@ def controler(racine: Path, log) -> list:
     verdict("lot « peut-être » : fini, et c'est dit", "Plus de « peut-être »" in avec_carte._etat.texte(), avec_carte._etat.texte())
     tumulus.rollBack()
     avec_carte._lot_choisi("toutes")
+    # Les lots et leur nombre ; « visibles » garde la carte du moment du choix, que « Suivante » recadre.
+    carte.setExtent(QgsRectangle(X0, Y1 - COTE + 80, X0 + 120, Y1 - COTE + 120))      # la bande des buttes de l'ouest
+    QApplication.processEvents()
+    avec_carte._compter_les_lots()
+    lots = {a.data(): a for a in avec_carte._menu_lots.actions() if a.data()}
+    textes = [a.text() for a in avec_carte._menu_lots.actions() if a.text()]
+    verdict("chaque lot dit son nombre, un lot vide est grisé, trois titres", "Les « oui », à relire (5)" in textes and "Les « non », à relire (0)" in textes
+            and not lots["non"].isEnabled() and lots["oui"].isEnabled() and all(t in textes for t in ("Votre verdict", "La détection", "La carte")), str(textes))
+    avec_carte._menu_lots.popup(avec_carte.mapToGlobal(avec_carte.rect().topLeft()))
+    QApplication.processEvents()
+    avec_carte._menu_lots.grab().save(str(racine / "15_menu_des_lots.png"))
+    avec_carte._menu_lots.close()
+    avec_carte._passer.setChecked(False)
+    visibles = int(lots["visibles"].text().split("(")[-1].rstrip(")"))
+    lots["visibles"].trigger()
+    vus = {avec_carte._fid}
+    for _ in range(6):
+        avec_carte._suivante.click()
+        vus.add(avec_carte._fid)
+    verdict("lot « visibles sur la carte » : la carte du choix, pas celle que « Suivante » recadre",
+            0 < visibles < 6 and len(vus) == visibles == len(avec_carte._fids_de(tumulus)), f"{visibles} annoncées, vues {sorted(vus)}")
+    avec_carte._passer.setChecked(True)
+    lots["oui"].trigger()
+    vus = {avec_carte._fid}
+    for _ in range(5):
+        avec_carte._suivante.click()
+        vus.add(avec_carte._fid)
+    verdict("lot des « oui » : tous relus, « Passer… » cochée", len(vus) == 5, str(sorted(vus)))
+    lots["toutes"].trigger()
     # Extension rechargée : le panneau est détruit, les couches restent ; un verdict ne le rappelle plus.
     from qgis.PyQt import sip
 

@@ -582,7 +582,7 @@ def test_l_outil_de_trace_rend_la_carte():
 def test_une_grande_couche_de_l_utilisateur_ne_se_parcourt_pas():
     """La grille IGN (525 000 dalles) dans le projet ne doit pas être lue en entier à chaque objet montré."""
     fids = _corps(DOCK, "CoupePanel", "_fids_de")
-    assert "couche.featureCount() > PARCOURS_MAX" in fids and fids.index("PARCOURS_MAX") < fids.index("getFeatures")
+    assert "couche.featureCount() > PARCOURS_MAX" in fids and fids.index("PARCOURS_MAX") < fids.index("self._fiches_de(")
     # Choisir une couche dans la liste montre aussitôt un objet (retour du 2026-12-19), sauf une couche trop grande.
     choisie = _corps(DOCK, "CoupePanel", "_structure_choisie")
     assert "self._couche.id() in self._trop_grande" in choisie
@@ -885,5 +885,13 @@ def test_le_lot_peut_etre_se_parcourt_meme_en_passant_les_validees():
     """Signalé le 2026-12-23 : « peut-être » est un verdict, « Passer les détections déjà validées » (cochée par
     défaut) sautait donc tout le lot. Et choisir un lot montre aussitôt sa première détection."""
     aller = _corps(DOCK, "CoupePanel", "_aller")
-    assert 'a_revoir = self._lot == "peut-etre"' in aller and "if a_revoir else" in aller
+    assert "a_revoir = cm.VERDICT_DU_LOT.get(self._lot)" in aller and "if a_revoir else" in aller
     assert "self._aller(1)" in _corps(DOCK, "CoupePanel", "_lot_choisi")
+
+
+def test_chaque_lot_dit_son_nombre_et_la_carte_est_figee_au_choix():
+    """Lots ajoutés le 2026-12-23. « Suivante » recadre la carte : le lot « visibles » garde celle du choix."""
+    compter = _corps(DOCK, "CoupePanel", "_compter_les_lots")
+    assert "cm.compte_des_lots(" in compter and "a.setEnabled(" in compter
+    assert "self._cadre_du_lot = self._cadre_de_la_carte()" in _corps(DOCK, "CoupePanel", "_lot_choisi")
+    assert "self._cadre_du_lot if self._lot" in _corps(DOCK, "CoupePanel", "_fids_de")

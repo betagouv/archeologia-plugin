@@ -427,3 +427,17 @@ def test_les_lots_tiennent_dans_une_seule_entree_qui_dit_le_lot_en_cours():
     assert not any("Seulement" in libelle for _cle, libelle in cm.LOTS)
     assert cm.titre_des_lots("toutes") == "Ne parcourir que…"
     assert cm.titre_des_lots("sans-forme") == "Ne parcourir que : celles sans relief net (ni bosse ni creux)"
+
+
+def test_les_lots_du_parcours_et_leur_nombre():
+    from app.services import coupe_mesures as cm
+
+    fiches = [cm.Fiche(1, fiabilite="Douteux", validation="oui", forme="bosse", note="à dater"),
+              cm.Fiche(2, fiabilite="Probable", validation="non", aussi="Charbonnières (probable)"),
+              cm.Fiche(3, fiabilite="Probable", validation="peut-être", forme="creux", contexte="mare à 6 m"),
+              cm.Fiche(4, fiabilite="Douteux", forme="creux", note="  ", sur_la_carte=True)]
+    attendu = {"toutes": [1, 2, 3, 4], "oui": [1], "non": [2], "peut-etre": [3], "note": [1], "douteux": [1, 4],
+               "sans-forme": [2], "double": [2], "contexte": [3], "visibles": [4]}
+    assert {cle: cm.parcours(fiches, lot=cle) for cle, _l in cm.LOTS} == attendu
+    assert cm.compte_des_lots(fiches) == {cle: len(v) for cle, v in attendu.items()}
+    assert set(cm.TITRES_DES_LOTS) <= {cle for cle, _l in cm.LOTS} and set(cm.VERDICT_DU_LOT) <= set(attendu)

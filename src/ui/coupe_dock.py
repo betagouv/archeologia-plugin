@@ -1225,6 +1225,7 @@ class CoupePanel(QWidget):
         self._nuages: dict = {}                     # dalle → QgsPointCloudLayer (jamais dans le projet)
         self._fids_visibles: dict = {}              # id de couche → identifiants affichés par la légende
         self._verdicts_donnes: dict = {}            # id de couche → identifiants qui ont un verdict
+        self._cadre_du_lot = None                   # la carte au moment où « Celles visibles sur la carte » est choisi
         self._ecoutes: list = []                    # (signal d'une couche, geste) branchés, à rendre en partant
         self._couches_suivies: set = set()          # couches dont le style et les verdicts sont écoutés
         self._bande = None
@@ -1480,7 +1481,16 @@ class CoupePanel(QWidget):
         menu.addSeparator()
         self._menu_lots = menu.addMenu(cm.titre_des_lots(self._lot))     # une seule entrée (demande du 2026-12-23)
         eclaircir(self._menu_lots)
-        self._choix(self._menu_lots, cm.LOTS, self._lot, self._lot_choisi)
+        for a in self._choix(self._menu_lots, cm.LOTS, self._lot, self._lot_choisi):
+            if a.data() in cm.TITRES_DES_LOTS:      # une ligne grisée en gras : « addSection » ne s'écrit pas sous Windows
+                titre = QAction(cm.TITRES_DES_LOTS[a.data()], self._menu_lots)
+                titre.setEnabled(False)
+                police = QFont(titre.font())
+                police.setBold(True)
+                titre.setFont(police)
+                self._menu_lots.insertSeparator(a)
+                self._menu_lots.insertAction(a, titre)
+        self._menu_lots.aboutToShow.connect(self._compter_les_lots)
         self._bouton_parcours.setMenu(menu)             # posé sous la coupe (``_construire_menus``) : ici, il rognait le compteur
         gestes.addLayout(ligne)
         self._passer = QCheckBox("Passer les détections déjà validées")
@@ -1691,8 +1701,27 @@ class CoupePanel(QWidget):
         self._fids_visibles.clear()
         self._rang.setText(self._texte_du_rang())
 
+    def _cadre_de_la_carte(self):
+        """``(emprise, système)`` de la carte, ou ``None`` sans carte."""
+        if self._canevas is None:
+            return None
+        return self._canevas.extent(), self._canevas.mapSettings().destinationCrs()
+
+    def _compter_les_lots(self) -> None:
+        """Le sous-menu s'ouvre : chaque lot dit combien il compte ; un lot vide est grisé."""
+        if self._mode != "detections" or not self._couche_vivante():
+            return
+        compte = cm.compte_des_lots(self._fiches_de(self._couche, self._cadre_de_la_carte())[0])
+        libelles = dict(cm.LOTS)
+        for a in self._menu_lots.actions():
+            if a.data() in compte:
+                a.setText(f"{libelles[a.data()]} ({compte[a.data()]})")
+                a.setEnabled(compte[a.data()] > 0 or a.data() == "toutes")
+
     def _lot_choisi(self, lot: str) -> None:
         self._lot = lot
+        if lot == "visibles":                       # la carte telle qu'elle est maintenant : « Suivante » la déplacera
+            self._cadre_du_lot = self._cadre_de_la_carte()
         self._menu_lots.setTitle(cm.titre_des_lots(lot))
         self._fids_visibles.clear()
         self._rang.setText(self._texte_du_rang())
@@ -2789,6 +2818,64 @@ class CoupePanel(QWidget):
         if self.isVisible():
             self._rang.setText(self._texte_du_rang())
 
+    @staticmethod
+    def _cadre_dans(couche, cadre):
+        """L'emprise de la carte dans le système de la couche ; ``None`` si elle ne s'y ramène pas."""
+        if cadre is None:
+            return None
+        from qgis.core import QgsCoordinateTransform, QgsProject
+
+        emprise, crs = cadre
+        try:
+            if crs.isValid() and couche.crs().isValid() and crs != couche.crs():
+                emprise = QgsCoordinateTransform(crs, couche.crs(), QgsProject.instance()).transformBoundingBox(emprise)
+        except Exception:  # noqa: BLE001 — emprise hors du domaine de la couche
+            return None
+        return emprise
+
+    def _fiches_de(self, couche, cadre=None) -> tuple:
+        """``(fiches, objets avec verdict)`` des objets que la légende affiche ; ``cadre`` : l'emprise de la carte
+        où chercher ceux qui y sont visibles."""
+        from qgis.core import QgsExpressionContext, QgsExpressionContextUtils, QgsRenderContext
+
+        contexte = QgsRenderContext()
+        contexte.setExpressionContext(QgsExpressionContext(QgsExpressionContextUtils.globalProjectLayerScopes(couche)))
+        rendu = couche.renderer().clone()
+        champs = couche.fields()
+        idx = champs.indexFromName("validation")
+        rangs = {nom: champs.indexFromName(nom) for nom in ("fiabilite", "confidence", "relief_m", "forme", cp.CHAMP_NOTE, "aussi_vu_comme",
+                                                       "contexte_moderne", "contexte_info")}
+        cadre = self._cadre_dans(couche, cadre)
+
+        def lu(f, nom, nombre: bool = False):
+            v = f[rangs[nom]] if rangs[nom] >= 0 else None
+            if v is None or str(v) in ("", "NULL"):
+                return None if nombre else ""
+            try:
+                return float(v) if nombre else str(v)
+            except (TypeError, ValueError):
+                return None if nombre else ""
+
+        fiches, donnes = [], set()
+        try:
+            rendu.startRender(contexte, champs)
+            for f in couche.getFeatures():
+                contexte.expressionContext().setFeature(f)
+                if rendu.willRenderFeature(f, contexte):
+                    centre = f.geometry().centroid().asPoint() if f.hasGeometry() else None
+                    fiches.append(cm.Fiche(f.id(), centre.x() if centre else 0.0, centre.y() if centre else 0.0,
+                                           lu(f, "fiabilite"), lu(f, "confidence", True), lu(f, "relief_m", True),
+                                           str(f[idx]) if idx >= 0 and self._a_un_verdict(f[idx]) else "", lu(f, "forme"),
+                                           note=lu(f, cp.CHAMP_NOTE), aussi=lu(f, "aussi_vu_comme"),
+                                           contexte=lu(f, "contexte_moderne") or lu(f, "contexte_info"),
+                                           sur_la_carte=cadre is not None and f.hasGeometry() and cadre.intersects(f.geometry().boundingBox())))
+                if idx >= 0 and self._a_un_verdict(f[idx]):
+                    donnes.add(f.id())
+            rendu.stopRender(contexte)
+        except Exception:  # noqa: BLE001 — repli : toutes, dans l'ordre de la couche
+            fiches = [cm.Fiche(f.id()) for f in couche.getFeatures()]
+        return fiches, donnes
+
     def _fids_de(self, couche) -> list:
         """Les objets que la légende affiche (niveaux cochés), dans l'ordre et le lot choisis dans « Parcours » :
         on parcourt ce qu'on voit. Gardé en mémoire jusqu'au prochain changement de style de la couche. Une
@@ -2800,42 +2887,10 @@ class CoupePanel(QWidget):
                 self._trop_grande.add(cle)
                 self._fids_visibles[cle] = []
                 return []
-            from qgis.core import QgsExpressionContext, QgsExpressionContextUtils, QgsRenderContext
-
-            contexte = QgsRenderContext()
-            contexte.setExpressionContext(QgsExpressionContext(QgsExpressionContextUtils.globalProjectLayerScopes(couche)))
-            rendu = couche.renderer().clone()
-            champs = couche.fields()
-            idx = champs.indexFromName("validation")
-            rangs = {nom: champs.indexFromName(nom) for nom in ("fiabilite", "confidence", "relief_m", "forme")}
-
-            def lu(f, nom, nombre: bool = False):
-                v = f[rangs[nom]] if rangs[nom] >= 0 else None
-                if v is None or str(v) in ("", "NULL"):
-                    return None if nombre else ""
-                try:
-                    return float(v) if nombre else str(v)
-                except (TypeError, ValueError):
-                    return None if nombre else ""
-
-            fiches, donnes = [], set()
-            try:
-                rendu.startRender(contexte, champs)
-                for f in couche.getFeatures():
-                    contexte.expressionContext().setFeature(f)
-                    if rendu.willRenderFeature(f, contexte):
-                        centre = f.geometry().centroid().asPoint() if f.hasGeometry() else None
-                        fiches.append(cm.Fiche(f.id(), centre.x() if centre else 0.0, centre.y() if centre else 0.0,
-                                               lu(f, "fiabilite"), lu(f, "confidence", True), lu(f, "relief_m", True),
-                                               str(f[idx]) if idx >= 0 and self._a_un_verdict(f[idx]) else "", lu(f, "forme")))
-                    if idx >= 0 and self._a_un_verdict(f[idx]):
-                        donnes.add(f.id())
-                rendu.stopRender(contexte)
-            except Exception:  # noqa: BLE001 — repli : toutes, dans l'ordre de la couche
-                fiches = [cm.Fiche(f.id()) for f in couche.getFeatures()]
+            fiches, donnes = self._fiches_de(couche, self._cadre_du_lot if self._lot == "visibles" else None)
             self._fids_visibles[cle] = cm.parcours(fiches, self._ordre if detections else "couche",
                                                    self._lot if detections else "toutes")
-            if idx >= 0:                            # « 12 avec verdict » : compté ici, tenu à jour ensuite
+            if couche.fields().indexFromName("validation") >= 0:    # « 12 avec verdict » : compté ici, tenu à jour ensuite
                 self._verdicts_donnes[cle] = donnes
             if cle not in self._couches_suivies:
                 self._couches_suivies.add(cle)
@@ -2859,26 +2914,27 @@ class CoupePanel(QWidget):
             return
         idx = couche.fields().indexFromName("validation") if self._mode == "detections" else -1
         courant = self._fid
-        # « Peut-être » est un verdict : ce lot-là ne saute que ce qui a été tranché depuis, case cochée ou non.
-        a_revoir = self._lot == "peut-etre" and idx >= 0
+        # Un lot fait d'un verdict ne saute que ce qui en a changé depuis, case « Passer… » cochée ou non.
+        a_revoir = cm.VERDICT_DU_LOT.get(self._lot) if idx >= 0 else None
+        passer = self._passer.isChecked() and idx >= 0 and self._lot != "note"      # une note accompagne souvent un verdict
         for _tour in range(len(fids) + 1):          # au bout de la couche, on reprend au début (ou à la fin)
             courant = cp.suivante(fids, courant, sens, boucle=True)
             if _tour == len(fids):                  # un tour complet : toutes ont déjà un verdict
-                self._dire("info", "Plus de « peut-être » à revoir dans cette couche." if a_revoir
+                self._dire("info", f"Plus de « {a_revoir} » à relire dans cette couche." if a_revoir
                            else "Plus de détection à valider dans cette couche.")
                 return
-            if not (a_revoir or (self._passer.isChecked() and idx >= 0)):
+            if not (a_revoir or passer):
                 break
             from qgis.core import QgsFeatureRequest
 
             f = next(couche.getFeatures(QgsFeatureRequest(courant)), None)
             v = f[idx] if f is not None else None
-            if (str(v) == cp.VERDICTS[1] if a_revoir else not self._a_un_verdict(v)):
+            if (str(v) == a_revoir if a_revoir else not self._a_un_verdict(v)):
                 break
         seule = courant == self._fid and (len(fids) > 1 or a_revoir)      # le tour complet ramène à celle déjà montrée
         self._montrer_l_objet(couche, courant)
         if seule:
-            self._dire("info", "C'est le seul « peut-être » qui reste à revoir." if a_revoir else cp.SEULE_SANS_VERDICT)
+            self._dire("info", f"C'est le seul « {a_revoir} » qui reste à relire." if a_revoir else cp.SEULE_SANS_VERDICT)
 
     def _montrer_la_premiere(self) -> None:
         """« Montrer la première coupe » : la première à valider, comme « Suivante » ; toutes validées, la première

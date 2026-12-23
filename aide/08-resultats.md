@@ -300,7 +300,13 @@ Un trait tracé sans structure désignée a un relief sous-estimé, et le pannea
 
 **Le volume.** Pour une structure compacte, la ligne sous la coupe donne le volume entre le terrain et le plan de sol ajusté autour d'elle, avec sa marge : « Volume ≈ 96 m³ au-dessus du sol (± 12) ». La marge vient de l'irrégularité du terrain voisin ; quand le relief n'en sort pas, le panneau l'écrit au lieu d'un chiffre. Un bourrelet de labour au pied d'un tertre fausse le plan : lisez ce volume comme un ordre de grandeur.
 
-**Choisir le parcours.** **Parcours ▾**, sous la coupe, règle l'ordre de « Suivante » (celui de la couche, du plus douteux au plus sûr, du relief le plus fort au plus faible, de proche en proche sur la carte) et, sous **Ne parcourir que…**, le lot parcouru : toutes les détections affichées, les « douteux », les « peut-être » à revoir, ou celles sans relief net, dont le terrain ne dit ni bosse ni creux (faux positifs, ou structures très érodées). L'entrée du menu rappelle le lot en cours. Choisir un lot montre aussitôt sa première détection. Dans le lot des « peut-être », « Suivante » les passe toutes, même si « Passer les détections déjà validées » est cochée ; une détection que vous tranchez en sort.
+**Choisir le parcours.** **Parcours ▾**, sous la coupe, règle l'ordre de « Suivante » (celui de la couche, du plus douteux au plus sûr, du relief le plus fort au plus faible, de proche en proche sur la carte) et, sous **Ne parcourir que…**, le lot parcouru. L'entrée du menu rappelle le lot en cours ; chaque lot dit combien de détections il compte, et un lot vide est grisé :
+
+- **Votre verdict** : les « oui » ou les « non » à relire, les « peut-être » à revoir, celles avec une note.
+- **La détection** : les « douteux » ; celles sans relief net, dont le terrain ne dit ni bosse ni creux (faux positifs, ou structures très érodées) ; celles vues aussi comme une autre structure ; celles proches d'un élément connu (cours d'eau, bâtiment, site connu…).
+- **La carte** : celles visibles sur la carte au moment où vous choisissez ce lot. « Suivante » recadre ensuite la carte sans changer le lot ; pour un autre secteur, déplacez la carte et choisissez-le à nouveau.
+
+Choisir un lot montre aussitôt sa première détection. Dans un lot fait de verdicts ou de notes, « Suivante » les passe toutes, même si « Passer les détections déjà validées » est cochée ; une détection dont vous changez le verdict sort du lot.
 
 **Exporter une comparaison.** Une image, un SVG ou un PDF exportés pendant une comparaison portent la légende de chaque courbe. Le menu **Exporter ▾** écrit aussi les coupes visibles en **classeur Excel** (une feuille de mesures, une feuille de valeurs avec deux colonnes par coupe : écart au sol et altitude), en **tableau CSV** (les valeurs seules), et leurs traits en **couche** GeoPackage avec leurs mesures.
 

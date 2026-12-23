@@ -506,9 +506,19 @@ ORDRES = (("couche", "Dans l'ordre de la couche"),
           ("relief", "Du relief le plus fort au plus faible"),
           ("proche", "De proche en proche sur la carte"))
 LOTS = (("toutes", "Toutes les détections affichées"),
-        ("douteux", "Les « douteux »"),
+        ("oui", "Les « oui », à relire"),
+        ("non", "Les « non », à relire"),
         ("peut-etre", "Les « peut-être », à revoir"),
-        ("sans-forme", "Celles sans relief net (ni bosse ni creux)"))
+        ("note", "Celles avec une note"),
+        ("douteux", "Les « douteux »"),
+        ("sans-forme", "Celles sans relief net (ni bosse ni creux)"),
+        ("double", "Celles vues aussi comme une autre structure"),
+        ("contexte", "Celles proches d'un élément connu"),
+        ("visibles", "Celles visibles sur la carte"))
+#: Le titre posé au-dessus de la première option de chaque famille.
+TITRES_DES_LOTS = {"oui": "Votre verdict", "douteux": "La détection", "visibles": "La carte"}
+#: Les lots faits d'un verdict : ils ignorent « Passer les détections déjà validées », qui les viderait.
+VERDICT_DU_LOT = {"oui": "oui", "non": "non", "peut-etre": "peut-être"}
 
 
 def titre_des_lots(lot: str) -> str:
@@ -530,6 +540,10 @@ class Fiche:
     relief: Optional[float] = None
     validation: str = ""
     forme: str = ""
+    note: str = ""
+    aussi: str = ""             # l'autre structure sous laquelle le même objet est vu
+    contexte: str = ""          # ce que le contexte moderne ou les sites connus disent de lui
+    sur_la_carte: bool = False
 
 
 def _niveau(f: Fiche) -> str:
@@ -537,13 +551,26 @@ def _niveau(f: Fiche) -> str:
     return f.fiabilite.strip().casefold()
 
 
+_GARDE = {"toutes": lambda f: True,
+          "oui": lambda f: f.validation == "oui",
+          "non": lambda f: f.validation == "non",
+          "peut-etre": lambda f: f.validation == "peut-être",
+          "note": lambda f: bool(f.note.strip()),
+          "douteux": lambda f: _niveau(f) == "douteux",
+          "sans-forme": lambda f: not f.forme,
+          "double": lambda f: bool(f.aussi),
+          "contexte": lambda f: bool(f.contexte),
+          "visibles": lambda f: f.sur_la_carte}
+
+
+def compte_des_lots(fiches: Sequence[Fiche]) -> dict:
+    return {cle: sum(1 for f in fiches if _GARDE[cle](f)) for cle, _libelle in LOTS}
+
+
 def parcours(fiches: Sequence[Fiche], ordre: str = "couche", lot: str = "toutes") -> List[int]:
     """Les identifiants à parcourir : ceux du ``lot``, rangés selon ``ordre``. Une valeur inconnue (confiance,
     relief) va à la fin ; à égalité, l'ordre de la couche."""
-    garde = {"toutes": lambda f: True,
-             "douteux": lambda f: _niveau(f) == "douteux",
-             "peut-etre": lambda f: f.validation == "peut-être",
-             "sans-forme": lambda f: not f.forme}.get(lot, lambda f: True)
+    garde = _GARDE.get(lot, _GARDE["toutes"])
     lot_ = sorted((f for f in fiches if garde(f)), key=lambda f: f.fid)
     if ordre == "douteux":
         lot_.sort(key=lambda f: (_RANG_FIABILITE.get(_niveau(f), 9), f.confiance if f.confiance is not None else 9.0, f.fid))
