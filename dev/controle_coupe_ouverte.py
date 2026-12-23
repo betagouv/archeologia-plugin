@@ -1687,6 +1687,10 @@ def controler(racine: Path, log) -> list:
     finally:
         sys.excepthook = crochet
     verdict("panneau détruit : un verdict dans la couche ne lève aucune erreur", not erreurs, str(erreurs))
+
+    import controle_coupe_parcours
+
+    controle_coupe_parcours.controler(racine, verdict, fabriquer, (X0, Y1, COTE))
     return verdicts
 
 

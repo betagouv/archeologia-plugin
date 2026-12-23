@@ -1631,9 +1631,11 @@ class CoupePanel(QWidget):
         self._pieds: dict = {}                      # par coupe : (de, à), les pieds que l'utilisateur a donnés
         self._emprise_du_contour = None             # (de, à) sur la coupe montrée, avant ses pieds à lui
         self._mesure = ""                           # la mesure demandée dans « Mesurer ▾ », gardée d'un objet à l'autre
+        self._a_redessiner = False                  # l'objet montré a changé de contour, ou a été supprimé
         self._mesure_guidee = False                 # une mesure attend les deux pieds de la structure
         self._position = None                       # part (0 à 1) du tracé où passe la coupe en travers ; ``None`` : une des trois proposées
         self._objet_montre = None                   # (couche, objet) montré : en changer efface le message du geste précédent
+        self._verdicts: dict = {}                   # verdict → son bouton
         self._construire()
         if canevas is not None:
             canevas.selectionChanged.connect(self._selection_changee)
@@ -1650,6 +1652,20 @@ class CoupePanel(QWidget):
         self._minuteur_rang.setSingleShot(True)
         self._minuteur_rang.setInterval(150)
         self._minuteur_rang.timeout.connect(self._dire_le_rang)
+        # « Passer à la suivante après le verdict » : un seul rendez-vous, que tout autre geste annule.
+        self._minuteur_suite = QTimer(self)
+        self._minuteur_suite.setSingleShot(True)
+        self._minuteur_suite.setInterval(DELAI_ENCHAINER_MS)
+        self._minuteur_suite.timeout.connect(self._enchainer_maintenant)
+        # Un attribut ou un contour changé hors du panneau (annulation, table, formulaire, édition sur la carte).
+        self._minuteur_relecture = QTimer(self)
+        self._minuteur_relecture.setSingleShot(True)
+        self._minuteur_relecture.setInterval(0)
+        self._minuteur_relecture.timeout.connect(self._relire_les_attributs)
+        self._minuteur_contour = QTimer(self)
+        self._minuteur_contour.setSingleShot(True)
+        self._minuteur_contour.setInterval(150)
+        self._minuteur_contour.timeout.connect(self._relire_les_objets)
         projet.layersAdded.connect(self._couches_ajoutees)
         projet.layersRemoved.connect(self._couches_retirees)
         projet.cleared.connect(self._projet_vide)
@@ -1792,13 +1808,14 @@ class CoupePanel(QWidget):
         gestes.addLayout(entete)
         ligne = QHBoxLayout()
         ligne.setSpacing(2)
-        self._verdicts, self._libelles = {}, {}
+        self._libelles: dict = {}
         for verdict, libelle, touche in zip(cp.VERDICTS, ("Oui", "Peut-être", "Non"), ("O", "P", "N")):
             b = QPushButton(libelle)
             b.setCheckable(True)
             b.setToolTip(f"Écrit « {verdict} » dans le champ « validation » de la détection (touche {touche}) ; "
                          "un second clic, ou la touche Suppr, l'efface")
             b.clicked.connect(lambda _coche=False, v=verdict: self._donner_verdict(v))
+            b.installEventFilter(self)              # un double-clic donne le verdict, il ne l'efface pas aussitôt
             # Une touche donne un verdict, elle ne l'efface jamais : seuls le second clic et Suppr effacent.
             self._raccourci(touche, lambda v=verdict: self._donner_verdict(v, bascule=False))
             ligne.addWidget(b)
@@ -1828,6 +1845,7 @@ class CoupePanel(QWidget):
         self._note.editingFinished.connect(self._ecrire_la_note)
         gestes.addWidget(self._note)
         self._note_cle, self._note_ecrite = None, None      # (couche, détection) de la note montrée, et son texte écrit
+        self._a_quitter = None                      # (couche, détection) jugée, que « Passer à la suivante » va quitter
         self._natures: dict = {}                    # ce que « Autre nature » propose, par couche
 
         ligne = QHBoxLayout()
@@ -2503,7 +2521,10 @@ class CoupePanel(QWidget):
 
     def eventFilter(self, objet, evenement):  # noqa: N802 — Qt
         """Entrée dans un champ de nombre valide ce nombre : elle passait à l'objet suivant (signalé par
-        l'utilisateur, 2026-12-23, en réglant l'angle d'une coupe libre)."""
+        l'utilisateur, 2026-12-23, en réglant l'angle d'une coupe libre). Le second temps d'un double-clic sur un
+        verdict est ignoré : il effaçait ce que le premier venait d'écrire."""
+        if objet in self._verdicts.values():
+            return evenement.type() == QEvent.Type.MouseButtonDblClick or super().eventFilter(objet, evenement)
         if evenement.type() == QEvent.Type.ShortcutOverride and int(evenement.key()) in _TOUCHES_ENTREE:
             evenement.accept()
             return True
@@ -3398,14 +3419,56 @@ class CoupePanel(QWidget):
         return valeur is not None and str(valeur) not in ("", "NULL")
 
     def _valeur_changee(self, cle: str, fid: int, idx: int, valeur) -> None:
-        """Un attribut a changé (verdict du panneau, du formulaire, de la table) : le compte suit."""
+        """Un attribut a changé (verdict du panneau, du formulaire, de la table, annulation) : le compte suit, et
+        les boutons si c'est celui de la détection montrée."""
         couche = self._projet.mapLayer(cle)
+        if couche is not None and couche is self._couche and fid == self._fid:
+            self._minuteur_relecture.start()
         donnes = self._verdicts_donnes.get(cle)
         if couche is None or donnes is None or idx != couche.fields().indexFromName("validation"):
             return
         (donnes.add if self._a_un_verdict(valeur) else donnes.discard)(fid)
         if couche is self._couche:
             self._rang.setText(self._texte_du_rang())
+
+    def _relire_les_attributs(self) -> None:
+        """Le verdict, la raison, la nature et la note de la détection montrée, tels qu'ils sont dans la couche."""
+        if self._mode == "trait" or self._fid is None or not self._couche_vivante():
+            return
+        entite, champs = self._couche.getFeature(self._fid), self._couche.fields()
+        if not entite.isValid():
+            return
+        for nom in ("validation", cp.CHAMP_RAISON, cp.CHAMP_NATURE, cp.CHAMP_NOTE):
+            i = champs.indexFromName(nom)
+            if i >= 0:
+                self._attributs[nom] = entite[i] if self._a_un_verdict(entite[i]) else None
+            else:
+                self._attributs.pop(nom, None)      # colonne créée puis annulée
+        self._entite = entite
+        note = cp.note_propre(self._attributs.get(cp.CHAMP_NOTE))
+        if note != self._note_ecrite and cp.note_propre(self._note.text()) == self._note_ecrite:     # pas en cours d'écriture
+            self._note_ecrite = note
+            self._note.setText(note or "")
+        self._activer_gestes()
+
+    def _objets_changes(self, cle: str, fid: int) -> None:
+        """Un objet ajouté, supprimé ou redessiné : la liste à parcourir est relue, et la coupe si c'est le sien."""
+        self._fids_visibles.pop(cle, None)
+        if self._couche_vivante() and self._couche.id() == cle and self._mode != "trait":
+            self._a_redessiner = self._a_redessiner or fid == self._fid
+            try:
+                self._minuteur_contour.start()
+            except RuntimeError:                    # panneau détruit (extension rechargée), couche encore là
+                pass
+
+    def _relire_les_objets(self) -> None:
+        redessiner, self._a_redessiner = self._a_redessiner, False
+        if not self.isVisible():                    # au retour, ``afficher`` relit tout
+            return
+        if redessiner:
+            self._actualiser()
+        else:
+            self._dire_le_rang()
 
     def _legende_changee(self) -> None:
         """Un niveau coché ou décoché, un style changé : la liste à parcourir est relue, et le compteur suit."""
@@ -3498,7 +3561,10 @@ class CoupePanel(QWidget):
                 for signal, geste in ((couche.rendererChanged, self._legende_changee),
                                       (couche.styleChanged, self._legende_changee),     # une case de la légende n'émet que celui-ci
                                       (couche.attributeValueChanged,
-                                       lambda fid, i, valeur, cle=cle: self._valeur_changee(cle, fid, i, valeur))):
+                                       lambda fid, i, valeur, cle=cle: self._valeur_changee(cle, fid, i, valeur)),
+                                      (couche.geometryChanged, lambda fid, _g, cle=cle: self._objets_changes(cle, fid)),
+                                      (couche.featureDeleted, lambda fid, cle=cle: self._objets_changes(cle, fid)),
+                                      (couche.featureAdded, lambda fid, cle=cle: self._objets_changes(cle, fid))):
                     signal.connect(geste)
                     self._ecoutes.append((signal, geste))       # la couche survit au panneau : « debrancher » les rend
         return self._fids_visibles[cle]
@@ -3507,6 +3573,7 @@ class CoupePanel(QWidget):
         if self._mode == "trait" or not self._couche_vivante():
             return
         couche = self._couche
+        self._minuteur_suite.stop()                 # « Précédente » aussitôt après un verdict : on y reste
         self._message = None                        # un nouveau geste : le message du précédent s'en va
         fids = self._fids_de(couche)
         if not fids:
@@ -3627,7 +3694,16 @@ class CoupePanel(QWidget):
         self._activer_gestes()
         self._suivante.setFocus()
         if ok and self._enchainer.isChecked():
-            QTimer.singleShot(DELAI_ENCHAINER_MS, lambda: self._aller(1))
+            self._enchainer_bientot()
+
+    def _enchainer_bientot(self) -> None:
+        self._a_quitter = (self._couche.id(), self._fid)
+        self._minuteur_suite.start()
+
+    def _enchainer_maintenant(self) -> None:
+        """La suivante, si l'on est toujours sur la détection jugée : choisie entre-temps sur la carte, une autre reste."""
+        if self._couche_vivante() and self._mode != "trait" and (self._couche.id(), self._fid) == self._a_quitter:
+            self._aller(1)
 
     def _donner_nature(self, nature) -> None:
         """« Autre nature » : écrit ``corr_pred``, le champ de correction du formulaire (jamais créé ici)."""
@@ -3718,6 +3794,7 @@ class CoupePanel(QWidget):
         idx = couche.fields().indexFromName("validation")
         if idx < 0:
             return
+        self._minuteur_suite.stop()                 # un verdict effacé dans l'attente : on reste sur la détection
         actuel = str(self._attributs.get("validation") or "")
         if actuel == verdict and not bascule:
             self._activer_gestes()                  # le bouton reste coché, rien n'est réécrit
@@ -3743,7 +3820,7 @@ class CoupePanel(QWidget):
                 self._ecrire_champ(cp.CHAMP_RAISON, None)      # la raison ne vaut que pour un « non »
         self._activer_gestes()
         if ok and enchainer and valeur is not None and self._enchainer.isChecked():      # jamais après un effacement ni un échec
-            QTimer.singleShot(DELAI_ENCHAINER_MS, lambda: self._aller(1))
+            self._enchainer_bientot()
 
     # -- sur la carte : le trait de coupe et le point survolé
     # -- tracer un trait de coupe sur la carte

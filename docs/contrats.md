@@ -93,3 +93,7 @@ Règles à ne pas défaire (2026-12-12) :
 - Rien d'inventé : sans Densité, pas de bande « sol » ; hors du MNT, la courbe s'interrompt ; sans terrain mesuré de part et d'autre, pas de ligne de sol, et c'est dit.
 - La coupe se lit comme la carte : de l'ouest (A, à gauche) vers l'est ; les traits de coupe sont ceux de la mesure (`coupes_d_une_emprise`), décalés d'un quart de pixel d'une limite de pixel.
 - Contrôle : `python-qgis.bat dev/rendu_hors_ecran.py coupe --dossier <dossier de sortie>` sous les deux QGIS (le dossier est lu, jamais écrit ; `GDAL_PAM_ENABLED=NO`) ; `--manuel --echelle 2` réécrit l'image du manuel `aide/img/coupe-detections.png`.
+
+Revue des parcours d'une coupe à la fois (2026-12-23), contrôlée par `dev/controle_coupe_parcours.py` :
+
+- **Le panneau montre la couche, pas son souvenir** : un attribut ou un contour changé ailleurs (annulation, table, formulaire, édition) est relu par des minuteurs du panneau (`_relire_les_attributs`, `_relire_les_objets`), jamais dans le signal lui-même (l'écriture du panneau l'émet aussi). « Passer à la suivante » est **un seul** minuteur, que tout geste arrête ; le second temps d'un double-clic sur un verdict est ignoré.

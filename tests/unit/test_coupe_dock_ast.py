@@ -1,5 +1,6 @@
 """Le panneau « Coupe » (``ui/coupe_dock.py``) n'est pas importable sans QGIS : ses règles se lisent dans le
 source. Énumérations Qt scopées (Qt6), nuage jamais ajouté au projet, entrée de menu retirée au déchargement."""
+import re
 import sys
 from pathlib import Path
 
@@ -193,7 +194,7 @@ def test_p1_passer_a_la_suivante_apres_le_verdict():
     assert 'self._enchainer = QCheckBox("Passer à la suivante après le verdict")' in DOCK
     assert "self._enchainer.setChecked(self._reglage(CLE_ENCHAINER, False))" in DOCK
     assert "if ok and enchainer and valeur is not None and self._enchainer.isChecked():" in DOCK
-    assert "QTimer.singleShot(DELAI_ENCHAINER_MS, lambda: self._aller(1))" in DOCK
+    assert "self._minuteur_suite.setInterval(DELAI_ENCHAINER_MS)" in DOCK and "singleShot(DELAI_ENCHAINER_MS" not in DOCK     # un seul, qui s'arrête
 
 
 def test_p2_les_touches_marchent_depuis_la_carte():
@@ -329,7 +330,8 @@ def test_p9_tourner_autour_de_la_detection_depuis_le_panneau():
     assert "def bouger(" in VUE and "self._viser(*v3.pose(" in VUE
     assert "for geste, libelle, touche, infobulle in v3.COMMANDES_CAMERA:" in DOCK
     assert "raccourci.setEnabled(ouverte)" in DOCK
-    assert DOCK.count("installEventFilter") == 1 and "champ.installEventFilter(self)" in DOCK      # Entrée dans un champ de nombre, rien d'autre
+    # Entrée dans un champ de nombre, double-clic sur un verdict : jamais un filtre sur la carte de QGIS.
+    assert sorted(re.findall(r"(\w+)\.installEventFilter", DOCK)) == ["b", "champ"]
 
 
 def test_p16_la_souris_de_la_vue_3d_est_celle_de_la_demonstration():
