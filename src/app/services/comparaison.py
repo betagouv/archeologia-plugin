@@ -124,8 +124,9 @@ SANS_LIMITES = "cette coupe n'a pas de limites de structure : affichez-la, puis 
 TOUTES_LES_COUPES = "Toutes les coupes comparées (tableau)…"
 AIDE_TOUTES = "La mesure cochée, et les autres, pour chaque coupe comparée"
 VOIR_LE_TABLEAU = "Aucune coupe affichée. Les mesures des coupes comparées sont dans « Tableau »."
-TRAIT_REMPLACE = "Ce trait n'est plus celui de la carte : sa courbe et ses mesures restent, mais il ne se règle plus."
-PLACE_CHANGEE = "Cette coupe n'est plus à la même place sur le tracé : la glissière la retrouve."
+OBJET_PARTI = "l'objet n'est plus dans sa couche, ou la couche a quitté le projet. Sa courbe et ses mesures restent."
+OBJET_CHANGE = "l'objet ou son terrain a changé depuis. Sa courbe et ses mesures sont celles du moment où vous l'avez ajoutée."
+TOUTES_MASQUEES = "Les coupes comparées sont toutes masquées : cliquez une étiquette pour la remontrer."
 BOUTON = "+ Comparer"
 BOUTON_CARTE = "Sur la carte"
 AIDE_BOUTON_CARTE = ("Choisir sur la carte les objets à comparer, et la coupe voulue de chacun. Cliquez à nouveau ce bouton, "
@@ -138,7 +139,7 @@ AIDE_BOUTON = ("Ajoute la coupe affichée à la comparaison (six au plus). Montr
 PLEINE = f"La comparaison a déjà {MAX_COUPES} coupes : retirez-en une (✕) pour en ajouter une autre."
 DEJA = "Cette coupe est déjà dans la comparaison : elle est mise à jour."
 PENTE_D_ENSEMBLE = (" Ce trait n'a pas de limites de structure : sa pente retirée est celle de tout le trait, son relief est "
-                    "sous-estimé. Donnez ses limites avec « Mesurer ▾ », puis « + Comparer » à nouveau.")
+                    "sous-estimé. Donnez ses limites avec « Mesurer ▾ » : la comparaison suit.")
 RIEN_A_AJOUTER = "Aucune coupe à comparer : montrez d'abord une coupe."
 AIDE_CALE = ("Ce qui est mis en face d'une coupe à l'autre : le milieu de la structure, le point A, ou le sommet "
              "(le fond, pour un creux)")
@@ -147,6 +148,28 @@ AIDE_VUE = "Superposées sur la coupe affichée, ou chacune dans son cadre, tout
 FORMATS = (("xlsx", "Exporter la comparaison en classeur Excel…", "Classeur Excel (*.xlsx)"),
            ("csv", "Exporter la comparaison en tableau CSV…", "Tableau CSV (*.csv)"),
            ("gpkg", "Exporter les traits comparés en couche…", "GeoPackage (*.gpkg)"))
+
+
+def ne_se_montre_plus(numero: int, raison: str) -> str:
+    return f"La coupe {numero} ne se règle plus : {raison}"
+
+
+@dataclass(frozen=True)
+class Reglage:
+    """Ce qu'il faut remettre au panneau pour remontrer une coupe comparée telle qu'elle a été ajoutée : laquelle
+    des coupes de l'objet, sa bande, son terrain ; pour un trait tracé, le trait lui-même et son numéro."""
+    rang: int = 0
+    libre: bool = False
+    speciale: str = ""                              # « empilees », « long »
+    position: Optional[float] = None                # part du tracé où elle passe, si la glissière l'a posée
+    direction: int = 0
+    longueur: int = 0
+    bande: int = 0
+    terrain: Optional[str] = None                   # imposé par l'utilisateur ; ``None`` : automatique
+    rayon: float = 0.0
+    largeur: float = 0.0
+    trait: Optional[tuple] = None                   # (points, système de coordonnées)
+    no_trait: int = 0
 
 
 @dataclass
@@ -164,6 +187,8 @@ class Coupe:
     volume: Optional[cm.Volume] = None
     origine: str = ""                               # « mesuré au contour », « mesuré à vos pieds »
     resolution: float = 0.5                         # du terrain, en mètres
+    reglage: Reglage = Reglage()
+    identite: Optional[tuple] = None                # objet, sorte de coupe, trait et terrain ; ``None`` : nom et trait
 
     @property
     def numero(self) -> int:
@@ -184,7 +209,12 @@ class Coupe:
         return COULEURS[self.style]
 
     def cle(self) -> tuple:
-        return cle(self.nom, self.points)
+        return self.identite if self.identite is not None else cle(self.nom, self.points)
+
+    def reprendre(self, autre: "Coupe") -> None:
+        """Devient ``autre`` (pieds déplacés, coupe réglée) ; garde son numéro, sa couleur et sa visibilité."""
+        for nom in ("nom", "profil", "points", "crs", "objet", "dossier", "volume", "origine", "resolution", "reglage", "identite"):
+            setattr(self, nom, getattr(autre, nom))
 
 
 def cle(nom: str, points: Sequence[Tuple[float, float]]) -> tuple:

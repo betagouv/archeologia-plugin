@@ -909,7 +909,7 @@ def controler(racine: Path, log) -> list:
     QTest.keyClick(avec_carte._direction, Qt.Key.Key_Return)
     QApplication.processEvents()
     pris = [(c.numero, c.nom.rpartition(" · ")[2]) for c in avec_carte._comparees]
-    verdict("pendant le choix, la coupe prise suit le réglage : « Libre » et son angle la remplacent", pris == [(1, "Libre")]
+    verdict("pendant le choix, la coupe prise suit le réglage : « Libre » et son angle la remplacent", pris == [(1, "Libre 35°")]
             and avec_carte._comparee_affichee() == 0 and "Coupe 1" in outil.bandeau.texte(), f"{pris} {outil.bandeau.texte()}")
     verdict("Entrée dans le champ de l'angle valide l'angle, sans changer d'objet", a_moi.isAccepted() and avec_carte._fid == fids[2] and avec_carte._libre
             and avec_carte._outil is outil, f"{a_moi.isAccepted()} {avec_carte._fid}")
@@ -969,8 +969,8 @@ def controler(racine: Path, log) -> list:
         avec_carte.montrer_trait([(X0 + x, Y1 - COTE + 160), (X0 + x + 30, Y1 - COTE + 160)], l93)
         avec_carte._ajouter_a_la_comparaison()
     avec_carte._retirer_une_comparee(1)
-    verdict("trait affiché retiré par sa croix : seul l'autre trait comparé reste dessiné", avec_carte._trait is None and avec_carte._dessin._appui
-            and avec_carte._dessin._courante == 0, f"{avec_carte._trait} {avec_carte._dessin._courante}")
+    verdict("trait affiché retiré par sa croix : seul l'autre trait comparé reste dessiné, et il se règle", avec_carte._comparee_affichee() == 0
+            and avec_carte._dessin._courante == 0 and not avec_carte._dessin._series(), f"{avec_carte._trait} {avec_carte._dessin._courante}")
     avec_carte._lacher_l_outil()
 
     avec_carte._choisir_sur_la_carte()
@@ -1687,7 +1687,9 @@ def controler(racine: Path, log) -> list:
     finally:
         sys.excepthook = crochet
     verdict("panneau détruit : un verdict dans la couche ne lève aucune erreur", not erreurs, str(erreurs))
-    return verdicts
+    import controle_comparaison
+
+    return verdicts + controle_comparaison.controler(racine / "comparaison", log)
 
 
 def main() -> int:

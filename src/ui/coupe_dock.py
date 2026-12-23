@@ -1627,7 +1627,7 @@ class CoupePanel(QWidget):
         self._vue_comparee = "superposees"
         self._sur_la_carte: list = []               # leurs traits, numéros et points survolés sur la carte
         self._couche_cachee = False                 # la couche montrée est décochée dans l'arbre
-        self._no_trait = 0                          # « Trait 1 », « Trait 2 »… : le rang du trait tracé
+        self._no_trait = self._traits_traces = 0    # « Trait 1 », « Trait 2 »… : le rang du trait montré, et du dernier tracé
         self._pieds: dict = {}                      # par coupe : (de, à), les pieds que l'utilisateur a donnés
         self._emprise_du_contour = None             # (de, à) sur la coupe montrée, avant ses pieds à lui
         self._mesure = ""                           # la mesure demandée dans « Mesurer ▾ », gardée d'un objet à l'autre
@@ -2047,8 +2047,8 @@ class CoupePanel(QWidget):
         self._titre_de_menu(menu, "Le terrain lu")
         sous = menu.addMenu("Largeur moyennée autour du trait")
         eclaircir(sous)
-        self._choix(sous, [(b, "La ligne du trait seule" if b == 0 else f"Une bande de {b} m") for b in cm.BANDES_M],
-                    0, self._bande_choisie)
+        self._actions_bande = self._choix(
+            sous, [(b, "La ligne du trait seule" if b == 0 else f"Une bande de {b} m") for b in cm.BANDES_M], 0, self._bande_choisie)
         sous = menu.addMenu("Points du nuage : distance au trait")
         eclaircir(sous)
         self._choix(sous, [(t, cm.libelle_tolerance(t)) for t in cm.TOLERANCES_M], self._tolerance, self._tolerance_choisie)
@@ -2057,9 +2057,11 @@ class CoupePanel(QWidget):
         self._menu_terrain.aboutToShow.connect(self._remplir_le_menu_terrain)
         sous = menu.addMenu("Couches de points et de lignes")
         eclaircir(sous)
-        self._choix(sous, [(r, f"Un point : disque de {r} m de rayon") for r in cs.RAYONS_M], int(self._rayon), self._rayon_choisi)
+        self._actions_rayon = self._choix(
+            sous, [(r, f"Un point : disque de {r} m de rayon") for r in cs.RAYONS_M], int(self._rayon), self._rayon_choisi)
         sous.addSeparator()
-        self._choix(sous, [(v, f"Une ligne : ruban de {v} m de large") for v in cs.LARGEURS_M], int(self._largeur), self._largeur_choisie)
+        self._actions_largeur = self._choix(
+            sous, [(v, f"Une ligne : ruban de {v} m de large") for v in cs.LARGEURS_M], int(self._largeur), self._largeur_choisie)
         self._bouton_affichage.setMenu(menu)
         bas.addWidget(self._bouton_affichage)
         bas.addWidget(self._bouton_parcours)
@@ -3157,7 +3159,9 @@ class CoupePanel(QWidget):
     def _tracer(self) -> None:
         self._mesure_guidee = False                 # une coupe (re)dessinée : la mesure en attente est abandonnée
         self._dessin.demander("")
-        if self._mode != "trait" and not self._couche_vivante():
+        montre = self._trait is not None if self._mode == "trait" else self._couche_vivante() and self._fid is not None
+        if not montre:                              # rien d'affiché : le réglage vaut pour les coupes comparées
+            self._poser_la_comparaison()
             return
         try:
             courante = self._coupe_courante()
@@ -3168,6 +3172,7 @@ class CoupePanel(QWidget):
             self._dessin.dire("La coupe n'a pas pu être calculée.")
             self._sans_mesure()
             self._montrer_trait(None)
+            self._poser_la_comparaison()
             return
         profil, trait, coupe = courante
         self._trait_montre = list(trait)
@@ -3190,6 +3195,7 @@ class CoupePanel(QWidget):
         # Coupes empilées : chaque coupe en travers, pas l'axe ; coupe en bande : la largeur moyennée, autour du trait.
         self._montrer_trait(trait, peigne=profil.traits, largeur=self._bande_m if profil.enveloppe is not None else 0)
         self._suivre_la_coupe_en_main(profil)
+        self._suivre_dans_la_comparaison()
         self._poser_la_comparaison()
         self._direction.setToolTip(f"{AIDE_DIRECTION} Ici : {profil.orientation}." if profil.orientation else AIDE_DIRECTION)
         self._tracer_3d()
@@ -3786,7 +3792,8 @@ class CoupePanel(QWidget):
     def montrer_trait(self, points, crs) -> None:
         """Montre la coupe du trait ``points`` (deux points au moins), donné dans le système ``crs``."""
         self._trait = (list(points), crs)
-        self._no_trait += 1
+        self._traits_traces += 1
+        self._no_trait = self._traits_traces
         self._pieds = {k: v for k, v in self._pieds.items() if k[0] != "trait"}      # un autre trait : rien de donné
         self._mode = "trait"
         self._lister_couches()
@@ -3910,6 +3917,7 @@ class CoupePanel(QWidget):
         cle = self._cle_de_la_coupe()
         self._pieds[cle] = (de, a)
         self._dessin._poser_les_marques([], dire=False)     # elles ont servi : les poignées prennent leur place
+        self._message = None                        # la ligne d'état parlait d'elles, ou des limites qui manquaient
         self._tracer()
         profil = self._dessin.profil()
         if profil is not None and profil.sol is not None and cm.mesures_auto(profil) is not None:
@@ -3928,7 +3936,6 @@ class CoupePanel(QWidget):
         else:
             self._pieds[self._cle_de_la_coupe()] = (de, a)
         self._tracer()
-        self._suivre_dans_la_comparaison()
 
     def _revenir_au_contour(self) -> None:
         if self._dessin.profil() is None:
@@ -3937,16 +3944,14 @@ class CoupePanel(QWidget):
         if self._emprise_du_contour is None:        # trait tracé : sans limites, la mesure demandée s'en va aussi
             self._mesure = ""
         self._tracer()
-        self._suivre_dans_la_comparaison()
 
     def _suivre_dans_la_comparaison(self) -> None:
-        """La coupe montrée est aussi comparée : la comparaison prend ses nouveaux pieds."""
-        style, profil = self._comparee_affichee(), self._dessin.profil()
+        """La coupe montrée est aussi comparée : la comparaison prend ses pieds, d'où qu'ils viennent (tirés, donnés
+        pour une mesure, rendus au contour) — le tableau et les fichiers gardaient sinon les anciens."""
+        style = self._comparee_affichee()
         for c in self._comparees:
-            if c.style == style and profil is not None:
-                c.profil, c.volume = profil, self._volume_de_la_coupe(profil)[0]
-                c.origine = self._origine() if profil.emprise() else ""
-                self._poser_la_comparaison()
+            if c.style == style:
+                c.reprendre(self._coupe_montree())
 
     def _montrer_le_terrain_voisin(self) -> None:
         """La même mesure sur les emplacements vides d'à côté : la structure sort-elle du lot ?"""
@@ -4102,6 +4107,8 @@ class CoupePanel(QWidget):
     def _nom_de_la_coupe(self) -> str:
         """Le nom d'une coupe comparée : « Tumulus n° 12 · Grand axe », « Trait 2 »."""
         coupe = self._dessin._export[2]
+        if self._libre and not self._speciale:      # deux coupes libres d'un même objet se distinguent par leur angle
+            coupe += f" {self._direction.value()}°"
         nom = f"Trait {self._no_trait}" if self._mode == "trait" else f"{self._designer(self._couche, self._fid)} · {coupe}"
         profil = self._dessin.profil()
         return nom + (f" · bande de {self._bande_m} m" if profil is not None and profil.enveloppe is not None else "")
@@ -4110,8 +4117,31 @@ class CoupePanel(QWidget):
         """Le style de la coupe affichée si elle est dans la comparaison ; ``None`` sinon."""
         if not self._comparees or not self._dessin.a_une_coupe() or (self._mode != "trait" and not self._couche_vivante()):
             return None
-        cle = cmp_.cle(self._nom_de_la_coupe(), self._trait_montre)
+        cle = self._identite()
         return next((c.style for c in self._comparees if c.visible and c.cle() == cle), None)
+
+    def _identite(self) -> tuple:
+        """Ce qui fait qu'une coupe est la même : l'objet (jamais son nom : une couche se renomme), la sorte de
+        coupe, le trait au décimètre, le terrain lu."""
+        profil = self._dessin.profil()
+        objet = ("trait", self._no_trait) if self._mode == "trait" else (self._couche.id(), self._fid)
+        bande = self._bande_m if profil is not None and profil.enveloppe is not None else 0
+        return objet, self._dessin._export[2], bande, cmp_.cle("", self._trait_montre)[1], self._terrain.cle if self._terrain is not None else ""
+
+    def _reglage_montre(self) -> cmp_.Reglage:
+        """Les réglages du panneau qui donnent la coupe affichée."""
+        trait = self._mode == "trait"
+        return cmp_.Reglage(self._i_coupe, self._libre, self._speciale, self._position, self._direction.value(), self._longueur.value(),
+                            self._bande_m, self._terrain_impose, self._rayon, self._largeur,
+                            self._trait if trait else None, self._no_trait if trait else 0)
+
+    def _coupe_montree(self) -> cmp_.Coupe:
+        """La coupe affichée, telle que la comparaison la garde."""
+        profil = self._dessin.profil()
+        return cmp_.Coupe(self._nom_de_la_coupe(), profil, list(self._trait_montre), self._crs, dossier=self._dossier,
+                          objet=None if self._mode == "trait" else (self._couche.id(), self._fid),
+                          volume=self._volume_de_la_coupe(profil)[0], origine=self._origine() if profil.emprise() else "",
+                          resolution=self._mnt.resolution, reglage=self._reglage_montre(), identite=self._identite())
 
     def _suivre_la_coupe_en_main(self, profil) -> None:
         """Pendant un choix sur la carte, la coupe qu'on vient de prendre suit les réglages du panneau : un autre
@@ -4128,9 +4158,7 @@ class CoupePanel(QWidget):
         if coupe is None or coupe.objet != (self._couche.id(), self._fid) or not profil.mesure or len(self._trait_montre) < 2:
             self._en_main = None                    # un autre objet se montre
             return
-        coupe.nom, coupe.profil, coupe.points, coupe.crs = self._nom_de_la_coupe(), profil, list(self._trait_montre), self._crs
-        coupe.dossier, coupe.volume = self._dossier, self._volume_de_la_coupe(profil)[0]
-        coupe.origine = self._origine() if profil.emprise() else ""
+        coupe.reprendre(self._coupe_montree())
         self._outil.dire(cmp_.compte(len(self._comparees)), cmp_.reglee(coupe.numero, coupe.nom) + cmp_.CONSIGNE)
 
     def _ajouter_a_la_comparaison(self) -> None:
@@ -4138,14 +4166,11 @@ class CoupePanel(QWidget):
         if profil is None or not profil.mesure or len(self._trait_montre) < 2:
             self._dire("alerte", cmp_.RIEN_A_AJOUTER)
             return
-        nouvelle = cmp_.Coupe(self._nom_de_la_coupe(), profil, list(self._trait_montre), self._crs, dossier=self._dossier,
-                              objet=None if self._mode == "trait" else (self._couche.id(), self._fid),
-                              volume=self._volume_de_la_coupe(profil)[0], origine=self._origine() if profil.emprise() else "",
-                              resolution=self._mnt.resolution)
+        nouvelle = self._coupe_montree()
         connue = next((c for c in self._comparees if c.cle() == nouvelle.cle()), None)
         if connue is not None:
-            connue.visible, connue.profil = True, profil    # ses pieds ont pu changer depuis
-            connue.volume, connue.origine = nouvelle.volume, nouvelle.origine
+            connue.visible = True                   # masquée, elle ne suivait plus : ses pieds ont pu changer
+            connue.reprendre(nouvelle)
             self._dire("info", cmp_.DEJA)
             self._poser_la_comparaison()
             return
@@ -4266,7 +4291,7 @@ class CoupePanel(QWidget):
             prise = prises.pop(cmp_.cle("", segment)[1], None)
             coupes.append(cmp_.CoupeProposee(i, cp.nom_de_coupe(i, len(segments), lineaire), sur_la_carte(segment, crs), prise.style if prise else None))
         for c in prises.values():                   # une coupe libre, ou glissée le long du tracé
-            coupes.append(cmp_.CoupeProposee(None, c.nom.rpartition(" · ")[2], sur_la_carte(c.points, c.crs), c.style))
+            coupes.append(cmp_.CoupeProposee(None, c.nom.removeprefix(nom + " · "), sur_la_carte(c.points, c.crs), c.style))
         habituelles = () if lineaire and self._prise != "toutes" else tuple(cmp_.rangs_pris(self._prise, len(segments), lineaire))
         return cmp_.Proposition(nom, tuple(coupes), habituelles, cmp_.style_libre(self._comparees) is None)
 
@@ -4293,27 +4318,49 @@ class CoupePanel(QWidget):
 
     def _montrer_une_comparee(self) -> None:
         """La coupe affichée vient d'être retirée ou masquée : sa courbe restait dessinée, en noir (signalé par
-        l'utilisateur, 2026-12-23). La dernière coupe visible d'un objet prend sa place ; s'il ne reste que des
-        traits, le dessin les garde sans coupe affichée ; s'il ne reste rien, la comparaison est finie et rien ne change."""
+        l'utilisateur, 2026-12-23). La dernière coupe visible prend sa place, telle qu'elle a été ajoutée ; si aucune
+        ne peut plus se montrer (objets partis), le dessin les garde sans coupe affichée ; s'il ne reste rien, la
+        comparaison est finie et la coupe affichée ne change pas."""
         visibles = [c for c in self._comparees if c.visible]
-        for c in reversed(visibles):
-            couche = self._projet.mapLayer(c.objet[0]) if c.objet is not None else None
-            if couche is None:
-                continue
+        if visibles and all(self._remontrer(c) for c in reversed(visibles)):
+            self._vider("")
+            self._dire("alerte", cmp_.VOIR_LE_TABLEAU)
+
+    def _remontrer(self, c) -> str:
+        """Remet le panneau comme il était quand la coupe comparée ``c`` a été ajoutée : son objet ou son trait, sa
+        sorte (libre, glissée, empilées, en long), sa bande, son terrain, ses pieds. Rend « », ou pourquoi elle ne se
+        retrouve pas ; rien ne change si son objet n'existe plus."""
+        from qgis.core import QgsFeatureRequest
+
+        r, couche = c.reglage, None
+        if c.objet is not None:
+            couche = self._projet.mapLayer(c.objet[0])
+            if couche is None or next(couche.getFeatures(QgsFeatureRequest(c.objet[1])), None) is None:
+                return cmp_.OBJET_PARTI
+        self._en_main = None                        # une autre coupe se montre : celle qu'on réglait garde ses réglages
+        self._bande_m, self._terrain_impose, self._rayon, self._largeur = r.bande, r.terrain, r.rayon, r.largeur
+        for actions, valeur in ((self._actions_bande, r.bande), (self._actions_rayon, int(r.rayon)), (self._actions_largeur, int(r.largeur))):
+            for a in actions:
+                a.setChecked(a.data() == valeur)
+        if couche is None:
+            self._trait, self._no_trait, self._mode = r.trait, r.no_trait, "trait"
+            self._message = None
+            if c.profil.emprise() is not None:
+                self._pieds["trait", tuple((round(x, 2), round(y, 2)) for x, y in c.points)] = c.profil.emprise()
+            self._lister_couches()
+            self._actualiser()
+        else:
+            self._objet_montre = None               # relu en entier : son terrain, son disque ont pu changer
             self.montrer_entite(couche, c.objet[1])
-            cle = cmp_.cle("", c.points)[1]
-            rang = next((i for i, s in enumerate(self._segments) if cmp_.cle("", s)[1] == cle), None)
-            if rang is not None:
-                self._choisir_coupe(rang)
-            return
-        if visibles:
-            self.supprimer_le_trait()
+            self._reprendre_la_vue((r.rang, r.libre, r.speciale, r.position, r.direction, r.longueur, []))
+        return "" if self._comparee_affichee() == c.style else cmp_.OBJET_CHANGE
 
     def _basculer_une_comparee(self, style: int) -> None:
         montree = self._comparee_affichee() == style
         for c in self._comparees:
             if c.style == style:
                 c.visible = not c.visible
+        self._dire("info", "" if any(c.visible for c in self._comparees) else cmp_.TOUTES_MASQUEES)
         self._poser_la_comparaison()
         if montree:
             self._montrer_une_comparee()
@@ -4324,12 +4371,14 @@ class CoupePanel(QWidget):
     def _retirer_des_comparees(self, styles) -> None:
         montree = self._comparee_affichee() in styles
         self._comparees = [c for c in self._comparees if c.style not in styles]
+        self._dire("info", "")                      # le message parlait d'une coupe qui n'y est peut-être plus
         self._poser_la_comparaison()
         if montree:
             self._montrer_une_comparee()
 
     def _vider_la_comparaison(self) -> None:
         self._comparees, self._cale_choisie, self._vue_comparee = [], None, "superposees"
+        self._dire("info", "")
         self._poser_la_comparaison()
 
     def _cale_de_la_comparaison(self, cale: str) -> None:
@@ -4474,36 +4523,13 @@ class CoupePanel(QWidget):
         if c is None or self._comparee_affichee() == style:
             return
         c.visible = True
-        points = cmp_.cle("", c.points)
-        if c.objet is None:
-            if self._trait is None or c.nom.split(" · ")[0] != f"Trait {self._no_trait}":
-                self._poser_la_comparaison()
-                self._dire("alerte", cmp_.TRAIT_REMPLACE)
-                return
-            self._mode = "trait"
-            self._lister_couches()
-            self._actualiser()
-            return
-        couche = self._projet.mapLayer(c.objet[0])
-        if couche is None:
-            return
-        self.montrer_entite(couche, c.objet[1])
-        if not self._segments:
-            return
-        rang = next((i for i, s in enumerate(self._segments) if cmp_.cle("", s) == points), None)
-        if rang is not None:
-            self._choisir_coupe(rang)
-        elif len(c.points) == 2 and " · Libre" in c.nom:
-            (x0, y0), (x1, y1) = c.points
-            self._choisir_coupe(-1)
-            for champ, valeur in ((self._direction, math.degrees(math.atan2(x1 - x0, y1 - y0)) % 180), (self._longueur, math.hypot(x1 - x0, y1 - y0))):
-                champ.blockSignals(True)
-                champ.setValue(int(round(valeur)))
-                champ.blockSignals(False)
-            self._tracer()
-        self._poser_la_comparaison()
-        if self._comparee_affichee() != style:
-            self._dire("alerte", cmp_.PLACE_CHANGEE)
+        trait, no = self._trait, self._no_trait
+        raison = self._remontrer(c)
+        if raison:
+            self._poser_la_comparaison()            # elle est au moins remontrée parmi les courbes
+            self._dire("alerte", cmp_.ne_se_montre_plus(c.numero, raison))
+        elif c.objet is None and trait is not None and no != self._no_trait and not any(k.reglage.no_trait == no for k in self._comparees):
+            self._dire("info", f"Le trait {no} n'était pas dans la comparaison : il a quitté la carte.")
 
     def ecrire_la_comparaison(self, chemin: str, extension: str) -> bool:
         """Écrit les coupes comparées visibles : classeur, tableau CSV, ou traits en GeoPackage."""
@@ -4703,7 +4729,7 @@ class CoupePanel(QWidget):
             champ.blockSignals(True)
             champ.setValue(valeur)
             champ.blockSignals(False)
-        self._i_coupe = min(i, len(self._segments) - 1)
+        self._i_coupe, self._position = min(i, len(self._segments) - 1), None
         if speciale:
             self._position = position
             self._choisir_speciale(speciale)

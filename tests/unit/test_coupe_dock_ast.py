@@ -773,7 +773,8 @@ def test_les_lettres_de_la_coupe_sont_en_gras():
 
 def test_une_coupe_ne_rejoint_la_comparaison_que_par_le_bouton():
     """Six coupes au plus (décision de l'utilisateur) ; un nouveau trait n'y entre jamais de lui-même."""
-    assert DOCK.count("cmp_.Coupe(") == 1 and "cmp_.Coupe(" in _corps(DOCK, "CoupePanel", "_ajouter_a_la_comparaison")
+    assert DOCK.count("cmp_.Coupe(") == 1 and "cmp_.Coupe(" in _corps(DOCK, "CoupePanel", "_coupe_montree")
+    assert DOCK.count("[*self._comparees") == 1
     ajouter = _corps(DOCK, "CoupePanel", "_ajouter_a_la_comparaison")
     assert "if style is None:" in ajouter and "cmp_.PLEINE" in ajouter
     assert "_ajouter_a_la_comparaison" not in _corps(DOCK, "CoupePanel", "montrer_trait")
