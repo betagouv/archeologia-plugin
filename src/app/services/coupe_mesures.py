@@ -50,10 +50,6 @@ class MesuresAuto:
         for cote, pente in (("A", self.pente_gauche_pct), ("B", self.pente_droite_pct)):
             if pente is not None:
                 morceaux.append(f"flanc côté {cote} {_fr(pente, 0)} %")
-        if self.pente_gauche_pct and self.pente_droite_pct:
-            rapport = max(self.pente_gauche_pct, self.pente_droite_pct) / max(min(self.pente_gauche_pct, self.pente_droite_pct), 1e-9)
-            if rapport >= 1.5:
-                morceaux.append("profil dissymétrique")
         return " · ".join(morceaux)
 
 
@@ -457,15 +453,20 @@ class Volume:
 
     def texte(self) -> str:
         """« Volume ≈ 85 m³ au-dessus du sol (± 12) » ; dit quand le relief est dans le bruit."""
+        valeur, _raison = self.court()
+        return f"Volume {valeur}" if valeur else "Volume non mesurable : le relief ne sort pas de l'irrégularité du terrain"
+
+    def court(self) -> Tuple[str, str]:
+        """``(valeur, raison)`` : l'une des deux est vide."""
         haut = self.remblai_m3 >= self.deblai_m3
         principal = self.remblai_m3 if haut else self.deblai_m3
         if principal <= self.incertitude_m3:
-            return "Volume non mesurable : le relief ne sort pas de l'irrégularité du terrain"
+            return "", "le relief ne sort pas de l'irrégularité du terrain"
         chiffres = 0 if principal >= 10 else 1
         plancher = 1.0 if chiffres == 0 else 0.1
         marge = (f"± {_fr(self.incertitude_m3, chiffres)}" if self.incertitude_m3 >= plancher / 2
                  else f"± moins de {_fr(plancher, chiffres)}")        # jamais « ± 0 » : une mesure a toujours une marge
-        return f"Volume ≈ {_fr(principal, chiffres)} m³ {'au-dessus' if haut else 'au-dessous'} du sol ({marge})"
+        return f"≈ {_fr(principal, chiffres)} m³ {'au-dessus' if haut else 'au-dessous'} du sol ({marge})", ""
 
 
 AIDE_VOLUME = ("Volume entre le terrain et le plan de sol ajusté sur la couronne autour de la structure. La fourchette "
