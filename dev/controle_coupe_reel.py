@@ -219,6 +219,15 @@ def nuage(b, verdict) -> None:
     p._comparees and b.masquer(1)
     verdict("113.23 trois coupes, trois nuages ; une coupe masquée perd le sien", vus >= 2 and len(p._dessin._nuages_compares()) == vus - 1, f"{vus} → {len(p._dessin._nuages_compares())} {points}")
     b.photo("nuages_compares")
+    b.masquer(1)                                    # de nouveau montrée
+    ici = couche.getFeature(b.fids("tumulus")[1]).geometry().centroid().asPoint()
+    lire = b.cd.cp.dalle_du_nuage                   # la suivante, et elle seule, n'a pas de dalle
+    b.cd.cp.dalle_du_nuage = lambda d, x, y: None if abs(x - ici.x()) < 60 and abs(y - ici.y()) < 60 else lire(d, x, y)
+    p.montrer_entite(b.couches["tumulus"], b.fids("tumulus")[1])
+    cc.attendre()
+    verdict("113.85 coupe affichée sans dalles : le nuage des coupes comparées reste, la liste aussi", p._nuage.isEnabled()
+            and len(p._dessin._nuages_compares()) == len(p._comparees) == 3 and not p._dessin._points, f"{len(p._dessin._nuages_compares())} nuages, {len(p._dessin._points)} points à elle")
+    b.cd.cp.dalle_du_nuage = lire
     p._vider_la_comparaison()
     b.liste(p._nuage, 0)
 
