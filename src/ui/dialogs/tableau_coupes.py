@@ -38,7 +38,7 @@ class TableauCoupes(QDialog):
         table.resizeColumnsToContents()
         racine.addWidget(table)
         bas = QHBoxLayout()
-        self._dit = QLabel("Une case « — » ne se mesure pas : la coupe n'a pas de structure désignée.")
+        self._dit = QLabel("Une case « — » ne se mesure pas : la coupe n'a pas de limites de structure (« Mesurer ▾ › Mesures automatiques »).")
         bas.addWidget(self._dit, 1)
         copier, fermer = QPushButton("Copier le tableau"), QPushButton("Fermer")
         copier.clicked.connect(self._copier)

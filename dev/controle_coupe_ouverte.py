@@ -536,20 +536,46 @@ def controler(racine: Path, log) -> list:
     # Retirer la pente d'un trait tracé : pente d'ensemble, puis structure désignée par deux marques.
     verdict("trait tracé : pente d'ensemble, « Retirer la pente » active", p.sol is not None and p.sol_d_ensemble
             and panneau._pente.isEnabled())
+    # « Mesures automatiques » sans marque : la consigne s'écrit dans le dessin, deux clics suffisent.
+    dessin = panneau._dessin
+
+    def cliquer(d: float) -> None:
+        from qgis.PyQt.QtCore import QPoint, Qt
+        from qgis.PyQt.QtTest import QTest
+        X = dessin._echelle()[4]
+        QTest.mouseClick(dessin, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(round(X(d)), 60))
+
     panneau._mesurer()
-    verdict("trait tracé sans structure : les mesures automatiques disent comment faire", "désignez d'abord la structure" in etat(), etat())
+    premiere = getattr(dessin, "_consigne", "")
+    capture("11a_mesurer_premier_pied")
+    cliquer(28.0)
+    seconde = getattr(dessin, "_consigne", "")
+    capture("11a_mesurer_second_pied")
+    cliquer(52.0)
+    verdict("trait tracé, mesures automatiques sans marque : deux clics guidés dans le dessin, puis les mesures",
+            premiere == cm.MESURER_UN_PIED and seconde == cm.MESURER_L_AUTRE_PIED and not dessin._consigne
+            and "Hauteur max" in etat() and len(dessin.marques()) == 3, f"{premiere} | {seconde} | {etat()[:80]}")
+    panneau._oublier_la_structure()
+    dessin._poser_les_marques([0, 3])
+    panneau._mesurer()
+    verdict("limites trop près du bout du trait : dit dans le dessin, et on recommence",
+            dessin._consigne == cm.MESURER_TROP_PRES_DU_BOUT and not dessin.marques()
+            and panneau._structure_du_trait is None, dessin._consigne)
+    capture("11a_mesurer_trop_pres")
+    panneau.montrer_trait([(X0 + 60, Y1 - COTE + 100), (X0 + 140, Y1 - COTE + 100)], l93)
+    verdict("un autre trait : la consigne de mesure s'en va", not dessin._consigne)
+    p = panneau._dessin.profil()
     sommet_ensemble = max(z - s for z, s in zip(p.altitudes, p.sol))
     indice = lambda d: min(range(len(p.distances)), key=lambda k: abs(p.distances[k] - d))    # noqa: E731
     panneau._dessin._poser_les_marques([indice(28.0), indice(52.0)])
-    panneau._designer_la_structure()
-    p = panneau._dessin.profil()
     panneau._mesurer()
-    verdict("structure désignée entre deux marques : ligne de sol, mesures, relief mieux mesuré",
+    p = panneau._dessin.profil()
+    verdict("trait tracé, deux marques posées : « Mesures automatiques » les prend pour limites, ligne de sol, mesures, relief mieux mesuré",
             p.sol is not None and not p.sol_d_ensemble and p.emprise() is not None and "Hauteur max" in etat()
             and max(z - s for z, s in zip(p.altitudes, p.sol)) > sommet_ensemble + 0.1,
             f"sommet {sommet_ensemble:.2f} m sur la pente d'ensemble | {etat()[:110]}")
     capture("11b_trait_structure_designee")
-    panneau._designer_la_structure(oublier=True)
+    panneau._oublier_la_structure()
     verdict("structure oubliée : retour à la pente d'ensemble", panneau._dessin.profil().sol_d_ensemble)
     panneau.montrer_trait([(X0 + 20, Y1 - COTE + 20), (X0 + 60, Y1 - COTE + 20), (X0 + 60, Y1 - COTE + 60)], l93)
     verdict("trait brisé", "tronçons" in panneau._titre.texte() and abs(panneau._dessin.profil().longueur - 80) < 1, panneau._titre.texte())

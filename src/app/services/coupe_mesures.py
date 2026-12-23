@@ -120,15 +120,13 @@ def cadre(bornes: Tuple[float, float, float, float], en_degres: bool = False) ->
 
 AIDE_PENTE_D_ENSEMBLE = ("Hauteurs par rapport à la pente d'ensemble du trait (tirets), ajustée sur tout le trait : une "
                          "structure qui en occupe une bonne part la tire vers elle, et son relief est sous-estimé. "
-                         "Désignez la structure avec deux marques pour une vraie ligne de sol.")
-STRUCTURE_ENTRE_LES_MARQUES = "La structure est entre les marques"
-OUBLIER_LA_STRUCTURE = "Oublier la structure désignée"
-DEUX_MARQUES_D_ABORD = ("Posez d'abord deux marques sur la coupe, de part et d'autre de la structure, puis "
-                        "« Mesurer ▾ › La structure est entre les marques ».")
-STRUCTURE_SEULEMENT_SUR_UN_TRAIT = "Désigner la structure vaut pour un trait tracé : une détection ou un objet a déjà son emprise."
-STRUCTURE_DESIGNEE = "Structure désignée entre les marques : ligne de sol ajustée de part et d'autre."
-MESURES_SANS_STRUCTURE = ("Mesures automatiques : désignez d'abord la structure. Posez deux marques de part et d'autre, "
-                          "puis « Mesurer ▾ › La structure est entre les marques ».")
+                         "« Mesurer ▾ › Mesures automatiques » demande ses deux pieds et trace une vraie ligne de sol.")
+OUBLIER_LA_STRUCTURE = "Oublier les limites de la structure"
+# « Mesures automatiques » sur un trait tracé : la consigne écrite dans le dessin, un clic après l'autre.
+MESURER_UN_PIED = "Cliquez un pied de la structure"
+MESURER_L_AUTRE_PIED = "Cliquez l'autre pied"
+MESURER_TROP_PRES_DU_BOUT = "Trop près du bout du trait : cliquez un pied en laissant du terrain au-delà"
+MESURER_SANS_RELIEF = "Aucun relief entre ces deux points : cliquez un pied de la structure"
 
 
 def avec_pente_d_ensemble(p: cp.Profil) -> cp.Profil:

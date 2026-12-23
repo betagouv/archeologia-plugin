@@ -126,6 +126,7 @@ class ProfilWidget(QWidget):
 
     survol = pyqtSignal(float)
     dit = pyqtSignal(str, str)                      # (niveau, texte) pour la ligne d'état : export, marques
+    marquee = pyqtSignal()                          # l'utilisateur a posé ou retiré une marque
     premiere = pyqtSignal()                         # « Montrer la première coupe », sous le message d'accueil
     exportable = pyqtSignal(bool)                   # une coupe est-elle dessinée ? (le bouton « Exporter » suit)
 
@@ -139,6 +140,7 @@ class ProfilWidget(QWidget):
         self._i_survol: Optional[int] = None
         self._redresse = False
         self._export = ("", None, "", "", None)     # structure, détection, coupe, en-tête, dossier du traitement
+        self._consigne = ""                         # le clic attendu, écrit dans le dessin (jamais dans un export)
         self._marques: List[int] = []               # échantillons marqués d'un clic, de A à B
         self._exag = 0                              # exagération des hauteurs imposée ; 0 = ajustée au dessin
         self._fantome = None                        # le profil type des « oui » : distances centrées, valeurs, légende
@@ -156,7 +158,7 @@ class ProfilWidget(QWidget):
         self._bouton_effacer.setToolTip("Retire toutes les marques posées sur la coupe (un clic sur une marque n'en retire qu'une)")
         self._bouton_effacer.setCursor(Qt.CursorShape.ArrowCursor)
         self._bouton_effacer.setFocusPolicy(Qt.FocusPolicy.NoFocus)        # les touches restent au panneau
-        self._bouton_effacer.clicked.connect(lambda _c=False: self._poser_les_marques([]))
+        self._bouton_effacer.clicked.connect(lambda _c=False: self._effacer_les_marques())
         self._bouton_effacer.hide()
         # Sous « Sélectionnez une détection… » : le geste qui montre une coupe sans rien chercher (demande de
         # l'utilisateur, 2026-12-22). Dans le dessin vide : il n'occupe la place de rien.
@@ -263,14 +265,21 @@ class ProfilWidget(QWidget):
         """Le profil tel qu'il est dessiné (pente retirée ou non) ; ``None`` sans coupe."""
         return self._affiche() if self._profil is not None else None
 
-    def mesurer(self) -> None:
-        """Pose les marques des mesures automatiques (mi-hauteur, extrême, mi-hauteur) et les dit."""
+    def mesurer(self) -> bool:
+        """Pose les marques des mesures automatiques (mi-hauteur, extrême, mi-hauteur) et les dit ; ``False``
+        si rien n'est mesurable."""
         mesures = cm.mesures_auto(self._profil) if self._profil is not None else None
         if mesures is None:
             self.dit.emit("alerte", cm.SANS_MESURE_AUTO)
-            return
+            return False
         self._poser_les_marques(mesures.marques(), dire=False)
         self.dit.emit("info", mesures.texte())
+        return True
+
+    def demander(self, consigne: str) -> None:
+        """Écrit dans le dessin le clic attendu ; vide : l'efface."""
+        self._consigne = consigne
+        self.update()
 
     def _affiche(self) -> cp.Profil:
         """Ce qui est dessiné : le profil, ou ses écarts à la ligne de sol quand la pente est retirée."""
@@ -288,6 +297,7 @@ class ProfilWidget(QWidget):
         self._propose_la_premiere = proposer_la_premiere
         self._profil, self._points, self._message, self._i_survol = None, [], message, None
         self._marques = []
+        self._consigne = ""
         self._bouton_effacer.hide()
         self._placer_le_bouton_premiere()
         self.update()
@@ -339,7 +349,7 @@ class ProfilWidget(QWidget):
         if self._marques:
             menu.addSeparator()
             menu.addAction(f"{cp.EFFACER_MARQUES} ({len(self._marques)})").triggered.connect(
-                lambda _c=False: self._poser_les_marques([]))
+                lambda _c=False: self._effacer_les_marques())
         menu.exec(event.globalPos())
 
     # -- marques
@@ -352,6 +362,10 @@ class ProfilWidget(QWidget):
         self.update()
         if dire:
             self.dit.emit("info", cp.texte_des_marques(self._profil, self._marques) if self._profil is not None else "")
+
+    def _effacer_les_marques(self) -> None:
+        self._poser_les_marques([])
+        self.marquee.emit()
 
     def _placer_le_bouton_effacer(self) -> None:
         """Le bouton « Effacer les marques » : montré s'il y a des marques, au bout droit de leur rangée."""
@@ -399,6 +413,7 @@ class ProfilWidget(QWidget):
             self.dit.emit("alerte", refus)
             return
         self._poser_les_marques(marques)
+        self.marquee.emit()
 
     def _entete(self) -> str:
         if self._en_grille():
@@ -909,6 +924,8 @@ class ProfilWidget(QWidget):
         # Marques : un fil, un point sur la courbe, son numéro et sa valeur ; entre deux voisines, la cote.
         if self._marques:
             self._dessiner_les_marques(p, pr, zone, X, Y, fm, texte, fond, retiree)
+        if self._consigne and not self._en_export:
+            self._dessiner_la_consigne(p, pr, zone, X)
 
         # Survol : un fil vertical ; la lecture en clair prend la place de la légende de l'axe.
         if self._i_survol is not None:
@@ -1041,6 +1058,31 @@ class ProfilWidget(QWidget):
         p.drawText(QRectF(0, self.height() - fm.height() - 3, self.width(), fm.height()), int(Qt.AlignmentFlag.AlignHCenter),
                    f"mêmes échelles · {_nombre(a - de, 0)} m · hauteurs × {_nombre(exag, 0 if exag >= 2 else 1)}"
                    + (" · pente retirée" if ecarts else ""))
+
+    def _dessiner_la_consigne(self, p, pr, zone, X) -> None:
+        """Le clic attendu, dans la rangée réservée aux marques : à la plus grande place libre, entre le numéro
+        de la marque déjà posée et le bouton « Effacer les marques ». Rien ne bouge quand elle paraît."""
+        police = QFont(self.font())
+        police.setBold(True)
+        fm = QFontMetrics(police)
+        gauche, droite = zone.left(), zone.right()
+        if self._marques:
+            x = X(pr.distances[self._marques[0]])
+            bouton = float(self._bouton_effacer.geometry().left()) - 8
+            gauche, droite = max(((zone.left(), min(x - 14, bouton)), (x + 14, bouton)), key=lambda c: c[1] - c[0])
+        largeur = min(fm.horizontalAdvance(self._consigne) + 20, droite - gauche)
+        if largeur < 30:
+            return
+        cadre = QRectF((gauche + droite - largeur) / 2, 3, largeur, fm.height() + 6)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(self.palette().color(QPalette.ColorRole.Highlight))
+        p.drawRoundedRect(cadre, 4, 4)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(self.palette().color(QPalette.ColorRole.HighlightedText))
+        p.setFont(police)
+        p.drawText(cadre, int(Qt.AlignmentFlag.AlignCenter),
+                   fm.elidedText(self._consigne, Qt.TextElideMode.ElideRight, int(largeur) - 8))
+        p.setFont(self.font())
 
     def _dessiner_les_marques(self, p, pr, zone, X, Y, fm, texte, fond, retiree) -> None:
         voile = QColor(fond)
@@ -1273,7 +1315,9 @@ class CoupePanel(QWidget):
         self._sur_la_carte: list = []               # leurs traits, numéros et points survolés sur la carte
         self._couche_cachee = False                 # la couche montrée est décochée dans l'arbre
         self._no_trait = 0                          # « Trait 1 », « Trait 2 »… : le rang du trait tracé
-        self._structure_du_trait = None             # (de, à) : la structure désignée sur le trait tracé, entre deux marques
+        self._structure_du_trait = None             # (de, à) : les limites de la structure sur le trait tracé
+        self._marques_auto: set = set()             # les marques posées par les mesures automatiques, sur ce trait
+        self._mesure_guidee = False                 # « Mesures automatiques » attend les deux pieds de la structure
         self._position = None                       # part (0 à 1) du tracé où passe la coupe en travers ; ``None`` : une des trois proposées
         self._objet_montre = None                   # (couche, objet) montré : en changer efface le message du geste précédent
         self._construire()
@@ -1391,6 +1435,7 @@ class CoupePanel(QWidget):
         self._dessin.survol.connect(self._survol)
         self._dessin.dit.connect(self._dire)
         self._dessin.premiere.connect(self._montrer_la_premiere)
+        self._dessin.marquee.connect(self._suivre_la_mesure)
         self._bouton_export.setMenu(self._dessin.menu_export())
         self._dessin.exportable.connect(self._bouton_export.setEnabled)
         corps.addWidget(self._dessin, 1)
@@ -1618,12 +1663,8 @@ class CoupePanel(QWidget):
         eclaircir(menu)
         menu.addAction("Mesures automatiques (hauteur, largeur à mi-hauteur, flancs)").triggered.connect(
             lambda _c=False: self._mesurer())
-        self._action_structure = menu.addAction(cm.STRUCTURE_ENTRE_LES_MARQUES)
-        self._action_structure.setToolTip("Sur un trait tracé : les deux marques posées de part et d'autre de la structure en "
-                                          "deviennent l'emprise ; ligne de sol, « Retirer la pente » et mesures automatiques suivent")
-        self._action_structure.triggered.connect(lambda _c=False: self._designer_la_structure())
         self._action_sans_structure = menu.addAction(cm.OUBLIER_LA_STRUCTURE)
-        self._action_sans_structure.triggered.connect(lambda _c=False: self._designer_la_structure(oublier=True))
+        self._action_sans_structure.triggered.connect(lambda _c=False: self._oublier_la_structure())
         self._action_sans_structure.setEnabled(False)
         menu.addAction("Garder cette coupe dans la couche « Coupes gardées »").triggered.connect(
             lambda _c=False: self._garder_la_coupe())
@@ -2562,6 +2603,8 @@ class CoupePanel(QWidget):
         return profil, [segment[0], segment[1]], nom
 
     def _tracer(self) -> None:
+        self._mesure_guidee = False                 # une coupe (re)dessinée : la mesure en attente est abandonnée
+        self._dessin.demander("")
         if self._mode != "trait" and not self._couche_vivante():
             return
         try:
@@ -3184,38 +3227,67 @@ class CoupePanel(QWidget):
         """Montre la coupe du trait ``points`` (deux points au moins), donné dans le système ``crs``."""
         self._trait = (list(points), crs)
         self._no_trait += 1
-        self._structure_du_trait = None             # un autre trait : la structure désignée sur le précédent n'y est plus
+        self._structure_du_trait = None             # un autre trait : les limites données sur le précédent n'y sont plus
+        self._marques_auto = set()
+        self._action_sans_structure.setEnabled(False)
         self._mode = "trait"
         self._lister_couches()
         self._actualiser()
 
     # -- la structure d'un trait tracé
     def _mesurer(self) -> None:
-        """Les mesures automatiques ; sur un trait tracé sans structure désignée, dit comment la désigner."""
-        if self._mode == "trait" and self._structure_du_trait is None:
-            self._dire("alerte", cm.MESURES_SANS_STRUCTURE)
-            return
-        self._dessin.mesurer()
-
-    def _designer_la_structure(self, oublier: bool = False) -> None:
-        """Sur un trait tracé, l'intervalle entre les deux marques extrêmes devient l'emprise de la structure :
-        la ligne de sol s'ajuste de part et d'autre, comme pour une détection. ``oublier`` : retour à la pente
-        d'ensemble du trait."""
+        """Les mesures automatiques. Un trait tracé n'a pas de contour : ses limites sont les deux marques
+        extrêmes de l'utilisateur ; sans elles, le dessin demande d'en cliquer une, puis l'autre (retour de
+        l'utilisateur, 2026-12-23 : « ça n'a rien fait », la réponse n'était que dans la ligne d'état)."""
         if self._mode != "trait":
-            self._dire("alerte", cm.STRUCTURE_SEULEMENT_SUR_UN_TRAIT)
+            self._dessin.mesurer()
             return
         profil, marques = self._dessin.profil(), self._dessin.marques()
-        if oublier:
-            self._structure_du_trait = None
-        elif profil is None or len(marques) < 2:
-            self._dire("alerte", cm.DEUX_MARQUES_D_ABORD)
+        if profil is None:
             return
+        # Les marques posées par la mesure précédente (mi-hauteurs, sommet) ne sont pas des limites.
+        siennes = not self._marques_auto.intersection(marques)
+        if len(marques) >= 2 and siennes:
+            self._mesurer_entre(profil.distances[min(marques)], profil.distances[max(marques)])
+        elif self._structure_du_trait is not None:
+            self._dessin.mesurer()
         else:
-            self._structure_du_trait = (profil.distances[min(marques)], profil.distances[max(marques)])
-        self._action_sans_structure.setEnabled(self._structure_du_trait is not None)
+            if not siennes:
+                self._dessin._poser_les_marques([])
+            self._mesure_guidee = True
+            self._suivre_la_mesure()
+
+    def _suivre_la_mesure(self) -> None:
+        """Après « Mesures automatiques » sans limites : demande un pied, puis l'autre, puis mesure."""
+        if not self._mesure_guidee:
+            return
+        marques = self._dessin.marques()
+        if len(marques) >= 2:
+            self._mesurer()
+        else:
+            self._dessin.demander(cm.MESURER_L_AUTRE_PIED if marques else cm.MESURER_UN_PIED)
+
+    def _mesurer_entre(self, de: float, a: float) -> None:
+        """La structure du trait va de ``de`` à ``a`` : la ligne de sol s'ajuste de part et d'autre, comme pour
+        une détection, et les mesures suivent. Rien de mesurable : le dessin dit pourquoi, et on recommence."""
+        self._structure_du_trait = (de, a)
         self._tracer()
-        if not oublier:
-            self._dire("info", cm.STRUCTURE_DESIGNEE)
+        if self._dessin.mesurer():
+            self._marques_auto = set(self._dessin.marques())
+            self._action_sans_structure.setEnabled(True)
+            return
+        profil = self._dessin.profil()
+        raison = (cm.MESURER_TROP_PRES_DU_BOUT if profil is None or profil.sol is None else cm.MESURER_SANS_RELIEF)
+        self._oublier_la_structure()
+        self._dessin._poser_les_marques([])
+        self._mesure_guidee = True
+        self._dessin.demander(raison)
+
+    def _oublier_la_structure(self) -> None:
+        """Retour à la pente d'ensemble du trait."""
+        self._structure_du_trait = None
+        self._action_sans_structure.setEnabled(False)
+        self._tracer()
 
     # -- garder une coupe
     def _garder_la_coupe(self) -> None:

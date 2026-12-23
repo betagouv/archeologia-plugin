@@ -663,10 +663,21 @@ def test_on_peut_retirer_la_pente_d_un_trait_trace():
     dessin = _corps(DOCK, "ProfilWidget", "paintEvent")
     assert "pr.sol is not None and not pr.sol_d_ensemble and" in dessin      # « tirets : … » retiré le 2026-12-22
     assert "pente d'ensemble retirée" in dessin
-    designer = _corps(DOCK, "CoupePanel", "_designer_la_structure")
-    assert 'if self._mode != "trait":' in designer and "len(marques) < 2" in designer
     assert "self._structure_du_trait = None" in _corps(DOCK, "CoupePanel", "montrer_trait")
-    assert "cm.MESURES_SANS_STRUCTURE" in _corps(DOCK, "CoupePanel", "_mesurer")
+
+
+def test_mesures_automatiques_sur_un_trait_agit_des_le_clic():
+    """Retours de l'utilisateur (2026-12-23) : « j'ai cliqué sur mesure automatique mais ça n'a rien fait », puis,
+    deux marques posées, « toujours rien », et « je ne comprends pas le principe de la structure est entre les
+    marques ». Deux marques sont les limites ; sans elles, le dessin demande un pied puis l'autre."""
+    mesurer = _corps(DOCK, "CoupePanel", "_mesurer")
+    assert "self._mesurer_entre(" in mesurer and "self._suivre_la_mesure()" in mesurer
+    assert "self._marques_auto.intersection(marques)" in mesurer      # une mesure ne se prend pas pour des limites
+    suivre = _corps(DOCK, "CoupePanel", "_suivre_la_mesure")
+    assert "cm.MESURER_UN_PIED" in suivre and "cm.MESURER_L_AUTRE_PIED" in suivre
+    assert "self._dessin.marquee.connect(self._suivre_la_mesure)" in DOCK
+    assert "self._consigne and not self._en_export" in _corps(DOCK, "ProfilWidget", "paintEvent")
+    assert "STRUCTURE_ENTRE_LES_MARQUES" not in DOCK
 
 
 def test_la_carte_montre_la_largeur_de_la_coupe_en_bande():
@@ -694,7 +705,7 @@ def test_un_bouton_efface_toutes_les_marques():
     graph et qui permet de tous les supprimer ». Posé par-dessus le dessin, dans la rangée des numéros déjà
     réservée (rien ne bouge) ; caché sans marque, et absent des fichiers exportés."""
     debut = _corps(DOCK, "ProfilWidget", "__init__")
-    assert "self._bouton_effacer = QToolButton(self)" in debut and "self._poser_les_marques([])" in debut
+    assert "self._bouton_effacer = QToolButton(self)" in debut and "self._effacer_les_marques()" in debut
     assert "self._bouton_effacer.hide()" in debut and "NoFocus" in debut
     placer = _corps(DOCK, "ProfilWidget", "_placer_le_bouton_effacer")
     assert "setVisible(bool(self._marques)" in placer and "self._zone().right()" in placer

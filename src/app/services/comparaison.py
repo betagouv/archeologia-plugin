@@ -46,8 +46,8 @@ AIDE_BOUTON = ("Ajoute la coupe affichée à la comparaison (six au plus). Montr
                "vos couches ou un autre trait, et ajoutez-le de la même façon. La flèche : choisir les objets sur la carte")
 PLEINE = f"La comparaison a déjà {MAX_COUPES} coupes : retirez-en une (✕) pour en ajouter une autre."
 DEJA = "Cette coupe est déjà dans la comparaison : elle est mise à jour."
-PENTE_D_ENSEMBLE = (" Ce trait n'a pas de structure désignée : sa pente retirée est celle de tout le trait, son relief est "
-                    "sous-estimé. « Mesurer ▾ › La structure est entre les marques », puis « + Comparer » à nouveau.")
+PENTE_D_ENSEMBLE = (" Ce trait n'a pas de limites de structure : sa pente retirée est celle de tout le trait, son relief est "
+                    "sous-estimé. « Mesurer ▾ › Mesures automatiques », puis « + Comparer » à nouveau.")
 RIEN_A_AJOUTER = "Aucune coupe à comparer : montrez d'abord une coupe."
 AIDE_CALE = ("Ce qui est mis en face d'une coupe à l'autre : le milieu de la structure, le point A, ou le sommet "
              "(le fond, pour un creux)")
