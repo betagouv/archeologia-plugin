@@ -1610,6 +1610,7 @@ class CoupePanel(QWidget):
         self._lisere = None                         # liseré blanc sous le trait de coupe de la carte
         self._emprise_bande = None                  # la bande moyennée par la coupe en bande, autour du trait
         self._tableau = None                        # la fenêtre « Tableau » de la comparaison : une seule, qui suit
+        self._tableau_range = False                 # était-elle ouverte quand le panneau s'est rangé ?
         self._voisin = None                         # la fenêtre « Comparer au terrain voisin », et ses contours sur la carte
         self._voisins_sur_la_carte: list = []
         self._lisere_des_pieds = self._bande_des_pieds = None       # la ligne de cote des pieds déplacés, sur la carte
@@ -2600,7 +2601,9 @@ class CoupePanel(QWidget):
     def _projet_vide(self) -> None:
         """Un autre projet : les coupes comparées, le trait tracé et le profil type de l'ancien n'y ont plus de sens."""
         try:
+            self._lacher_l_outil()
             self._trait, self._terrain_impose = None, None
+            self._no_trait = self._traits_traces = 0
             self._pieds.clear()
             self._rasters.clear()
             self._fermer_le_voisinage()
@@ -4345,8 +4348,9 @@ class CoupePanel(QWidget):
     def _outil_quitte(self, outil) -> None:
         """L'outil a rendu la carte : par « Terminer », ou parce qu'un autre outil de QGIS a été pris."""
         try:
-            if self._outil is outil:
+            if self._outil is outil:                # un autre outil de QGIS : la consigne n'a plus cours
                 self._outil = self._outil_precedent = None
+                self._dire("info", "")
             self._bande_comparaison.bouton_carte.setChecked(False)
         except RuntimeError:                        # panneau détruit
             pass
@@ -4633,6 +4637,23 @@ class CoupePanel(QWidget):
             self._dire("alerte", cmp_.ne_se_montre_plus(c.numero, raison))
         elif c.objet is None and trait is not None and no != self._no_trait and not any(k.reglage.no_trait == no for k in self._comparees):
             self._dire("info", f"Le trait {no} n'était pas dans la comparaison : il a quitté la carte.")
+        self._amener_la_carte(c)
+
+    def _amener_la_carte(self, c) -> None:
+        """La carte va au trait de la coupe ``c`` s'il n'y est pas en entier, comme « Suivante » ; sinon elle ne bouge pas."""
+        if self._canevas is None:
+            return
+        try:
+            points = [self._point_de_carte(x, y, c.crs) for x, y in c.points]
+        except Exception:  # noqa: BLE001 — hors du domaine de la projection : la carte reste où elle est
+            return
+        if all(self._canevas.extent().contains(q) for q in points):
+            return
+        from qgis.core import QgsRectangle
+
+        xs, ys, cible = [q.x() for q in points], [q.y() for q in points], self._canevas.mapSettings().destinationCrs()
+        self._canevas.setExtent(QgsRectangle(*cm.cadre((min(xs), min(ys), max(xs), max(ys)), en_degres=cible.isValid() and cible.isGeographic())))
+        self._canevas.refresh()
 
     def ecrire_la_comparaison(self, chemin: str, extension: str) -> bool:
         """Écrit les coupes comparées visibles : classeur, tableau CSV, ou traits en GeoPackage."""
@@ -5134,9 +5155,12 @@ class CoupePanel(QWidget):
             self._veille_3d.start()
             self._suivre_la_vue()
         self._lister_couches()
-        if self._couche_vivante():
+        if self._couche_vivante() or self._mode == "trait":     # un trait se montre aussi sans aucune couche de vecteurs
             self._actualiser()
         self._poser_la_comparaison()
+        if self._tableau_range and self._comparees:
+            self._tableau.show()
+        self._tableau_range = False
 
     def _ecouter_la_carte(self, oui: bool) -> None:
         """Les touches tapées sur la carte ne sont lues que tant que le panneau est visible."""
@@ -5195,8 +5219,13 @@ class CoupePanel(QWidget):
     def ranger(self) -> None:
         """Le panneau est masqué ou fermé : plus rien sur la carte, nuages et rasters libérés."""
         self._fermer_le_voisinage()
+        if self._tableau is not None and self._tableau.isVisible():     # il parle du panneau : il revient avec lui
+            self._tableau_range = True
+            self._tableau.hide()
         self._rendre_la_selection()
         self._ecouter_la_carte(False)
+        if self._outil is not None:
+            self._message = None                    # la consigne du geste en cours
         self._lacher_l_outil()
         if self._vue3d is not None:
             self._veille_3d.stop()

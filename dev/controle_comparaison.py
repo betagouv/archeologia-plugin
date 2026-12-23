@@ -466,7 +466,59 @@ def plusieurs_a_la_fois(b: Banc, verdict) -> None:
             not b.entree(plus, "Ajouter toutes").isEnabled() and "trait" in p._action_cet_objet.toolTip(), p._action_cet_objet.toolTip())
 
 
-PARTIES = (remontrer, limites_d_un_trait, objets_disparus, exports, ce_que_la_vue_ne_montre_pas, plusieurs_a_la_fois)
+def panneau_range(b: Banc, verdict) -> None:
+    """Le panneau fermé n'abandonne rien derrière lui, et rouvert retrouve tout."""
+    from qgis.core import QgsRectangle
+    from qgis.gui import QgsMapToolPan
+
+    p = b.p
+    b.tracer((25, 160), (55, 160))
+    b.comparer()
+    b.montrer(b.tumulus, b.f[4])
+    b.comparer()
+    b.clic("Tableau")
+    cadre = b.carte.extent()
+    b.double_clic(1)
+    verdict("double-clic du tableau, coupe déjà sur la carte : la carte ne bouge pas", b.carte.extent() == cadre and b.affichee() == 1)
+    b.carte.setExtent(QgsRectangle(cco.X0 + 150, cco.Y1 - 200, cco.X0 + 200, cco.Y1 - 150))
+    b.double_clic(2)
+    ici = b.carte.extent().contains(p._point_de_carte(*p._comparees[1].points[0], p._comparees[1].crs))
+    b.double_clic(1)
+    verdict("double-clic du tableau, coupe hors de la carte : la carte y va", ici, b.carte.extent().toString(0))
+    b.carte.setExtent(cadre)
+    b.clic("Sur la carte")
+    b.carte.setMapTool(QgsMapToolPan(b.carte))
+    attendre()
+    verdict("un autre outil de QGIS pris pendant le choix : la consigne s'en va", "Cliquez un objet" not in b.etat() and p._outil is None, b.etat())
+    b.clic("Sur la carte")
+    couches = [b.tumulus.clone(), b.talus.clone()]
+    for couche in (b.tumulus, b.talus):
+        b.projet.removeMapLayer(couche.id())
+    attendre()
+    b.double_clic(1)
+    p.hide()
+    p.ranger()
+    attendre()
+    verdict("panneau fermé : ni tableau, ni trait, ni numéro, ni choix en cours", not p._tableau.isVisible() and p._bande is None and not p._sur_la_carte and p._outil is None)
+    p.show()
+    p.afficher()
+    attendre()
+    verdict("panneau rouvert, sans aucune couche : le trait, les numéros et le tableau reviennent", p._tableau.isVisible() and len(p._sur_la_carte) == 2
+            and p._bande is not None and p._bande.numberOfVertices() == 2 and b.affichee() == 1, f"{len(p._sur_la_carte)} {b.coupe()}")
+    p._tableau.close()
+    p.hide()
+    p.ranger()
+    p.show()
+    p.afficher()
+    verdict("tableau fermé par l'utilisateur : il ne revient pas", not p._tableau.isVisible())
+    b.clic("Sur la carte")
+    b.projet.clear()
+    attendre()
+    verdict("un autre projet : plus de comparaison, plus de choix en cours", not p._comparees and p._outil is None and not p._bande_comparaison.isVisible(), b.etat())
+    b.tumulus, b.talus = (b._charger(c) for c in couches)
+
+
+PARTIES = (remontrer, limites_d_un_trait, objets_disparus, exports, ce_que_la_vue_ne_montre_pas, plusieurs_a_la_fois, panneau_range)
 
 
 if __name__ == "__main__":
