@@ -777,6 +777,44 @@ def controler(racine: Path, log) -> list:
     verdict("quatre objets sélectionnés : leur petit axe", [c.nom.split(" · ")[1] for c in avec_carte._comparees] == ["Petit axe"] * 4,
             avec_carte._action_selection.text())
     carte.grab().save(str(racine / "47_coupes_comparees_sur_la_carte.png"))
+    # Mêmes pointillés que la coupe affichée, seule la couleur change (retour de l'utilisateur, 2026-12-23).
+    def alternances(photo, coupe) -> int:
+        """Combien de fois, le long du trait vu sur la carte, on passe de la couleur au liseré."""
+        (xa, ya), (xb, yb) = coupe.points[0], coupe.points[-1]
+        teinte, suite = QColor(coupe.couleur), []
+        for i in range(400):
+            q = carte.getCoordinateTransform().transform(xa + (xb - xa) * i / 399, ya + (yb - ya) * i / 399)
+            vu = photo.pixelColor(round(q.x() * photo.devicePixelRatio()), round(q.y() * photo.devicePixelRatio()))
+            suite.append(abs(vu.red() - teinte.red()) + abs(vu.green() - teinte.green()) + abs(vu.blue() - teinte.blue()) < 90)
+        return sum(a != b for a, b in zip(suite, suite[1:]))
+
+    photo = carte.grab().toImage()
+    sauts = [alternances(photo, c) for c in avec_carte._comparees]
+    verdict("sur la carte : les coupes comparées ont les pointillés de la coupe affichée, seule la couleur change",
+            len(sauts) == 4 and min(sauts) >= 6 and all(b.width() == avec_carte._bande.width() and li.width() == avec_carte._lisere.width()
+                                                        for _c, li, b, *_r in avec_carte._sur_la_carte), str(sauts))
+    # « Supprimer » avec une comparaison en cours : elle reste dessinée (retour de l'utilisateur, 2026-12-23).
+    dessin = avec_carte._dessin
+    avec_carte.montrer_trait([(X0 + 25, Y1 - COTE + 160), (X0 + 55, Y1 - COTE + 160)], l93)
+    avec_carte.supprimer_le_trait()
+    QApplication.processEvents()
+    avec_carte.grab().save(str(racine / "48_trait_supprime_comparaison_dessinee.png"))
+    vue_du_dessin = dessin.grab().toImage()
+    teintes = {vue_du_dessin.pixelColor(x, y).name() for x in range(60, dessin.width(), 2) for y in range(20, dessin.height() - 20)}
+    verdict("trait supprimé : les coupes comparées restent dessinées, sans coupe affichée",
+            all(c.couleur in teintes for c in avec_carte._comparees) and avec_carte._trait is None and not dessin.a_une_coupe()
+            and dessin.profil() is None and avec_carte._bouton_export.isEnabled(), str([c.couleur in teintes for c in avec_carte._comparees]))
+    milieu = QPointF(dessin.width() / 2, dessin.height() / 2)
+    QApplication.sendEvent(dessin, QMouseEvent(QEvent.Type.MouseMove, milieu, milieu, Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier))
+    vus = sum(e[-1].isVisible() for e in avec_carte._sur_la_carte)
+    QApplication.sendEvent(dessin, QMouseEvent(QEvent.Type.MouseButtonPress, milieu, milieu, Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
+    verdict("comparaison seule : le survol montre le point sur chaque trait ; un clic ne pose pas de marque, et le dit",
+            vus == 4 and not dessin.marques() and "marque" in avec_carte._etat.texte(), f"{vus} {dessin.marques()} {avec_carte._etat.texte()}")
+    for c in avec_carte._comparees:
+        avec_carte._basculer_une_comparee(c.style)
+    verdict("comparaison seule, toutes masquées : le message revient", dessin._profil is None and "Tracez un trait" in dessin._message, dessin._message)
+    for c in avec_carte._comparees:
+        avec_carte._basculer_une_comparee(c.style)
     avec_carte.montrer_trait([(X0 + 25, Y1 - COTE + 160), (X0 + 55, Y1 - COTE + 160)], l93)
     avec_carte.montrer_entite(tumulus, fids[3])
     verdict("retour d'un trait au même objet : sa coupe se montre", avec_carte._mode == "detections" and avec_carte._dessin.a_une_coupe())
