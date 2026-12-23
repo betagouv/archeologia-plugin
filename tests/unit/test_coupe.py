@@ -129,6 +129,24 @@ def test_dalle_du_nuage_par_ses_kilometres(tmp_path):
     assert coupe.dalle_du_nuage(tmp_path / "ailleurs", 605400.0, 6842300.0) is None
 
 
+def test_dalles_du_trait_toutes_celles_qu_il_traverse(tmp_path):
+    """Un trait à cheval sur deux dalles n'avait de points que dans celle de son milieu (2026-12-23)."""
+    dalles = tmp_path / "technique" / "sources" / "dalles"
+    dalles.mkdir(parents=True)
+    for x, y in ((605, 6843), (606, 6843), (606, 6844)):
+        (dalles / f"LHD_FXX_0{x}_{y}_PTS_LAMB93_IGN69.copc.laz").write_bytes(b"")
+
+    def noms(a, b):
+        return [p.name[8:17] for p in coupe.dalles_du_trait(tmp_path, a, b)]
+
+    assert noms((605970.0, 6842300.0), (606020.0, 6842300.0)) == ["0605_6843", "0606_6843"]
+    assert noms((606020.0, 6842300.0), (605970.0, 6842300.0)) == ["0606_6843", "0605_6843"]
+    assert noms((605990.0, 6842980.0), (606030.0, 6843020.0)) == ["0605_6843", "0606_6843", "0606_6844"]
+    assert noms((605400.0, 6842300.0), (605400.0, 6842340.0)) == ["0605_6843"]
+    assert noms((606100.0, 6842990.0), (607100.0, 6842990.0)) == ["0606_6843"]      # la suivante n'est plus là
+    assert noms((605400.0, 6842300.0), (605400.0, 6842300.0)) == ["0605_6843"]
+
+
 def test_suivante_et_precedente():
     assert coupe.suivante([3, 5, 9], None) == 3 and coupe.suivante([3, 5, 9], None, -1) == 9
     assert coupe.suivante([3, 5, 9], 5) == 9 and coupe.suivante([3, 5, 9], 5, -1) == 3

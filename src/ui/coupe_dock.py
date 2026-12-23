@@ -16,6 +16,7 @@ Les couleurs suivent le thème de QGIS (palette), jamais celles de l'assistant. 
 """
 from __future__ import annotations
 
+import itertools
 import logging
 import math
 from dataclasses import replace
@@ -87,6 +88,7 @@ OPACITE_DISCRET = 165                           # graduations, légendes : ≈ 4
 MARGE_AXE = 60                                  # à gauche du dessin : « +20,00 m » y tient sous les deux Qt
 LARGEUR_LEGENDE_NUAGE = 500                     # zone de dessin plus étroite : pas de légende des classes du nuage
 LARGEUR_GESTES = 270                            # la colonne des verdicts : « ✓ Peut-être » en gras y tient sous Qt6
+FINESSE_NUAGE_M = 0.05     # écart entre points sous lequel le nuage est lu en entier
 CLE_TRAIT = "__trait__"                         # la donnée de l'entrée « Trait tracé sur la carte » de la liste
 CLE_COUCHE = "couche:"                          # préfixe de la clé d'un terrain qui est une couche d'altitude du projet
 PARCOURS_MAX = 20000                            # au-delà, une couche de l'utilisateur ne se parcourt pas (grille, cadastre…)
@@ -3497,32 +3499,39 @@ class CoupePanel(QWidget):
         altitude, couleur)``. Le nuage est ouvert hors du projet (jamais dans l'arbre des couches) et gardé
         pour la coupe suivante ; le résultat aussi, tant que le trait ne change pas."""
         (x0, y0), (x1, y1) = segment
-        dalle = cp.dalle_du_nuage(dossier, (x0 + x1) / 2, (y0 + y1) / 2) if dossier is not None else None
-        if dalle is None:
+        dalles = cp.dalles_du_trait(dossier, *segment) if dossier is not None else []
+        if not dalles:
             return []
-        cle = (str(dalle), segment, tuple(c[0] for c in classes), self._tolerance)
+        cle = (str(dossier), segment, tuple(c[0] for c in classes), self._tolerance)
         if cle in self._points_gardes:
             return self._points_gardes[cle]
-        from qgis.core import QgsLineString, QgsPoint, QgsPointCloudLayer, QgsProfileRequest
+        from qgis.core import QgsLineString, QgsPoint, QgsPointCloudLayer, QgsProfileGenerationContext, QgsProfileRequest
 
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         points: list = []
         try:
-            nuage = self._nuages.get(str(dalle))
-            if nuage is None:
-                nuage = QgsPointCloudLayer(str(dalle), "nuage", "copc")
-                if not nuage.isValid():
-                    return []
-                self._nuages[str(dalle)] = nuage
+            nuages = []
+            for dalle in dalles:
+                nuage = self._nuages.get(str(dalle))
+                if nuage is None:
+                    nuage = QgsPointCloudLayer(str(dalle), "nuage", "copc")
+                    if not nuage.isValid():
+                        continue
+                    self._nuages[str(dalle)] = nuage
+                nuages.append(nuage)
             longueur = math.hypot(x1 - x0, y1 - y0) or 1.0
             ux, uy = (x1 - x0) / longueur, (y1 - y0) / longueur
-            for code, _nom, couleur in reversed(classes):          # le sol en dernier : dessiné par-dessus
+            for (code, _nom, couleur), nuage in itertools.product(reversed(classes), nuages):   # le sol en dernier : par-dessus
                 nuage.setSubsetString(f"Classification = {code}")
                 demande = QgsProfileRequest(QgsLineString([QgsPoint(x0, y0), QgsPoint(x1, y1)]))
                 demande.setCrs(nuage.crs())
                 demande.setTolerance(self._tolerance)
                 generateur = nuage.createProfileGenerator(demande)
-                if generateur is None or not generateur.generateProfile():
+                # Sans précision demandée, QGIS lit un nuage d'autant plus éclairci que la bande est large : 275 points
+                # sur 4 056 à 5 m du trait (compte exact par PDAL, 2026-12-23).
+                finesse = QgsProfileGenerationContext()
+                finesse.setMapUnitsPerDistancePixel(FINESSE_NUAGE_M)     # la seule valeur que lit un nuage
+                if generateur is None or not generateur.generateProfile(finesse):
                     continue
                 points.extend(((pt.x() - x0) * ux + (pt.y() - y0) * uy, pt.z(), couleur)
                               for pt in generateur.takeResults().sampledPoints())
@@ -3544,10 +3553,9 @@ class CoupePanel(QWidget):
     def _a_des_points(self, c) -> bool:
         if c.dossier is None or len(c.points) != 2 or c.profil.en_ecarts:
             return False
-        x, y = ((a + b) / 2 for a, b in zip(*c.points))
-        cle = str(c.dossier), int(x // 1000), int(y // 1000)
+        cle = str(c.dossier), *(int(v // 1000) for point in c.points for v in point)
         if cle not in self._dalles_vues:
-            self._dalles_vues[cle] = cp.dalle_du_nuage(c.dossier, x, y) is not None
+            self._dalles_vues[cle] = bool(cp.dalles_du_trait(c.dossier, *c.points))
         return self._dalles_vues[cle]
 
     def _etat_du_nuage(self) -> Tuple[bool, str]:
@@ -3555,10 +3563,10 @@ class CoupePanel(QWidget):
             return False, "" if self._mnt is None else cp.NUAGE_ABSENT
         if self._geometrie is not None:
             c = self._geometrie.representative_point()
-            x, y = c.x, c.y
+            bouts = (c.x, c.y), (c.x, c.y)
         else:
-            x, y = self._trait_terrain[0]
-        if cp.dalle_du_nuage(self._dossier, x, y) is not None:
+            bouts = self._trait_terrain[0], self._trait_terrain[-1]
+        if cp.dalles_du_trait(self._dossier, *bouts):
             return True, ("Montre sur la coupe les points du nuage LiDAR proches du trait (distance réglable dans "
                           "« Affichage ») : ceux classés « sol », ou toutes les classes (végétation basse, moyenne, "
                           "haute, non classé)")

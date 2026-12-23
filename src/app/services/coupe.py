@@ -504,6 +504,20 @@ def dalle_du_nuage(output_dir, x: float, y: float) -> Optional[Path]:
         return None
 
 
+def dalles_du_trait(output_dir, a, b) -> list:
+    """Les dalles du nuage que traverse le trait droit ``a`` → ``b``, dans l'ordre, sans celles qui manquent. Une seule
+    dalle, celle du milieu, laissait sans points le reste d'un trait à cheval sur deux (2026-12-23)."""
+    (x0, y0), (x1, y1) = a, b
+    coupures = {0.0, 1.0}
+    for de, vers in ((x0, x1), (y0, y1)):
+        if de != vers:
+            bas, haut = sorted((de / 1000, vers / 1000))
+            coupures |= {(1000 * k - de) / (vers - de) for k in range(math.ceil(bas), math.floor(haut) + 1)}
+    parts = sorted(coupures)
+    trouvees = (dalle_du_nuage(output_dir, x0 + t * (x1 - x0), y0 + t * (y1 - y0)) for t in ((u + v) / 2 for u, v in zip(parts, parts[1:])))
+    return list(dict.fromkeys(d for d in trouvees if d is not None))
+
+
 def suivante(fids: Sequence[int], courant: Optional[int], sens: int = 1, boucle: bool = False) -> Optional[int]:
     """L'identifiant suivant (``sens`` = 1) ou précédent (−1) dans ``fids`` ; le premier (ou le dernier) quand
     rien n'est sélectionné ou que la sélection n'est pas dans la liste ; au bout de la liste, ``None``, ou
