@@ -261,6 +261,14 @@ def controler(racine: Path, log) -> list:
     premiere.click()
     verdict("un clic montre la première coupe, le bouton disparaît",
             panneau._dessin.profil() is not None and panneau._fid is not None and not premiere.isVisible(), f"objet {panneau._fid}")
+    panneau._passer.setChecked(True)
+    panneau._suivante.click()
+    panneau._suivante.click()
+    verdict("une seule détection sans verdict : « Suivante » y reste et le dit",
+            panneau._fid == fids[2] and "seule détection sans verdict" in etat(), etat())
+    panneau._passer.setChecked(False)
+    panneau._suivante.click()
+    verdict("« Passer… » décochée : « Suivante » avance, le message s'en va", panneau._fid == fids[3] and "seule" not in etat(), etat())
     tumulus.removeSelection()
     panneau._actualiser()
     donnes = panneau._fids_de(tumulus)

@@ -839,3 +839,10 @@ def test_le_panneau_ne_recharge_jamais_les_couches_de_la_carte():
     assert "refreshAllLayers()" not in DOCK
     assert "redrawAllLayers()" in _corps(DOCK, "CoupePanel", "_alleger_la_selection")
     assert "redrawAllLayers()" in _corps(DOCK, "CoupePanel", "_rendre_la_selection")
+
+
+def test_suivante_dit_quand_il_ne_reste_qu_une_detection_sans_verdict():
+    """Signalé le 2026-12-23 : six tumulus, cinq validés, « Suivante » retombait sur le même sans rien dire."""
+    aller = _corps(DOCK, "CoupePanel", "_aller")
+    assert "courant == self._fid and len(fids) > 1" in aller
+    assert aller.index("self._montrer_l_objet(couche, courant)") < aller.index("cp.SEULE_SANS_VERDICT")

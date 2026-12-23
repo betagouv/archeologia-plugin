@@ -2827,7 +2827,10 @@ class CoupePanel(QWidget):
             v = f[idx] if f is not None else None
             if v is None or str(v) in ("", "NULL"):
                 break
+        seule = courant == self._fid and len(fids) > 1      # le tour complet ramène à celle déjà montrée
         self._montrer_l_objet(couche, courant)
+        if seule:
+            self._dire("info", cp.SEULE_SANS_VERDICT)
 
     def _montrer_la_premiere(self) -> None:
         """« Montrer la première coupe » : la première à valider, comme « Suivante » ; toutes validées, la première

@@ -80,6 +80,8 @@ def note_propre(texte) -> Optional[str]:
     return propre or None
 
 VIDE_SELECTION = "Sélectionnez une détection sur la carte, ou cliquez sur « Suivante » (touche Espace), pour voir sa coupe."
+SEULE_SANS_VERDICT = ("C'est la seule détection sans verdict. Pour revoir les autres, décochez « Passer les détections "
+                      "déjà validées ».")
 MONTRER_LA_PREMIERE = "Montrer la première coupe"
 VIDE_PLUSIEURS = "Plusieurs détections sont sélectionnées : la coupe montre la première."
 VIDE_SANS_MNT = "Ce traitement n'a pas de modèle numérique de terrain : pas de coupe possible."
