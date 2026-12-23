@@ -328,6 +328,22 @@ def bandeau_sans_donnee(b: Banc, verdict) -> None:
     b.p._poser_la_comparaison()
 
 
+def fils_des_marques(b: Banc, verdict) -> None:
+    """Le fil d'une marque au milieu de la structure rayait « détection » et la largeur (vu sur la capture du manuel)."""
+    from qgis.PyQt.QtCore import QRectF
+
+    b.montrer(b.tumulus, b.f[0])
+    d = b.p._dessin
+    d._poser_les_marques([len(d.profil().distances) // 2])
+    d.grab()
+    x = d._echelle()[4](d.profil().distances[d.marques()[0]])
+    mots = [c for n, c in d.etiquettes if n == "emprise"] + [d._cadre_de_la_cote]
+    fils = [QRectF(x - 0.5, y0, 1, y1 - y0) for y0, y1 in d._sans_les_mots(x, d._zone().top(), d._zone().bottom())]
+    verdict("le fil d'une marque s'interrompt devant les mots", all(c.left() < x < c.right() for c in mots) and len(fils) >= 2
+            and not any(f.adjusted(0, 1, 0, -1).intersects(c) for f in fils for c in mots), f"{len(mots)} mots, {len(fils)} morceaux")
+    d._poser_les_marques([])
+
+
 def _feuille(chemin: Path, nom: str) -> list:
     """``[en-têtes, ligne, ligne…]`` d'une feuille d'un classeur ou d'une couche."""
     from osgeo import ogr
@@ -655,7 +671,7 @@ def barre_de_titre(b: Banc, verdict) -> None:
     fenetre.close()
 
 
-PARTIES = (barre_de_titre, bandeau_sans_donnee, remontrer, limites_d_un_trait, objets_disparus, exports, ce_que_la_vue_ne_montre_pas, plusieurs_a_la_fois, ce_qui_distingue, panneau_range)
+PARTIES = (fils_des_marques, barre_de_titre, bandeau_sans_donnee, remontrer, limites_d_un_trait, objets_disparus, exports, ce_que_la_vue_ne_montre_pas, plusieurs_a_la_fois, ce_qui_distingue, panneau_range)
 
 
 if __name__ == "__main__":

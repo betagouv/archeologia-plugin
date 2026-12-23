@@ -10,10 +10,11 @@ from __future__ import annotations
 from pathlib import Path
 
 from qgis.PyQt.QtCore import QRectF, QSize, Qt, pyqtSignal
-from qgis.PyQt.QtGui import QColor, QFont, QIcon, QPainter, QPalette
+from qgis.PyQt.QtGui import QColor, QFont, QPainter, QPalette, QPixmap
 from qgis.PyQt.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QStyle, QToolButton, QWidget
 
 from .etiquette_elidee import EtiquetteElidee
+from .vignette import pixmap_ajuste
 
 ICONE = Path(__file__).resolve().parents[3] / "data" / "icon_coupe.png"
 LARGEUR_OBJET = 300
@@ -23,12 +24,14 @@ class _Icone(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setFixedSize(28, 28)
-        self._icone = QIcon(str(ICONE))
+        self._image, self._icone = QPixmap(str(ICONE)), None
 
     def paintEvent(self, _evenement):  # noqa: N802 — Qt
+        dpr = self.devicePixelRatioF()              # à la densité de l'écran, sinon le logo est flou
+        if self._icone is None or self._icone.devicePixelRatio() != dpr:
+            self._icone = pixmap_ajuste(self._image, self.width(), dpr=dpr)
         p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        self._icone.paint(p, self.rect())
+        p.drawPixmap(0, 0, self._icone)
         p.end()
 
 

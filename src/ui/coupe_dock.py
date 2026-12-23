@@ -130,6 +130,7 @@ def _ecart(v: float) -> str:
 
 class ProfilWidget(QWidget):
     _sans_entete = False
+    _cadre_de_la_cote = None                        # où est écrite la largeur de la structure, au dernier dessin
     """Dessine un :class:`coupe.Profil` : courbe du terrain, emprise de la détection, ligne de sol, points
     sol du nuage, bande « points sol par m² ». Le survol émet la distance le long du trait (−1 en sortant)."""
 
@@ -837,6 +838,7 @@ class ProfilWidget(QWidget):
             p.end()
 
     def _peindre(self, p) -> None:
+        self._cadre_de_la_cote = None
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         pal = self.palette()
         texte, fond = pal.color(QPalette.ColorRole.Text), pal.color(QPalette.ColorRole.Base)
@@ -1407,6 +1409,7 @@ class ProfilWidget(QWidget):
             return
         cadre = QRectF((xs[0] + xs[1] - largeur) / 2, y - fm.height() / 2, largeur, fm.height())
         p.fillRect(cadre, fond)
+        self._cadre_de_la_cote = cadre
         p.setPen(self.palette().color(QPalette.ColorRole.Text))
         p.setFont(police)
         p.drawText(cadre, int(Qt.AlignmentFlag.AlignCenter), mot)
@@ -1476,6 +1479,15 @@ class ProfilWidget(QWidget):
                    fm.elidedText(self._consigne, Qt.TextElideMode.ElideRight, int(largeur) - 8))
         p.setFont(self.font())
 
+    def _sans_les_mots(self, x: float, haut: float, bas: float) -> list:
+        """Un fil vertical en ``x``, interrompu devant « détection » et la largeur de la structure : il les rayait."""
+        morceaux, y = [], haut
+        mots = [c for n, c in self.etiquettes if n == "emprise"] + ([self._cadre_de_la_cote] if self._cadre_de_la_cote is not None else [])
+        for cadre in sorted((c for c in mots if c.left() <= x <= c.right()), key=lambda c: c.top()):
+            morceaux.append((y, max(y, cadre.top())))
+            y = max(y, cadre.bottom())
+        return [(a, b) for a, b in (*morceaux, (y, bas)) if b > a]
+
     def _dessiner_les_marques(self, p, pr, zone, X, Y, fm, texte, fond, retiree, occupe) -> None:
         voile = QColor(fond)
         voile.setAlpha(220)
@@ -1498,7 +1510,8 @@ class ProfilWidget(QWidget):
         for i in self._marques:
             x, z = X(pr.distances[i]), pr.altitudes[i]
             p.setPen(QPen(texte, 1, Qt.PenStyle.DashLine))
-            p.drawLine(QPointF(x, bas_rangee), QPointF(x, zone.bottom()))
+            for y0, y1 in self._sans_les_mots(x, bas_rangee, zone.bottom()):
+                p.drawLine(QPointF(x, y0), QPointF(x, y1))
             if z != z:
                 continue
             p.setPen(QPen(fond, 1.5))
