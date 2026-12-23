@@ -228,6 +228,7 @@ def nuage_aligne(p: cp.Profil, nuage: Sequence[Tuple[float, float]], cale: str, 
     c = calage(p, cale)
     if not ecarts:
         return [(d - c, z) for d, z in nuage]
+    p = cm.pour_comparer(p)
     if p.sol is not None:
         s0, pente = p.sol[0], (p.sol[-1] - p.sol[0]) / p.longueur
         return [(d - c, z - s0 - pente * d) for d, z in nuage]

@@ -308,7 +308,7 @@ Une fois la comparaison faite :
 - **Alignées** dit ce qui est mis en face : le milieu de la **structure**, le **point A**, ou le **sommet ou fond**. Sans choix de votre part, c'est la structure si toutes les coupes en ont une, sinon le point A.
 - **Superposées** dessine les coupes par-dessus celle affichée ; **Côte à côte** donne un cadre à chacune, toutes aux mêmes échelles.
 - La liste « Nuage » vaut aussi pour toutes : chaque coupe montre ses points dans sa couleur. La ligne sous la coupe nomme celles qui n'en ont pas (dalles supprimées, trait brisé).
-- « Retirer la pente » vaut pour toutes : cochée, on compare des formes ; décochée, des altitudes.
+- « Retirer la pente » vaut pour toutes : cochée, on compare des formes ; décochée, des altitudes. Une coupe trop courte pour avoir une ligne de sol perd à la place sa pente d'ensemble, et la ligne sous la coupe donne la longueur qu'il lui faudrait.
 - **Tableau** réunit les mesures de toutes les coupes (hauteur, largeurs, section, volume et marges, prises au contour ou à vos pieds), à lire ou à copier dans un tableur. **Tout retirer** vide la comparaison ; ouvrir un autre projet aussi.
 
 Un trait tracé dont vous n'avez pas donné les limites a un relief sous-estimé, et le panneau le dit en l'ajoutant : choisissez une mesure dans **Mesurer ▾** et donnez ses deux pieds, puis cliquez à nouveau sur « + Comparer » pour le mettre à jour.

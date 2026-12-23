@@ -865,6 +865,32 @@ def controler(racine: Path, log) -> list:
     avec_carte._choisir_coupe(0)
     avec_carte._vider_la_comparaison()
     avec_carte._ajouter_les_coupes([1])
+    # Une coupe libre trop courte, sans ligne de sol, ne prive pas les autres (signalé par l'utilisateur, 2026-12-23).
+    avec_carte._choisir_coupe(-1)
+    avec_carte._longueur.setValue(avec_carte._longueur.minimum())
+    courte = avec_carte._dessin.profil().sol is None
+    dessin = avec_carte._dessin
+    avec_carte._pente.setChecked(True)
+    ecarts = [v for _k, serie in dessin._series() for _d, v in serie if v == v]
+    siens = [z for z in dessin.affiche().altitudes if z == z]
+    verdict("coupe affichée sans ligne de sol : « Retirer la pente » reste actif pour la comparaison", courte and avec_carte._pente.isEnabled()
+            and dessin.en_ecarts() and max(map(abs, ecarts + siens)) < 5, f"{courte} {avec_carte._pente.isEnabled()} {siens[:2]} {ecarts[:2]}")
+    verdict("… et la ligne d'état dit ce qui lui est retiré, et la longueur qu'il lui faut", "pente d'ensemble" in avec_carte._etat.texte()
+            and "allongez-la à" in avec_carte._etat.texte(), avec_carte._etat.texte())
+    avec_carte.grab().save(str(racine / "51_pente_sans_ligne_de_sol.png"))
+    avec_carte._pente.setChecked(False)
+    decochee = not dessin.en_ecarts()
+    avec_carte._pente.setChecked(True)
+    avec_carte.montrer_trait([(X0 + 25, Y1 - COTE + 160), (X0 + 55, Y1 - COTE + 160)], l93)
+    avec_carte.supprimer_le_trait()
+    libre_ici = avec_carte._pente.isEnabled()
+    avec_carte._pente.setChecked(False)
+    altitudes = not dessin.en_ecarts() and "Tracez" in dessin._message
+    avec_carte._pente.setChecked(True)
+    verdict("comparaison seule dans le dessin : la case marche aussi", decochee and libre_ici and altitudes and dessin.en_ecarts(), f"{decochee} {libre_ici} {altitudes}")
+    avec_carte._longueur.setValue(80)
+    avec_carte.montrer_entite(tumulus, fids[2])
+    avec_carte._choisir_coupe(0)
     # La croix, ou un clic sur l'étiquette, de la coupe affichée (défaut signalé par l'utilisateur, 2026-12-23).
     for fid in (fids[0], fids[1]):
         avec_carte.montrer_entite(tumulus, fid)

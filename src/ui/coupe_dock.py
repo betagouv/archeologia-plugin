@@ -221,7 +221,12 @@ class ProfilWidget(QWidget):
         self.update()
 
     def pente_retiree(self) -> bool:
-        return self._redresse and self._profil is not None and self._profil.sol is not None
+        return self._redresse and self._profil is not None and self._de_reference().sol is not None
+
+    def _de_reference(self) -> cp.Profil:
+        """La coupe et sa ligne de sol. Sans ligne de sol mais comparée à d'autres, sa pente d'ensemble : une seule
+        coupe trop courte empêchait de retirer la pente de toutes (signalé par l'utilisateur, 2026-12-23)."""
+        return cm.pour_comparer(self._profil) if any(k.style != self._courante for k in self._visibles()) else self._profil
 
     def en_ecarts(self) -> bool:
         """Le dessin montre des écarts au sol, pas des altitudes (pente retirée, ou coupes empilées)."""
@@ -321,10 +326,10 @@ class ProfilWidget(QWidget):
 
     def _affiche(self) -> cp.Profil:
         """Ce qui est dessiné : le profil, ou ses écarts à la ligne de sol quand la pente est retirée."""
-        return cp.redresse(self._profil) if self._redresse else self._profil
+        return cp.redresse(self._de_reference()) if self._redresse else self._profil
 
     def _points_affiches(self) -> list:
-        pr = self._profil
+        pr = self._de_reference() if self._profil is not None else None
         if not self.pente_retiree() or not pr.longueur:
             return self._points
         s0, s1 = pr.sol[0], pr.sol[-1]
@@ -1006,7 +1011,9 @@ class ProfilWidget(QWidget):
         p.drawText(QRectF(x_b - large_fin - 2, y_axe, large_fin + 2, fm.height()), int(Qt.AlignmentFlag.AlignRight), fin)
         p.setFont(self.font())
         p.setPen(discret)
-        if self._i_survol is None or not self._series():      # la lecture de plusieurs coupes prend toute la rangée
+        # Coupe bien plus courte que celles qu'on lui compare : sans son orientation, la rangée n'a pas la place.
+        etroite = x_b - x_a < 0.6 * zone.width()
+        if not etroite and (self._i_survol is None or not self._series()):  # la lecture de plusieurs coupes prend toute la rangée
             p.drawText(QRectF(x_a + large_a, y_axe, zone.width() / 2, fm.height()), int(Qt.AlignmentFlag.AlignLeft), gauche)
             p.drawText(QRectF(x_b - zone.width() / 2, y_axe, zone.width() / 2 - large_fin, fm.height()), int(Qt.AlignmentFlag.AlignRight), droite)
         milieu = f"{_nombre(pr.longueur, 0)} m · hauteurs × {_nombre(exag, 0) if exag >= 2 else _nombre(exag, 1)}"
@@ -1024,7 +1031,13 @@ class ProfilWidget(QWidget):
         elif self._pied_survole is not None or self._pied_tenu is not None:
             milieu = cr.TIRER_UN_PIED
             p.setPen(texte)
-        p.drawText(QRectF(zone.left(), y_axe, zone.width(), fm.height()), int(Qt.AlignmentFlag.AlignHCenter), milieu)
+        cadre_milieu, place_milieu = QRectF(zone.left(), y_axe, zone.width(), fm.height()), Qt.AlignmentFlag.AlignHCenter
+        demi = fm.horizontalAdvance(milieu) / 2
+        if etroite and (x_a + large_a + 6 > zone.center().x() - demi or x_b - large_fin - 6 < zone.center().x() + demi):
+            a_droite = zone.right() - x_b >= x_a - zone.left()      # à côté de B, ou de A : là où il reste de la place
+            cadre_milieu = QRectF(x_b + 8, y_axe, zone.right() - x_b - 8, fm.height()) if a_droite else QRectF(zone.left(), y_axe, x_a - zone.left() - 8, fm.height())
+            place_milieu = Qt.AlignmentFlag.AlignLeft if a_droite else Qt.AlignmentFlag.AlignRight
+        p.drawText(cadre_milieu, int(place_milieu), fm.elidedText(milieu, Qt.TextElideMode.ElideRight, int(cadre_milieu.width())))
 
         # Bande « points sol par m² », alignée sur la coupe.
         y_bande = y_axe + fm.height() + 3
@@ -1276,7 +1289,7 @@ class ProfilWidget(QWidget):
 
     def _dessiner_le_releve(self, p, zone, X, Y, fm, fond, occupe) -> None:
         """La mesure demandée : ses traits, et sa valeur à côté."""
-        vrai, redresse = self._profil, self.pente_retiree() and not self._profil.en_ecarts
+        vrai, redresse = self._de_reference(), self.pente_retiree() and not self._profil.en_ecarts
         s0, pente = (vrai.sol[0], (vrai.sol[-1] - vrai.sol[0]) / (vrai.longueur or 1.0)) if redresse else (0.0, 0.0)
         couleur = self.palette().color(QPalette.ColorRole.Highlight)
         p.save()
@@ -2423,7 +2436,16 @@ class CoupePanel(QWidget):
 
     def _pente_changee(self, oui: bool) -> None:
         self._dessin.retirer_la_pente(oui)
-        self._tracer()
+        if self._dessin.a_une_coupe():
+            self._tracer()
+        else:                                       # les coupes comparées, sans coupe affichée
+            self._poser_la_comparaison()
+
+    def _regler_la_pente(self) -> None:
+        """La case « Retirer la pente » : active dès qu'une des coupes dessinées a une pente à retirer."""
+        profil = self._dessin.profil()
+        self._pente.setEnabled((profil is not None and profil.sol is not None and not profil.en_ecarts)
+                               or any(c.visible and not c.profil.en_ecarts and c.profil is not profil for c in self._comparees))
 
     @staticmethod
     def _reglage(cle: str, defaut: bool) -> bool:
@@ -3076,6 +3098,18 @@ class CoupePanel(QWidget):
             nom = cp.nom_de_coupe(self._i_coupe, len(self._segments), self._lineaire)
         return profil, [segment[0], segment[1]], nom
 
+    def _alerte_sans_sol(self) -> str:
+        """« Pas de ligne de sol » : d'abord le remède (la ligne d'état s'élide par la fin), puis ce qui est retiré
+        à la place."""
+        fin = " En attendant, sa pente d'ensemble est retirée." if self._dessin.pente_retiree() else ""
+        if self._libre and not self._speciale and self._geometrie is not None:
+            c = self._geometrie.centroid if self._geometrie.contains(self._geometrie.centroid) else self._geometrie.representative_point()
+            besoin = cp.longueur_libre_minimale(self._geometrie, (c.x, c.y), self._direction.value())
+            if self._longueur.value() < besoin:
+                return f"Coupe trop courte pour une ligne de sol : allongez-la à {besoin} m." + fin
+        return ("Pas de ligne de sol : trop peu de terrain mesuré de part et d'autre de "
+                + ("la détection." if self._mode == "detections" else "l'objet.") + fin.replace("En attendant, sa", "Sa"))
+
     def _reglages_sans_effet(self, droit: bool, image) -> list:
         """Ce que l'utilisateur a demandé et que cette coupe ne montre pas : un réglage coché n'est jamais muet
         (audit du 2026-12-23)."""
@@ -3140,8 +3174,7 @@ class CoupePanel(QWidget):
         if self._plusieurs and self._mode != "trait":
             alertes.append(cp.VIDE_PLUSIEURS)
         if profil.sol is None and any(profil.dedans):
-            alertes.append("Pas de ligne de sol : trop peu de terrain mesuré de part et d'autre de "
-                           + ("la détection." if self._mode == "detections" else "l'objet."))
+            alertes.append(self._alerte_sans_sol())
         elif profil.sol_d_ensemble:
             aide.append(cm.AIDE_PENTE_D_ENSEMBLE)
         elif profil.sol is not None and not profil.en_ecarts:
@@ -3171,7 +3204,7 @@ class CoupePanel(QWidget):
         aide.append(cp.AIDE_MARQUES)
         aide.append(cp.AIDE_EXPORT)
         self._dessin.setToolTip("\n".join(aide))
-        self._pente.setEnabled(profil.sol is not None and not profil.en_ecarts)
+        self._regler_la_pente()
         self._mesurer_la_coupe()
 
     # -- nuage de points
@@ -3262,7 +3295,7 @@ class CoupePanel(QWidget):
         self._nuage.setToolTip(infobulle)
         # Ce qui ne peut rien faire est grisé : les cases et les mesures sans coupe, la vue 3D sans rien à montrer.
         coupe_montree = (self._geometrie is not None and bool(self._segments)) or bool(self._trait_terrain)
-        self._pente.setEnabled(coupe_montree)
+        self._regler_la_pente()
         self._trait_case.setEnabled(coupe_montree)
         self._bouton_mesurer.setEnabled(coupe_montree)
         refus = self._refus_3d()
@@ -4285,6 +4318,7 @@ class CoupePanel(QWidget):
             self._lire_les_nuages_compares()
             courante, cale = self._comparee_affichee(), self._cale()
             self._dessin.comparer_a(self._comparees, courante, cale, self._vue_comparee)
+            self._regler_la_pente()
             # La barre est refaite au retour à la boucle d'événements : le geste vient souvent d'une de ses puces.
             QTimer.singleShot(0, lambda: self._montrer_la_bande(courante, cale))
             if hasattr(self._outil, "bandeau"):     # en plein choix sur la carte : son compte suit, d'où que vienne le geste

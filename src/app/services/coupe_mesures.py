@@ -10,7 +10,7 @@ mesure impossible rend ``None`` et le panneau le dit.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import List, Optional, Sequence, Tuple
 
 from . import coupe as cp
@@ -140,6 +140,12 @@ def avec_pente_d_ensemble(p: cp.Profil) -> cp.Profil:
     p.sol = [float(v) for v in np.polyval(np.polyfit(d[fini], alt[fini], 1), d)]
     p.sol_d_ensemble = True
     return p
+
+
+def pour_comparer(p: cp.Profil) -> cp.Profil:
+    """``p``, ou sa copie munie de sa pente d'ensemble s'il n'a pas de ligne de sol : comparée à d'autres pente
+    retirée, une coupe trop courte gardait la pente du versant et les écrasait."""
+    return p if p.sol is not None or p.en_ecarts else avec_pente_d_ensemble(replace(p))
 
 
 def avec_structure_entre(p: cp.Profil, de: float, a: float, resolution: float) -> cp.Profil:
@@ -603,8 +609,9 @@ def centre(p: cp.Profil) -> float:
 
 
 def valeurs_comparables(p: cp.Profil) -> List[float]:
-    """Ce qui se compare d'une coupe à l'autre : les écarts au sol ; sans ligne de sol, les altitudes ramenées
-    à leur médiane."""
+    """Ce qui se compare d'une coupe à l'autre : les écarts au sol ; sans ligne de sol, à la pente d'ensemble du
+    trait ; à défaut, les altitudes ramenées à leur médiane."""
+    p = pour_comparer(p)
     if p.sol is not None:
         return [z - s for z, s in zip(p.altitudes, p.sol)]
     finis = sorted(z for z in p.altitudes if z == z)

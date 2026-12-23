@@ -152,3 +152,12 @@ def test_un_trace_prend_la_coupe_la_plus_proche_et_une_comparaison_pleine_refuse
     assert _proposition(pleine=True).viser([50, 50]).refus == cmp_.PLEINE_ICI
     assert _proposition(styles=(2, None), pleine=True).viser([50, 50]).retire         # pleine, on peut encore retirer
     assert _proposition(styles=(), habituelles=()).viser([]).refus == cmp_.SANS_TERRAIN
+
+
+def test_sans_ligne_de_sol_une_coupe_comparee_perd_sa_pente_d_ensemble():
+    """Ramenée à sa médiane, elle gardait 5 m de dénivelé et écrasait les autres (vu par l'utilisateur, 2026-12-23)."""
+    d = [float(i) for i in range(31)]
+    p = cp.Profil(distances=d, altitudes=[163.0 - 0.17 * x for x in d], dedans=[True] * 31)
+    assert max(abs(v) for _d, v in cmp_.serie(p, "structure", True)) < 1e-6
+    assert p.sol is None                                                     # la coupe elle-même n'a pas changé
+    assert abs(cmp_.nuage_aligne(p, [(10.0, 163.0 - 1.7 + 2.0)], "a", True)[0][1] - 2.0) < 1e-6
