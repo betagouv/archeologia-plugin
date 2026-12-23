@@ -884,6 +884,39 @@ def controler(racine: Path, log) -> list:
         vus.add(avec_carte._fid)
     verdict("lot des « oui » : tous relus, « Passer… » cochée", len(vus) == 5, str(sorted(vus)))
     lots["toutes"].trigger()
+    # ── la zone colorée reste sur la détection ; un bouton ramène les pieds (2026-12-23) ─────────────
+    panneau._vider_la_comparaison()
+    panneau.montrer_entite(tumulus, fids[0])
+    panneau._choisir_coupe(0)
+    panneau._revenir_au_contour()
+    dessin._effacer_les_marques()
+    QApplication.processEvents()
+    retour, contour = getattr(dessin, "_bouton_revenir", None), dessin.profil().emprise()
+
+    def teinte(d: float):
+        """La couleur du fond de la coupe à la distance ``d``, juste sous le haut du tracé (hors du mot écrit)."""
+        QApplication.processEvents()
+        zone, X = dessin._zone(), dessin._echelle()[4]
+        return dessin.grab().toImage().pixelColor(round(X(d)), round(zone.top()) + 22).lightness()
+
+    dans, hors_zone = contour[0] + 1.25, contour[0] - 1.25
+    couleurs, avant_geste = (teinte(dans), teinte(hors_zone)), (dessin.geometry(), bandeau.geometry())
+    verdict("pieds au contour : pas de bouton", retour is not None and not retour.isVisible())
+    tirer(0, 3.0)
+    tirer(1, 2.0)
+    bouge = dessin.profil().emprise()
+    verdict("pieds déplacés : la zone colorée reste sur la détection", bouge != contour and couleurs[1] - couleurs[0] > 15
+            and teinte(hors_zone) - teinte(dans) > 15, f"{contour} → {bouge} ; {couleurs} → {(teinte(dans), teinte(hors_zone))}")
+    dessin._poser_les_marques([5, 20])
+    capture("40_revenir_au_contour")
+    verdict("le bouton paraît dans le dessin, à côté d'« Effacer les marques », sans rien déplacer",
+            retour is not None and retour.isVisible() and dessin.rect().contains(retour.geometry()) and not retour.geometry().intersects(dessin._bouton_effacer.geometry())
+            and avant_geste == (dessin.geometry(), bandeau.geometry()))
+    if retour is not None:
+        retour.click()
+    verdict("un clic remet les pieds au contour, et le bouton s'en va", dessin.profil().emprise() == contour and retour is not None and not retour.isVisible()
+            and cr.AU_CONTOUR in bandeau.texte(), bandeau.texte())
+    dessin._effacer_les_marques()
     # ── ce que le banc de gestes au hasard a trouvé (2026-12-23) ────────────────────────────────────
     from qgis.PyQt.QtGui import QFont, QFontMetrics
 

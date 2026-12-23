@@ -711,8 +711,8 @@ def test_un_bouton_efface_toutes_les_marques():
     assert "setVisible(bool(self._marques)" in placer and "self._zone().right()" in placer
     assert "self._placer_le_bouton_effacer()" in _corps(DOCK, "ProfilWidget", "_poser_les_marques")
     export = _corps(DOCK, "ProfilWidget", "_peindre_l_export")
-    assert export.index("self._bouton_effacer.hide()") < export.index("self.render(")
-    assert "self._bouton_effacer.setVisible(montre)" in export
+    assert "(self._bouton_effacer, self._bouton_revenir)" in export
+    assert export.index("bouton.hide()") < export.index("self.render(") < export.index("bouton.show()")
 
 
 def test_la_carte_se_cadre_dans_son_propre_systeme():

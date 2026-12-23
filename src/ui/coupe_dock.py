@@ -133,6 +133,7 @@ class ProfilWidget(QWidget):
     marquee = pyqtSignal()                          # l'utilisateur a posé ou retiré une marque
     pieds = pyqtSignal(float, float)                # un pied de la structure est tiré : les deux, à chaque pas
     pieds_poses = pyqtSignal(float, float)          # … puis lâché
+    revenir = pyqtSignal()                          # le bouton « Revenir au contour », dans le dessin
     premiere = pyqtSignal()                         # « Montrer la première coupe », sous le message d'accueil
     exportable = pyqtSignal(bool)                   # une coupe est-elle dessinée ? (le bouton « Exporter » suit)
 
@@ -171,6 +172,14 @@ class ProfilWidget(QWidget):
         self._bouton_effacer.setFocusPolicy(Qt.FocusPolicy.NoFocus)        # les touches restent au panneau
         self._bouton_effacer.clicked.connect(lambda _c=False: self._effacer_les_marques())
         self._bouton_effacer.hide()
+        # « Revenir au contour » : paraît dès qu'un pied est déplacé, dans la même rangée réservée (demande de
+        # l'utilisateur, 2026-12-23 : l'entrée de menu ne se trouvait pas).
+        self.contour: Optional[Tuple[float, float]] = None      # les bords de la détection ; ``None`` sur un trait tracé
+        self._bouton_revenir = QToolButton(self)
+        self._bouton_revenir.setCursor(Qt.CursorShape.ArrowCursor)
+        self._bouton_revenir.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._bouton_revenir.clicked.connect(lambda _c=False: self.revenir.emit())
+        self._bouton_revenir.hide()
         # Sous « Sélectionnez une détection… » : le geste qui montre une coupe sans rien chercher (demande de
         # l'utilisateur, 2026-12-22). Dans le dessin vide : il n'occupe la place de rien.
         self._bouton_premiere = QPushButton(cp.MONTRER_LA_PREMIERE, self)
@@ -301,6 +310,7 @@ class ProfilWidget(QWidget):
         self._consigne = ""
         self._releve = self._pied_tenu = self._pied_survole = None
         self._bouton_effacer.hide()
+        self._bouton_revenir.hide()
         self._placer_le_bouton_premiere()
         self.update()
         self.exportable.emit(False)
@@ -378,6 +388,24 @@ class ProfilWidget(QWidget):
         if self._marques:
             self._bouton_effacer.adjustSize()
             self._bouton_effacer.move(int(self._zone().right()) - self._bouton_effacer.width(), 2)
+        self._placer_le_bouton_revenir()
+
+    def pieds_deplaces(self) -> bool:
+        """Les mesures sont prises entre des pieds donnés par l'utilisateur, pas aux bords de la détection."""
+        pr = self._profil
+        return pr is not None and pr.mesure and not pr.en_ecarts and pr.emprise() is not None and pr.emprise() != self.contour
+
+    def _placer_le_bouton_revenir(self) -> None:
+        """À droite de la rangée des marques, avant « Effacer les marques » s'il y est."""
+        montre = self.pieds_deplaces() and not self._en_grille()
+        self._bouton_revenir.setVisible(montre)
+        if montre:
+            self._bouton_revenir.setText("↺ " + (cr.REVENIR_AU_CONTOUR if self.contour is not None else cm.OUBLIER_LA_STRUCTURE))
+            self._bouton_revenir.setToolTip("Remet les deux poignées aux bords de la détection" if self.contour is not None
+                                            else "Oublie les deux pieds donnés sur ce trait")
+            self._bouton_revenir.adjustSize()
+            droite = self._bouton_effacer.x() - 6 if self._marques else int(self._zone().right())
+            self._bouton_revenir.move(droite - self._bouton_revenir.width(), 2)
 
     def _placer_le_bouton_premiere(self) -> None:
         """Le bouton « Montrer la première coupe » : au centre, juste sous le message."""
@@ -449,6 +477,7 @@ class ProfilWidget(QWidget):
         pieds = cr.deplacer(emprise, self._pied_tenu, d, bornes, pas)
         if pieds != emprise:
             self._profil = cr.avec_pieds(self._profil, *pieds, self.resolution)
+            self._placer_le_bouton_revenir()
             self.update()
             self.pieds.emit(*pieds)
 
@@ -509,13 +538,15 @@ class ProfilWidget(QWidget):
                 p.drawText(QRectF(52, y, self.width() - 62, fm.height()), int(Qt.AlignmentFlag.AlignVCenter), nom)
         survol, self._i_survol = self._i_survol, None
         self._en_export = True
-        montre = self._bouton_effacer.isVisible()
-        self._bouton_effacer.hide()                 # un bouton du panneau n'a rien à faire dans le fichier exporté
+        montres = [b for b in (self._bouton_effacer, self._bouton_revenir) if b.isVisible()]
+        for bouton in montres:                      # un bouton du panneau n'a rien à faire dans le fichier exporté
+            bouton.hide()
         try:
             self.render(p, QPoint(0, haut), QRegion(), QWidget.RenderFlag.DrawChildren)
         finally:
             self._i_survol, self._en_export = survol, False
-            self._bouton_effacer.setVisible(montre)
+            for bouton in montres:
+                bouton.show()
 
     def image(self, echelle: int = 2) -> QPixmap:
         """La coupe et son en-tête, en double résolution."""
@@ -704,8 +735,10 @@ class ProfilWidget(QWidget):
         zone, bas, haut, exag, X, Y = self._echelle()
         fm = QFontMetrics(self.font())
 
-        # Emprise de la détection : une bande dans sa couleur, sur toute la hauteur.
-        emprise = pr.emprise()
+        # Emprise de la détection : une bande dans sa couleur, sur toute la hauteur. Elle reste où la détection
+        # est, même quand l'utilisateur déplace les pieds (sa demande, 2026-12-23) ; un trait tracé n'a que ses pieds.
+        deplaces, pieds = self.pieds_deplaces(), pr.emprise()
+        emprise = self.contour if deplaces and self.contour is not None else pieds
         if emprise is not None:
             voile = QColor(self._couleur)
             voile.setAlpha(38)
@@ -819,7 +852,7 @@ class ProfilWidget(QWidget):
             p.setPen(stylo)
             ligne = QPolygonF()
             for i, (d, z) in enumerate(zip(pr.distances, pr.altitudes)):
-                garde = z == z and (not dans_emprise or pr.dedans[i])
+                garde = z == z and (not dans_emprise or (emprise[0] <= d <= emprise[1] if deplaces else pr.dedans[i]))
                 if garde:
                     ligne.append(QPointF(X(d), Y(z)))
                 elif len(ligne):
@@ -986,8 +1019,12 @@ class ProfilWidget(QWidget):
 
         if self._releve is not None and self._releve.traits:
             self._dessiner_le_releve(p, zone, X, Y, fm, fond)
-        if emprise is not None and not self._en_export and not pr.en_ecarts and not self._en_grille():
-            self._dessiner_les_pieds(p, zone, X, emprise, texte, fond)
+        if deplaces:                                # où l'utilisateur a mis les pieds, jusqu'en haut (à l'export aussi)
+            p.setPen(QPen(texte, 1.2, Qt.PenStyle.DashDotLine))
+            for d in pieds:
+                p.drawLine(QPointF(X(d), zone.top()), QPointF(X(d), zone.bottom()))
+        if pieds is not None and not self._en_export and not pr.en_ecarts and not self._en_grille():
+            self._dessiner_les_pieds(p, zone, X, pieds, texte, fond)
 
         # Marques : un fil, un point sur la courbe, son numéro et sa valeur ; entre deux voisines, la cote.
         if self._marques:
@@ -1571,6 +1608,7 @@ class CoupePanel(QWidget):
         self._dessin.marquee.connect(self._suivre_la_mesure)
         self._dessin.pieds.connect(lambda _de, _a: self._mesurer_la_coupe())
         self._dessin.pieds_poses.connect(self._pieds_poses)
+        self._dessin.revenir.connect(self._revenir_au_contour)
         self._bouton_export.setMenu(self._dessin.menu_export())
         self._dessin.exportable.connect(self._bouton_export.setEnabled)
         corps.addWidget(self._dessin, 1)
@@ -3410,7 +3448,7 @@ class CoupePanel(QWidget):
 
     def _avec_les_pieds(self, profil):
         """La coupe, mesurée entre les pieds que l'utilisateur a donnés s'il l'a fait (sinon : le contour)."""
-        self._emprise_du_contour = profil.emprise()
+        self._emprise_du_contour = self._dessin.contour = profil.emprise()
         pieds = self._pieds.get(self._cle_de_la_coupe())
         return cr.avec_pieds(profil, *pieds, self._mnt.resolution) if pieds is not None and not profil.en_ecarts else profil
 
