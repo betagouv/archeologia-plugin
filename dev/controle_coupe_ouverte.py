@@ -724,6 +724,32 @@ def controler(racine: Path, log) -> list:
     verdict("QGIS réduit puis rouvert : la même coupe, avec ses marques",
             avec_carte._fid == fids[3] and avec_carte._dessin.a_une_coupe() and len(marques) == 3 and avec_carte._dessin.marques() == marques,
             f"objet {avec_carte._fid}, marques {avec_carte._dessin.marques()}")
+    # « Seulement les « peut-être », à revoir », avec « Passer les détections déjà validées » cochée.
+    tumulus.startEditing()
+    for fid in (fids[1], fids[3], fids[4]):
+        tumulus.changeAttributeValue(fid, idx, "peut-être")
+    avec_carte._lot_choisi("toutes")
+    avec_carte._passer.setChecked(True)
+    avec_carte.montrer_entite(tumulus, fids[0])
+    avec_carte._lot_choisi("peut-etre")
+    vus = [avec_carte._fid]
+    for _ in range(3):
+        avec_carte._suivante.click()
+        vus.append(avec_carte._fid)
+    verdict("lot « peut-être » : la première se montre aussitôt, « Suivante » les passe toutes", vus == [fids[1], fids[3], fids[4], fids[1]],
+            f"{vus} · {avec_carte._rang.text()} · {avec_carte._etat.texte()}")
+    tumulus.changeAttributeValue(fids[1], idx, "oui")
+    avec_carte._suivante.click()
+    tumulus.changeAttributeValue(fids[3], idx, "non")
+    avec_carte._suivante.click()
+    avec_carte._suivante.click()
+    verdict("lot « peut-être » : une détection tranchée sort de la revue, la dernière est dite",
+            avec_carte._fid == fids[4] and "seul « peut-être »" in avec_carte._etat.texte(), avec_carte._etat.texte())
+    tumulus.changeAttributeValue(fids[4], idx, "oui")
+    avec_carte._suivante.click()
+    verdict("lot « peut-être » : fini, et c'est dit", "Plus de « peut-être »" in avec_carte._etat.texte(), avec_carte._etat.texte())
+    tumulus.rollBack()
+    avec_carte._lot_choisi("toutes")
     # Extension rechargée : le panneau est détruit, les couches restent ; un verdict ne le rappelle plus.
     from qgis.PyQt import sip
 

@@ -1693,6 +1693,8 @@ class CoupePanel(QWidget):
         self._lot = lot
         self._fids_visibles.clear()
         self._rang.setText(self._texte_du_rang())
+        if self._couche_vivante() and self._mode == "detections" and self._fid not in self._fids_de(self._couche):
+            self._aller(1)                          # celle montrée n'est pas du lot : sa première, sans autre clic
 
     def _bande_choisie(self, largeur: int) -> None:
         self._bande_m = int(largeur)
@@ -2854,23 +2856,26 @@ class CoupePanel(QWidget):
             return
         idx = couche.fields().indexFromName("validation") if self._mode == "detections" else -1
         courant = self._fid
+        # « Peut-être » est un verdict : ce lot-là ne saute que ce qui a été tranché depuis, case cochée ou non.
+        a_revoir = self._lot == "peut-etre" and idx >= 0
         for _tour in range(len(fids) + 1):          # au bout de la couche, on reprend au début (ou à la fin)
             courant = cp.suivante(fids, courant, sens, boucle=True)
             if _tour == len(fids):                  # un tour complet : toutes ont déjà un verdict
-                self._dire("info", "Plus de détection à valider dans cette couche.")
+                self._dire("info", "Plus de « peut-être » à revoir dans cette couche." if a_revoir
+                           else "Plus de détection à valider dans cette couche.")
                 return
-            if not (self._passer.isChecked() and idx >= 0):
+            if not (a_revoir or (self._passer.isChecked() and idx >= 0)):
                 break
             from qgis.core import QgsFeatureRequest
 
             f = next(couche.getFeatures(QgsFeatureRequest(courant)), None)
             v = f[idx] if f is not None else None
-            if v is None or str(v) in ("", "NULL"):
+            if (str(v) == cp.VERDICTS[1] if a_revoir else not self._a_un_verdict(v)):
                 break
-        seule = courant == self._fid and len(fids) > 1      # le tour complet ramène à celle déjà montrée
+        seule = courant == self._fid and (len(fids) > 1 or a_revoir)      # le tour complet ramène à celle déjà montrée
         self._montrer_l_objet(couche, courant)
         if seule:
-            self._dire("info", cp.SEULE_SANS_VERDICT)
+            self._dire("info", "C'est le seul « peut-être » qui reste à revoir." if a_revoir else cp.SEULE_SANS_VERDICT)
 
     def _montrer_la_premiere(self) -> None:
         """« Montrer la première coupe » : la première à valider, comme « Suivante » ; toutes validées, la première

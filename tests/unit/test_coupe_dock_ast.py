@@ -844,7 +844,7 @@ def test_le_panneau_ne_recharge_jamais_les_couches_de_la_carte():
 def test_suivante_dit_quand_il_ne_reste_qu_une_detection_sans_verdict():
     """Signalé le 2026-12-23 : six tumulus, cinq validés, « Suivante » retombait sur le même sans rien dire."""
     aller = _corps(DOCK, "CoupePanel", "_aller")
-    assert "courant == self._fid and len(fids) > 1" in aller
+    assert "courant == self._fid and (len(fids) > 1 or a_revoir)" in aller
     assert aller.index("self._montrer_l_objet(couche, courant)") < aller.index("cp.SEULE_SANS_VERDICT")
 
 
@@ -879,3 +879,11 @@ def test_le_panneau_detruit_n_ecoute_plus_les_couches():
     corps = _corps(DOCK, "CoupePanel", "debrancher")
     assert "for signal, geste in self._ecoutes:" in corps and "signal.disconnect(geste)" in corps
     assert "self._couches_suivies.difference_update(" in _corps(DOCK, "CoupePanel", "_couches_retirees")
+
+
+def test_le_lot_peut_etre_se_parcourt_meme_en_passant_les_validees():
+    """Signalé le 2026-12-23 : « peut-être » est un verdict, « Passer les détections déjà validées » (cochée par
+    défaut) sautait donc tout le lot. Et choisir un lot montre aussitôt sa première détection."""
+    aller = _corps(DOCK, "CoupePanel", "_aller")
+    assert 'a_revoir = self._lot == "peut-etre"' in aller and "if a_revoir else" in aller
+    assert "self._aller(1)" in _corps(DOCK, "CoupePanel", "_lot_choisi")
