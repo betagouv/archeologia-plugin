@@ -2090,6 +2090,8 @@ class CoupePanel(QWidget):
     def _actualiser(self) -> None:
         """Lit ce qui est à montrer (la sélection de la couche courante, ou le trait tracé), lui trouve un
         terrain et montre sa coupe."""
+        if self.isVisible():                        # un projet ouvert panneau affiché remet le jaune plein de QGIS
+            self._alleger_la_selection()
         if self._mode == "trait":
             self._actualiser_le_trait()
             return

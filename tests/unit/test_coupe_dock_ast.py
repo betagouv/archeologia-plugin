@@ -846,3 +846,10 @@ def test_suivante_dit_quand_il_ne_reste_qu_une_detection_sans_verdict():
     aller = _corps(DOCK, "CoupePanel", "_aller")
     assert "courant == self._fid and len(fids) > 1" in aller
     assert aller.index("self._montrer_l_objet(couche, courant)") < aller.index("cp.SEULE_SANS_VERDICT")
+
+
+def test_la_selection_reste_en_contour_seul_quand_un_projet_s_ouvre():
+    """Signalé le 2026-12-23 : panneau déjà ouvert, un projet chargé remet le jaune plein de QGIS, qui cache la
+    détection. La couleur est revue à chaque objet montré, pas seulement à l'ouverture du panneau."""
+    actualiser = _corps(DOCK, "CoupePanel", "_actualiser")
+    assert "if self.isVisible():" in actualiser and "self._alleger_la_selection()" in actualiser

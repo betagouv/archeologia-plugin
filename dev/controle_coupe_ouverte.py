@@ -586,7 +586,7 @@ def controler(racine: Path, log) -> list:
     # Choisir les objets sur la carte : de vrais clics, sans « Suivante ».
     from qgis.core import QgsRectangle
     from qgis.PyQt.QtCore import QEvent, QPointF, Qt
-    from qgis.PyQt.QtGui import QMouseEvent
+    from qgis.PyQt.QtGui import QColor, QMouseEvent
 
     carte.resize(600, 600)
     carte.setExtent(QgsRectangle(X0, Y1 - COTE, X0 + COTE, Y1))
@@ -633,6 +633,16 @@ def controler(racine: Path, log) -> list:
     avec_carte._dessin.mesurer()
     marques = avec_carte._dessin.marques()
     avec_carte.afficher()
+    verdict("panneau ouvert : sélection en contour seul", carte.selectionColor().alpha() == 0)
+    carte.setSelectionColor(QColor(255, 255, 0))          # ce que fait QGIS en ouvrant un projet, panneau déjà affiché
+    avec_carte._suivante.click()
+    verdict("projet ouvert avec le panneau affiché : la sélection repasse en contour seul", carte.selectionColor().alpha() == 0)
+    avec_carte.ranger()
+    verdict("panneau fermé : la couleur de sélection du projet est rendue", carte.selectionColor() == QColor(255, 255, 0), carte.selectionColor().name())
+    avec_carte.afficher()
+    avec_carte.montrer_entite(tumulus, fids[3])
+    avec_carte._dessin.mesurer()
+    marques = avec_carte._dessin.marques()
     verdict("ouvrir le panneau ne vide pas la sélection", tumulus.selectedFeatureIds() == [fids[3]])
     avec_carte.ranger()
     avec_carte.afficher()
