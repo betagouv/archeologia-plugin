@@ -2,13 +2,16 @@
 
 Hauteur, largeur à mi-hauteur et flancs, puis la mesure demandée dans « Mesurer ▾ », chacune avec son nom ; à
 droite, d'où elles sont prises (le contour, ou les pieds de l'utilisateur). À l'étroit, les noms raccourcissent
-avant qu'une valeur ne soit coupée ; l'infobulle porte le texte entier.
+avant qu'une valeur ne soit coupée, puis les mesures de base cèdent la place à celle qu'on a demandée ;
+l'infobulle porte toujours le texte entier.
 """
 from __future__ import annotations
 
 from qgis.PyQt.QtCore import QRectF, Qt
 from qgis.PyQt.QtGui import QColor, QFont, QFontMetrics, QPainter, QPalette
 from qgis.PyQt.QtWidgets import QSizePolicy, QWidget
+
+from ...app.services.coupe_releve import BANDEAU
 
 ECART = 18
 
@@ -48,10 +51,16 @@ class BandeauMesures(QWidget):
                   ([(r.court, r.valeur or f"— ({r.raison})") for r in self._releves], fins[1]),
                   ([(r.court, r.valeur or "—") for r in self._releves], fins[1]),
                   ([(r.court, r.valeur.partition(" ± ")[0] or "—") for r in self._releves], fins[2])]
+        def place(mots, fin) -> int:
+            return sum(fm.horizontalAdvance(n + " ") + fm_gras.horizontalAdvance(v) + ECART for n, v in mots) + fm.horizontalAdvance(fin)
+
         for mots, fin in essais:
-            place = sum(fm.horizontalAdvance(n + " ") + fm_gras.horizontalAdvance(v) + ECART for n, v in mots) + fm.horizontalAdvance(fin)
-            if place <= largeur:
-                break
+            if place(mots, fin) <= largeur:
+                return mots, fin
+        # Trop étroit pour toutes : la mesure demandée (la dernière, après celles de base) reste, les autres s'en vont.
+        demandee, fin = len(mots) > len(BANDEAU), f"{fin} …".strip()
+        while len(mots) > 1 and place(mots, fin) > largeur:
+            mots.pop(-2 if demandee else -1)
         return mots, fin
 
     def paintEvent(self, _evenement):  # noqa: N802 — Qt

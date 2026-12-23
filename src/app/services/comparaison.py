@@ -30,6 +30,14 @@ COUPES_PRISES = (("grand", "De chaque objet : son grand axe (un tracé : au mili
                  ("toutes", "De chaque objet : toutes ses coupes proposées"))
 
 
+def bilan_de_la_selection(entres: int, demandes: int) -> str:
+    """« 3 objets ajoutés… », et ceux qui ne le sont pas : sans terrain, ou déjà là."""
+    debut = f"{entres} objet{'s' if entres > 1 else ''} ajouté{'s' if entres > 1 else ''} à la comparaison." if entres else "Aucun objet ajouté."
+    reste = demandes - entres
+    return debut + (f" {reste} autre{'s' if reste > 1 else ''} : pas de modèle de terrain, ou déjà dans la comparaison." if entres and reste else
+                    " Pas de modèle de terrain sous ces objets, ou ils sont déjà dans la comparaison." if reste else "")
+
+
 def rangs_pris(prise: str, nombre: int, lineaire: bool) -> List[int]:
     """Les rangs, parmi les coupes proposées d'un objet, qui rejoignent la comparaison."""
     if prise == "toutes" or nombre <= 1:

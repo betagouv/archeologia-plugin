@@ -22,7 +22,8 @@ def _fr(v: float, decimales: int = 1) -> str:
 
 
 def _signe(v: float, decimales: int = 2) -> str:
-    return f"{'+' if v >= 0 else '−'}{_fr(abs(v), decimales)}"
+    signe = "" if round(abs(v), decimales) == 0 else "+" if v > 0 else "−"      # jamais « −0,00 »
+    return f"{signe}{_fr(abs(v), decimales)}"
 
 
 # ── Mesures automatiques (A1) ────────────────────────────────────────────────────────────────────────
@@ -617,9 +618,10 @@ def fantome(p: cp.Profil, legende: str) -> Fantome:
     return [d - c for d in p.distances], valeurs_comparables(p), legende
 
 
-def profil_type(profils: Sequence[cp.Profil], pas: float = 0.5) -> Optional[Fantome]:
+def profil_type(profils: Sequence[cp.Profil], pas: float = 0.5, nom: str = "") -> Optional[Fantome]:
     """La médiane des coupes données, centrées sur leur emprise et rééchantillonnées au même pas. ``None``
-    avec moins de :data:`PROFIL_TYPE_MIN` coupes."""
+    avec moins de :data:`PROFIL_TYPE_MIN` coupes. ``nom`` : la couche d'où elles viennent, dite dans la légende (le
+    profil type reste affiché quand on passe à une autre)."""
     import warnings
 
     import numpy as np
@@ -641,7 +643,7 @@ def profil_type(profils: Sequence[cp.Profil], pas: float = 0.5) -> Optional[Fant
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", category=RuntimeWarning)
         mediane = np.nanmedian(np.vstack(pile), axis=0)
-    return [float(v) for v in grille], [float(v) for v in mediane], f"profil type ({len(pile)} validées « oui »)"
+    return [float(v) for v in grille], [float(v) for v in mediane], f"profil type{f' de « {nom} »' if nom else ''} ({len(pile)} validées « oui »)"
 
 
 # ── Échelle verticale (A7) ───────────────────────────────────────────────────────────────────────────

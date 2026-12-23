@@ -285,7 +285,7 @@ Le panneau **Coupe** ne sert pas qu'à valider : il coupe le terrain partout où
 
 Le menu ne dit pas quelle mesure convient : une hauteur mesurée sur une plateforme dans un versant est un chiffre exact, mais pas la hauteur d'une butte.
 
-**Déplacer les pieds.** Au bas de la coupe, une poignée marque chaque bord de la structure. Le contour détecté n'est pas toujours le pied : tirez la poignée jusqu'au vrai pied, la ligne de sol et toutes les mesures suivent. Vos pieds sont retenus pour cette coupe tant que le panneau est ouvert ; **Mesurer ▾ › Revenir au contour** les oublie. Le volume, lui, prend le contour mis à l'échelle de vos pieds.
+**Déplacer les pieds.** Au bas de la coupe, une poignée marque chaque bord de la structure. Le contour détecté n'est pas toujours le pied : tirez la poignée jusqu'au vrai pied, la ligne de sol et toutes les mesures suivent. Vos pieds sont retenus pour cette coupe tant que le panneau est ouvert ; **Mesurer ▾ › Revenir au contour** les oublie. Sur un trait tracé, une mesure attend que vous cliquiez les deux pieds : choisissez-la une seconde fois pour y renoncer. Le volume, lui, prend le contour mis à l'échelle de vos pieds.
 
 **Deux hauteurs, deux noms.** Le titre donne le **relief de la surface**, mesuré sur toute la détection contre un plan ; le bandeau donne la hauteur **le long de cette coupe**. Elles diffèrent souvent. Quand l'une dit bosse et l'autre creux, le bandeau l'écrit : « signe contraire au relief de la surface ». C'est fréquent sur une plateforme taillée dans une pente.
 
@@ -299,7 +299,7 @@ La flèche du bouton **+ Comparer** évite de chercher les objets un par un :
 - **Ajouter les objets sélectionnés** : ceux que vous avez sélectionnés dans la couche affichée par le panneau.
 - **Ajouter toutes les coupes de l'objet affiché** : grand et petit axe, ou les trois coupes d'un tracé.
 - Dessous, ce que chaque objet choisi apporte : son grand axe, son petit axe, ou toutes ses coupes.
-- **Forme habituelle des « oui »** (profil type) : cochée, dessine en tirets-points, derrière la coupe, la médiane des coupes des détections que vous avez validées « oui » dans la couche ; il en faut cinq au moins.
+- **Forme habituelle des « oui »** (profil type) : cochée, dessine en tirets-points, derrière la coupe, la médiane des coupes des détections que vous avez validées « oui » dans la couche ; il en faut cinq au moins. Elle reste affichée quand vous passez à une autre couche ou à un trait : sa légende nomme la couche d'où elle vient.
 
 Une fois la comparaison faite :
 

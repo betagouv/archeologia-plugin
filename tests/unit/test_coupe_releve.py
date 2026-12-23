@@ -135,3 +135,26 @@ def test_le_terrain_voisin():
     assert "sort nettement" in v.conclusion("volume")
     v = cr.terrain_voisin(_mnt(z), emprise, [Point(100, 100).buffer(60).difference(Point(100, 100).buffer(12))])
     assert v.ecartes == 8 and "trop peu" in v.conclusion("relief")
+
+
+def test_aucune_valeur_nulle_avec_un_signe_ou_un_sens():
+    """« −0,00 m » et « 0,00 m, plus bas côté B » (banc de gestes au hasard, 2026-12-23)."""
+    assert cm._signe(-0.001) == "0,00" == cm._signe(0.0) and cm._signe(-0.006) == "−0,01"
+    plat = _profil(lambda x: 100.0 - 1e-5 * x)
+    assert cr.relever("marche", plat, R).valeur == cr.MARCHE_NULLE
+    assert cr.relever("corde", plat, R).valeur == "0,00 m"
+    plat.altitudes = [100 + 1e-4 * math.sin(d) for d in plat.distances]
+    assert cr.relever("sillons", plat, R).raison
+
+
+def test_le_profil_type_nomme_sa_couche():
+    fantome = cm.profil_type([_profil(lambda x: 100 + _butte(x)) for _ in range(cm.PROFIL_TYPE_MIN)], nom="Tumulus")
+    assert fantome[2] == f"profil type de « Tumulus » ({cm.PROFIL_TYPE_MIN} validées « oui »)"
+
+
+def test_bilan_de_la_selection():
+    from app.services import comparaison as cmp_
+
+    assert cmp_.bilan_de_la_selection(3, 3) == "3 objets ajoutés à la comparaison."
+    assert cmp_.bilan_de_la_selection(1, 3).startswith("1 objet ajouté à la comparaison. 2 autres : pas de modèle")
+    assert "ajoutés" not in cmp_.bilan_de_la_selection(0, 2)

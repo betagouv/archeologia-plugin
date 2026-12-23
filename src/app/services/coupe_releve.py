@@ -54,6 +54,7 @@ REPLAT_PENTE_MIN = 0.07         # sous 7 %, pas de versant à aplanir
 REPLAT_LONGUEUR_MIN_M = 3.0
 REPLAT_ECART_M = 0.15           # le replat reste à moins de 15 cm d'une droite
 MARCHE_PORTEE_M = 13.0          # le terrain lu de part et d'autre d'une marche
+SILLONS_RELIEF_MIN_M = 0.01    # sous le centimètre, ce n'est pas un relief
 SILLONS_NETTETE = 0.4           # ressemblance minimale du relief à lui-même, décalé d'un pas
 
 Point = Tuple[float, float]
@@ -278,6 +279,7 @@ def sillons(p: cp.Profil) -> Optional[Tuple[float, float]]:
 
 SANS_SOL = "pas de ligne de sol : trop peu de terrain de chaque côté"
 SANS_RELIEF = "aucun relief entre les pieds"
+MARCHE_NULLE = "nul, même niveau des deux côtés"
 VOLUME_D_UN_TRAIT = "un trait seul ne donne pas de volume"
 VOLUME_D_UN_LINEAIRE = "structure longue : prenez l'aire de la section"
 VOLUME_ABSENT = "pas assez de terrain autour du contour"
@@ -305,12 +307,13 @@ def relever(cle: str, p: Optional[cp.Profil], resolution: float, volume: Optiona
             return r
         (pa, oa), (pb, ob), milieu = m
         ya, yb = pa * milieu + oa, pb * milieu + ob
-        r.valeur = f"{cm._fr(abs(yb - ya), 2)} m, plus {'haut' if yb > ya else 'bas'} côté B"
+        r.valeur = (f"{cm._fr(abs(yb - ya), 2)} m, plus {'haut' if yb > ya else 'bas'} côté B"
+                    if round(abs(yb - ya), 2) > 0 else MARCHE_NULLE)
         r.traits = [[(d[0], pa * d[0] + oa), (milieu, ya), (milieu, yb), (d[-1], pb * d[-1] + ob)]]
         return r
     if cle == "sillons":
         s = sillons(p)
-        if s is None:
+        if s is None or s[1] < SILLONS_RELIEF_MIN_M:
             r.raison = "rien ne se répète nettement entre les pieds"
         else:
             r.valeur = f"un tous les {cm._fr(s[0])} m, relief moyen {cm._fr(s[1], 2)} m"

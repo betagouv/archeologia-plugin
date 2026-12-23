@@ -625,7 +625,7 @@ def test_la_coupe_de_comparaison_reste_dans_le_cadre():
     cadre par le haut. L'échelle ajustée tient compte de la coupe de comparaison, comme des points du nuage."""
     echelle = _corps(DOCK, "ProfilWidget", "_echelle")
     assert "self._fantome_dessine()" in echelle and echelle.index("_fantome_dessine") < echelle.index("impose is not None")
-    assert "self._fantome_dessine()" in _corps(DOCK, "ProfilWidget", "paintEvent")
+    assert "self._fantome_dessine()" in _corps(DOCK, "ProfilWidget", "_peindre")
 
 
 def test_les_reglages_de_la_coupe_sont_reunis_sous_elle():
@@ -660,7 +660,7 @@ def test_on_peut_retirer_la_pente_d_un_trait_trace():
     courante = _corps(DOCK, "CoupePanel", "_coupe_courante")
     assert "cr.avec_pieds(profil, *pieds, self._mnt.resolution)" in _corps(DOCK, "CoupePanel", "_avec_les_pieds")
     assert "cm.avec_pente_d_ensemble(profil)" in courante
-    dessin = _corps(DOCK, "ProfilWidget", "paintEvent")
+    dessin = _corps(DOCK, "ProfilWidget", "_peindre")
     assert "pr.sol is not None and not pr.sol_d_ensemble and" in dessin      # « tirets : … » retiré le 2026-12-22
     assert "pente d'ensemble retirée" in dessin
     assert 'if k[0] != "trait"' in _corps(DOCK, "CoupePanel", "montrer_trait")
@@ -676,7 +676,7 @@ def test_mesures_automatiques_sur_un_trait_agit_des_le_clic():
     suivre = _corps(DOCK, "CoupePanel", "_suivre_la_mesure")
     assert "cm.MESURER_UN_PIED" in suivre and "cm.MESURER_L_AUTRE_PIED" in suivre
     assert "self._dessin.marquee.connect(self._suivre_la_mesure)" in DOCK
-    assert "self._consigne and not self._en_export" in _corps(DOCK, "ProfilWidget", "paintEvent")
+    assert "self._consigne and not self._en_export" in _corps(DOCK, "ProfilWidget", "_peindre")
     assert "STRUCTURE_ENTRE_LES_MARQUES" not in DOCK
 
 
@@ -734,7 +734,7 @@ def test_la_carte_nomme_les_deux_bouts_du_trait():
     # carte comme dans la coupe ; l'axe d'un profil en long, seulement ses deux bouts.
     assert 'if len(bouts) > 2 and self._mode != "trait":' in montrer
     assert "nommer_les_sommets=True" in _corps(DOCK, "CoupePanel", "_coupe_courante")
-    dessin = _corps(DOCK, "ProfilWidget", "paintEvent")
+    dessin = _corps(DOCK, "ProfilWidget", "_peindre")
     assert "cm.lettre(len(pr.sommets) - 1) if pr.sommets else \"B\"" in dessin and "(pr.sommets or [])[1:-1]" in dessin
     assert montrer.index("lettre.placer(None, None)") < montrer.index("if segment is None:")     # retirées à chaque trait
     assert "*self._lettres" in _corps(DOCK, "CoupePanel", "ranger")
@@ -762,7 +762,7 @@ def test_un_panneau_detruit_ne_repond_plus_au_projet():
 
 def test_les_lettres_de_la_coupe_sont_en_gras():
     """Demande de l'utilisateur (2026-12-22) : « rends les lettres plus visibles sur le graph (en gras) »."""
-    dessin = _corps(DOCK, "ProfilWidget", "paintEvent")
+    dessin = _corps(DOCK, "ProfilWidget", "_peindre")
     assert "grasse.setBold(True)" in dessin
     assert dessin.count("p.setFont(grasse)") >= 2          # les deux bouts, et les points intermédiaires
     assert 'int(Qt.AlignmentFlag.AlignLeft), "A")' in dessin and "int(Qt.AlignmentFlag.AlignRight), fin)" in dessin
@@ -780,8 +780,9 @@ def test_une_coupe_ne_rejoint_la_comparaison_que_par_le_bouton():
 
 def test_la_comparaison_quitte_la_carte_le_projet_et_les_planches():
     assert "self._effacer_les_comparees()" in _corps(DOCK, "CoupePanel", "ranger")
-    assert "projet.cleared.connect(self._vider_la_comparaison)" in _corps(DOCK, "CoupePanel", "__init__")
-    assert "cleared.disconnect(self._vider_la_comparaison)" in _corps(DOCK, "CoupePanel", "debrancher")
+    assert "projet.cleared.connect(self._projet_vide)" in _corps(DOCK, "CoupePanel", "__init__")
+    assert "self._vider_la_comparaison()" in _corps(DOCK, "CoupePanel", "_projet_vide")
+    assert "cleared.disconnect(self._projet_vide)" in _corps(DOCK, "CoupePanel", "debrancher")
     planches = _corps(DOCK, "CoupePanel", "ecrire_des_planches")
     assert "comparees, self._comparees = self._comparees, []" in planches and "self._comparees = comparees" in planches.split("finally:")[1]
 
@@ -813,7 +814,7 @@ def test_chaque_coupe_comparee_a_les_points_de_son_nuage():
     lire = _corps(DOCK, "CoupePanel", "_lire_les_nuages_compares")
     assert "self._points_du_nuage(c.dossier, " in lire                       # le nuage du traitement de la coupe
     assert "self._lire_les_nuages_compares()" in _corps(DOCK, "CoupePanel", "_poser_la_comparaison")
-    assert "self._semer(p, semis, k.couleur" in _corps(DOCK, "ProfilWidget", "paintEvent")
+    assert "self._semer(p, semis, k.couleur" in _corps(DOCK, "ProfilWidget", "_peindre")
     assert "self._semer(" in _corps(DOCK, "ProfilWidget", "_peindre_la_grille")
 
 

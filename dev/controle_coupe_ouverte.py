@@ -884,6 +884,106 @@ def controler(racine: Path, log) -> list:
         vus.add(avec_carte._fid)
     verdict("lot des « oui » : tous relus, « Passer… » cochée", len(vus) == 5, str(sorted(vus)))
     lots["toutes"].trigger()
+    # ── ce que le banc de gestes au hasard a trouvé (2026-12-23) ────────────────────────────────────
+    from qgis.PyQt.QtGui import QFont, QFontMetrics
+
+    def vue(p) -> tuple:
+        return (p._fid, p._dessin._export[2], p._dessin.marques(), p._position, p._speciale, p._libre, [tuple(q) for q in p._trait_montre],
+                sorted(p._couche.selectedFeatureIds()))
+
+    panneau.montrer_entite(talus, sorted(f.id() for f in talus.getFeatures())[1])
+    panneau._glissiere.setValue(370)
+    panneau._dessin._poser_les_marques([5, 20])
+    avant = vue(panneau)
+    panneau.ecrire_des_planches(str(racine / "planche_vue.pdf"))
+    verdict("une planche rend la coupe, sa place sur le tracé et les marques telles quelles", vue(panneau) == avant, f"{avant} → {vue(panneau)}")
+    panneau.montrer_entite(tumulus, fids[0])
+    panneau._choisir_coupe(1)
+    panneau._dessin._poser_les_marques([5, 20])
+    tumulus.selectByIds(fids[:2])
+    avant = vue(panneau)
+    panneau.ecrire_des_planches(str(racine / "planches_vue.pdf"), toutes_les_oui=True)
+    verdict("les planches des « oui » aussi, et la sélection", vue(panneau) == avant, f"{avant} → {vue(panneau)}")
+
+    panneau._pieds[panneau._cle_de_la_coupe()] = (12.0, 30.0)
+    panneau._tracer()
+    tumulus.removeSelection()
+    panneau._actualiser()
+    verdict("sans coupe montrée, « Revenir au contour » est grisé", not panneau._action_contour.isEnabled())
+    panneau.montrer_entite(tumulus, fids[1])
+    calcul, panneau._coupe_courante = panneau._coupe_courante, lambda: 1 / 0
+    panneau.montrer_entite(tumulus, fids[0])
+    verdict("coupe impossible à calculer : le bandeau ne garde pas les mesures d'avant", panneau._bandeau.texte() == "", panneau._bandeau.texte())
+    panneau._coupe_courante = calcul
+
+    panneau.montrer_trait([(X0 + 50, Y1 - 50)] * 2, l93)
+    verdict("un trait sans longueur : refusé, et dit", not panneau._dessin.a_une_coupe() and "trop court" in panneau._dessin._message, panneau._dessin._message)
+    panneau.montrer_trait([(X0 + 60, Y1 - 100), (X0 + 140, Y1 - 100)], l93)
+    if panneau._mesure:
+        panneau._actions_mesures[panneau._mesure].trigger()
+    panneau._mesure_guidee = False
+    panneau._actions_mesures["haut"].trigger()
+    demande = bool(panneau._dessin._consigne)
+    panneau._actions_mesures["haut"].trigger()
+    verdict("mesure en attente de ses pieds : la redemander l'abandonne", demande and not panneau._dessin._consigne and not panneau._mesure,
+            f"{demande} {panneau._dessin._consigne!r} {panneau._mesure!r}")
+
+    peindre, panneau._dessin._echelle = panneau._dessin._echelle, lambda: 1 / 0
+    crochet, sys.excepthook = sys.excepthook, lambda _t, e, _tb: erreurs_de_dessin.append(str(e))
+    erreurs_de_dessin: list = []
+    try:
+        panneau._dessin.grab()
+    finally:
+        sys.excepthook = crochet
+        panneau._dessin._echelle = peindre
+    verdict("un dessin qui échoue ne laisse pas de peintre ouvert (QGIS plantait au suivant)", not erreurs_de_dessin, str(erreurs_de_dessin))
+
+    panneau.montrer_entite(tumulus, fids[0])
+    if panneau._mesure != "vol":
+        panneau._actions_mesures["vol"].trigger()
+    debords = []
+    gras = QFont(panneau._bandeau.font())
+    gras.setBold(True)
+    for largeur in range(150, 1300, 50):
+        mots, fin = panneau._bandeau.morceaux(largeur)
+        place = (sum(QFontMetrics(panneau._bandeau.font()).horizontalAdvance(n + " ") + QFontMetrics(gras).horizontalAdvance(v) + 18 for n, v in mots)
+                 + QFontMetrics(panneau._bandeau.font()).horizontalAdvance(fin))
+        if (place > largeur and len(mots) > 1) or mots[-1][0] != "Volume":
+            debords.append((largeur, len(mots)))
+    verdict("bandeau à l'étroit : la mesure demandée reste entière, les autres cèdent la place", not debords, str(debords))
+
+    panneau._vider_la_comparaison()
+    hors = QgsVectorLayer("Polygon?crs=EPSG:2154", "Hors terrain", "memory")
+    for x in (900000, 900100):
+        f = QgsFeature()
+        f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(x, 6500000)).buffer(5, 8))
+        hors.dataProvider().addFeatures([f])
+    charger(hors)
+    QApplication.processEvents()
+    panneau.montrer_entite(hors, 1)
+    hors.selectAll()
+    panneau._ajouter_la_selection()
+    verdict("objets sans terrain : la comparaison ne prétend pas les avoir ajoutés", "2 objets ajoutés" not in etat() and not panneau._comparees, etat())
+
+    autre = QgsProject()
+    neuf = cd.CoupePanel(autre, None)
+    autre.addMapLayer(mnt.clone())
+    neuf.montrer_trait([(X0 + 60, Y1 - 100), (X0 + 140, Y1 - 100)], l93)
+    neuf._comparer(([0.0, 1.0], [0.0, 0.0], "essai"))
+    a_une_coupe = neuf._dessin.a_une_coupe()
+    autre.clear()
+    QApplication.processEvents()
+    verdict("autre projet : le trait tracé et le profil type de l'ancien s'en vont",
+            a_une_coupe and neuf._trait is None and neuf._dessin.comparaison() is None and neuf._combo.count() == 0, f"{a_une_coupe} {neuf._trait} {neuf._combo.count()}")
+    refus: list = []
+    for geste in (neuf._revenir_au_contour, lambda: neuf._exporter_des_planches(True), neuf._montrer_le_terrain_voisin, neuf._garder_la_coupe,
+                  neuf._actions_mesures["vol"].trigger):
+        try:
+            geste()
+        except Exception as e:  # noqa: BLE001
+            refus.append(str(e))
+    verdict("projet vide : aucun geste ne lève d'erreur", not refus, str(refus))
+    neuf.debrancher()
     # Extension rechargée : le panneau est détruit, les couches restent ; un verdict ne le rappelle plus.
     from qgis.PyQt import sip
 
