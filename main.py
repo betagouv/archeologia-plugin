@@ -32,7 +32,7 @@ class ArcheologiaPipelinePlugin:
         self.iface.addPluginToMenu(self.tr("Archéolog'IA"), self.help_action)
         # Panneau « Coupe » : la coupe du terrain sous la détection sélectionnée, les verdicts, la suivante.
         # Dans le menu et dans la barre d'outils, à côté de l'assistant : une case qui suit la visibilité du panneau.
-        self.coupe_action = QAction(QIcon(os.path.join(plugin_dir, 'data', 'icon_coupe.svg')),
+        self.coupe_action = QAction(QIcon(os.path.join(plugin_dir, 'data', 'icon_coupe.png')),
                                     self.tr("Coupe"), self.iface.mainWindow())
         self.coupe_action.setObjectName("ArcheologiaCoupeAction")
         self.coupe_action.setCheckable(True)

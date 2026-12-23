@@ -211,7 +211,7 @@ Pour une dalle, les détections de toutes les structures se superposent sans dou
 
 ## Valider avec la coupe
 
-Le panneau **Coupe** s'ouvre par son icône dans la barre d'outils, par le menu Extensions ▸ Archéolog'IA, ou par le bouton de fin de traitement. Il s'ancre sous la carte et montre, pour la détection sélectionnée, ce que l'image d'un indice ne dit pas : le terrain en travers d'elle.
+Le panneau **Coupe** s'ouvre par son icône dans la barre d'outils, par le menu Extensions ▸ Archéolog'IA, ou par le bouton de fin de traitement. Il s'ancre sous la carte et montre, pour la détection sélectionnée, ce que l'image d'un indice ne dit pas : le terrain en travers d'elle. Sa barre de titre dit ce que vous regardez : l'objet, à la couleur de sa couche, sa fiabilité et ses mesures ; **Aide** ouvre cette page, les deux boutons suivants détachent le panneau et le ferment.
 
 [![Le panneau Coupe : la coupe du terrain sous une dépression, deux marques et leur cote, les trois verdicts et le bouton Exporter](img/coupe-detections.png)](img/coupe-detections.png)
 

@@ -70,6 +70,7 @@ from ..app.services.place_libre import Occupation
 from . import coupe_ecritures as ce
 from .theme import eclaircir
 from .widgets.bandeau_mesures import BandeauMesures
+from .widgets.barre_titre import BarreDeTitre
 from .widgets.bande_comparaison import BandeComparaison, trait_de_coupe
 from .widgets.etiquette_elidee import EtiquetteElidee
 
@@ -1696,6 +1697,11 @@ class CoupePanel(QWidget):
         racine = QVBoxLayout(self)
         racine.setContentsMargins(8, 6, 8, 6)
         racine.setSpacing(4)
+        self.barre_titre = BarreDeTitre(TITRE)      # ``CoupeDock`` en fait la barre de titre de son panneau
+        self.barre_titre.ancrable(False)
+        self.barre_titre.aide.connect(self._ouvrir_l_aide)
+        self._titre = self.barre_titre.mesures      # ce que la coupe montre : fiabilité et mesures de la surface
+        racine.addWidget(self.barre_titre)
 
         haut = QHBoxLayout()
         # Un seul geste : un bouton, pas un menu.
@@ -1722,12 +1728,7 @@ class CoupePanel(QWidget):
         self._combo.currentIndexChanged.connect(self._couche_choisie)
         self._combo.activated.connect(self._structure_choisie)
         haut.addWidget(self._combo)
-        self._titre = EtiquetteElidee("")           # points de suspension, texte entier en infobulle
-        police = QFont(self.font())
-        police.setBold(True)
-        self._titre.setFont(police)
-        self._titre.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        haut.addWidget(self._titre, 1)
+        haut.addStretch(1)
         # Les coupes proposées, à droite du titre : deux pour une structure compacte, trois pour un linéaire.
         self._ligne_coupes = QHBoxLayout()
         self._ligne_coupes.setSpacing(2)
@@ -2768,7 +2769,7 @@ class CoupePanel(QWidget):
         self._axe, self._lineaire, self._volume, self._trait_terrain, self._trait_montre = None, False, None, [], []
         self._terrain, self._mnt, self._densite, self._dossier, self._terrain_partiel = None, None, None, None, False
         self._sans_mesure()
-        self._titre.set_texte("")
+        self._titrer("")
         self._alertes, self._faits = [], []
         self._composer_etat()
         self._dessin.setToolTip("")
@@ -2818,7 +2819,7 @@ class CoupePanel(QWidget):
         if mnt is None:
             self._vider(cp.VIDE_SANS_MNT if detections else cs.AUCUN_TERRAIN)   # pas de coupe ; verdict et parcours restent
             self._fid, self._entite = ids[0], entite
-            self._titre.set_texte(self._nom_de_l_objet(self._couche, self._fid))
+            self._titrer(self._nom_de_l_objet(self._couche, self._fid))
             self._attributs = self._attributs_de(entite, False, None)
             self._activer_gestes()
             return
@@ -2855,7 +2856,7 @@ class CoupePanel(QWidget):
                 self._longueur.blockSignals(False)
         self._poser_boutons_de_coupe(lineaire)
         # Le nom de la structure est dans la liste, juste à gauche : le titre ne le répète pas.
-        self._titre.set_texte(cp.titre(self._nom_de_l_objet(self._couche, self._fid), self._attributs, sol_d_abord=True))
+        self._titrer(cp.titre(self._nom_de_l_objet(self._couche, self._fid), self._attributs, sol_d_abord=True))
         self._activer_gestes()
         self._suivre_en_3d()
         self._tracer()
@@ -2900,7 +2901,7 @@ class CoupePanel(QWidget):
         if longueur < 2 * mnt.resolution:
             self._vider(VIDE_TRAIT_COURT)
             return
-        self._titre.set_texte(f"Trait de {_nombre(longueur, 0)} m" + (f" en {len(points) - 1} tronçons" if len(points) > 2 else ""))
+        self._titrer(f"Trait de {_nombre(longueur, 0)} m" + (f" en {len(points) - 1} tronçons" if len(points) > 2 else ""))
         self._activer_gestes()
         self._suivre_en_3d()
         self._tracer()
@@ -4192,6 +4193,21 @@ class CoupePanel(QWidget):
         nom = self._nom_de_l_objet(couche, fid)
         return f"{couche.name()} n° {fid}" + (f" ({nom})" if nom else "")
 
+    def _titrer(self, texte: str) -> None:
+        """La barre de titre : l'objet dont on voit la coupe, à la couleur de sa couche, et ses mesures."""
+        self._titre.set_texte(texte)
+        if self._mode == "trait":
+            self.barre_titre.montrer(f"Trait {self._no_trait}" if texte else "", self.palette().color(QPalette.ColorRole.Text))
+        elif self._fid is None or not self._couche_vivante():
+            self.barre_titre.montrer("", None)
+        else:
+            self.barre_titre.montrer(f"{self._couche.name()} n° {self._fid}", _couleur_de(self._couche))
+
+    def _ouvrir_l_aide(self) -> None:
+        from .dialogs.aide_dialog import ouvrir_aide
+
+        ouvrir_aide(Path(__file__).resolve().parents[2] / "aide", parent=self.window(), cle="resultats", ancre="valider-avec-la-coupe")
+
     def _nom_de_la_coupe(self) -> str:
         """Le nom d'une coupe comparée : « Tumulus n° 12 · Grand axe », « Trait 2 »."""
         coupe = self._dessin._export[2]
@@ -5266,6 +5282,11 @@ class CoupeDock(QDockWidget):
         self.setObjectName(NOM_OBJET)
         self.panneau = CoupePanel(QgsProject.instance(), iface.mapCanvas(), self)
         self.setWidget(self.panneau)
+        barre = self.panneau.barre_titre
+        barre.ancrable(True)
+        self.setTitleBarWidget(barre)
+        barre.fermer.connect(self.close)
+        barre.detacher.connect(lambda: self.setFloating(not self.isFloating()))
         from . import vue_3d
 
         if vue_3d.disponible():

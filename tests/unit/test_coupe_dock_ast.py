@@ -253,7 +253,7 @@ def test_p13_les_champs_de_la_coupe_libre_se_nomment():
 def test_p5_titre_et_etat_elides_et_structure_ecrite_une_fois():
     """Le titre et la ligne d'état étaient coupés net, au milieu d'un mot sous Qt6 : étiquettes élidées (points
     de suspension, texte entier en infobulle). Le nom de la structure, déjà dans la liste voisine, quitte le titre."""
-    assert DOCK.count("EtiquetteElidee(") == 2 and "self._etat.setText(" not in DOCK and "self._titre.setText(" not in DOCK
+    assert DOCK.count("EtiquetteElidee(") == 1 and "self._etat.setText(" not in DOCK and "self._titre.setText(" not in DOCK
     assert 'cp.titre(self._nom_de_l_objet(self._couche, self._fid), self._attributs, sol_d_abord=True)' in DOCK
     elide = (RACINE / "src" / "ui" / "widgets" / "etiquette_elidee.py").read_text(encoding="utf-8")
     assert enums_plats(elide) == [] and "ElideRight" in elide and "def texte(" in elide
@@ -362,8 +362,8 @@ def test_p17_le_panneau_s_ouvre_depuis_la_barre_d_outils():
     """Une icône à côté de celle de l'assistant : une case qui suit la visibilité du panneau, retirée de la
     barre d'outils au déchargement."""
     assert "self.iface.addToolBarIcon(self.coupe_action)" in MAIN and "self.iface.removeToolBarIcon(self.coupe_action)" in MAIN
-    assert "self.coupe_action.setCheckable(True)" in MAIN and "icon_coupe.svg" in MAIN
-    assert (RACINE / "data" / "icon_coupe.svg").is_file()
+    assert "self.coupe_action.setCheckable(True)" in MAIN and "icon_coupe.png" in MAIN
+    assert (RACINE / "data" / "icon_coupe.png").is_file()
     assert 'NOM_ACTION = "ArcheologiaCoupeAction"' in DOCK and 'setObjectName("ArcheologiaCoupeAction")' in MAIN
     assert "self._action.setChecked(not self.isHidden())" in DOCK and "def masquer(" in DOCK
 

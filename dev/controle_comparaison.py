@@ -596,7 +596,43 @@ def _couleurs_du_tableau(b: Banc, palette) -> tuple:
     return not manque, ", ".join(manque)
 
 
-PARTIES = (remontrer, limites_d_un_trait, objets_disparus, exports, ce_que_la_vue_ne_montre_pas, plusieurs_a_la_fois, ce_qui_distingue, panneau_range)
+def barre_de_titre(b: Banc) -> None:
+    """Le haut du panneau ancré (retour de l'utilisateur, 2026-12-23 : « trop simple ») : l'objet montré, et trois boutons."""
+    from archeo.src.ui import coupe_dock as cd
+    from qgis.PyQt.QtCore import QPoint, Qt
+    from qgis.PyQt.QtTest import QTest
+    from qgis.PyQt.QtWidgets import QMainWindow
+
+    p, verdict = b.p, b.verdict
+    p.montrer_entite(b.tumulus, 2)
+    barre = p.barre_titre
+    verdict("barre de titre : l'objet montré, sa couleur et ses mesures en entier", "n° 2" in barre.objet.text() and barre._pastille.couleur is not None
+            and "relief de la surface" in barre.mesures.text() and "…" not in barre.mesures.text(), f"{barre.objet.text()} | {barre.mesures.text()}")
+    fenetre = QMainWindow()
+    fenetre.resize(1300, 700)
+    dock = cd.CoupeDock(SimpleNamespace(mainWindow=lambda: fenetre, mapCanvas=lambda: p._canevas), fenetre)
+    fenetre.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, dock)
+    fenetre.show()
+    attendre(150)
+    barre = dock.panneau.barre_titre
+    verdict("panneau ancré : c'est elle qui sert de titre, une seule fois", dock.titleBarWidget() is barre and barre.isVisible()
+            and barre.mapTo(dock, QPoint(0, 0)).y() < dock.panneau.mapTo(dock, QPoint(0, 0)).y())
+    fenetre.grab().save(str(b.racine / "barre_de_titre.png"))
+    barre._boutons["detacher"].click()
+    detache = dock.isFloating()
+    barre._boutons["detacher"].click()
+    verdict("détacher, puis rattacher", detache and not dock.isFloating())
+    QTest.mouseDClick(barre.mesures, Qt.MouseButton.LeftButton)
+    attendre(50)
+    verdict("double-clic sur le titre : le panneau se détache, comme les autres de QGIS", dock.isFloating())
+    dock.setFloating(False)
+    barre._boutons["fermer"].click()
+    verdict("la croix ferme le panneau", dock.isHidden())
+    dock.panneau.debrancher()
+    fenetre.close()
+
+
+PARTIES = (barre_de_titre, remontrer, limites_d_un_trait, objets_disparus, exports, ce_que_la_vue_ne_montre_pas, plusieurs_a_la_fois, ce_qui_distingue, panneau_range)
 
 
 if __name__ == "__main__":
