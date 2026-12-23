@@ -2915,12 +2915,12 @@ class CoupePanel(QWidget):
         self._fid, self._geometrie, self._segments, self._attributs, self._entite = None, None, [], {}, None
         self._axe, self._lineaire, self._volume, self._trait_terrain, self._trait_montre = None, False, None, [], []
         self._terrain, self._mnt, self._densite, self._dossier, self._terrain_partiel = None, None, None, None, False
-        self._sans_mesure()
         self._titrer("")
         self._alertes, self._faits = [], []
         self._composer_etat()
         self._dessin.setToolTip("")
         self._dessin.dire(message, proposer_la_premiere=message in (cp.VIDE_SELECTION, VIDE_SELECTION_COUCHE))
+        self._sans_mesure()                         # une fois la coupe oubliée : avant, sa cote bleue restait sur la carte
         self._poser_la_comparaison()                # elle reste, même sans coupe montrée
         self._poser_boutons_de_coupe(False)
         self._activer_gestes()

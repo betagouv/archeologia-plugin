@@ -655,12 +655,14 @@ def controler(racine: Path, log) -> list:
     panneau._choisir_speciale("empilees")
     p = panneau._dessin.profil()
     sommets = [max(c) for c in p.empilees] if p is not None and p.empilees else []
+    verdict("coupes empilées : « Retirer la pente » est grisée", not panneau._pente.isEnabled())
     verdict("coupes empilées d'un talus variable : le faisceau s'ouvre", bool(sommets) and max(sommets) - min(sommets) > 0.4,
             etat())
     capture("08b_coupes_empilees_talus_variable")
     panneau.montrer_entite(talus, sorted(f.id() for f in talus.getFeatures())[0])
     panneau._choisir_speciale("long")
     p = panneau._dessin.profil()
+    verdict("profil en long : « Retirer la pente » est grisée", not panneau._pente.isEnabled())
     verdict("profil en long", p is not None and p.empilees is None and 100 < p.longueur < 150, f"{p.longueur:.0f} m")
     capture("09_profil_en_long")
     # ── couches de l'archéologue ────────────────────────────────────────────────────────────────────
@@ -1225,6 +1227,19 @@ def controler(racine: Path, log) -> list:
     avec_carte.montrer_trait([(X0 + 20, Y1 - 40), (X0 + 60, Y1 - 40)], l93)
     verdict("vue 3D : un autre trait, elle le suit", fausse.camera.vise is not None and math.hypot(fausse.camera.vise[0] - X0 - 40, fausse.camera.vise[1] - Y1 + 40) < 1 and len(en_3d("trait")) == 1,
             str(fausse.camera.vise))
+    avec_carte._pieds_poses(10.0, 25.0)
+    mesuree = cote_sur_la_carte()
+    avec_carte.supprimer_le_trait()
+    verdict("trait mesuré puis supprimé : la ligne de cote quitte aussitôt la carte", len(mesuree) == 3 and not cote_sur_la_carte(),
+            f"{len(mesuree)} lignes avant, {len(cote_sur_la_carte())} après")
+    avec_carte.montrer_trait([(X0 + 20, Y1 - 40), (X0 + 60, Y1 - 40)], l93)
+    avec_carte._pieds_poses(10.0, 25.0)
+    mesuree = cote_sur_la_carte()
+    tumulus.removeSelection()
+    avec_carte._couche, avec_carte._mode = tumulus, "detections"
+    avec_carte._actualiser()
+    verdict("trait mesuré, puis plus rien à montrer : elle la quitte de même", len(mesuree) == 3 and not cote_sur_la_carte(), str(len(cote_sur_la_carte())))
+    avec_carte.montrer_trait([(X0 + 20, Y1 - 40), (X0 + 60, Y1 - 40)], l93)
     avec_carte.supprimer_le_trait()
     verdict("vue 3D : le trait supprimé quitte aussi le relief", vue._trait is not None and not en_3d("trait"), str(en_3d("trait")))
     # ── les marques de la coupe, sur la carte et sur le relief (demande du 2026-12-23) ────────────────
