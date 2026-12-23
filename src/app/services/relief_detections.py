@@ -97,12 +97,14 @@ class Bilan:
 
 class Raster:
     """Un raster nord en haut, à pixels carrés, lu par fenêtres. ``lire(c0, l0, largeur, hauteur)`` rend
-    le tableau des valeurs (sans donnée déjà en ``nan`` ou égal à ``nodata``)."""
+    le tableau des valeurs (sans donnée déjà en ``nan`` ou égal à ``nodata``), telles qu'elles sont rangées :
+    ``echelle`` et ``decalage`` en font des mètres."""
 
     def __init__(self, lire: Callable, largeur: int, hauteur: int, origine_x: float, origine_y: float,
-                 resolution: float, nodata: Optional[float] = None):
+                 resolution: float, nodata: Optional[float] = None, echelle: float = 1.0, decalage: float = 0.0):
         self._lire, self.largeur, self.hauteur = lire, int(largeur), int(hauteur)
         self.origine_x, self.origine_y, self.resolution, self.nodata = origine_x, origine_y, float(resolution), nodata
+        self.echelle, self.decalage = float(echelle), float(decalage)
 
     @classmethod
     def depuis_tableau(cls, z, origine_x: float, origine_y: float, resolution: float) -> "Raster":
@@ -124,14 +126,44 @@ class Raster:
             if self.nodata is not None:
                 v[v == self.nodata] = np.nan
             v[~np.isfinite(v)] = np.nan
+            if (self.echelle, self.decalage) != (1.0, 0.0):
+                v = v * self.echelle + self.decalage
             z[ll0 - l0:ll1 - l0, cc0 - c0:cc1 - c0] = v
         X, Y = np.meshgrid(self.origine_x + (np.arange(c0, c1) + 0.5) * r, self.origine_y - (np.arange(l0, l1) + 0.5) * r)
         return z, X, Y, (self.origine_x + c0 * r, self.origine_y - l0 * r)
 
 
+#: Unités d'altitude autres que le mètre, telles que GDAL les écrit, et ce qu'elles valent en mètres.
+PIEDS = {"ft": 0.3048, "foot": 0.3048, "feet": 0.3048, "us-ft": 1200 / 3937, "us survey foot": 1200 / 3937, "ftus": 1200 / 3937}
+
+
+def _pixels_carres(ds):
+    """``ds``, ou sa grille ramenée en mémoire à des pixels carrés, nord en haut ; ``None`` si elle ne s'y ramène pas."""
+    from osgeo import gdal
+
+    gt = ds.GetGeoTransform()
+    dx, dy = math.hypot(gt[1], gt[4]), math.hypot(gt[2], gt[5])
+    droit = gt[2] == 0 and gt[4] == 0
+    if droit and gt[1] > 0 and gt[5] < 0 and abs(dx - dy) <= 1e-6 * dx:
+        return ds
+    if dx <= 0 or dy <= 0:
+        return None
+    options = {"format": "VRT", "xRes": min(dx, dy), "yRes": min(dx, dy), "resampleAlg": "bilinear",
+               "outputType": gdal.GDT_Float64, "dstNodata": float("nan")}
+    if droit:
+        xs, ys = sorted((gt[0], gt[0] + ds.RasterXSize * gt[1])), sorted((gt[3], gt[3] + ds.RasterYSize * gt[5]))
+        options["outputBounds"] = (xs[0], ys[0], xs[1], ys[1])
+    try:
+        return gdal.Warp("", ds, **options)
+    except RuntimeError:
+        return None
+
+
 def ouvrir(chemin) -> Optional[Raster]:
     """Le raster GDAL ``chemin`` (fichier ou ``/vsimem/``), lu à la demande ; ``None`` s'il ne s'ouvre pas.
-    Lecture seule : rien n'est écrit à côté de la source."""
+    Lecture seule : rien n'est écrit à côté de la source. Des pixels rectangulaires, une image tournée ou rangée
+    du sud au nord sont ramenés, en mémoire, à des pixels carrés nord en haut ; l'échelle et le décalage déclarés par
+    la bande sont appliqués, et des altitudes déclarées en pieds deviennent des mètres."""
     from osgeo import gdal
 
     try:
@@ -140,12 +172,19 @@ def ouvrir(chemin) -> Optional[Raster]:
         ds = None
     if ds is None:
         return None
+    bande = ds.GetRasterBand(1)
+    metre = PIEDS.get((bande.GetUnitType() or "").strip().casefold(), 1.0)
+    echelle, decalage = bande.GetScale() or 1.0, bande.GetOffset() or 0.0       # la grille redressée ne les garde pas toujours
+    ds = _pixels_carres(ds)
+    if ds is None:
+        return None
     gt, bande = ds.GetGeoTransform(), ds.GetRasterBand(1)
 
     def lire(c, lig, w, h, _ds=ds, _b=bande):     # ``_ds`` garde le jeu de données ouvert
         return _b.ReadAsArray(c, lig, w, h)
 
-    return Raster(lire, ds.RasterXSize, ds.RasterYSize, gt[0], gt[3], abs(gt[1]), bande.GetNoDataValue())
+    return Raster(lire, ds.RasterXSize, ds.RasterYSize, gt[0], gt[3], abs(gt[1]), bande.GetNoDataValue(),
+                  echelle * metre, decalage * metre)
 
 
 def rasters_du_traitement(output_dir) -> Tuple[Optional[Raster], Optional[Raster]]:

@@ -10,6 +10,7 @@ Rien n'est inventé : sans Densité, pas de bande ; hors du MNT, la courbe s'int
 from __future__ import annotations
 
 import math
+from bisect import bisect_left
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Mapping, Optional, Sequence, Tuple
@@ -80,6 +81,9 @@ def note_propre(texte) -> Optional[str]:
     return propre or None
 
 VIDE_SELECTION = "Sélectionnez une détection sur la carte, ou cliquez sur « Suivante » (touche Espace), pour voir sa coupe."
+SEULE_SANS_VERDICT = ("C'est la seule détection sans verdict. Pour revoir les autres, décochez « Passer les détections "
+                      "déjà validées ».")
+MONTRER_LA_PREMIERE = "Montrer la première coupe"
 VIDE_PLUSIEURS = "Plusieurs détections sont sélectionnées : la coupe montre la première."
 VIDE_SANS_MNT = "Ce traitement n'a pas de modèle numérique de terrain : pas de coupe possible."
 VIDE_DERIVEE = "Les axes et les centres n'ont pas de coupe : sélectionnez le contour de la détection."
@@ -101,6 +105,26 @@ class Profil:
     sol: Optional[List[float]] = None           # ligne de sol (droite ajustée hors de l'emprise), ``None`` si impossible
     densite: List[Tuple[float, float, Optional[float]]] = field(default_factory=list)   # (de, à, points sol par m²)
     orientation: str = ""                       # « ouest → est »
+    xy: Optional[List[Tuple[float, float]]] = None      # position de chaque échantillon (trait brisé, profil en long)
+    enveloppe: Optional[Tuple[List[float], List[float]]] = None   # coupe en bande : mini et maxi de la bande
+    empilees: Optional[List[List[float]]] = None        # coupes empilées d'un linéaire : chaque coupe, en écarts au sol
+    traits: Optional[List[Segment]] = None              # … et le trait de chacune sur la carte
+    sol_d_ensemble: bool = False                        # la « ligne de sol » est la pente d'ensemble d'un trait tracé
+    sommets: Optional[List[float]] = None               # trait tracé en plusieurs clics : la distance de chaque point (A, B, C…)
+    bords: Optional[Tuple[float, float]] = None         # où le trait entre dans l'emprise et en sort, entre deux points du terrain
+    extremes: Optional[List[float]] = None              # coupes empilées : l'écart au sol le plus fort de chacune, dans l'emprise
+
+    @property
+    def en_ecarts(self) -> bool:
+        """Les « altitudes » sont déjà des écarts au sol (coupes empilées) : jamais d'altitude à lire."""
+        return self.empilees is not None
+
+    def point(self, distance: float) -> Optional[Tuple[float, float]]:
+        """La position, sur la carte, du point à ``distance`` de A ; ``None`` sans ``xy``."""
+        if not self.xy or not self.distances:
+            return None
+        i = min(range(len(self.distances)), key=lambda k: abs(self.distances[k] - distance))
+        return self.xy[i]
 
     @property
     def longueur(self) -> float:
@@ -115,12 +139,18 @@ class Profil:
         return self.mesure and any(z != z for z in self.altitudes)
 
     def plage(self) -> Optional[Tuple[float, float]]:
-        """Altitudes minimale et maximale à montrer (courbe et ligne de sol)."""
+        """Altitudes minimale et maximale à montrer : la courbe, la ligne de sol, et tout ce qui se dessine
+        autour d'elle (le voile d'une coupe en bande, chacune des coupes empilées) — rien ne sort du cadre."""
         v = [z for z in self.altitudes if z == z] + [z for z in (self.sol or []) if z == z]
+        for serie in (*(self.enveloppe or ()), *(self.empilees or ())):
+            v.extend(z for z in serie if z == z)
         return (min(v), max(v)) if v else None
 
     def emprise(self) -> Optional[Tuple[float, float]]:
-        """Distances d'entrée et de sortie de l'emprise le long du trait."""
+        """Distances d'entrée et de sortie de l'emprise le long du trait : ses bords exacts s'ils sont connus, sinon
+        le premier et le dernier point du terrain qui sont dedans."""
+        if self.bords is not None:
+            return self.bords
         d = [x for x, dans in zip(self.distances, self.dedans) if dans]
         return (d[0], d[-1]) if d else None
 
@@ -128,6 +158,53 @@ class Profil:
         if self.sol is None or self.altitudes[i] != self.altitudes[i]:
             return None
         return self.altitudes[i] - self.sol[i]
+
+    def altitude_a(self, distance: float) -> float:
+        """L'altitude à ``distance`` de A, entre les deux points du terrain qui l'encadrent ; ``nan`` sans donnée."""
+        return _entre(self.distances, self.altitudes, distance)
+
+    def sol_a(self, distance: float) -> float:
+        return _entre(self.distances, self.sol, distance) if self.sol is not None else math.nan
+
+
+def _entre(d: Sequence[float], v: Sequence[float], x: float) -> float:
+    """``v`` à l'abscisse ``x``, entre les deux valeurs de ``d`` (croissantes) qui l'encadrent."""
+    if not d or not d[0] - 1e-6 <= x <= d[-1] + 1e-6:
+        return math.nan
+    j = min(max(bisect_left(d, x), 1), len(d) - 1)
+    if j == 0:
+        return v[0]
+    t = min(max((x - d[j - 1]) / (d[j] - d[j - 1]), 0.0), 1.0) if d[j] > d[j - 1] else 1.0
+    return v[j - 1] if t == 0 else v[j] if t == 1 else v[j - 1] + t * (v[j] - v[j - 1])
+
+
+def bords_de_l_emprise(points: Sequence[Tuple[float, float]], emprise, de: float, a: float) -> Optional[Tuple[float, float]]:
+    """Où la ligne ``points`` entre dans ``emprise`` avant la distance ``de`` et en ressort après ``a`` (deux
+    distances dedans) : ses vrais bords, entre deux points du terrain. ``None`` si l'intersection ne les donne pas."""
+    from shapely.geometry import LineString
+
+    troncons, cumul = [], 0.0
+    for q0, q1 in zip(points, points[1:]):
+        longueur = math.hypot(q1[0] - q0[0], q1[1] - q0[1])
+        if longueur <= 0:
+            continue
+        commun = LineString([q0, q1]).intersection(emprise)
+        for part in getattr(commun, "geoms", [commun]):
+            if part.geom_type != "LineString" or part.length <= 0:        # un simple point de contact
+                continue
+            bouts = sorted(cumul + math.hypot(x - q0[0], y - q0[1]) for x, y in (part.coords[0], part.coords[-1]))
+            troncons.append(bouts)
+        cumul += longueur
+    troncons.sort()
+    suivis: List[List[float]] = []
+    for u, v in troncons:                           # un coude du trait, dans l'emprise, ne la coupe pas en deux
+        if suivis and u <= suivis[-1][1] + 1e-6:
+            suivis[-1][1] = max(suivis[-1][1], v)
+        else:
+            suivis.append([u, v])
+    entree = next((u for u, v in suivis if u - 1e-6 <= de <= v + 1e-6), None)
+    sortie = next((v for u, v in suivis if u - 1e-6 <= a <= v + 1e-6), None)
+    return None if entree is None or sortie is None else (min(entree, de), max(sortie, a))
 
 
 _CARDINAUX = ("est", "nord-est", "nord", "nord-ouest", "ouest", "sud-ouest", "sud", "sud-est")
@@ -170,18 +247,32 @@ def profil(mnt: rd.Raster, segment: Segment, emprise, densite: Optional[rd.Raste
     d = t * longueur
     p = Profil(distances=[float(v) for v in d], altitudes=[float(v) for v in alt], dedans=[bool(v) for v in dedans],
                orientation=orientation(segment))
-    # Ligne de sol : droite ajustée sur le terrain mesuré hors de l'emprise, de 1 m de son bord au bout du trait.
+    p.xy = [(float(x), float(y)) for x, y in zip(xs, ys)]
     if dedans.any():
-        i0, i1 = int(np.argmax(dedans)), int(n - 1 - np.argmax(dedans[::-1]))
-        ecart = max(1, round(rd.BASE_DE_M / r))
-        rang = np.arange(n)
-        gauche, droite = (rang <= i0 - ecart) & np.isfinite(alt), (rang >= i1 + ecart) & np.isfinite(alt)
-        if gauche.sum() >= 4 and droite.sum() >= 4:
-            dehors = gauche | droite
-            p.sol = [float(v) for v in np.polyval(np.polyfit(d[dehors], alt[dehors], 1), d)]
+        p.bords = bords_de_l_emprise(segment, emprise, *p.emprise())
+    p.sol = ligne_de_sol(d, alt, dedans, r)
     if densite is not None:
         p.densite = _bande_densite(densite, segment, longueur)
     return p
+
+
+def ligne_de_sol(d, alt, dedans, resolution: float) -> Optional[List[float]]:
+    """Ligne de sol : droite ajustée sur le terrain mesuré hors de l'emprise, de 1 m de son bord au bout du
+    trait. ``None`` sans emprise, ou avec moins de quatre points mesurés d'un côté."""
+    import numpy as np
+
+    d, alt, dedans = np.asarray(d, dtype="float64"), np.asarray(alt, dtype="float64"), np.asarray(dedans, dtype=bool)
+    n = len(d)
+    if not dedans.any():
+        return None
+    i0, i1 = int(np.argmax(dedans)), int(n - 1 - np.argmax(dedans[::-1]))
+    ecart = max(1, round(rd.BASE_DE_M / resolution))
+    rang = np.arange(n)
+    gauche, droite = (rang <= i0 - ecart) & np.isfinite(alt), (rang >= i1 + ecart) & np.isfinite(alt)
+    if gauche.sum() < 4 or droite.sum() < 4:
+        return None
+    dehors = gauche | droite
+    return [float(v) for v in np.polyval(np.polyfit(d[dehors], alt[dehors], 1), d)]
 
 
 def redresse(p: Profil) -> Profil:
@@ -189,8 +280,13 @@ def redresse(p: Profil) -> Profil:
     un versant, c'est ce qui rend lisible un relief de quelques décimètres. Sans ligne de sol, ``p`` tel quel."""
     if p.sol is None:
         return p
+    enveloppe = None
+    if p.enveloppe is not None:
+        enveloppe = ([z - s for z, s in zip(p.enveloppe[0], p.sol)], [z - s for z, s in zip(p.enveloppe[1], p.sol)])
     return Profil(distances=p.distances, altitudes=[z - s for z, s in zip(p.altitudes, p.sol)], dedans=p.dedans,
-                  sol=[0.0] * len(p.sol), densite=p.densite, orientation=p.orientation)
+                  sol=[0.0] * len(p.sol), densite=p.densite, orientation=p.orientation, xy=p.xy,
+                  enveloppe=enveloppe, empilees=p.empilees, traits=p.traits, sol_d_ensemble=p.sol_d_ensemble,
+                  sommets=p.sommets, bords=p.bords, extremes=p.extremes)
 
 
 def _bande_densite(densite: rd.Raster, segment: Segment, longueur: float) -> list:
@@ -230,14 +326,17 @@ def classe_densite(valeur: Optional[float]) -> Optional[int]:
 
 
 def resume_densite(p: Profil) -> str:
-    """« 3 m sur 58 sans point sol » ; « sol touché tout au long du trait » ; vide sans Densité."""
+    """« 3 m sur 58 sans point sol » ; « sol touché tout au long du trait », ou là où l'on
+    a une donnée ; vide sans Densité."""
     connus = [(de, a, v) for de, a, v in p.densite if v is not None]
     if not connus:
         return ""
     total = sum(a - de for de, a, _v in connus)
     sans = sum(a - de for de, a, v in connus if v <= 0)
     if sans < 0.5:
-        return "sol touché tout au long du trait"
+        if sum(a - de for de, a, _v in p.densite) - total < 0.5:
+            return "sol touché tout au long du trait"
+        return f"sol touché sur les {_m(total)} m où il y a une donnée"
     return f"{_m(sans)} m sur {_m(total)} sans point sol"
 
 
@@ -281,7 +380,8 @@ def titre(structure: str, attributs: Mapping[str, object], sol_d_abord: bool = F
     morceaux = [structure] if structure else []
     if texte("fiabilite"):
         morceaux.append(texte("fiabilite"))
-    mesures = list(rd.formate(attributs))
+    # « Relief de la surface » : la coupe, elle, donne une hauteur le long d'un trait ; les deux peuvent se contredire.
+    mesures = [m.replace("relief ", "relief de la surface ", 1) if m.startswith("relief ") else m for m in rd.formate(attributs)]
     if sol_d_abord:
         mesures.sort(key=lambda m: m.startswith(("diamètre", "largeur")))      # tri stable : seuls eux reculent
     morceaux.extend(mesures)
@@ -303,12 +403,25 @@ def contraste(a: Sequence[int], b: Sequence[int]) -> float:
     return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 
 
+def teinte_lisible(couleur: Sequence[int], fond: Sequence[int]) -> tuple[int, int, int]:
+    """La couleur, mêlée de blanc par dixièmes tant qu'elle se lit mal sur un fond sombre. Sur un fond clair elle ne
+    change pas : c'est celle de la carte, et un liseré suffit."""
+    base = tuple(int(v) for v in couleur[:3])
+    if contraste(fond, (255, 255, 255)) < contraste(fond, (0, 0, 0)):
+        return base
+    for part in range(11):
+        teinte = tuple(round(v + (255 - v) * part / 10) for v in base)
+        if contraste(teinte, fond) >= CONTRASTE_MINIMAL:
+            break
+    return teinte
+
+
 #: Les raccourcis du panneau, montrés par son « ⓘ » : (touches, geste). Les mêmes qu'au manuel.
 RACCOURCIS = (
     ("O · P · N", "Oui, Peut-être, Non (une touche ne retire jamais un verdict)"),
     ("M · V · A · R · X", "Non, avec sa raison : moderne, végétation, artefact de l'image, relief naturel, autre"),
     ("Suppr", "Efface le verdict"),
-    ("Espace · Entrée", "Détection suivante"),
+    ("Espace · Entrée", "Détection suivante (Entrée, dans un champ de nombre : valide le nombre)"),
     ("Maj+Espace · Maj+Entrée", "Détection précédente"),
     ("1 · 2 · 3 · L", "Les coupes proposées, la coupe libre"),
     ("Clic sur la coupe", "Pose une marque (jusqu'à six) ; un clic sur une marque la retire ; clic droit › Effacer les marques"),
@@ -446,6 +559,20 @@ def dalle_du_nuage(output_dir, x: float, y: float) -> Optional[Path]:
         return None
 
 
+def dalles_du_trait(output_dir, a, b) -> list:
+    """Les dalles du nuage que traverse le trait droit ``a`` → ``b``, dans l'ordre, sans celles qui manquent. Une seule
+    dalle, celle du milieu, laissait sans points le reste d'un trait à cheval sur deux (2026-12-23)."""
+    (x0, y0), (x1, y1) = a, b
+    coupures = {0.0, 1.0}
+    for de, vers in ((x0, x1), (y0, y1)):
+        if de != vers:
+            bas, haut = sorted((de / 1000, vers / 1000))
+            coupures |= {(1000 * k - de) / (vers - de) for k in range(math.ceil(bas), math.floor(haut) + 1)}
+    parts = sorted(coupures)
+    trouvees = (dalle_du_nuage(output_dir, x0 + t * (x1 - x0), y0 + t * (y1 - y0)) for t in ((u + v) / 2 for u, v in zip(parts, parts[1:])))
+    return list(dict.fromkeys(d for d in trouvees if d is not None))
+
+
 def suivante(fids: Sequence[int], courant: Optional[int], sens: int = 1, boucle: bool = False) -> Optional[int]:
     """L'identifiant suivant (``sens`` = 1) ou précédent (−1) dans ``fids`` ; le premier (ou le dernier) quand
     rien n'est sélectionné ou que la sélection n'est pas dans la liste ; au bout de la liste, ``None``, ou
@@ -469,8 +596,9 @@ FORMATS_EXPORT = (
     ("pdf", "Exporter la coupe en PDF…", "Document PDF (*.pdf)"),
 )
 COPIER_IMAGE = "Copier l'image de la coupe"
-BOUTON_EXPORT = "Exporter ▾"
-AIDE_EXPORT = "Exporter la coupe en image PNG, en SVG ou en PDF, ou la copier (aussi par un clic droit sur la coupe)."
+BOUTON_EXPORT = "Garder ▾"
+AIDE_EXPORT = ("Garder la coupe : dans le projet, en image, en tableau ou en planche PDF (aussi par un clic droit "
+               "sur la coupe).")
 CLE_DOSSIER_EXPORT = "archeologia/coupe/dossier_export"   # QgsSettings : le dossier du dernier export
 
 
@@ -534,12 +662,15 @@ def basculer_marque(marques: Sequence[int], i: int) -> Tuple[List[int], Optional
 
 
 def marques_gardees(marques: Sequence[int], avant: Optional[Profil], apres: Profil) -> List[int]:
-    """Les marques restent quand la coupe redessinée est la même (pente retirée ou non, nuage) ; une autre
-    coupe ou une autre détection les efface : leurs positions n'y voudraient plus rien dire."""
+    """Les marques restent quand la coupe redessinée passe aux mêmes endroits (pente retirée ou non, nuage, bande) ;
+    une autre coupe ou une autre détection les efface : leurs positions n'y voudraient plus rien dire."""
     if avant is None or not marques:
         return []
-    meme = (avant.distances == apres.distances and avant.orientation == apres.orientation
-            and [z for z in avant.altitudes if z == z] == [z for z in apres.altitudes if z == z])
+    meme = avant.distances == apres.distances and avant.orientation == apres.orientation
+    if meme and avant.xy and apres.xy:
+        meme = all(math.hypot(a[0] - b[0], a[1] - b[1]) < 0.01 for a, b in zip(avant.xy, apres.xy))
+    elif meme:
+        meme = [z for z in avant.altitudes if z == z] == [z for z in apres.altitudes if z == z]
     return [m for m in marques if m < len(apres.distances)] if meme else []
 
 
@@ -555,14 +686,17 @@ def ecart_entre(p: Profil, i: int, j: int) -> Tuple[float, Optional[float], Opti
 
 
 def lecture_marque(p: Profil, i: int) -> str:
-    """« à 15,0 m de A · altitude 151,69 m · +0,41 m par rapport au sol »."""
+    """« à 15,0 m de A · altitude 151,69 m · +0,41 m par rapport au sol ». Des coupes empilées n'ont pas d'altitude ;
+    un trait sans limites n'a pas de ligne de sol, seulement sa pente d'ensemble."""
     texte = f"à {_f(p.distances[i], 1)} m de A"
     z = p.altitudes[i]
     if z != z:
         return texte + " · sans donnée"
-    texte += f" · altitude {_f(z, 2)} m"
-    ecart = p.ecart_au_sol(i)
-    return texte + (f" · {_signe(ecart)} m par rapport au sol" if ecart is not None else "")
+    if not p.en_ecarts:
+        texte += f" · altitude {_f(z, 2)} m"
+    ecart = z if p.en_ecarts else p.ecart_au_sol(i)
+    reference = "à la pente d'ensemble" if p.sol_d_ensemble else "au sol"
+    return texte + (f" · {_signe(ecart)} m par rapport {reference}" if ecart is not None else "")
 
 
 def cote_entre(p: Profil, i: int, j: int, ecarts: bool = False) -> str:
@@ -582,8 +716,8 @@ def texte_des_marques(p: Profil, marques: Sequence[int]) -> str:
         dd, dz, pente = ecart_entre(p, marques[k], marques[k + 1])
         ecart = f"{k + 1} → {k + 2} : {_f(dd, 1)} m"
         if dz is not None:
-            ecart += f", Δz {_signe(dz)} m"
-            if pente is not None:
+            ecart += f", {'Δh' if p.en_ecarts else 'Δz'} {_signe(dz)} m"
+            if pente is not None and not p.en_ecarts:       # entre deux écarts au sol, ce ne serait pas la pente du terrain
                 ecart += f", pente {_signe(pente, 1)} %"
         parties.append(ecart)
     return " ; ".join(parties)

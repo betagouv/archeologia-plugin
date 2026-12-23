@@ -58,7 +58,7 @@ Dans le projet livré, le modèle de terrain est déclaré comme relief : les ou
 
 Ajoutées à votre projet courant par **Ajouter au projet QGIS courant**, les couches permettent la coupe de la même façon. Le terrain de votre projet, lui, n'est jamais modifié : c'est un réglage global qui vous appartient. Pour une vue 3D dans votre propre projet, choisissez le modèle de terrain de l'analyse dans Projet ▸ Propriétés ▸ Terrain.
 
-Pour la coupe d'une détection, toute prête et avec ses mesures, voir [Valider avec la coupe](resultats.md#valider-avec-la-coupe).
+Pour la coupe d'une détection, toute prête et avec ses mesures, voir [La coupe du terrain](coupe.md).
 
 Un traitement sans modèle de terrain dans son livrable (point de départ Indices de visualisation existants, ou produit MNT décoché à l'étape 2) n'a ni coupe ni relief : son projet garde un terrain plat. Voir aussi [Le profil d'élévation est vide](depannage.md#le-profil-d-elevation-est-vide).
 
@@ -162,14 +162,14 @@ Elles ont la couleur, la légende de fiabilité et les attributs de leur polygon
 | `contexte_part` | la part de la détection que cet objet recouvre, en pour cent |
 | `contexte_source` | les données citées, sous leur nom dans le Catalogue des flux (« Bâtiments · Cours d'eau »), leur base et leur date de lecture ; remplie même quand rien n'a été trouvé, avec les données consultées |
 | `aussi_vu_comme` | l'autre structure sous laquelle le même objet a été détecté, avec son niveau de fiabilité : « Charbonnières (probable, 68 %) » ; vide quand l'objet n'est vu qu'une fois |
-| `relief_m` | l'écart le plus fort de la détection au terrain qui l'entoure, en mètres : positif au-dessus, négatif au-dessous ; vide quand il n'est pas mesurable |
+| `relief_m` | le relief de la détection par rapport au terrain qui l'entoure, en mètres : positif au-dessus, négatif au-dessous. Pour une structure compacte, c'est la valeur que dépassent seulement 5 % de sa surface, pour qu'un seul point aberrant ne la fixe pas : un peu moins que le sommet ; vide quand il n'est pas mesurable |
 | `forme` | **bosse**, **creux**, ou **bosse et creux** quand les deux ressortent (un cratère et son bourrelet, un fossé et son talus) ; vide quand le relief est trop faible pour trancher |
 | `relief_bruit_m` | l'irrégularité du terrain autour de la détection, en mètres : ce en dessous de quoi un relief ne se distingue pas du sol voisin |
 | `diametre_m` | le diamètre du disque de même surface, en mètres ; structures ponctuelles |
 | `largeur_m` | la largeur médiane, en mètres, mesurée en travers du tracé ; structures linéaires |
 | `sol_mesure_pct` | la part de la détection où le laser a réellement touché le sol, en pour cent ; présent quand le traitement a calculé la densité de points |
 | `corr_pred`, `validation` | deux champs vides, à votre usage pour corriger la classe et noter votre verdict |
-| `validation_raison`, `validation_note` | la raison d'un « non » et votre note ; ces deux champs n'existent qu'une fois remplis depuis le panneau de coupe (voir [Valider avec la coupe](resultats.md#valider-avec-la-coupe)) |
+| `validation_raison`, `validation_note` | la raison d'un « non » et votre note ; ces deux champs n'existent qu'une fois remplis depuis le panneau de coupe (voir [La coupe du terrain](coupe.md)) |
 
 Deux modèles peuvent détecter le même objet sous deux structures différentes : une charbonnière se retrouve aussi parmi les dépressions circulaires grandes. Les deux détections sont gardées, et chacune nomme l'autre dans `aussi_vu_comme`. Aucune n'est écartée d'office : la plus fiable des deux n'est pas toujours la bonne. Pour les revoir ensemble, filtrez la couche par l'expression `"aussi_vu_comme" IS NOT NULL`.
 
@@ -205,52 +205,9 @@ Pour retrouver les détections qui contredisent leur structure, filtrez la couch
 
 Ouvrez le projet de validation, parcourez une couche de détections avec l'indice sur lequel le modèle a travaillé en dessous, et renseignez `validation` au fil de l'eau avec l'un des trois verdicts du formulaire : **oui** (vrai objet), **non** (fausse détection), **peut-être** (à revoir). Si la classe réelle est une autre, notez-la dans `corr_pred`. Ces verdicts servent ensuite : la fiche d'une classe (étape 3) affiche, à côté de la part de vrais objets mesurée au banc, la part observée **chez vous**, niveau par niveau, sur les traitements lancés depuis ce poste. Les détections **douteux** valent le coup d'œil mais rarement plus : en prospection, une fausse détection s'écarte en quelques secondes, une structure manquée ne se rattrape pas, c'est pourquoi le seuil par défaut laisse passer cette catégorie.
 
-Le panneau **Coupe des détections** fait ce parcours pour vous, détection après détection : voir [Valider avec la coupe](resultats.md#valider-avec-la-coupe).
+Le panneau **Coupe** fait ce parcours pour vous, détection après détection : voir [La coupe du terrain](coupe.md).
 
 Pour une dalle, les détections de toutes les structures se superposent sans doublon aux bords : chaque dalle ne rapporte que les objets dont le centre est chez elle.
-
-## Valider avec la coupe
-
-Le panneau **Coupe des détections** s'ouvre par son icône dans la barre d'outils, par le menu Extensions ▸ Archéolog'IA, ou par le bouton de fin de traitement. Il s'ancre sous la carte et montre, pour la détection sélectionnée, ce que l'image d'un indice ne dit pas : le terrain en travers d'elle.
-
-[![Le panneau Coupe des détections : la coupe du terrain sous une dépression, deux marques et leur cote, les trois verdicts et le bouton Exporter](img/coupe-detections.png)](img/coupe-detections.png)
-
-**Lire la coupe.** La coupe se lit comme la carte : A, à gauche, est à l'ouest (au nord pour un trait nord-sud). La bande de couleur marque l'emprise de la détection, et la courbe y prend la couleur de la couche. Les tirets sont la ligne de sol : le terrain tel qu'il serait sans la structure. « Retirer la pente », cochée, montre les hauteurs par rapport à cette ligne plutôt que les altitudes : sur un versant, un relief de quelques décimètres redevient lisible. Sous la coupe, la bande « sol » donne le nombre de points sol par mètre carré, du plus clair au plus foncé ; un tronçon rouge surmonté d'un trait n'a aucun point sol : le terrain y est calculé entre les points voisins, pas mesuré. Le survol de la coupe donne la distance, l'altitude et l'écart au sol, et montre le point sur la carte.
-
-Le titre reprend le niveau de fiabilité et les mesures de la détection (voir [Le relief d'une détection](resultats.md#le-relief-d-une-detection)). La ligne sous la coupe ne porte que ce qui compte pour cette détection : une alerte, précédée de ⚠ (relief en partie interpolé, trait en partie sans donnée), puis les faits (longueur du trait sans point sol, nombre de points du nuage).
-
-**Choisir la coupe.** Deux coupes sont proposées pour une structure compacte (grand axe, petit axe), trois pour un linéaire (au quart, au milieu, aux trois quarts) ; « Libre » en trace une dans la direction et de la longueur de votre choix, centrée sur la détection. « Trait de coupe » retire le trait de la carte quand il gêne la lecture. Si les dalles du nuage sont encore dans le dossier technique, la liste « Nuage » pose sur la coupe les points situés à moins d'un mètre du trait.
-
-**Mesurer sur la coupe.** Un clic sur la coupe pose une marque sur le point le plus proche : son numéro s'inscrit au-dessus du tracé, et sa valeur près du point (l'altitude, ou la hauteur au-dessus de la ligne de sol quand « Retirer la pente » est cochée). Entre deux marques voisines, le dessin donne la distance et la différence : « 15,0 m · Δz +0,42 m » sur les altitudes, « Δh » sur les hauteurs au-dessus de la ligne de sol. La ligne sous la coupe détaille chaque marque (distance depuis A, altitude, écart au sol) et la pente entre deux marques voisines, calculée sur les altitudes. Six marques au plus ; un clic sur une marque la retire, et le clic droit › **Effacer les marques** les retire toutes. Elles restent quand on coche ou décoche « Retirer la pente » ou qu'on change le nuage, et s'effacent avec une autre coupe ou une autre détection. Exportée, la coupe garde ses marques.
-
-**Exporter la coupe.** Le bouton **Exporter ▾**, en haut à droite du panneau, ou un clic droit sur la coupe, l'exporte en image PNG, en SVG ou en PDF, ou la copie pour la coller ailleurs ; sans coupe affichée, le bouton est grisé. Le fichier montre la coupe telle qu'à l'écran, sans le survol, sous une ligne qui dit de quoi il s'agit : la structure, le niveau de fiabilité et les mesures, puis la coupe et son sens (« Grand axe · ouest → est »). Le nom proposé reprend la structure, le numéro de la détection et la coupe : `coupe_crateres_12_grand_axe.svg`. Le SVG et le PDF sont vectoriels : ils se retouchent dans un logiciel de dessin et s'impriment sans perte.
-
-**Donner un verdict.** Les boutons **Oui**, **Peut-être** et **Non** écrivent le champ `validation` de la détection, le même que le formulaire ; le verdict donné est coché et en gras, un second clic l'efface. Le panneau n'écrit que ce verdict et ses trois compléments ci-dessous. « Suivante » et « Précédente » parcourent les détections affichées par la légende, cadrent la carte sur chacune et rebouclent au bout de la couche ; ouvrir le panneau, ou choisir une autre structure dans sa liste, montre aussitôt une détection et cadre la carte dessus ; le compteur dit où vous en êtes et combien ont déjà un verdict. « Passer les détections déjà validées » saute celles qui en ont un ; « Passer à la suivante après le verdict » enchaîne d'elle-même.
-
-Au clavier (le « ⓘ » à côté des verdicts rappelle ces touches) :
-
-| Touche | Geste |
-|---|---|
-| O, P, N | Oui, Peut-être, Non (une touche ne retire jamais un verdict) |
-| M, V, A, R, X | Non, avec sa raison : aménagement moderne, végétation, artefact de l'image, relief naturel, autre |
-| Suppr | Efface le verdict |
-| Espace, Entrée | Détection suivante |
-| Maj+Espace, Maj+Entrée | Détection précédente |
-| 1, 2, 3, L | Les coupes proposées, la coupe libre |
-
-O, P, N et Entrée marchent aussi quand vous venez de cliquer sur la carte ou dans la vue 3D ; sur la carte, Espace reste le déplacement de QGIS. À la souris, un clic sur la coupe pose une marque pour mesurer, et un clic droit l'exporte (voir plus haut).
-
-**Préciser le verdict.** Trois compléments, tous facultatifs, sous les trois boutons :
-
-- **La raison d'un « non »** : aménagement moderne (chemin, fossé, terrassement ou bâti récent), végétation (chablis, souche, haie), artefact de l'image (bord de dalle, sol interpolé), relief naturel, autre. Choisir une raison donne aussi le verdict « non » ; au clavier, une seule touche fait les deux. Un verdict qui n'est plus « non » efface la raison. Elle s'écrit dans le champ `validation_raison`.
-- **Autre nature** : c'est un vrai objet, mais pas celui que la couche annonce. La liste propose les structures du traitement et écrit le champ `corr_pred`, celui du formulaire. La détection compte alors comme fausse pour la structure détectée, y compris avec le verdict « oui ».
-- **Une note** libre, sur une ligne, écrite dans le champ `validation_note` quand vous quittez la case ou passez à la détection suivante.
-
-Les champs `validation_raison` et `validation_note` sont ajoutés à la couche la première fois que vous en remplissez un : un traitement plus ancien les reçoit de la même façon.
-
-**Voir le relief en 3D.** Le bouton ouvre une vue 3D de QGIS autour de la détection, sur le modèle de terrain du traitement ; elle suit ensuite « Suivante », et le même bouton la recadre. Une rangée de réglages apparaît alors sous la coupe : l'exagération des hauteurs, ce qui est posé sur le relief (les couches affichées, le relief ombré et la direction de son soleil, la qualité du sol, ou l'une des images calculées), les contours des détections. Dans la vue, glisser tourne autour de la détection, la molette approche et le clic droit glissé déplace ; les boutons ↺ ↻ ▲ ▼ − + et « Dessus », au bout de la ligne sous la coupe, font de même depuis le panneau (touches ← → ↑ ↓ − + et 0). Décochez « Souris : tourner autour de la détection » pour retrouver les commandes de souris de QGIS. Le terrain de votre projet n'est pas modifié, et rien n'est ajouté à vos couches.
-
-La vue 3D demande le modèle de terrain du traitement dans le projet ; sans lui, le bouton est grisé et son infobulle le dit. Un traitement sans modèle de terrain n'a pas de coupe, mais les verdicts et le parcours restent.
 
 ## Les traces d'un traitement
 

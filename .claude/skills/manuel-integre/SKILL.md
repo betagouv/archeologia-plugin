@@ -35,6 +35,7 @@ retard, qu'il a remplacée le 2026-10-07.
 | Bandeau de validation, préflight (état du système), récapitulatif, workers | `06-etape-4-verifications.md` |
 | Vue d'exécution (ligne d'état, frise, cadre « Par où commencer »), journal, rapport de traitement, relance, migration d'un ancien dossier | `07-etape-5-traitement.md` |
 | Dossier de sortie (`livrable/` et `technique/`), trace du traitement, couches QGIS, légende, attributs, faire de la place | `08-resultats.md` |
+| Panneau « Coupe » : verdict, mesures, trait tracé, vos couches, comparaison, exports, vue 3D | `09-coupe.md` |
 | Nouveau message ⚠/✗ du narrateur avec une cause connue | `09-depannage.md` + une ligne dans `_RUBRIQUES_DEPANNAGE` (`aide.py`) |
 | Manuel lui-même (recherche, historique, zoom, nouveautés) | `02-premier-traitement.md` › « Ce manuel » |
 | Terme nouveau pour l'utilisateur | `10-glossaire.md` |
