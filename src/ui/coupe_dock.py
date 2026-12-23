@@ -2059,9 +2059,14 @@ class CoupePanel(QWidget):
 
     def _remplir_le_menu_terrain(self) -> None:
         self._menu_terrain.clear()
+        if self._mode == "detections":              # rien à choisir : grisé, avec la raison, plutôt qu'un clic sans effet
+            self._menu_terrain.addAction("Une détection se lit sur le terrain de son traitement").setEnabled(False)
+            return
         terrains = [(None, cs.TERRAIN_AUTO)]
         for t in self._terrains():
             terrains.append((t.cle, ("Traitement : " if t.dossier else "Couche d'altitude : ") + t.libelle))
+        if self._terrain_impose not in [cle for cle, _nom in terrains]:      # il a quitté le projet
+            self._terrain_impose = None
         self._choix(self._menu_terrain, terrains, self._terrain_impose, self._terrain_choisi)
 
     def _terrain_choisi(self, cle) -> None:
@@ -2228,6 +2233,9 @@ class CoupePanel(QWidget):
             if self._mode != "detections":          # une détection les a déjà remplis, avant sa coupe
                 self._remplir_habillages()
             self._vue3d.montrer(**self._sujet_3d())
+            i = self._habillage.findData(self._vue3d.habillage)      # image absente d'ici : la vue est revenue aux couches
+            if i >= 0 and i != self._habillage.currentIndex():
+                self._habillage.setCurrentIndex(i)
 
     def _refus_3d(self) -> Optional[str]:
         """Pourquoi « Voir le relief en 3D » ne peut rien faire ; ``None`` s'il le peut."""
@@ -2373,6 +2381,11 @@ class CoupePanel(QWidget):
                 self._mode = "detections"
             self._comparer(None)
             self._vider_la_comparaison()
+            if self._lot == "visibles":             # le cadre était celui de l'ancien projet
+                for a in self._menu_lots.actions():
+                    if a.data() == "toutes":
+                        a.setChecked(True)
+                self._lot_choisi("toutes")
             self._lister_couches()
         except RuntimeError:                        # panneau détruit (déchargement de l'extension)
             pass
@@ -2939,6 +2952,7 @@ class CoupePanel(QWidget):
             if len(points) >= 2:
                 return cm.profil_le_long(mnt, points, None, None), points, cm.NOM_EN_LONG
             self._speciale = ""
+            self._poser_boutons_de_coupe(self._lineaire)
         segment = self._segment()
         profil = (cm.profil_en_bande(mnt, segment, self._geometrie, self._bande_m, densite) if self._bande_m
                   else cp.profil(mnt, segment, self._geometrie, densite))
@@ -2949,6 +2963,16 @@ class CoupePanel(QWidget):
         else:
             nom = cp.nom_de_coupe(self._i_coupe, len(self._segments), self._lineaire)
         return profil, [segment[0], segment[1]], nom
+
+    def _reglages_sans_effet(self, droit: bool, image) -> list:
+        """Ce que l'utilisateur a demandé et que cette coupe ne montre pas : un réglage coché n'est jamais muet
+        (audit du 2026-12-23)."""
+        carte = self._action_image.isChecked()
+        if not droit:
+            muets = [nom for nom, actif in ((f"la bande de {self._bande_m} m", self._bande_m), ("la carte", carte),
+                                            ("le nuage", self._nuage.isEnabled() and cp.classes_du_nuage(self._nuage.currentData()))) if actif]
+            return [f"Montré sur une coupe droite seulement : {', '.join(muets)}."] if muets else []
+        return ["Carte sous la coupe : aucune image affichée sur la carte de QGIS."] if carte and image is None else []
 
     def _tracer(self) -> None:
         self._mesure_guidee = False                 # une coupe (re)dessinée : la mesure en attente est abandonnée
@@ -3023,6 +3047,7 @@ class CoupePanel(QWidget):
             sans = [str(c.numero) for c in self._comparees if c.visible and not c.nuage]
             if sans:
                 alertes.append(f"Pas de points du nuage pour {'les coupes' if len(sans) > 1 else 'la coupe'} {', '.join(sans)}.")
+        alertes.extend(self._reglages_sans_effet(droit, image))
         if profil.densite:
             aide.append(cp.AIDE_BANDE)
         if profil.enveloppe is not None:

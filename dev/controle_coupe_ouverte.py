@@ -946,6 +946,10 @@ def controler(racine: Path, log) -> list:
     centre = avec_carte._geometrie.centroid
     verdict("vue 3D : retour à une détection, elle la suit", fausse.camera.vise is not None and math.hypot(fausse.camera.vise[0] - centre.x, fausse.camera.vise[1] - centre.y) < 6
             and len(en_3d("trait")) == 1, f"{fausse.camera.vise} {centre}")
+    avec_carte._habillage.setCurrentIndex(avec_carte._habillage.findData("ombre"))
+    vue.habillage = "couches"                       # la vue y revient seule quand l'image choisie n'existe plus
+    avec_carte.montrer_entite(tumulus, fids[2])
+    verdict("vue 3D : la liste d'habillage dit celui de la vue", avec_carte._habillage.currentData() == vue.habillage, f"{avec_carte._habillage.currentData()} {vue.habillage}")
     ouvertes.clear()
     avec_carte._suivre_la_vue()
     vue._ecouter_la_carte(False)
@@ -1176,6 +1180,48 @@ def controler(racine: Path, log) -> list:
             f"{sur_objet} {sur_trait} {cochees()}")
     panneau._actions_mesures["haut"].trigger()
 
+    # ── un réglage affiché comme actif fait quelque chose, ou le panneau dit pourquoi non (2026-12-23) ─────
+    brise = [(X0 + 60, Y1 - 100), (X0 + 100, Y1 - 100), (X0 + 100, Y1 - 60)]
+    etat_du_panneau = lambda: " ".join(panneau._alertes)      # noqa: E731
+    panneau.montrer_trait(brise, l93)
+    muet = etat_du_panneau()
+    panneau._bande_choisie(5)
+    dite = etat_du_panneau()
+    panneau._action_image.setChecked(True)
+    les_deux = etat_du_panneau()
+    panneau.montrer_trait(brise[:2], l93)
+    droite = etat_du_panneau()
+    verdict("trait brisé : la bande et la carte cochées, sans effet, sont dites", "coupe droite" not in muet and "coupe droite" in dite and "bande" in dite
+            and "bande" in les_deux and "carte" in les_deux and "coupe droite" not in droite, f"{muet!r} | {dite!r} | {les_deux!r} | {droite!r}")
+    rendre, panneau._couches_de_la_carte = panneau._couches_de_la_carte, lambda **_k: []
+    panneau._tracer()
+    verdict("« Carte sous la coupe » cochée, aucune image affichée : c'est dit", "image" in etat_du_panneau(), etat_du_panneau())
+    panneau._couches_de_la_carte = rendre
+    panneau._action_image.setChecked(False)
+    panneau._bande_choisie(0)
+
+    def terrains_coches():
+        panneau._remplir_le_menu_terrain()
+        return [(a.text(), a.isEnabled()) for a in panneau._menu_terrain.actions() if a.isChecked()]
+
+    panneau._terrain_choisi("couche:partie")
+    coches = terrains_coches()
+    verdict("terrain imposé puis retiré du projet : « automatique » est coché", len(coches) == 1 and coches[0][0] == cs.TERRAIN_AUTO, str(coches))
+    panneau._terrain_choisi(None)
+    panneau.montrer_entite(tumulus, fids[1])
+    panneau._remplir_le_menu_terrain()
+    verdict("sur une détection : le choix du terrain, sans effet, est grisé et dit pourquoi", panneau._menu_terrain.actions()
+            and not any(a.isEnabled() for a in panneau._menu_terrain.actions()) and "traitement" in panneau._menu_terrain.actions()[0].text(),
+            str([(a.text(), a.isEnabled()) for a in panneau._menu_terrain.actions()]))
+    panneau.montrer_entite(talus, 1)
+    panneau._choisir_speciale("long")
+    axe, panneau._points_de_l_axe = panneau._points_de_l_axe, lambda: []
+    panneau._tracer()
+    cochee = [b.text() for b in panneau._groupe_coupes.buttons() if b.isChecked()]
+    verdict("« En long » impossible : son bouton ne reste pas enfoncé", cochee and cm.NOM_EN_LONG not in cochee, str(cochee))
+    panneau._points_de_l_axe = axe
+    panneau._choisir_coupe(1)
+
     # ── supprimer la coupe tracée (demande de l'utilisateur, 2026-12-23) ───────────────────────────
     bouton = getattr(panneau, "_bouton_supprimer", None)
     if bouton is None:
@@ -1254,11 +1300,13 @@ def controler(racine: Path, log) -> list:
     autre.addMapLayer(mnt.clone())
     neuf.montrer_trait([(X0 + 60, Y1 - 100), (X0 + 140, Y1 - 100)], l93)
     neuf._comparer(([0.0, 1.0], [0.0, 0.0], "essai"))
+    neuf._lot = "visibles"
     a_une_coupe = neuf._dessin.a_une_coupe()
     autre.clear()
     QApplication.processEvents()
     verdict("autre projet : le trait tracé et le profil type de l'ancien s'en vont",
-            a_une_coupe and neuf._trait is None and neuf._dessin.comparaison() is None and neuf._combo.count() <= 1, f"{a_une_coupe} {neuf._trait} {neuf._combo.count()}")
+            a_une_coupe and neuf._trait is None and neuf._dessin.comparaison() is None and neuf._combo.count() <= 1
+            and neuf._lot == "toutes" and [a.data() for a in neuf._menu_lots.actions() if a.isChecked()] == ["toutes"], f"{neuf._lot} {a_une_coupe} {neuf._trait} {neuf._combo.count()}")
     from qgis.core import QgsVectorLayer
 
     provisoires = [QgsVectorLayer("Point?crs=EPSG:2154", nom, "memory") for nom in ("Une", "Deux")]
