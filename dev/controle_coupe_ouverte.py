@@ -840,7 +840,7 @@ def controler(racine: Path, log) -> list:
     avec_carte.show()
     QApplication.processEvents()
     avec_carte._vue3d = SimpleNamespace(ouverte=lambda: True, montrer=lambda *_a, **_k: None,
-                                        tracer=lambda _segment, _repere=None, pieds=(): recus.append(len(pieds)))
+                                        tracer=lambda _segment, _repere=None, pieds=(), marques=(): recus.append(len(pieds)))
     avec_carte._minuteur_3d = QTimer(avec_carte)
     avec_carte._minuteur_3d.setSingleShot(True)
     avec_carte._minuteur_3d.setInterval(60)
@@ -936,6 +936,50 @@ def controler(racine: Path, log) -> list:
             str(fausse.camera.vise))
     avec_carte.supprimer_le_trait()
     verdict("vue 3D : le trait supprimé quitte aussi le relief", vue._trait is not None and not en_3d("trait"), str(en_3d("trait")))
+    # ── les marques de la coupe, sur la carte et sur le relief (demande du 2026-12-23) ────────────────
+    def attendre(ms=250):
+        fin = time.monotonic() + ms / 1000
+        while time.monotonic() < fin:
+            QApplication.processEvents()
+
+    def sur_la_carte():
+        return [(m._lettre, round(m._bout.x(), 1), round(m._bout.y(), 1)) for m in getattr(avec_carte, "_marques_carte", []) if m.isVisible()]
+
+    def sur_le_relief():
+        couche = getattr(vue, "_marques", None)
+        return [(str(f["numero"]), round(f.geometry().asPoint().x(), 1), round(f.geometry().asPoint().y(), 1)) for f in couche.getFeatures()] if couche is not None else []
+
+    avec_carte.montrer_trait(coude, l93)
+    carte.setExtent(QgsRectangle(X0 + 40, Y1 - 120, X0 + 120, Y1 - 40))
+    xy = avec_carte._dessin.profil().xy
+    choisies = [10, len(xy) // 2, len(xy) - 10]
+    voulues = [(str(k + 1), round(xy[i][0], 1), round(xy[i][1], 1)) for k, i in enumerate(choisies)]
+    avec_carte._dessin._poser_les_marques(choisies)
+    attendre()
+    verdict("marques de la coupe : numérotées au même endroit sur la carte", sur_la_carte() == voulues, f"{sur_la_carte()} / {voulues}")
+    verdict("… et sur la vue 3D", sur_le_relief() == voulues and getattr(vue, "_marques", None) in fausse.reglages.layers(), str(sur_le_relief()))
+    carte.grab().save(str(racine / "45_marques_sur_la_carte.png"))
+    if getattr(vue, "_marques", None) is not None:
+        reglages = QgsMapSettings()
+        reglages.setLayers([vue._marques, vue._trait, mnt])
+        reglages.setDestinationCrs(l93)
+        reglages.setExtent(QgsRectangle(X0 + 40, Y1 - 120, X0 + 120, Y1 - 40))
+        reglages.setOutputSize(carte.size())
+        travail = QgsMapRendererSequentialJob(reglages)
+        travail.start()
+        travail.waitForFinished()
+        travail.renderedImage().save(str(racine / "46_marques_en_3d.png"))
+    avec_carte._dessin._poser_les_marques(choisies[1:])
+    attendre()
+    verdict("une marque retirée : les autres sont renumérotées partout", [m[0] for m in sur_la_carte()] == ["1", "2"] == [m[0] for m in sur_le_relief()]
+            and sur_la_carte()[0][1:] == voulues[1][1:], f"{sur_la_carte()} {sur_le_relief()}")
+    avec_carte._trait_case.setChecked(False)
+    cachees = sur_la_carte()
+    avec_carte._trait_case.setChecked(True)
+    verdict("« Trait de coupe » décoché : les marques partent avec lui, et reviennent", cachees == [] and len(sur_la_carte()) == 2, f"{cachees} {sur_la_carte()}")
+    avec_carte.supprimer_le_trait()
+    attendre()
+    verdict("coupe supprimée : ses marques quittent la carte et le relief", not sur_la_carte() and not sur_le_relief(), f"{sur_la_carte()} {sur_le_relief()}")
     objet = next(points.getFeatures())
     avec_carte.montrer_entite(points, objet.id())
     centre = avec_carte._geometrie.centroid

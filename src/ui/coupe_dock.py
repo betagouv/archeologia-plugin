@@ -132,6 +132,7 @@ class ProfilWidget(QWidget):
 
     survol = pyqtSignal(float)
     dit = pyqtSignal(str, str)                      # (niveau, texte) pour la ligne d'état : export, marques
+    marques_changees = pyqtSignal()                 # les marques ne sont plus les mêmes, quelle qu'en soit la raison
     marquee = pyqtSignal()                          # l'utilisateur a posé ou retiré une marque
     pieds = pyqtSignal(float, float)                # un pied de la structure est tiré : les deux, à chaque pas
     pieds_poses = pyqtSignal(float, float)          # … puis lâché
@@ -312,6 +313,7 @@ class ProfilWidget(QWidget):
         self._propose_la_premiere = proposer_la_premiere
         self._profil, self._points, self._message, self._i_survol = None, [], message, None
         self._marques = []
+        self.marques_changees.emit()
         self._consigne = ""
         self._releve = self._pied_tenu = self._pied_survole = None
         self._bouton_effacer.hide()
@@ -381,6 +383,7 @@ class ProfilWidget(QWidget):
 
     def _poser_les_marques(self, marques: List[int], dire: bool = True) -> None:
         self._marques = list(marques)
+        self.marques_changees.emit()                # même liste sur une autre coupe : elles ont changé de place
         self._placer_le_bouton_effacer()
         self.update()
         if dire:
@@ -1506,6 +1509,7 @@ class CoupePanel(QWidget):
         self._voisin = None                         # la fenêtre « Comparer au terrain voisin », et ses contours sur la carte
         self._voisins_sur_la_carte: list = []
         self._lisere_des_pieds = self._bande_des_pieds = None       # la ligne de cote des pieds déplacés, sur la carte
+        self._marques_carte: list = []              # les marques de la coupe, sur la carte
         self._lettres: list = []                    # « A », « B »… aux points du trait sur la carte
         self._marqueur = None
         self._attributs: dict = {}
@@ -1684,6 +1688,7 @@ class CoupePanel(QWidget):
         self._dessin.dit.connect(self._dire)
         self._dessin.premiere.connect(self._montrer_la_premiere)
         self._dessin.marquee.connect(self._suivre_la_mesure)
+        self._dessin.marques_changees.connect(self._montrer_les_marques)
         self._dessin.pieds.connect(lambda _de, _a: self._mesurer_la_coupe())
         self._dessin.pieds_poses.connect(self._pieds_poses)
         self._dessin.revenir.connect(self._revenir_au_contour)
@@ -2296,11 +2301,39 @@ class CoupePanel(QWidget):
             if trait is not None:
                 element.setToGeometry(trait, None)
 
+    def _points_marques(self) -> list:
+        """``(point, point voisin)`` de chaque marque, dans le système du terrain et l'ordre de leurs numéros. Vide
+        pour des coupes empilées : une marque n'y est pas un seul endroit."""
+        profil = self._dessin.profil()
+        if profil is None or len(profil.xy or ()) != len(profil.distances) or len(profil.distances) < 2:
+            return []
+        return [(tuple(profil.xy[i]), tuple(profil.xy[i + 1 if i + 1 < len(profil.xy) else i - 1])) for i in self._dessin.marques()]
+
+    def _montrer_les_marques(self) -> None:
+        """Les marques posées sur la coupe, au même endroit et sous le même numéro sur la carte et la vue 3D (demande
+        de l'utilisateur, 2026-12-23)."""
+        if self._vue3d is not None:
+            self._reporter_en_3d()
+        if self._canevas is None:
+            return
+        points = self._points_marques() if self._trait_case.isChecked() else []
+        if points:
+            from .map_tools.lettre_item import MarqueDeCoupe
+
+            while len(self._marques_carte) < len(points):
+                self._marques_carte.append(MarqueDeCoupe(self._canevas))
+        for k, marque in enumerate(self._marques_carte):
+            if k < len(points):
+                marque.placer(self._vers_carte(*points[k][0]), self._vers_carte(*points[k][1]), str(k + 1))
+            else:
+                marque.placer(None, None)
+
     def _tracer_3d(self, repere=None) -> None:
         """Le trait de coupe (et le point survolé) reporté sur le relief de la vue 3D, si elle est ouverte."""
         if self._vue3d is not None and self._vue3d.ouverte():
             une = len(self._trait_montre) >= 2 and (self._mode == "trait" or not self._speciale)   # ni « Empilées » ni « En long »
-            self._vue3d.tracer(tuple(self._trait_montre) if une else None, repere, pieds=self._cote_a_reporter() if une else ())
+            self._vue3d.tracer(tuple(self._trait_montre) if une else None, repere, pieds=self._cote_a_reporter() if une else (),
+                                marques=[ici for ici, _voisin in self._points_marques()] if une else ())
 
     def _trait_change(self, _oui: bool) -> None:
         """La case « Trait de coupe » : le trait quitte ou retrouve la carte et la vue 3D ; la coupe reste."""
@@ -2311,6 +2344,7 @@ class CoupePanel(QWidget):
             for lettre in self._lettres:
                 lettre.setVisible(self._trait_case.isChecked() and lettre._bout is not None)
         self._montrer_la_cote()
+        self._montrer_les_marques()
         self._montrer_les_comparees(self._comparee_affichee())
         self._regler_3d()
 
@@ -4622,14 +4656,14 @@ class CoupePanel(QWidget):
             try:
                 scene = self._canevas.scene()
                 for element in (self._bande, self._lisere, self._emprise_bande, self._marqueur, self._lisere_des_pieds,
-                                self._bande_des_pieds, *self._lettres):
+                                self._bande_des_pieds, *self._lettres, *self._marques_carte):
                     if element is not None:
                         scene.removeItem(element)
             except Exception:  # noqa: BLE001
                 pass
         self._bande = self._lisere = self._emprise_bande = self._marqueur = None
         self._lisere_des_pieds = self._bande_des_pieds = None
-        self._lettres = []
+        self._lettres, self._marques_carte = [], []
         self._effacer_les_comparees()
         self._nuages.clear()
         self._points_gardes.clear()

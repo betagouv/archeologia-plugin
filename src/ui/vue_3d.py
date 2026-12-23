@@ -152,6 +152,8 @@ class Vue3D:
         self._segment = None
         self._repere = None
         self._pieds: list = []        # la ligne de cote des pieds déplacés
+        self._marques = None          # les marques de la coupe, numérotées, hors projet
+        self._marquees: list = []
         self.exageration = v3.EXAGERATION
         self.habillage = "couches"
         self.azimut = v3.AZIMUT
@@ -182,7 +184,7 @@ class Vue3D:
         """Un traitement va réécrire son dossier : la vue lâche ce qu'elle tient hors du projet (copies sans
         sélection des détections, relief ombré), sinon Windows refuse la réécriture des GeoPackages. Vue
         ouverte, le relief reste, nu ; les couches reviennent à la prochaine détection montrée."""
-        garde = [self._trait] if self._trait is not None and self.trait else []
+        garde = [c for c in (self._marques, self._trait) if c is not None] if self.trait else []
         try:
             if self.ouverte():
                 self._vue.mapSettings().setLayers(garde)
@@ -467,8 +469,8 @@ class Vue3D:
             if self.habillage == "qualite" and self._zones is not None:
                 couches.append(self._zones)        # les zones mal couvertes, par-dessus la densité
             couches.append(fond)
-        if self._trait is not None and self.trait:
-            couches.insert(0, self._trait)
+        if self.trait:
+            couches[:0] = [c for c in (self._marques, self._trait) if c is not None]
         self._vue.mapSettings().setLayers(couches)
         self._a_lacher = []                         # la scène s'en est débranchée : elles peuvent partir
 
@@ -483,9 +485,11 @@ class Vue3D:
         self._ombre = None
 
     # -- trait de coupe et repère sur le relief
-    def tracer(self, segment, repere=None, pieds=()) -> None:
+    def tracer(self, segment, repere=None, pieds=(), marques=()) -> None:
         """Reporte sur le relief le trait de coupe (ses points ; ``None`` l'efface), le point survolé sur la coupe, et les
-        lignes ``pieds`` de la cote (``coupe_releve.cote_sur_la_carte``)."""
+        lignes ``pieds`` de la cote (``coupe_releve.cote_sur_la_carte``). ``marques`` : les points marqués sur la
+        coupe, dans l'ordre de leurs numéros."""
+        self._marquer(list(marques) if segment is not None else [])
         if (segment, repere, list(pieds)) == (self._segment, self._repere, self._pieds):
             return
         self._segment, self._repere, self._pieds = segment, repere, list(pieds)
@@ -530,6 +534,54 @@ class Vue3D:
         else:
             self._trait.triggerRepaint()
 
+    def _marquer(self, points: list) -> None:
+        if points == self._marquees or not self.ouverte():
+            return
+        from qgis.core import QgsFeature, QgsGeometry, QgsPointXY, QgsVectorLayer
+
+        self._marquees = points
+        nouvelle = self._marques is None
+        if nouvelle:
+            self._marques = QgsVectorLayer(f"Point?crs={self._mnt.crs().authid()}&field=numero:integer", "Marques", "memory")
+            self._styler_les_marques()
+        fournisseur = self._marques.dataProvider()
+        fournisseur.truncate()
+        entites = []
+        for k, (x, y) in enumerate(points):
+            marque = QgsFeature(self._marques.fields())
+            marque["numero"] = k + 1
+            marque.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(x, y)))
+            entites.append(marque)
+        fournisseur.addFeatures(entites)
+        self._marques.updateExtents()
+        if nouvelle:
+            self._couches()
+        else:
+            self._marques.triggerRepaint()
+
+    def _styler_les_marques(self) -> None:
+        """Un disque noir et son numéro en blanc, comme sur la carte. Le numéro est un symbole, pas une étiquette :
+        la vue 3D ne drape pas les étiquettes d'elle-même."""
+        from qgis.core import (QgsCategorizedSymbolRenderer, QgsFontMarkerSymbolLayer, QgsMarkerSymbol, QgsRendererCategory,
+                               QgsSimpleMarkerSymbolLayer)
+        from qgis.PyQt.QtGui import QColor, QFont
+
+        categories = []
+        for numero in range(1, cp.MARQUES_MAX + 1):
+            disque = QgsSimpleMarkerSymbolLayer()
+            disque.setSize(5.2)
+            disque.setColor(QColor(20, 20, 20))
+            disque.setStrokeColor(QColor(255, 255, 255))
+            disque.setStrokeWidth(0.5)
+            chiffre = QgsFontMarkerSymbolLayer(QFont().family(), str(numero), 4.6, QColor(255, 255, 255))
+            chiffre.setFontStyle("Bold")
+            symbole = QgsMarkerSymbol()
+            symbole.deleteSymbolLayer(0)
+            for couche in (disque, chiffre):
+                symbole.appendSymbolLayer(couche)
+            categories.append(QgsRendererCategory(numero, symbole, ""))
+        self._marques.setRenderer(QgsCategorizedSymbolRenderer("numero", categories))
+
     def _styler_le_trait(self) -> None:
         from qgis.core import QgsCategorizedSymbolRenderer, QgsRendererCategory, QgsSimpleLineSymbolLayer, QgsSymbol, QgsWkbTypes
         from qgis.PyQt.QtGui import QColor
@@ -559,5 +611,5 @@ class Vue3D:
                 self._vue.mapSettings().setLayers([])
         except Exception as e:  # noqa: BLE001 — déchargement : rien ne doit en sortir
             logger.warning(f"Vue 3D : couches non retirées au déchargement ({e})")
-        self._vue = self._mnt = self._ombre = self._trait = self._zones = None
+        self._vue = self._mnt = self._ombre = self._trait = self._marques = self._zones = None
         self._rasters, self._copies, self._a_lacher = {}, {}, []
