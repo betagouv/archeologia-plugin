@@ -928,3 +928,13 @@ def test_un_pied_se_tire_et_ne_pose_pas_de_marque():
     clic = _corps(DOCK, "ProfilWidget", "mousePressEvent")
     assert clic.index("self._pied_a(") < clic.index("cp.basculer_marque(")
     assert "not self._en_export" in DOCK[DOCK.index("self._dessiner_les_pieds(p, zone") - 160:DOCK.index("self._dessiner_les_pieds(p, zone")]
+
+
+def test_le_message_sans_terrain_nomme_un_menu_qui_existe():
+    """Il renvoyait à « Terrain », rangé depuis dans « Affichage ▾ » (retour de l'utilisateur, 2026-12-23)."""
+    from src.app.services.coupe_sources import AUCUN_TERRAIN
+
+    chemin = AUCUN_TERRAIN.split("« ")[1].split(" »")[0].split(" › ")
+    assert chemin == ["Affichage ▾", "Modèle de terrain"]
+    menus = _corps(DOCK, "CoupePanel", "_construire_menus")
+    assert all(f'"{nom}"' in menus for nom in chemin)

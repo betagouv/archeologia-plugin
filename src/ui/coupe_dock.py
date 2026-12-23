@@ -1532,7 +1532,7 @@ class CoupePanel(QWidget):
         self._dossier = None                        # dossier du traitement du terrain ; ``None`` : une couche d'altitude
         self._crs = None                            # système de coordonnées du terrain, donc du trait de coupe
         self._terrain_partiel = False
-        self._terrain_impose = None                 # clé du terrain choisi dans « Terrain » ; ``None`` : le plus récent
+        self._terrain_impose = None                 # clé du terrain choisi dans « Modèle de terrain » ; ``None`` : le plus récent
         self._axe = None
         self._lineaire = False
         self._speciale = ""                         # « empilees » ou « long » : les deux coupes propres aux linéaires
@@ -2723,7 +2723,7 @@ class CoupePanel(QWidget):
 
     def _terrains(self) -> list:
         """Les terrains connus du projet : le modèle de terrain de chaque traitement présent, puis les couches
-        d'altitude à une bande (prises seulement si l'utilisateur les choisit dans « Terrain »)."""
+        d'altitude à une bande (prises seulement si l'utilisateur les choisit dans « Modèle de terrain »)."""
         from qgis.core import QgsRasterLayer
 
         couches = list(self._projet.mapLayers().values())
