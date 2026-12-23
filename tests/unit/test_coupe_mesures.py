@@ -418,3 +418,12 @@ def test_le_parcours_reconnait_les_niveaux_ecrits_par_un_vrai_traitement():
     fiches = [cm.Fiche(i, fiabilite=libelles[c], confiance=0.5) for i, c in enumerate(("quasi_certain", "possible", "douteux", "probable"), 1)]
     assert cm.parcours(fiches, lot="douteux") == [3]
     assert cm.parcours(fiches, "douteux") == [3, 2, 4, 1]
+
+
+def test_les_lots_tiennent_dans_une_seule_entree_qui_dit_le_lot_en_cours():
+    """Demande de l'utilisateur, 2026-12-23 : les options « Seulement … » réunies dans une seule."""
+    from app.services import coupe_mesures as cm
+
+    assert not any("Seulement" in libelle for _cle, libelle in cm.LOTS)
+    assert cm.titre_des_lots("toutes") == "Ne parcourir que…"
+    assert cm.titre_des_lots("sans-forme") == "Ne parcourir que : celles sans relief net (ni bosse ni creux)"

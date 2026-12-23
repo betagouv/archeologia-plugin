@@ -1478,7 +1478,9 @@ class CoupePanel(QWidget):
         eclaircir(menu)
         self._choix(menu, cm.ORDRES, self._ordre, self._ordre_choisi)
         menu.addSeparator()
-        self._choix(menu, cm.LOTS, self._lot, self._lot_choisi)
+        self._menu_lots = menu.addMenu(cm.titre_des_lots(self._lot))     # une seule entrée (demande du 2026-12-23)
+        eclaircir(self._menu_lots)
+        self._choix(self._menu_lots, cm.LOTS, self._lot, self._lot_choisi)
         self._bouton_parcours.setMenu(menu)             # posé sous la coupe (``_construire_menus``) : ici, il rognait le compteur
         gestes.addLayout(ligne)
         self._passer = QCheckBox("Passer les détections déjà validées")
@@ -1691,6 +1693,7 @@ class CoupePanel(QWidget):
 
     def _lot_choisi(self, lot: str) -> None:
         self._lot = lot
+        self._menu_lots.setTitle(cm.titre_des_lots(lot))
         self._fids_visibles.clear()
         self._rang.setText(self._texte_du_rang())
         if self._couche_vivante() and self._mode == "detections" and self._fid not in self._fids_de(self._couche):

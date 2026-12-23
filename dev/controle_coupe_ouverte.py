@@ -448,6 +448,11 @@ def controler(racine: Path, log) -> list:
     verdict("parcours du plus douteux au plus sûr", panneau._fids_de(tumulus)[0] == fids[2], str(panneau._fids_de(tumulus)))
     panneau._lot_choisi("douteux")
     verdict("lot « douteux »", len(panneau._fids_de(tumulus)) == 3, panneau._rang.text())
+    choix = {a.data(): a for a in panneau._menu_lots.actions()}
+    choix["sans-forme"].trigger()
+    verdict("lots réunis dans une entrée de « Parcours », qui dit le lot en cours", panneau._lot == "sans-forme"
+            and panneau._menu_lots.title() == "Ne parcourir que : celles sans relief net (ni bosse ni creux)"
+            and not any("Seulement" in a.text() for a in panneau._bouton_parcours.menu().actions()), panneau._menu_lots.title())
     panneau._ordre_choisi("proche")
     panneau._lot_choisi("toutes")
     verdict("parcours de proche en proche", len(panneau._fids_de(tumulus)) == 6, str(panneau._fids_de(tumulus)))

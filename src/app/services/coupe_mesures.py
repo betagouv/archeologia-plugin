@@ -506,9 +506,17 @@ ORDRES = (("couche", "Dans l'ordre de la couche"),
           ("relief", "Du relief le plus fort au plus faible"),
           ("proche", "De proche en proche sur la carte"))
 LOTS = (("toutes", "Toutes les détections affichées"),
-        ("douteux", "Seulement les « douteux »"),
-        ("peut-etre", "Seulement les « peut-être », à revoir"),
-        ("sans-forme", "Seulement celles dont la forme n'est pas tranchée"))
+        ("douteux", "Les « douteux »"),
+        ("peut-etre", "Les « peut-être », à revoir"),
+        ("sans-forme", "Celles sans relief net (ni bosse ni creux)"))
+
+
+def titre_des_lots(lot: str) -> str:
+    """L'entrée de « Parcours » qui ouvre les lots : elle dit celui en cours, sous-menu fermé."""
+    libelle = dict(LOTS)[lot]
+    return f"Ne parcourir que : {libelle[0].lower()}{libelle[1:]}" if lot != LOTS[0][0] else "Ne parcourir que…"
+
+
 _RANG_FIABILITE = {"douteux": 0, "possible": 1, "probable": 2, "très probable": 3, "quasi_certain": 3}
 
 
