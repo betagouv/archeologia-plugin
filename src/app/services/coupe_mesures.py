@@ -10,6 +10,7 @@ mesure impossible rend ``None`` et le panneau le dit.
 from __future__ import annotations
 
 import math
+import unicodedata
 from dataclasses import dataclass, replace
 from typing import List, Optional, Sequence, Tuple
 
@@ -707,9 +708,20 @@ def csv_du_profil(p: cp.Profil) -> str:
     return "\n".join(lignes) + "\n"
 
 
-def dxf_du_profil(p: cp.Profil, exageration: float = 1.0) -> str:
+def nature_du_dessin(p: cp.Profil, exageration: float = 1.0, retiree: bool = False) -> str:
+    """Ce que sont les ordonnées d'un dessin exporté : « altitudes », « écarts à la ligne de sol, hauteurs × 10 »."""
+    quoi = ("écarts à la pente d'ensemble" if p.sol_d_ensemble else "écarts à la ligne de sol") if retiree or p.en_ecarts else "altitudes"
+    return quoi + (f", hauteurs × {_fr(exageration, 0)}" if exageration != 1 else "")
+
+
+def dxf_du_profil(p: cp.Profil, exageration: float = 1.0, titre: str = "", retiree: bool = False) -> str:
     """La coupe en DXF (R12, texte) : le terrain sur le calque TERRAIN, la ligne de sol sur SOL, les deux
-    limites de l'emprise sur EMPRISE. Abscisse : la distance depuis A ; ordonnée : l'altitude × ``exageration``."""
+    limites de l'emprise sur EMPRISE. Abscisse : la distance depuis A ; ordonnée : l'altitude × ``exageration``.
+    Le calque NOTE porte ``titre`` et la nature des hauteurs : sans elle, un dessin exagéré passerait pour vrai."""
+    def ascii_seul(mot: str) -> str:
+        mot = mot.replace("×", "x").replace("→", "->").replace("—", "-").replace("·", "-").replace("n°", "no")
+        return unicodedata.normalize("NFKD", mot).encode("ascii", "ignore").decode("ascii")
+
     def ligne(calque: str, points: Sequence[Tuple[float, float]]) -> List[str]:
         sortie = ["0", "POLYLINE", "8", calque, "66", "1", "70", "0"]
         for x, y in points:
@@ -732,6 +744,11 @@ def dxf_du_profil(p: cp.Profil, exageration: float = 1.0) -> str:
     if plage and emprise:
         for d in emprise:
             corps += ligne("EMPRISE", [(d, plage[0]), (d, plage[1])])
+    if plage:
+        haut = max(p.longueur / 80.0, 0.05)
+        for rang, mot in enumerate(m for m in (nature_du_dessin(p, exageration, retiree), titre) if m):
+            corps += ["0", "TEXT", "8", "NOTE", "10", "0.000", "20", f"{plage[1] * exageration + haut * (2 + 1.6 * rang):.3f}",
+                      "30", "0.0", "40", f"{haut:.3f}", "1", ascii_seul(mot)]
     return "\n".join(["0", "SECTION", "2", "ENTITIES", *corps, "0", "ENDSEC", "0", "EOF"]) + "\n"
 
 

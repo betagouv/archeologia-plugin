@@ -22,7 +22,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from qgis.PyQt.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, QSizeF, Qt, QTimer, pyqtSignal
+from qgis.PyQt.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, QSizeF, Qt, QTimer, pyqtSignal
 from qgis.PyQt.QtGui import (
     QColor,
     QFont,
@@ -382,13 +382,18 @@ class ProfilWidget(QWidget):
             eclaircir(images)
             for ext, libelle, _filtre in cp.FORMATS_EXPORT:
                 images.addAction(libelle).triggered.connect(lambda _c=False, e=ext: self.exporter(e))
-            images.addAction(cp.COPIER_IMAGE).triggered.connect(lambda _c=False: QApplication.clipboard().setPixmap(self.image()))
+            images.addAction(cp.COPIER_IMAGE).triggered.connect(lambda _c=False: self.copier_l_image())
             self.menu_valeurs = menu.addMenu("En tableau ou en dessin")
             eclaircir(self.menu_valeurs)
             for ext, libelle, _filtre in cm.FORMATS_VALEURS:
                 self.menu_valeurs.addAction(libelle).triggered.connect(lambda _c=False, e=ext: self.exporter_valeurs(e))
             self._menu_export = menu
         return self._menu_export
+
+    def copier_l_image(self) -> None:
+        if self.a_une_coupe():
+            QApplication.clipboard().setPixmap(self.image())
+            self.dit.emit("info", "Image de la coupe copiée : collez-la dans un document.")
 
     def contextMenuEvent(self, event):  # noqa: N802 — Qt
         if not self.a_une_coupe():
@@ -561,9 +566,16 @@ class ProfilWidget(QWidget):
         return lignes
 
     def _hauteur_entete(self) -> int:
-        fm = QFontMetrics(self.font())
-        legende = len(self._legende())
-        return (fm.height() + 12 if self._entete() else 0) + legende * (fm.height() + 3)
+        return self._hauteur_du_titre() + len(self._legende()) * (QFontMetrics(self.font()).height() + 3)
+
+    def _hauteur_du_titre(self) -> int:
+        """L'en-tête d'un export, sur plusieurs lignes si la coupe est étroite : son nom et son sens sont à la fin."""
+        if not self._entete():
+            return 0
+        police = QFont(self.font())
+        police.setBold(True)
+        cadre = QRect(0, 0, max(self.width() - 20, 40), 1000)
+        return QFontMetrics(police).boundingRect(cadre, int(Qt.TextFlag.TextWordWrap), self._entete()).height() + 12
 
     def _peindre_l_export(self, p: QPainter) -> None:
         """L'en-tête (la détection, la coupe et son sens), puis la coupe telle qu'à l'écran, sans le survol."""
@@ -576,11 +588,11 @@ class ProfilWidget(QWidget):
             p.setFont(police)
             p.setPen(self.palette().color(QPalette.ColorRole.Text))
             fm = QFontMetrics(self.font())
-            p.drawText(QRectF(10, 4, self.width() - 20, fm.height() + 8),
-                       int(Qt.AlignmentFlag.AlignLeft) | int(Qt.AlignmentFlag.AlignVCenter), self._entete())
+            p.drawText(QRectF(10, 4, self.width() - 20, self._hauteur_du_titre() - 4),
+                       int(Qt.AlignmentFlag.AlignLeft) | int(Qt.AlignmentFlag.AlignVCenter) | int(Qt.TextFlag.TextWordWrap), self._entete())
             p.setFont(self.font())
             for rang, (crayon, nom) in enumerate(self._legende()):
-                y = fm.height() + 12 + rang * (fm.height() + 3)
+                y = self._hauteur_du_titre() + rang * (fm.height() + 3)
                 p.setPen(crayon)
                 p.drawLine(QPointF(12, y + fm.height() / 2), QPointF(44, y + fm.height() / 2))
                 p.setPen(self.palette().color(QPalette.ColorRole.Text))
@@ -713,19 +725,22 @@ class ProfilWidget(QWidget):
                                                  str(Path(depart) / cp.nom_d_export(structure, fid, coupe, extension)), filtre)
         if not chemin:
             return
-        chemin = cp.avec_extension(chemin, extension)
+        chemin, nature = cp.avec_extension(chemin, extension), ""
         try:
             if extension == "csv":
                 Path(chemin).write_text(cm.csv_du_profil(self._profil), encoding="utf-8-sig")
             else:
                 exag = self._echelle()[3]
-                Path(chemin).write_text(cm.dxf_du_profil(self._affiche(), exag if self._exag else 1.0), encoding="ascii")
+                exag, montre = exag if self._exag else 1.0, self._affiche()
+                Path(chemin).write_text(cm.dxf_du_profil(montre, exag, " - ".join(m for m in (self.designation or structure, coupe) if m),
+                                                         self.en_ecarts()), encoding="ascii")
+                nature = f" ({cm.nature_du_dessin(montre, exag, self.en_ecarts())})"
         except Exception as e:  # noqa: BLE001 — un export raté ne doit pas fermer le panneau
             logger.warning(f"Coupe non exportée ({e})")
             self.dit.emit("erreur", f"La coupe n'a pas pu être écrite dans {chemin}.")
             return
         QgsSettings().setValue(cp.CLE_DOSSIER_EXPORT, str(Path(chemin).parent))
-        self.dit.emit("info", f"Coupe exportée : {Path(chemin).name}")
+        self.dit.emit("info", f"Coupe exportée : {Path(chemin).name}{nature}")
 
     # -- géométrie du dessin
     def _hauteur_image(self) -> int:
@@ -763,6 +778,11 @@ class ProfilWidget(QWidget):
         if impose is None and not self._profil.en_ecarts:       # la ligne de cote ne passe jamais sur le fond d'un creux ;
             part = min(PLACE_DE_LA_COTE, zone.height() / 5) / zone.height()     # réservée même sans pieds : les donner
             fond = min((z for z in self._affiche().altitudes if z == z), default=bas)      # ne fait rien bouger
+            # En haut, le mot écrit sur la détection tient au-dessus de la courbe, même dans un dessin bas.
+            tete = min(QFontMetrics(self.font()).height() + 4, zone.height() / 4) / zone.height()
+            sommet = max((z for z in self._affiche().altitudes if z == z), default=haut)
+            place = (sommet - fond) / (1 - part - tete)
+            haut = max(haut, sommet + place * tete)
             bas = min(bas, (fond - haut * part) / (1 - part))
             exag = (zone.height() / (haut - bas)) / (zone.width() / etendue_d)
         return (zone, bas, haut, exag,
@@ -980,6 +1000,7 @@ class ProfilWidget(QWidget):
             p.fillRect(cadre_f, fond_f)
             p.setPen(discret)
             p.drawText(cadre_f, int(Qt.AlignmentFlag.AlignCenter), fm.elidedText(mot, Qt.TextElideMode.ElideRight, int(cadre_f.width()) - 4))
+            occupe.cadre(cadre_f.x(), cadre_f.y(), cadre_f.width(), cadre_f.height())
 
         # « tirets : ligne de sol » : le mode d'emploi est dans le dessin, plus dans la ligne d'état. Au bout
         # droit de la ligne, sur un fond : la courbe passe souvent là.
@@ -1006,6 +1027,7 @@ class ProfilWidget(QWidget):
             voile_fond = QColor(fond)
             voile_fond.setAlpha(204)
             p.fillRect(cadre, voile_fond)
+            occupe.cadre(cadre.x(), cadre.y(), cadre.width(), cadre.height())
             x = cadre.left() + 6
             for couleur, nom in presentes:
                 p.setPen(Qt.PenStyle.NoPen)
@@ -1110,23 +1132,8 @@ class ProfilWidget(QWidget):
                        int(Qt.AlignmentFlag.AlignRight) | int(Qt.AlignmentFlag.AlignVCenter),
                        f"carte\n{large}" if h_image >= 2 * fm.height() else large)
 
-        # À l'export : les deux barres d'échelle, en bas à gauche du tracé.
         if self._en_export and pr.longueur > 0 and haut > bas:
-            longue, haute = cm.barre(pr.longueur), cm.barre(haut - bas, 0.5)
-            x0, y0 = zone.left() + 10, zone.bottom() - 10
-            x1, y1 = x0 + X(longue) - X(0.0), y0 - haute / (haut - bas) * zone.height()
-            p.setPen(QPen(texte, 2))
-            p.drawLine(QPointF(x0, y0), QPointF(x1, y0))
-            p.drawLine(QPointF(x0, y0), QPointF(x0, y1))
-            for cadre_b, mot in ((QRectF(x0 + 4, y0 - fm.height() - 2, fm.horizontalAdvance(cm.libelle_barre(longue)) + 8, fm.height()),
-                                  cm.libelle_barre(longue)),
-                                 (QRectF(x0 + 4, y1, fm.horizontalAdvance(cm.libelle_barre(haute)) + 8, fm.height()),
-                                  cm.libelle_barre(haute))):
-                fond_b = QColor(fond)
-                fond_b.setAlpha(220)
-                p.fillRect(cadre_b, fond_b)
-                p.setPen(texte)
-                p.drawText(cadre_b, int(Qt.AlignmentFlag.AlignCenter), mot)
+            self._dessiner_les_barres(p, zone, cm.barre(pr.longueur), cm.barre(haut - bas, 0.5), X, haut - bas, fm, occupe)
 
         if self._releve is not None and self._releve.traits:
             self._dessiner_le_releve(p, zone, X, Y, fm, fond, occupe)
@@ -1275,6 +1282,29 @@ class ProfilWidget(QWidget):
         p.drawText(QRectF(0, self.height() - fm.height() - 3, self.width(), fm.height()), int(Qt.AlignmentFlag.AlignHCenter),
                    f"mêmes échelles · {_nombre(a - de, 0)} m · hauteurs × {_nombre(exag, 0 if exag >= 2 else 1)}"
                    + (" · pente retirée" if ecarts else ""))
+
+    def _dessiner_les_barres(self, p, zone, longue: float, haute: float, X, etendue: float, fm, occupe) -> None:
+        """À l'export : une barre pour les distances, une pour les hauteurs, en équerre, en bas à gauche du tracé ou à
+        la place libre la plus proche. Leurs mots sont au bout de chacune : ni l'un sur l'autre, ni sur la courbe."""
+        large, haut = X(longue) - X(0.0), haute / etendue * zone.height()
+        mot_l, mot_h = cm.libelle_barre(longue), cm.libelle_barre(haute)
+        place_l, place_h = fm.horizontalAdvance(mot_l) + 6, fm.horizontalAdvance(mot_h) + 6
+        demi = fm.height() / 2
+        x, y = occupe.placer(max(large + 4 + place_l, place_h), fm.height() + 2 + haut + demi, zone.left() + 8,
+                             zone.bottom() - 6 - (fm.height() + 2 + haut + demi),
+                             (zone.left() + 4, zone.top() + 2, zone.right() - 4, zone.bottom() - 2))
+        x0, y1 = x + 2, y + fm.height() + 2
+        y0 = y1 + haut
+        texte = self.palette().color(QPalette.ColorRole.Text)
+        p.setPen(QPen(texte, 2))
+        p.drawLine(QPointF(x0, y0), QPointF(x0 + large, y0))
+        p.drawLine(QPointF(x0, y0), QPointF(x0, y1))
+        p.setPen(texte)
+        for quoi, cadre, mot in (("barre des hauteurs", QRectF(x, y, place_h, fm.height()), mot_h),
+                                 ("barre des distances", QRectF(x0 + large + 4, y0 - demi, place_l, fm.height()), mot_l)):
+            p.drawText(cadre, int(Qt.AlignmentFlag.AlignLeft) | int(Qt.AlignmentFlag.AlignVCenter), mot)
+            self.etiquettes.append((quoi, cadre))
+        occupe.cadre(x, y, max(large + 4 + place_l, place_h), fm.height() + 2 + haut + demi)
 
     def _dessiner_les_pieds(self, p, zone, X, Y, pr, pieds, fond) -> None:
         """La ligne de cote (choix de l'utilisateur parmi six dessins, 2026-12-23) : un fil du terrain à l'axe à
@@ -3225,7 +3255,8 @@ class CoupePanel(QWidget):
         objet = cs.NOM_TRAIT if self._mode == "trait" else self._couche.name()
         self._dessin.designation = "" if self._mode == "trait" else self._designer(self._couche, self._fid)
         self._dessin.decrire(objet, self._fid, coupe,
-                             cp.entete_d_export(" · ".join(m for m in (objet, self._titre.texte()) if m),
+                             cp.entete_d_export(" · ".join(m for m in (objet, self._titre.texte()) if m) if self._mode == "trait"
+                                                else cp.titre(self._dessin.designation, self._attributs, sol_d_abord=True),
                                                 coupe, profil.orientation), self._dossier)
         # Coupes empilées : chaque coupe en travers, pas l'axe ; coupe en bande : la largeur moyennée, autour du trait.
         self._montrer_trait(trait, peigne=profil.traits, largeur=self._bande_m if profil.enveloppe is not None else 0)

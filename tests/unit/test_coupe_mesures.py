@@ -239,6 +239,13 @@ def test_dxf_porte_les_trois_calques(mnt, butte):
     assert dxf.count("POLYLINE") == dxf.count("SEQEND") == 4
 
 
+def test_dxf_dit_ce_que_sont_ses_hauteurs(mnt, butte):
+    """Un dessin exagéré ou redressé passait pour le vrai profil : rien, dans le fichier, ne le disait."""
+    dxf = cm.dxf_du_profil(_coupe(mnt, butte), 10, "Tumulus n° 1 · Grand axe", retiree=True)
+    assert dxf.isascii() and "\necarts a la ligne de sol, hauteurs x 10\n" in dxf and "\nTumulus no 1 - Grand axe\n" in dxf
+    assert "\naltitudes\n" in cm.dxf_du_profil(_coupe(mnt, butte))
+
+
 # ── nuage, planche ───────────────────────────────────────────────────────────────────────────────────
 
 def test_hauteur_de_vegetation_au_dessus_du_terrain(mnt, butte):

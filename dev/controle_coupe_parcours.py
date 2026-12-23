@@ -259,7 +259,79 @@ def _planche(b: _Banc, verdict) -> None:
     verdict("coupe trop courte : sa raison ne se lit qu'une fois dans le bandeau", noms == ["Hauteur ou profondeur, largeur à mi-hauteur, pente des flancs"], str(noms))
 
 
-SUJETS = (_verdicts, _geometries, _planche)
+def _exports(b: _Banc, verdict) -> None:
+    """Ce qui sort du panneau dit ce que c'est, et rien n'y couvre la courbe."""
+    from unittest import mock
+
+    from qgis.PyQt.QtGui import QFontMetrics
+    from qgis.PyQt.QtWidgets import QApplication, QFileDialog
+
+    p, d = b.p, b.d
+    p.montrer_entite(b.tumulus, b.fids[0])
+    verdict("export : l'en-tête nomme la détection par son numéro", f"n° {b.fids[0]}" in d._entete() and "Grand axe" in d._entete(), d._entete())
+    p.resize(900, 330)
+    b.souffler()
+    ligne = QFontMetrics(d.font()).height()
+    verdict("export d'un panneau étroit : l'en-tête passe à la ligne, il n'est pas coupé", d._hauteur_entete() >= 2 * ligne, f"{d._hauteur_entete()} px, dessin {d.width()} px")
+    p.resize(1280, 330)
+    b.souffler()
+
+    def heurts(quoi: str) -> list:
+        """Les étiquettes de l'export qui se couvrent, ou qui couvrent la courbe."""
+        d._en_export = True
+        try:
+            d.grab()
+            zone, _bas, _haut, _exag, X, Y = d._echelle()
+        finally:
+            d._en_export = False
+        cadres = [(n, c) for n, c in d.etiquettes if n.startswith("barre")]
+        trop = [f"{n} sur {m}" for i, (n, c) in enumerate(d.etiquettes) for m, e in d.etiquettes[i + 1:] if c.intersects(e)]
+        pr = d.affiche()
+        trop += [f"{n} sur la courbe" for n, c in cadres if any(z == z and c.contains(X(x), Y(z)) for x, z in zip(pr.distances, pr.altitudes))]
+        return trop if len(cadres) == 2 else [f"{quoi} : {len(cadres)} barres"]
+
+    fautes = []
+    tal = sorted(f.id() for f in b.talus.getFeatures())[0]
+    for couche, fid in ((b.tumulus, b.fids[0]), (b.tumulus, b.fids[3]), (b.talus, tal)):
+        p.montrer_entite(couche, fid)
+        for pente in (True, False):
+            p._pente.setChecked(pente)
+            for haut in (330, 240):
+                p.resize(1280, haut)
+                b.souffler()
+                fautes += [f"{couche.name()} {fid} pente {pente} {haut} px : {x}" for x in heurts(couche.name())]
+    verdict("export : les barres d'échelle ne couvrent ni la courbe ni une étiquette", not fautes, " | ".join(fautes[:6]))
+    p._pente.setChecked(True)
+    p.montrer_entite(b.talus, tal)
+    d.resize(820, 160)
+    zone, _bas, _haut, _exag, _X, Y = d._echelle()
+    sommet = Y(max(z for z in d.affiche().altitudes if z == z))
+    verdict("dessin bas : la courbe passe sous le mot « détection »", sommet >= zone.top() + ligne, f"{sommet - zone.top():.0f} px pour {ligne}")
+    p.montrer_entite(b.tumulus, b.fids[0])
+    p.resize(1280, 330)
+    b.souffler()
+
+    images = next(a.menu() for a in d.menu_export().actions() if a.text() == "En image")
+    p._message = None
+    next(a for a in images.actions() if a.text() == b.cd.cp.COPIER_IMAGE).trigger()
+    verdict("« Copier l'image » : la ligne d'état le confirme", "copiée" in p._etat.texte() and not QApplication.clipboard().pixmap().isNull(), p._etat.texte())
+
+    chemin = b.racine / "coupe.dxf"
+    d.regler_hauteurs(10)
+    with mock.patch.object(QFileDialog, "getSaveFileName", return_value=(str(chemin), "")):
+        d.exporter_valeurs("dxf")
+    texte = chemin.read_text(encoding="ascii")
+    verdict("DXF : le message et le fichier disent l'exagération et la pente retirée", "× 10" in p._etat.texte() and "ligne de sol" in p._etat.texte()
+            and "NOTE" in texte and "x 10" in texte and "ligne de sol" in texte, p._etat.texte())
+    d.regler_hauteurs(0)
+    p._pente.setChecked(False)
+    with mock.patch.object(QFileDialog, "getSaveFileName", return_value=(str(chemin), "")):
+        d.exporter_valeurs("dxf")
+    verdict("DXF sans exagération ni pente retirée : des altitudes vraies, et c'est dit", "altitudes" in p._etat.texte() and "×" not in p._etat.texte(), p._etat.texte())
+    p._pente.setChecked(True)
+
+
+SUJETS = (_verdicts, _geometries, _planche, _exports)
 
 
 def controler(racine: Path, verdict, fabriquer, reperes) -> None:
