@@ -772,8 +772,13 @@ class ProfilWidget(QWidget):
             bas, haut, exag = impose[0], impose[1], float(self._exag)
         elif zs and self._profil.longueur:
             etendue = max(max(zs) - min(zs), haut - bas, 0.5)
-            # En haut, la même marge que pour le terrain (15 %) : la place du mot écrit sur l'emprise.
-            bas, haut = min(bas, min(zs) - 0.05 * etendue), max(haut, max(zs) + 0.15 * etendue)
+            # En haut, la même marge que pour le terrain (15 %) : la place du mot écrit sur l'emprise. Plusieurs classes
+            # du nuage : celle de leur légende en plus, sous ce mot.
+            tete = 0.15
+            if len({c for _d, _z, c in points}) > 1:
+                part_haute = min((2 * QFontMetrics(self.font()).height() + 8) / zone.height(), 0.4)
+                tete = max(tete, 1.25 * part_haute / (1 - part_haute))
+            bas, haut = min(bas, min(zs) - 0.05 * etendue), max(haut, max(zs) + tete * etendue)
             exag = (zone.height() / (haut - bas)) / (zone.width() / etendue_d)
         if impose is None and not self._profil.en_ecarts:       # la ligne de cote ne passe jamais sur le fond d'un creux ;
             part = min(PLACE_DE_LA_COTE, zone.height() / 5) / zone.height()     # réservée même sans pieds : les donner
@@ -845,7 +850,8 @@ class ProfilWidget(QWidget):
         fm = QFontMetrics(self.font())
         # Ce que les étiquettes ne doivent pas cacher : la courbe, celles qu'on lui compare, et la ligne de cote.
         occupe, self.etiquettes = Occupation(), []
-        for serie in (list(zip(pr.distances, pr.altitudes)), *(s for _k, s in self._series()), self._fantome_dessine()):
+        for serie in (list(zip(pr.distances, pr.altitudes)), *(s for _k, s in self._series()), self._fantome_dessine(),
+                      *(list(zip(pr.distances, coupe)) for coupe in pr.empilees or ())):
             suite: list = []
             for d, z in (*serie, (0.0, math.nan)):
                 if z == z:
@@ -859,7 +865,7 @@ class ProfilWidget(QWidget):
         deplaces, pieds = self.pieds_deplaces(), None if self._appui else pr.emprise()
         emprise = self.contour if deplaces and self.contour is not None else pieds
         if emprise is not None:
-            voile = QColor(self._couleur)
+            voile = self._teinte(fond)
             voile.setAlpha(38)
             p.fillRect(QRectF(X(emprise[0]), zone.top(), max(X(emprise[1]) - X(emprise[0]), 1.0), zone.height()), voile)
             p.setPen(texte)                          # dans la couleur du texte : celle de la couche, sur son voile, se lit mal
@@ -867,7 +873,9 @@ class ProfilWidget(QWidget):
                 p.drawText(QRectF(X(emprise[0]), zone.top() + 1, X(emprise[1]) - X(emprise[0]), fm.height()),
                            int(Qt.AlignmentFlag.AlignHCenter), self.mot_emprise)
                 mot = fm.horizontalAdvance(self.mot_emprise)
-                occupe.cadre((X(emprise[0]) + X(emprise[1]) - mot) / 2, zone.top() + 1, mot, fm.height())
+                cadre_mot = QRectF((X(emprise[0]) + X(emprise[1]) - mot) / 2, zone.top() + 1, mot, fm.height())
+                occupe.cadre(cadre_mot.x(), cadre_mot.y(), mot, fm.height())
+                self.etiquettes.append(("emprise", cadre_mot))
         if pieds is not None and not pr.en_ecarts:
             occupe.cadre(X(pieds[0]), zone.bottom() - 17, X(pieds[1]) - X(pieds[0]), 17)
 
@@ -939,7 +947,7 @@ class ProfilWidget(QWidget):
             p.setBrush(Qt.BrushStyle.NoBrush)
         # Coupes empilées : chacune en trait fin, la médiane par-dessus (le terrain, plus bas).
         if pr.empilees:
-            fin = QColor(self._couleur)
+            fin = self._teinte(fond)
             fin.setAlpha(70)
             p.setPen(QPen(fin, 1))
             for coupe in pr.empilees:
@@ -990,7 +998,7 @@ class ProfilWidget(QWidget):
             tracer(QPen(texte, 1.4), False)
             if cp.contraste(self._couleur.getRgb(), fond.getRgb()) < cp.CONTRASTE_MINIMAL:
                 tracer(QPen(fond, 6.4), True)       # couleur de couche trop proche du fond : un liseré dessous
-            tracer(QPen(self._couleur, 2.4), True)
+            tracer(QPen(self._teinte(fond), 2.4), True)
         p.restore()
         if self._fantome is not None and not self._appui:      # sa légende, en haut à gauche du tracé
             mot = "tirets-points : " + self._fantome[2]
@@ -1024,6 +1032,9 @@ class ProfilWidget(QWidget):
             presentes = [(couleur, nom) for _code_las, nom, couleur in cp.CLASSES_NUAGE if couleur in vues]
             largeur = sum(14 + fm.horizontalAdvance(nom) + 10 for _c, nom in presentes)
             cadre = QRectF(zone.right() - largeur - 4, zone.top() + 2, largeur + 2, fm.height() + 4)
+            if any(cadre.intersects(c) for n, c in self.etiquettes if n == "emprise"):      # sous le mot « détection »
+                cadre.moveTop(zone.top() + fm.height() + 2)
+            self.etiquettes.append(("classes du nuage", cadre))
             voile_fond = QColor(fond)
             voile_fond.setAlpha(204)
             p.fillRect(cadre, voile_fond)
@@ -1133,7 +1144,7 @@ class ProfilWidget(QWidget):
                        f"carte\n{large}" if h_image >= 2 * fm.height() else large)
 
         if self._en_export and pr.longueur > 0 and haut > bas:
-            self._dessiner_les_barres(p, zone, cm.barre(pr.longueur), cm.barre(haut - bas, 0.5), X, haut - bas, fm, occupe)
+            self._dessiner_les_barres(p, zone, pr.longueur, haut - bas, X, fm, occupe)
 
         if self._releve is not None and self._releve.traits:
             self._dessiner_le_releve(p, zone, X, Y, fm, fond, occupe)
@@ -1283,16 +1294,27 @@ class ProfilWidget(QWidget):
                    f"mêmes échelles · {_nombre(a - de, 0)} m · hauteurs × {_nombre(exag, 0 if exag >= 2 else 1)}"
                    + (" · pente retirée" if ecarts else ""))
 
-    def _dessiner_les_barres(self, p, zone, longue: float, haute: float, X, etendue: float, fm, occupe) -> None:
+    def _dessiner_les_barres(self, p, zone, longueur: float, etendue: float, X, fm, occupe) -> None:
         """À l'export : une barre pour les distances, une pour les hauteurs, en équerre, en bas à gauche du tracé ou à
-        la place libre la plus proche. Leurs mots sont au bout de chacune : ni l'un sur l'autre, ni sur la courbe."""
-        large, haut = X(longue) - X(0.0), haute / etendue * zone.height()
-        mot_l, mot_h = cm.libelle_barre(longue), cm.libelle_barre(haute)
-        place_l, place_h = fm.horizontalAdvance(mot_l) + 6, fm.horizontalAdvance(mot_h) + 6
-        demi = fm.height() / 2
-        x, y = occupe.placer(max(large + 4 + place_l, place_h), fm.height() + 2 + haut + demi, zone.left() + 8,
-                             zone.bottom() - 6 - (fm.height() + 2 + haut + demi),
-                             (zone.left() + 4, zone.top() + 2, zone.right() - 4, zone.bottom() - 2))
+        la place libre la plus proche. Leurs mots sont au bout de chacune. Terrain accidenté : des barres plus courtes ;
+        nulle part où les poser, aucune plutôt que sur la courbe (l'axe donne déjà la longueur et les hauteurs)."""
+        demi, libre = fm.height() / 2, None
+        dans = (zone.left() + 4, zone.top() + 2, zone.right() - 4, zone.bottom() - 2)
+        for part_l, part_h in ((0.25, 0.5), (0.25, 0.25), (0.12, 0.25), (0.12, 0.12), (0.06, 0.06)):
+            longue, haute = cm.barre(longueur, part_l), cm.barre(etendue, part_h)
+            large, haut = X(longue) - X(0.0), haute / etendue * zone.height()
+            mot_l, mot_h = cm.libelle_barre(longue), cm.libelle_barre(haute)
+            place_l, place_h = fm.horizontalAdvance(mot_l) + 6, fm.horizontalAdvance(mot_h) + 6
+            l_bloc, h_bloc = max(large + 4 + place_l, place_h), fm.height() + 2 + haut + demi
+            for depart in (zone.left() + 8, zone.center().x() - l_bloc / 2, zone.right() - 8 - l_bloc):
+                x, y = occupe.placer(l_bloc, h_bloc, depart, zone.bottom() - 6 - h_bloc, dans)
+                if h_bloc < zone.height() - 4 and occupe.libre(x, y, l_bloc, h_bloc):
+                    libre = (x, y)
+                    break
+            if libre is not None:
+                break
+        else:
+            return
         x0, y1 = x + 2, y + fm.height() + 2
         y0 = y1 + haut
         texte = self.palette().color(QPalette.ColorRole.Text)
@@ -1304,12 +1326,21 @@ class ProfilWidget(QWidget):
                                  ("barre des distances", QRectF(x0 + large + 4, y0 - demi, place_l, fm.height()), mot_l)):
             p.drawText(cadre, int(Qt.AlignmentFlag.AlignLeft) | int(Qt.AlignmentFlag.AlignVCenter), mot)
             self.etiquettes.append((quoi, cadre))
-        occupe.cadre(x, y, max(large + 4 + place_l, place_h), fm.height() + 2 + haut + demi)
+        occupe.cadre(x, y, l_bloc, h_bloc)
+
+    def _surlignage(self, role=QPalette.ColorRole.Highlight) -> QColor:
+        """La couleur des mesures, la même quand une autre fenêtre (vue 3D, terrain voisin) est au premier plan :
+        celle d'une fenêtre inactive se confond avec le fond d'un QGIS sombre."""
+        return self.palette().color(QPalette.ColorGroup.Active, role)
+
+    def _teinte(self, fond: QColor) -> QColor:
+        """La couleur de la couche, éclaircie juste ce qu'il faut pour se lire sur un fond sombre."""
+        return QColor(*cp.teinte_lisible(self._couleur.getRgb(), fond.getRgb()))
 
     def _dessiner_les_pieds(self, p, zone, X, Y, pr, pieds, fond) -> None:
         """La ligne de cote (choix de l'utilisateur parmi six dessins, 2026-12-23) : un fil du terrain à l'axe à
         chaque pied, une flèche double entre les deux, et la largeur. Chaque bout se tire."""
-        couleur, y = self.palette().color(QPalette.ColorRole.Highlight), zone.bottom() - 9
+        couleur, y = self._surlignage(), zone.bottom() - 9
         xs = [X(d) for d in pieds]
         for k, d in enumerate(pieds):
             actif = k in (self._pied_tenu, self._pied_survole)
@@ -1359,7 +1390,7 @@ class ProfilWidget(QWidget):
         """La mesure demandée : ses traits, et sa valeur à côté."""
         vrai, redresse = self._de_reference(), self.pente_retiree() and not self._profil.en_ecarts
         s0, pente = (vrai.sol[0], (vrai.sol[-1] - vrai.sol[0]) / (vrai.longueur or 1.0)) if redresse else (0.0, 0.0)
-        couleur = self.palette().color(QPalette.ColorRole.Highlight)
+        couleur = self._surlignage()
         p.save()
         p.setClipRect(zone)
         for stylo in (QPen(fond, 5), QPen(couleur, 2.4)):
@@ -1402,10 +1433,10 @@ class ProfilWidget(QWidget):
             return
         cadre = QRectF((gauche + droite - largeur) / 2, 3, largeur, fm.height() + 6)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(self.palette().color(QPalette.ColorRole.Highlight))
+        p.setBrush(self._surlignage())
         p.drawRoundedRect(cadre, 4, 4)
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.setPen(self.palette().color(QPalette.ColorRole.HighlightedText))
+        p.setPen(self._surlignage(QPalette.ColorRole.HighlightedText))
         p.setFont(police)
         p.drawText(cadre, int(Qt.AlignmentFlag.AlignCenter),
                    fm.elidedText(self._consigne, Qt.TextElideMode.ElideRight, int(largeur) - 8))
@@ -1749,6 +1780,7 @@ class CoupePanel(QWidget):
         self._combo.setToolTip("Ce que montre la coupe : une couche de détections (parcourue par « Précédente » et "
                                "« Suivante »), une autre couche du projet, ou le trait tracé sur la carte")
         self._combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self._combo.setMinimumWidth(110)            # à l'étroit, le nom de la couche cède la place aux coupes d'un tracé
         self._combo.setPlaceholderText("Choisir…")  # aucune couche à couper, et rien de choisi
         self._combo.currentIndexChanged.connect(self._couche_choisie)
         self._combo.activated.connect(self._structure_choisie)
@@ -1758,6 +1790,8 @@ class CoupePanel(QWidget):
         police.setBold(True)
         self._titre.setFont(police)
         self._titre.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        # « Ignored » : le titre et la ligne d'état prennent ce qui reste, sans jamais serrer un bouton.
+        self._titre.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         haut.addWidget(self._titre, 1)
         # Les coupes proposées, à droite du titre : deux pour une structure compacte, trois pour un linéaire.
         self._ligne_coupes = QHBoxLayout()
@@ -1997,9 +2031,11 @@ class CoupePanel(QWidget):
         self._nuage.currentIndexChanged.connect(lambda _i: self._tracer())
         # Nuage montré : chaque trait le relit ; la glissière ne retrace alors qu'au relâcher.
         self._nuage.currentIndexChanged.connect(lambda _i: self._glissiere.setTracking(not self._nuage.currentData()))
+        self._nuage.setMinimumWidth(100)
         bas.addWidget(self._nuage)
         self._construire_menus(bas)
         self._etat = EtiquetteElidee("")
+        self._etat.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         bas.addWidget(self._etat, 1)
         self._composer_etat()
         # Tourner autour de la détection sans la souris de QGIS : boutons, et touches quand le panneau a la main.
@@ -2137,7 +2173,8 @@ class CoupePanel(QWidget):
         self._glissiere = QSlider(Qt.Orientation.Horizontal)
         self._glissiere.setRange(0, 1000)
         self._glissiere.setPageStep(50)
-        self._glissiere.setFixedWidth(130)
+        self._glissiere.setMinimumWidth(70)
+        self._glissiere.setMaximumWidth(130)
         self._glissiere.valueChanged.connect(self._position_changee)
         self._ou = QLabel("")                        # « à 34 m » ; la longueur du tracé est dans l'infobulle
         self._ou.setFixedWidth(QFontMetrics(self._ou.font()).horizontalAdvance("à 0000 m") + 6)
@@ -3082,9 +3119,21 @@ class CoupePanel(QWidget):
                 b.clicked.connect(lambda _coche=False, s=sorte: self._choisir_speciale(s))
                 self._groupe_coupes.addButton(b, len(self._segments) + 1 + k)
                 self._ligne_coupes.addWidget(b)
+        for b in self._groupe_coupes.buttons():     # la place du gras est prise d'avance : aucun bouton ne bouge ensuite
+            police = QFont(b.font())
+            police.setBold(True)
+            b.setFont(police)
+            b.setFixedWidth(b.sizeHint().width())
         for champ in (self._direction, self._longueur):
             champ.setVisible(self._libre and bool(self._segments) and not self._speciale)
         self._regler_la_glissiere()
+
+    def _graisser_la_coupe(self) -> None:
+        """Le bouton de la coupe affichée est en gras, comme le verdict donné : enfoncé, il se distinguait mal."""
+        for b in self._groupe_coupes.buttons():
+            police = QFont(b.font())
+            police.setBold(b.isChecked())
+            b.setFont(police)
 
     def _coupe_au_clavier(self, i: int) -> None:
         if self._segments and i < len(self._segments):
@@ -3128,6 +3177,7 @@ class CoupePanel(QWidget):
     def _regler_la_glissiere(self) -> None:
         """La glissière et sa lecture suivent la coupe montrée ; cachées hors d'un tracé, pour les coupes
         empilées et le profil en long (qui prennent tout le tracé)."""
+        self._graisser_la_coupe()
         part = self._part_du_trace()
         visible = part is not None and not self._speciale
         for element in (self._titre_glissiere, self._glissiere, self._ou):
@@ -3511,7 +3561,7 @@ class CoupePanel(QWidget):
         donnes = self._verdicts_donnes.get(self._couche.id())
         reste = "" if donnes is None else f" · {len(donnes.intersection(fids))} avec verdict"
         if self._fid in fids:
-            return f"{fids.index(self._fid) + 1} sur {len(fids)} affiché{e}s{reste}"
+            return f"{fids.index(self._fid) + 1} sur {len(fids)} affiché{e}{'s' if len(fids) > 1 else ''}{reste}"
         return f"{len(fids)} {mot}{'s' if len(fids) > 1 else ''} affiché{e}{'s' if len(fids) > 1 else ''}{reste}"
 
     @staticmethod

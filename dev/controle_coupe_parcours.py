@@ -4,7 +4,9 @@ gestes enchaînés). Appelé par ``controle_coupe_ouverte.py``, qui en porte les
 Chaque fonction ``_sujet`` monte son panneau sur des données fabriquées et ne dépend d'aucune autre."""
 from __future__ import annotations
 
+import math
 import time
+from dataclasses import replace
 from pathlib import Path
 
 
@@ -438,8 +440,6 @@ def _reglages(b: _Banc, verdict) -> None:
         (xa, ya), (xb, yb) = p._trait_montre
         b.bouton("Libre").click()
         (ua, va), (ub, vb) = p._trait_montre
-        import math
-
         la, lb = math.hypot(xb - xa, yb - ya), math.hypot(ub - ua, vb - va)
         angle = abs(math.degrees(math.atan2(xb - xa, yb - ya)) - math.degrees(math.atan2(ub - ua, vb - va))) % 180
         verdict(f"« Libre » depuis « {bouton} » ({couche.name()}) : même direction, même longueur", abs(la - lb) <= 1.1 and min(angle, 180 - angle) <= 1.0,
@@ -534,7 +534,130 @@ def _reglages(b: _Banc, verdict) -> None:
     verdict("sans modèle de terrain : le titre et les verdicts restent", titre != "" and actif, f"{titre!r} · {actif}")
 
 
-SUJETS = (_verdicts, _geometries, _planche, _exports, _retours, _reglages)
+def _lisibilite(b: _Banc, verdict) -> None:
+    """Ce qui est écrit se lit, le bouton de la coupe affichée se voit, et le panneau tient dans un écran moyen."""
+    from unittest import mock
+
+    from qgis.PyQt.QtWidgets import QAbstractButton
+
+    p, d, cp = b.p, b.d, b.cd.cp
+    tal = sorted(f.id() for f in b.talus.getFeatures())[0]
+    p.montrer_entite(b.tumulus, b.fids[0])
+    b.bouton("Grand axe").click()
+    b.souffler()
+    largeurs = [x.width() for x in p._groupe_coupes.buttons()]
+    gras = [x.text() for x in p._groupe_coupes.buttons() if x.font().bold()]
+    b.bouton("Petit axe").click()
+    b.souffler()
+    apres = [x.text() for x in p._groupe_coupes.buttons() if x.font().bold()]
+    verdict("la coupe affichée se voit sur son bouton, en gras, sans que les autres bougent", (gras, apres) == (["Grand axe"], ["Petit axe"])
+            and largeurs == [x.width() for x in p._groupe_coupes.buttons()], f"{gras} puis {apres} · {largeurs}")
+
+    p.montrer_entite(b.talus, tal)
+    b.bouton("Libre").click()
+    b.souffler()
+    verdict("tracé, coupe libre : le panneau tient en 1080 px de large", p.minimumSizeHint().width() <= 1080, f"{p.minimumSizeHint().width()} px")
+    p.resize(1280, 330)
+    b.souffler()
+
+    def places():
+        return [(x.text(), x.x()) for x in (p._nuage, p._bouton_mesurer, p._bouton_affichage, p._bouton_parcours, p._combo) if isinstance(x, QAbstractButton)] + [
+            (p._nuage.width(), p._combo.width())]
+    libre = places()
+    b.bouton("Au milieu").click()
+    b.souffler()
+    verdict("en 1280 px, aucun bouton ne bouge quand les réglages de « Libre » paraissent", places() == libre, f"{places()} → {libre}")
+
+    # Toutes les classes du nuage : leur légende ne couvre pas le mot « détection ».
+    p.montrer_entite(b.tumulus, b.fids[0])
+    semis = [(x * 0.5, 53.0 + (x % 7) * 3.0, c) for x in range(60) for _k, _n, c in cp.CLASSES_NUAGE]
+    p.resize(1000, 330)
+    with mock.patch.object(p, "_etat_du_nuage", return_value=(True, "")), mock.patch.object(p, "_points_du_nuage", return_value=semis):
+        p._activer_gestes()
+        p._nuage.setCurrentIndex(p._nuage.count() - 1)
+        b.souffler()
+        d.grab()
+        cadres = dict(d.etiquettes)
+        legende, mot = cadres.get("classes du nuage"), cadres.get("emprise")
+        zone, _bas, _haut, _exag, _X, Y = d._echelle()
+        sommet = Y(max(z for _d, z, _c in d._points_affiches()))
+        verdict("nuage : la légende des classes ne couvre ni le mot « détection », ni les points", legende is not None and mot is not None
+                and not legende.intersects(mot) and sommet >= legende.bottom() - 1, f"légende {legende} · mot {mot} · points à partir de {sommet:.0f}")
+        p._nuage.setCurrentIndex(0)
+    p._activer_gestes()
+    p.resize(1280, 330)
+
+    # Coupes empilées : « tirets : ligne de sol » hors des courbes fines.
+    p.montrer_entite(b.talus, tal)
+    b.bouton("Empilées").click()
+    b.souffler()
+    trembles = [[0.25 * math.sin(k * 1.7 + x * (0.6 + 0.1 * k)) for x in d.profil().distances] for k in range(8)]
+    d.profil().empilees = trembles
+    d.grab()
+    zone, _bas, _haut, _exag, X, Y = d._echelle()
+    cadre = dict(d.etiquettes).get("ligne de sol")
+    pr = d.profil()
+    dessus = cadre is not None and any(z == z and cadre.contains(X(x), Y(z)) for coupe in trembles for x, z in zip(pr.distances, coupe))
+    verdict("coupes empilées : « tirets : ligne de sol » ne couvre aucune des courbes", cadre is not None and not dessus, str(cadre))
+
+    # Un terrain accidenté : les barres d'échelle rapetissent plutôt que de couvrir la courbe.
+    p.montrer_trait([(X0 + 20, Y1 - COTE + 100), (X0 + 180, Y1 - COTE + 100)], b.l93)
+    fautes = []
+    for haut, pas in [(h, v) for h in (180, 230, 320) for v in (2.0, 6.0, 12.0, 25.0)]:
+        d.resize(820, haut)
+        profil = d.profil()
+        bosses = [math.sin(x / pas) * 0.4 + 0.15 * math.sin(x / 0.9) for x in profil.distances]
+        d.montrer(replace(profil, altitudes=[50.0 + v for v in bosses], sol=None, sol_d_ensemble=False), d._couleur)
+        d._en_export = True
+        try:
+            d.grab()
+            zone, _bas, _haut, _exag, X, Y = d._echelle()
+        finally:
+            d._en_export = False
+        bouts = [(X(x), Y(z)) for x, z in zip(d.affiche().distances, d.affiche().altitudes)]
+        points = [(xa + (xb - xa) * t / 10, ya + (yb - ya) * t / 10) for (xa, ya), (xb, yb) in zip(bouts, bouts[1:]) for t in range(10)]
+        fautes += [f"{haut} px, pas {pas} : {n}" for n, c in d.etiquettes if n.startswith("barre") and any(c.contains(x, y) for x, y in points)]
+    verdict("export d'un terrain accidenté : les barres d'échelle trouvent une place libre", not fautes, " | ".join(fautes))
+    p.resize(1280, 330)
+
+    # QGIS sombre : couleur de couche proche du fond, fenêtre du panneau inactive (vue 3D au premier plan).
+    from qgis.PyQt.QtGui import QColor, QPalette
+    from qgis.PyQt.QtWidgets import QWidget
+
+    p.montrer_entite(b.tumulus, b.fids[0])
+    b.bouton("Grand axe").click()
+    sombre, couleur = QPalette(d.palette()), QColor(d._couleur)
+    sombre.setColor(QPalette.ColorRole.Base, QColor(30, 30, 30))
+    sombre.setColor(QPalette.ColorRole.Text, QColor(230, 230, 230))
+    sombre.setColor(QPalette.ColorGroup.Inactive, QPalette.ColorRole.Highlight, QColor(30, 30, 30))
+    sombre.setColor(QPalette.ColorGroup.Active, QPalette.ColorRole.Highlight, QColor(60, 150, 230))
+    d.setPalette(sombre)
+    autre = QWidget()
+    autre.show()
+    autre.activateWindow()
+    b.souffler(50)
+    d._couleur = QColor(20, 30, 90)
+    image = d.grab().toImage()
+    zone, _bas, _haut, _exag, X, Y = d._echelle()
+    de, a = d.affiche().emprise()
+    fleche = image.pixelColor(round(X(de + (a - de) * 0.25)), round(zone.bottom() - 9))
+    verdict("QGIS sombre, panneau inactif : la flèche des pieds reste visible", cp.contraste(fleche.getRgb(), (30, 30, 30)) >= 3,
+            f"{fleche.name()} · panneau actif : {p.isActiveWindow()}")
+    i = min(range(len(d.affiche().distances)), key=lambda k: abs(d.affiche().distances[k] - (de + a) / 2))
+    point = image.pixelColor(round(X(d.affiche().distances[i])), round(Y(d.affiche().altitudes[i])))
+    verdict("couleur de couche trop sombre pour un fond sombre : la courbe est éclaircie", cp.contraste(point.getRgb(), (30, 30, 30)) >= 2.6, point.name())
+    autre.close()
+    d._couleur = couleur
+    d.setPalette(QPalette())
+
+    seul = next(f for f in b.fids)
+    p._lot = "toutes"
+    with mock.patch.object(p, "_fids_de", return_value=[seul]):
+        p.montrer_entite(b.tumulus, seul)
+        verdict("une seule détection : « 1 sur 1 affichée »", p._rang.text().startswith("1 sur 1 affichée") and "affichées" not in p._rang.text(), p._rang.text())
+
+
+SUJETS = (_verdicts, _geometries, _planche, _exports, _retours, _reglages, _lisibilite)
 
 
 def controler(racine: Path, verdict, fabriquer, reperes) -> None:

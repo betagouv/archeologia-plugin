@@ -298,3 +298,11 @@ def test_les_marques_suivent_la_meme_coupe_seulement():
     autre = coupe.Profil(distances=[0.0, 5.0, 10.0], altitudes=[1.0, 2.0, 3.0], dedans=[False] * 3)
     assert coupe.marques_gardees([1, 3], p, autre) == []
     assert coupe.marques_gardees([1], None, p) == []
+
+
+def test_couleur_de_couche_lisible_sur_un_fond_sombre():
+    """Un bleu foncé sur le fond d'un QGIS sombre s'éclaircit ; sur un fond clair, la couleur reste celle de la carte."""
+    bleu, sombre, blanc = (20, 30, 90), (30, 30, 30), (255, 255, 255)
+    assert coupe.contraste(coupe.teinte_lisible(bleu, sombre), sombre) >= coupe.CONTRASTE_MINIMAL
+    assert coupe.teinte_lisible((230, 140, 40), sombre) == (230, 140, 40)
+    assert coupe.teinte_lisible((255, 255, 0), blanc) == (255, 255, 0)

@@ -345,6 +345,19 @@ def contraste(a: Sequence[int], b: Sequence[int]) -> float:
     return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 
 
+def teinte_lisible(couleur: Sequence[int], fond: Sequence[int]) -> tuple[int, int, int]:
+    """La couleur, mêlée de blanc par dixièmes tant qu'elle se lit mal sur un fond sombre. Sur un fond clair elle ne
+    change pas : c'est celle de la carte, et un liseré suffit."""
+    base = tuple(int(v) for v in couleur[:3])
+    if contraste(fond, (255, 255, 255)) < contraste(fond, (0, 0, 0)):
+        return base
+    for part in range(11):
+        teinte = tuple(round(v + (255 - v) * part / 10) for v in base)
+        if contraste(teinte, fond) >= CONTRASTE_MINIMAL:
+            break
+    return teinte
+
+
 #: Les raccourcis du panneau, montrés par son « ⓘ » : (touches, geste). Les mêmes qu'au manuel.
 RACCOURCIS = (
     ("O · P · N", "Oui, Peut-être, Non (une touche ne retire jamais un verdict)"),

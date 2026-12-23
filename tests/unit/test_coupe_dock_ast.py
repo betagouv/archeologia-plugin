@@ -639,7 +639,7 @@ def test_les_reglages_de_la_coupe_sont_reunis_sous_elle():
     fixes, juste avant la ligne d'état : aucun bouton ne bouge quand ils apparaissent."""
     menus = _corps(DOCK, "CoupePanel", "_construire_menus")
     assert "QLabel(cm.TITRE_GLISSIERE)" in menus
-    assert "self._glissiere.setFixedWidth(" in menus and "self._ou.setFixedWidth(" in menus
+    assert "self._glissiere.setMaximumWidth(" in menus and "self._ou.setFixedWidth(" in menus
     groupe = menus.split("QLabel(cm.TITRE_GLISSIERE)")[1]
     assert groupe.index("bas.addWidget(element)") < groupe.index("for champ in (self._direction, self._longueur):")
     assert "bas.addWidget(champ)" in groupe
