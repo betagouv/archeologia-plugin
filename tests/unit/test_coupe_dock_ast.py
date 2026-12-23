@@ -658,21 +658,21 @@ def test_on_peut_retirer_la_pente_d_un_trait_trace():
     retirer la pente ? », puis « fais les deux ». Sans structure désignée : la pente d'ensemble du trait, et le
     dessin le dit (ce n'est pas une ligne de sol). Deux marques désignent la structure : vraie ligne de sol."""
     courante = _corps(DOCK, "CoupePanel", "_coupe_courante")
-    assert "cm.avec_structure_entre(profil, *self._structure_du_trait, mnt.resolution)" in courante
+    assert "cr.avec_pieds(profil, *pieds, self._mnt.resolution)" in _corps(DOCK, "CoupePanel", "_avec_les_pieds")
     assert "cm.avec_pente_d_ensemble(profil)" in courante
     dessin = _corps(DOCK, "ProfilWidget", "paintEvent")
     assert "pr.sol is not None and not pr.sol_d_ensemble and" in dessin      # « tirets : … » retiré le 2026-12-22
     assert "pente d'ensemble retirée" in dessin
-    assert "self._structure_du_trait = None" in _corps(DOCK, "CoupePanel", "montrer_trait")
+    assert 'if k[0] != "trait"' in _corps(DOCK, "CoupePanel", "montrer_trait")
 
 
 def test_mesures_automatiques_sur_un_trait_agit_des_le_clic():
     """Retours de l'utilisateur (2026-12-23) : « j'ai cliqué sur mesure automatique mais ça n'a rien fait », puis,
     deux marques posées, « toujours rien », et « je ne comprends pas le principe de la structure est entre les
     marques ». Deux marques sont les limites ; sans elles, le dessin demande un pied puis l'autre."""
-    mesurer = _corps(DOCK, "CoupePanel", "_mesurer")
-    assert "self._mesurer_entre(" in mesurer and "self._suivre_la_mesure()" in mesurer
-    assert "self._marques_auto.intersection(marques)" in mesurer      # une mesure ne se prend pas pour des limites
+    demander = _corps(DOCK, "CoupePanel", "_demander")
+    assert "self._poser_les_limites(" in demander and "self._suivre_la_mesure()" in demander
+    assert "and not sans_pieds" in demander         # sans limites, un second clic ne retire pas la mesure : il guide
     suivre = _corps(DOCK, "CoupePanel", "_suivre_la_mesure")
     assert "cm.MESURER_UN_PIED" in suivre and "cm.MESURER_L_AUTRE_PIED" in suivre
     assert "self._dessin.marquee.connect(self._suivre_la_mesure)" in DOCK
@@ -906,3 +906,24 @@ def test_chaque_lot_dit_son_nombre_et_la_carte_est_figee_au_choix():
     assert "cm.compte_des_lots(" in compter and "a.setEnabled(" in compter
     assert "self._cadre_du_lot = self._cadre_de_la_carte()" in _corps(DOCK, "CoupePanel", "_lot_choisi")
     assert "self._cadre_du_lot if self._lot" in _corps(DOCK, "CoupePanel", "_fids_de")
+
+
+def test_le_menu_mesurer_ne_conseille_rien():
+    """Décision de l'utilisateur (2026-12-23) : ni « Conseillées pour cette structure » ni « Peu adaptées ici » ;
+    une seule liste, dans le même ordre, quelle que soit la structure."""
+    menus = _corps(DOCK, "CoupePanel", "_construire_menus")
+    assert "for cle, nom, _court in cr.MESURES:" in menus and "onseill" not in menus and "adaptée" not in menus
+    assert "self._titre_de_menu(menu, \"Le terrain lu\")" in menus
+
+
+def test_les_mesures_ont_une_place_fixe():
+    """Le bandeau est toujours dans la fenêtre, à hauteur fixe : une mesure ne fait rien bouger."""
+    assert "self._bandeau.setVisible" not in DOCK
+    bandeau = (RACINE / "src/ui/widgets/bandeau_mesures.py").read_text(encoding="utf-8")
+    assert "self.setFixedHeight(" in bandeau
+
+
+def test_un_pied_se_tire_et_ne_pose_pas_de_marque():
+    clic = _corps(DOCK, "ProfilWidget", "mousePressEvent")
+    assert clic.index("self._pied_a(") < clic.index("cp.basculer_marque(")
+    assert "not self._en_export" in DOCK[DOCK.index("self._dessiner_les_pieds(p, zone") - 160:DOCK.index("self._dessiner_les_pieds(p, zone")]

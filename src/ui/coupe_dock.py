@@ -61,11 +61,13 @@ from qgis.PyQt.QtWidgets import (
 from ..app.services import comparaison as cmp_
 from ..app.services import coupe as cp
 from ..app.services import coupe_mesures as cm
+from ..app.services import coupe_releve as cr
 from ..app.services import coupe_sources as cs
 from ..app.services import relief_detections as rd
 from ..app.services import vue_3d as v3
 from . import coupe_ecritures as ce
 from .theme import eclaircir
+from .widgets.bandeau_mesures import BandeauMesures
 from .widgets.bande_comparaison import BandeComparaison, trait_de_coupe
 from .widgets.etiquette_elidee import EtiquetteElidee
 
@@ -89,6 +91,7 @@ VIDE_SELECTION_COUCHE = "Sélectionnez un objet de cette couche sur la carte pou
 VIDE_TRAIT = "Tracez un trait sur la carte : « Tracer une coupe », puis les points du trait et un clic droit."
 AIDE_DIRECTION = "Direction de la coupe libre, en degrés depuis le nord : 0 = du nord au sud, 90 = d'ouest en est."
 HAUTEUR_IMAGE = 60                              # la carte sous le trait : la même hauteur quelle que soit la bande
+POIGNEE_LARGE, POIGNEE_HAUT = 11, 22            # la poignée d'un pied, au bas du tracé
 HAUTEUR_IMAGE_MIN = 26                          # dans un panneau très bas, elle cède la place à la courbe
 COULEURS_DENSITE = ("#c62828", "#cfe3f3", "#9cc5e6", "#5f9fd3", "#2f78b7", "#124f86")
 
@@ -127,6 +130,8 @@ class ProfilWidget(QWidget):
     survol = pyqtSignal(float)
     dit = pyqtSignal(str, str)                      # (niveau, texte) pour la ligne d'état : export, marques
     marquee = pyqtSignal()                          # l'utilisateur a posé ou retiré une marque
+    pieds = pyqtSignal(float, float)                # un pied de la structure est tiré : les deux, à chaque pas
+    pieds_poses = pyqtSignal(float, float)          # … puis lâché
     premiere = pyqtSignal()                         # « Montrer la première coupe », sous le message d'accueil
     exportable = pyqtSignal(bool)                   # une coupe est-elle dessinée ? (le bouton « Exporter » suit)
 
@@ -141,6 +146,10 @@ class ProfilWidget(QWidget):
         self._redresse = False
         self._export = ("", None, "", "", None)     # structure, détection, coupe, en-tête, dossier du traitement
         self._consigne = ""                         # le clic attendu, écrit dans le dessin (jamais dans un export)
+        self.resolution = 0.5                       # du terrain : pour réajuster la ligne de sol pendant le geste
+        self._releve: Optional[cr.Releve] = None    # la mesure demandée, dessinée sur la coupe
+        self._pied_tenu: Optional[int] = None       # le pied que l'utilisateur tire : 0 côté A, 1 côté B
+        self._pied_survole: Optional[int] = None
         self._marques: List[int] = []               # échantillons marqués d'un clic, de A à B
         self._exag = 0                              # exagération des hauteurs imposée ; 0 = ajustée au dessin
         self._fantome = None                        # le profil type des « oui » : distances centrées, valeurs, légende
@@ -180,6 +189,7 @@ class ProfilWidget(QWidget):
         self._image = image
         self._poser_les_marques(marques, dire=marques != self._marques)
         self._bande_absente, self._message, self._i_survol = bande_absente, "", None
+        self._pied_tenu = self._pied_survole = None
         self._propose_la_premiere = False
         self._placer_le_bouton_premiere()
         self.update()
@@ -265,17 +275,6 @@ class ProfilWidget(QWidget):
         """Le profil tel qu'il est dessiné (pente retirée ou non) ; ``None`` sans coupe."""
         return self._affiche() if self._profil is not None else None
 
-    def mesurer(self) -> bool:
-        """Pose les marques des mesures automatiques (mi-hauteur, extrême, mi-hauteur) et les dit ; ``False``
-        si rien n'est mesurable."""
-        mesures = cm.mesures_auto(self._profil) if self._profil is not None else None
-        if mesures is None:
-            self.dit.emit("alerte", cm.SANS_MESURE_AUTO)
-            return False
-        self._poser_les_marques(mesures.marques(), dire=False)
-        self.dit.emit("info", mesures.texte())
-        return True
-
     def demander(self, consigne: str) -> None:
         """Écrit dans le dessin le clic attendu ; vide : l'efface."""
         self._consigne = consigne
@@ -298,6 +297,7 @@ class ProfilWidget(QWidget):
         self._profil, self._points, self._message, self._i_survol = None, [], message, None
         self._marques = []
         self._consigne = ""
+        self._releve = self._pied_tenu = self._pied_survole = None
         self._bouton_effacer.hide()
         self._placer_le_bouton_premiere()
         self.update()
@@ -331,12 +331,15 @@ class ProfilWidget(QWidget):
         if getattr(self, "_menu_export", None) is None:
             menu = QMenu(self)
             eclaircir(menu)
+            images = menu.addMenu("En image")
+            eclaircir(images)
             for ext, libelle, _filtre in cp.FORMATS_EXPORT:
-                menu.addAction(libelle).triggered.connect(lambda _c=False, e=ext: self.exporter(e))
+                images.addAction(libelle).triggered.connect(lambda _c=False, e=ext: self.exporter(e))
+            images.addAction(cp.COPIER_IMAGE).triggered.connect(lambda _c=False: QApplication.clipboard().setPixmap(self.image()))
+            self.menu_valeurs = menu.addMenu("En tableau ou en dessin")
+            eclaircir(self.menu_valeurs)
             for ext, libelle, _filtre in cm.FORMATS_VALEURS:
-                menu.addAction(libelle).triggered.connect(lambda _c=False, e=ext: self.exporter_valeurs(e))
-            menu.addSeparator()
-            menu.addAction(cp.COPIER_IMAGE).triggered.connect(lambda _c=False: QApplication.clipboard().setPixmap(self.image()))
+                self.menu_valeurs.addAction(libelle).triggered.connect(lambda _c=False, e=ext: self.exporter_valeurs(e))
             self._menu_export = menu
         return self._menu_export
 
@@ -401,6 +404,10 @@ class ProfilWidget(QWidget):
         if event.button() != Qt.MouseButton.LeftButton:
             return super().mousePressEvent(event)
         x = event.pos().x()
+        self._pied_tenu = self._pied_a(x, event.pos().y())
+        if self._pied_tenu is not None:
+            self._i_survol = None
+            return
         i = self._indice_a(x)
         if i is None:
             return
@@ -414,6 +421,47 @@ class ProfilWidget(QWidget):
             return
         self._poser_les_marques(marques)
         self.marquee.emit()
+
+    # -- pieds de la structure
+    def _pied_a(self, x: float, y: float) -> Optional[int]:
+        """Le pied dont la poignée est sous le point ``(x, y)`` du dessin."""
+        if self._profil is None or self._profil.en_ecarts or self._en_grille():
+            return None
+        emprise, zone = self._profil.emprise(), self._zone()
+        if emprise is None or not zone.bottom() - POIGNEE_HAUT - 4 <= y <= zone.bottom() + 6:
+            return None
+        X = self._echelle()[4]
+        ecarts = [abs(X(d) - x) for d in emprise]
+        proche = 0 if ecarts[0] <= ecarts[1] else 1
+        return proche if ecarts[proche] <= POIGNEE_LARGE / 2 + 5 else None
+
+    def _tirer_le_pied(self, x: float) -> None:
+        emprise, bornes = self._profil.emprise(), cr.bornes_des_pieds(self._profil, self.resolution)
+        if emprise is None or bornes is None:
+            return
+        zone = self._zone()
+        de, a = self._domaine()
+        d = de + (x - zone.left()) / zone.width() * (a - de)
+        d = min(self._profil.distances, key=lambda v: abs(v - d))
+        pas = self._profil.longueur / max(len(self._profil.distances) - 1, 1)
+        pieds = cr.deplacer(emprise, self._pied_tenu, d, bornes, pas)
+        if pieds != emprise:
+            self._profil = cr.avec_pieds(self._profil, *pieds, self.resolution)
+            self.update()
+            self.pieds.emit(*pieds)
+
+    def mouseReleaseEvent(self, event):  # noqa: N802 — Qt
+        if self._pied_tenu is None or event.button() != Qt.MouseButton.LeftButton:
+            return super().mouseReleaseEvent(event)
+        self._pied_tenu = None
+        emprise = self._profil.emprise() if self._profil is not None else None
+        if emprise is not None:
+            self.pieds_poses.emit(*emprise)
+
+    def montrer_le_releve(self, releve: Optional[cr.Releve]) -> None:
+        """La mesure à dessiner sur la coupe ; ``None`` : aucune."""
+        self._releve = releve
+        self.update()
 
     def _entete(self) -> str:
         if self._en_grille():
@@ -868,6 +916,9 @@ class ProfilWidget(QWidget):
         if self._i_survol is not None:
             milieu = self._lecture(self._i_survol) if not self._series() else ""
             p.setPen(texte)
+        elif self._pied_survole is not None or self._pied_tenu is not None:
+            milieu = cr.TIRER_UN_PIED
+            p.setPen(texte)
         p.drawText(QRectF(zone.left(), y_axe, zone.width(), fm.height()), int(Qt.AlignmentFlag.AlignHCenter), milieu)
 
         # Bande « points sol par m² », alignée sur la coupe.
@@ -920,6 +971,11 @@ class ProfilWidget(QWidget):
                 p.fillRect(cadre_b, fond_b)
                 p.setPen(texte)
                 p.drawText(cadre_b, int(Qt.AlignmentFlag.AlignCenter), mot)
+
+        if self._releve is not None and self._releve.traits:
+            self._dessiner_le_releve(p, zone, X, Y, fm, fond)
+        if emprise is not None and not self._en_export and not pr.en_ecarts and not self._en_grille():
+            self._dessiner_les_pieds(p, zone, X, emprise, texte, fond)
 
         # Marques : un fil, un point sur la courbe, son numéro et sa valeur ; entre deux voisines, la cote.
         if self._marques:
@@ -1059,6 +1115,49 @@ class ProfilWidget(QWidget):
                    f"mêmes échelles · {_nombre(a - de, 0)} m · hauteurs × {_nombre(exag, 0 if exag >= 2 else 1)}"
                    + (" · pente retirée" if ecarts else ""))
 
+    def _dessiner_les_pieds(self, p, zone, X, emprise, texte, fond) -> None:
+        """Une poignée au bas de chaque bord de la structure : elle se tire."""
+        for k, d in enumerate(emprise):
+            actif = k in (self._pied_tenu, self._pied_survole)
+            cadre = QRectF(X(d) - POIGNEE_LARGE / 2, zone.bottom() - POIGNEE_HAUT, POIGNEE_LARGE, POIGNEE_HAUT)
+            p.setPen(QPen(texte, 2 if actif else 1))
+            p.setBrush(self.palette().color(QPalette.ColorRole.Highlight) if actif else fond)
+            p.drawRoundedRect(cadre, 3, 3)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(self.palette().color(QPalette.ColorRole.HighlightedText) if actif else texte, 1))
+            for dx in (-1.5, 1.5):
+                p.drawLine(QPointF(X(d) + dx, cadre.top() + 5), QPointF(X(d) + dx, cadre.bottom() - 5))
+
+    def _dessiner_le_releve(self, p, zone, X, Y, fm, fond) -> None:
+        """La mesure demandée : ses traits, et sa valeur à côté."""
+        vrai, redresse = self._profil, self.pente_retiree() and not self._profil.en_ecarts
+        s0, pente = (vrai.sol[0], (vrai.sol[-1] - vrai.sol[0]) / (vrai.longueur or 1.0)) if redresse else (0.0, 0.0)
+        couleur = self.palette().color(QPalette.ColorRole.Highlight)
+        p.save()
+        p.setClipRect(zone)
+        for stylo in (QPen(fond, 5), QPen(couleur, 2.4)):
+            p.setPen(stylo)
+            for trait in self._releve.traits:
+                self._ligne_brisee(p, [(d, z - s0 - pente * d) for d, z in trait], X, Y)
+        p.restore()
+        (d0, z0), (d1, z1) = self._releve.traits[0][0], self._releve.traits[0][-1]
+        xm, ym = X((d0 + d1) / 2), Y((z0 + z1) / 2 - s0 - pente * (d0 + d1) / 2)
+        police = QFont(self.font())
+        police.setBold(True)
+        mot = self._releve.valeur
+        largeur = min(QFontMetrics(police).horizontalAdvance(mot) + 10, zone.width() - 8)
+        x = xm + 8 if d0 == d1 else xm - largeur / 2
+        cadre = QRectF(max(zone.left() + 2, min(x, zone.right() - largeur - 2)),
+                       max(zone.top() + fm.height() + 4, min(ym - (fm.height() / 2 if d0 == d1 else fm.height() + 6), zone.bottom() - fm.height() - 2)),
+                       largeur, fm.height() + 2)
+        voile = QColor(fond)
+        voile.setAlpha(225)
+        p.fillRect(cadre, voile)
+        p.setFont(police)
+        p.setPen(self.palette().color(QPalette.ColorRole.Text))
+        p.drawText(cadre, int(Qt.AlignmentFlag.AlignCenter), mot)
+        p.setFont(self.font())
+
     def _dessiner_la_consigne(self, p, pr, zone, X) -> None:
         """Le clic attendu, dans la rangée réservée aux marques : à la plus grande place libre, entre le numéro
         de la marque déjà posée et le bouton « Effacer les marques ». Rien ne bouge quand elle paraît."""
@@ -1169,6 +1268,19 @@ class ProfilWidget(QWidget):
             return
         zone = self._zone()
         x = event.pos().x()
+        if self._pied_tenu is not None:
+            self._tirer_le_pied(x)
+            return
+        pied = self._pied_a(x, event.pos().y())
+        if pied != self._pied_survole:
+            self._pied_survole = pied
+            self.update()
+        if pied is not None:
+            self.setCursor(Qt.CursorShape.SizeHorCursor)
+            if self._i_survol is not None:
+                self._i_survol = None
+                self.survol.emit(-1.0)
+            return
         if not (zone.left() <= x <= zone.right()):
             self._quitter()
             return
@@ -1187,6 +1299,9 @@ class ProfilWidget(QWidget):
 
     def _quitter(self) -> None:
         self.unsetCursor()
+        if self._pied_survole is not None:
+            self._pied_survole = None
+            self.update()
         if self._i_survol is not None:
             self._i_survol = None
             self.update()
@@ -1315,9 +1430,10 @@ class CoupePanel(QWidget):
         self._sur_la_carte: list = []               # leurs traits, numéros et points survolés sur la carte
         self._couche_cachee = False                 # la couche montrée est décochée dans l'arbre
         self._no_trait = 0                          # « Trait 1 », « Trait 2 »… : le rang du trait tracé
-        self._structure_du_trait = None             # (de, à) : les limites de la structure sur le trait tracé
-        self._marques_auto: set = set()             # les marques posées par les mesures automatiques, sur ce trait
-        self._mesure_guidee = False                 # « Mesures automatiques » attend les deux pieds de la structure
+        self._pieds: dict = {}                      # par coupe : (de, à), les pieds que l'utilisateur a donnés
+        self._emprise_du_contour = None             # (de, à) sur la coupe montrée, avant ses pieds à lui
+        self._mesure = ""                           # la mesure demandée dans « Mesurer ▾ », gardée d'un objet à l'autre
+        self._mesure_guidee = False                 # une mesure attend les deux pieds de la structure
         self._position = None                       # part (0 à 1) du tracé où passe la coupe en travers ; ``None`` : une des trois proposées
         self._objet_montre = None                   # (couche, objet) montré : en changer efface le message du geste précédent
         self._construire()
@@ -1422,6 +1538,11 @@ class CoupePanel(QWidget):
         menu.addAction(cmp_.CET_OBJET).triggered.connect(lambda _c=False: self._ajouter_les_coupes(range(len(self._segments))))
         menu.addSeparator()
         self._choix(menu, cmp_.COUPES_PRISES, self._prise, lambda prise: setattr(self, "_prise", prise))
+        menu.addSeparator()
+        self._action_profil_type = menu.addAction("Forme habituelle des « oui » (profil type)")
+        self._action_profil_type.setCheckable(True)
+        self._action_profil_type.setToolTip("Dessine, derrière la coupe, la médiane des détections validées « oui » de la couche")
+        self._action_profil_type.triggered.connect(self._profil_type_choisi)
         menu.aboutToShow.connect(self._compter_la_selection)
         self._bouton_comparer.setMenu(menu)
         self._bouton_comparer.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
@@ -1436,6 +1557,8 @@ class CoupePanel(QWidget):
         self._dessin.dit.connect(self._dire)
         self._dessin.premiere.connect(self._montrer_la_premiere)
         self._dessin.marquee.connect(self._suivre_la_mesure)
+        self._dessin.pieds.connect(lambda _de, _a: self._mesurer_la_coupe())
+        self._dessin.pieds_poses.connect(self._pieds_poses)
         self._bouton_export.setMenu(self._dessin.menu_export())
         self._dessin.exportable.connect(self._bouton_export.setEnabled)
         corps.addWidget(self._dessin, 1)
@@ -1528,13 +1651,7 @@ class CoupePanel(QWidget):
         eclaircir(self._menu_lots)
         for a in self._choix(self._menu_lots, cm.LOTS, self._lot, self._lot_choisi):
             if a.data() in cm.TITRES_DES_LOTS:      # une ligne grisée en gras : « addSection » ne s'écrit pas sous Windows
-                titre = QAction(cm.TITRES_DES_LOTS[a.data()], self._menu_lots)
-                titre.setEnabled(False)
-                police = QFont(titre.font())
-                police.setBold(True)
-                titre.setFont(police)
-                self._menu_lots.insertSeparator(a)
-                self._menu_lots.insertAction(a, titre)
+                self._titre_de_menu(self._menu_lots, cm.TITRES_DES_LOTS[a.data()], avant=a)
         self._menu_lots.aboutToShow.connect(self._compter_les_lots)
         self._bouton_parcours.setMenu(menu)             # posé sous la coupe (``_construire_menus``) : ici, il rognait le compteur
         gestes.addLayout(ligne)
@@ -1564,6 +1681,8 @@ class CoupePanel(QWidget):
         conteneur.setFixedWidth(LARGEUR_GESTES)
         corps.addWidget(conteneur)
         racine.addLayout(corps, 1)
+        self._bandeau = BandeauMesures()            # toujours là : aucune mesure ne fait bouger le reste
+        racine.addWidget(self._bandeau)
         # Les coupes comparées : une barre sous le dessin, montrée dès la première ajoutée (le haut ne bouge pas).
         self._bande_comparaison = BandeComparaison()
         self._bande_comparaison.setVisible(False)
@@ -1637,6 +1756,18 @@ class CoupePanel(QWidget):
         return bouton
 
     @staticmethod
+    def _titre_de_menu(menu, texte: str, avant=None) -> None:
+        """Un titre de groupe : une ligne grisée en gras (« addSection » ne s'écrit pas sous Windows)."""
+        titre = QAction(texte, menu)
+        titre.setEnabled(False)
+        police = QFont(titre.font())
+        police.setBold(True)
+        titre.setFont(police)
+        if menu.actions():
+            menu.insertSeparator(avant) if avant is not None else menu.addSeparator()
+        menu.insertAction(avant, titre) if avant is not None else menu.addAction(titre)
+
+    @staticmethod
     def _choix(menu, choix, courant, action) -> list:
         """Des entrées exclusives dans ``menu`` : ``choix`` = (valeur, libellé) ; ``action(valeur)`` au clic."""
         try:                                        # Qt6 : QtGui ; Qt5 : QtWidgets
@@ -1656,45 +1787,51 @@ class CoupePanel(QWidget):
         return actions
 
     def _construire_menus(self, bas) -> None:
-        """« Mesurer ▾ » et « Affichage ▾ », sous la coupe ; les planches, dans « Exporter ▾ ». Des menus : la
-        rangée garde sa largeur, quel que soit le nombre de réglages."""
-        self._bouton_mesurer = self._bouton_a_menu("Mesurer ▾", "Mesures automatiques, coupe gardée, profil type")
+        """« Mesurer ▾ » et « Affichage ▾ », sous la coupe ; « Garder ▾ », en haut à droite. Un menu par intention
+        (2026-12-23), et des menus plutôt que des boutons : la rangée garde sa largeur."""
+        self._bouton_mesurer = self._bouton_a_menu("Mesurer ▾", "La mesure à écrire sous la coupe et à dessiner dessus")
         menu = QMenu(self._bouton_mesurer)
+        menu.setToolTipsVisible(True)
         eclaircir(menu)
-        menu.addAction("Mesures automatiques (hauteur, largeur à mi-hauteur, flancs)").triggered.connect(
-            lambda _c=False: self._mesurer())
-        self._action_sans_structure = menu.addAction(cm.OUBLIER_LA_STRUCTURE)
-        self._action_sans_structure.triggered.connect(lambda _c=False: self._oublier_la_structure())
-        self._action_sans_structure.setEnabled(False)
-        menu.addAction("Garder cette coupe dans la couche « Coupes gardées »").triggered.connect(
-            lambda _c=False: self._garder_la_coupe())
+        self._actions_mesures = {}
+        for cle, nom, _court in cr.MESURES:         # une seule liste, dans le même ordre pour toutes les structures
+            a = menu.addAction(nom)
+            a.setCheckable(True)
+            a.setToolTip(cr.AIDES[cle])
+            a.triggered.connect(lambda _c=False, c=cle: self._demander(c))
+            self._actions_mesures[cle] = a
         menu.addSeparator()
-        menu.addAction("Comparer au profil type des validées « oui »").triggered.connect(
-            lambda _c=False: self._montrer_le_profil_type())
-        self._action_sans_comparaison = menu.addAction("Retirer le profil type")
-        self._action_sans_comparaison.triggered.connect(lambda _c=False: self._comparer(None))
-        self._action_sans_comparaison.setEnabled(False)
+        self._action_contour = menu.addAction(cr.REVENIR_AU_CONTOUR)
+        self._action_contour.setToolTip("Oublie les pieds que vous avez déplacés sur cette coupe")
+        self._action_contour.triggered.connect(lambda _c=False: self._revenir_au_contour())
+        self._action_contour.setEnabled(False)
+        voisin = menu.addAction("Et le terrain voisin ?…")
+        voisin.setToolTip("La même mesure sur huit emplacements autour, là où rien n'est détecté")
+        voisin.triggered.connect(lambda _c=False: self._montrer_le_terrain_voisin())
         self._bouton_mesurer.setMenu(menu)
         bas.addWidget(self._bouton_mesurer)
 
-        self._bouton_affichage = self._bouton_a_menu("Affichage ▾", "Échelle des hauteurs, coupe en bande, carte sous la coupe, "
-                                                     "nuage, terrain lu, taille donnée aux points et aux lignes")
+        self._bouton_affichage = self._bouton_a_menu("Affichage ▾", "Ce que montre le dessin, et le terrain qu'il lit")
         menu = QMenu(self._bouton_affichage)
         eclaircir(menu)
-        self._choix(menu, [(e, cm.libelle_exageration(e)) for e in cm.EXAGERATIONS], 0, self._dessin.regler_hauteurs)
-        menu.addSeparator()
-        self._choix(menu, [(b, "Coupe sur la ligne du trait" if b == 0 else f"Coupe en bande de {b} m") for b in cm.BANDES_M],
-                    0, self._bande_choisie)
-        menu.addSeparator()
+        self._titre_de_menu(menu, "Le dessin")
+        sous = menu.addMenu("Exagération des hauteurs")
+        eclaircir(sous)
+        self._choix(sous, [(e, cm.libelle_exageration(e)) for e in cm.EXAGERATIONS], 0, self._dessin.regler_hauteurs)
         menu.addAction(self._trait_case)
         self._action_image = menu.addAction("Carte sous la coupe")
         self._action_image.setCheckable(True)
         self._action_image.setToolTip(cm.AIDE_CARTE)
         self._action_image.toggled.connect(lambda _oui: self._tracer())
-        sous = menu.addMenu("Nuage : distance au trait")
+        self._titre_de_menu(menu, "Le terrain lu")
+        sous = menu.addMenu("Largeur moyennée autour du trait")
+        eclaircir(sous)
+        self._choix(sous, [(b, "La ligne du trait seule" if b == 0 else f"Une bande de {b} m") for b in cm.BANDES_M],
+                    0, self._bande_choisie)
+        sous = menu.addMenu("Points du nuage : distance au trait")
         eclaircir(sous)
         self._choix(sous, [(t, cm.libelle_tolerance(t)) for t in cm.TOLERANCES_M], self._tolerance, self._tolerance_choisie)
-        self._menu_terrain = menu.addMenu("Terrain")
+        self._menu_terrain = menu.addMenu("Modèle de terrain")
         eclaircir(self._menu_terrain)
         self._menu_terrain.aboutToShow.connect(self._remplir_le_menu_terrain)
         sous = menu.addMenu("Couches de points et de lignes")
@@ -1725,6 +1862,11 @@ class CoupePanel(QWidget):
             bas.addWidget(champ)
 
         menu = self._dessin.menu_export()
+        garder = QAction("Dans le projet (couche « Coupes gardées »)", menu)
+        garder.triggered.connect(lambda _c=False: self._garder_la_coupe())
+        menu.insertAction(menu.actions()[0], garder)
+        menu.insertSeparator(menu.actions()[1])
+        menu = self._dessin.menu_valeurs
         menu.addSeparator()
         self._exports_comparaison = []
         for ext, libelle, _filtre in cmp_.FORMATS:
@@ -1732,7 +1874,8 @@ class CoupePanel(QWidget):
             action.setEnabled(False)                # jusqu'à la première coupe ajoutée
             action.triggered.connect(lambda _c=False, e=ext: self._exporter_la_comparaison(e))
             self._exports_comparaison.append(action)
-        menu.addSeparator()
+        menu = self._dessin.menu_export().addMenu("En planche PDF")
+        eclaircir(menu)
         for cle, libelle in cm.FORMATS_PLANCHE:
             menu.addAction(libelle).triggered.connect(lambda _c=False, c=cle: self._exporter_des_planches(c == "oui"))
 
@@ -2176,6 +2319,7 @@ class CoupePanel(QWidget):
         self._fid, self._geometrie, self._segments, self._attributs, self._entite = None, None, [], {}, None
         self._axe, self._lineaire, self._volume, self._trait_terrain, self._trait_montre = None, False, None, [], []
         self._terrain, self._mnt, self._densite, self._dossier, self._terrain_partiel = None, None, None, None, False
+        self._bandeau.dire("")
         self._titre.set_texte("")
         self._alertes, self._faits = [], []
         self._composer_etat()
@@ -2571,12 +2715,8 @@ class CoupePanel(QWidget):
                       if len(points) == 2 and self._bande_m
                       else cm.profil_le_long(mnt, points, None, densite, nommer_les_sommets=True))
             # Pas d'emprise sur un trait tracé : la pente retirée est celle de tout le trait, sauf si
-            # l'utilisateur a désigné la structure entre deux marques (alors une vraie ligne de sol).
-            if self._structure_du_trait is not None:
-                profil = cm.avec_structure_entre(profil, *self._structure_du_trait, mnt.resolution)
-            else:
-                profil = cm.avec_pente_d_ensemble(profil)
-            return profil, points, "Trait"
+            # l'utilisateur a donné les pieds de la structure (``_avec_les_pieds`` : une vraie ligne de sol).
+            return cm.avec_pente_d_ensemble(profil), points, "Trait"
         if self._geometrie is None or not self._segments:
             return None
         if self._speciale == "empilees":
@@ -2617,6 +2757,8 @@ class CoupePanel(QWidget):
             return
         profil, trait, coupe = courante
         self._trait_montre = list(trait)
+        self._dessin.resolution = self._mnt.resolution
+        profil = self._avec_les_pieds(profil)
         droit = len(trait) == 2 and not self._speciale       # un seul tronçon : nuage, densité et carte s'y alignent
         segment = (trait[0], trait[1]) if droit else None
         classes = cp.classes_du_nuage(self._nuage.currentData()) if self._nuage.isEnabled() and droit else ()
@@ -2662,9 +2804,6 @@ class CoupePanel(QWidget):
         resume = cp.resume_densite(profil)
         if resume:
             faits.append(resume[:1].upper() + resume[1:])
-        if self._volume is not None and droit and self._mode != "trait":
-            faits.append(self._volume.texte())
-            aide.append(cm.AIDE_VOLUME)
         if points:
             faits.append(f"{len(points)} points du nuage à moins de {_nombre(self._tolerance, 1).replace(',0', '')} m du trait")
             vegetation = cm.hauteur_de_vegetation(profil, points, cp.CLASSES_NUAGE[0][2])
@@ -2684,6 +2823,7 @@ class CoupePanel(QWidget):
         aide.append(cp.AIDE_EXPORT)
         self._dessin.setToolTip("\n".join(aide))
         self._pente.setEnabled(profil.sol is not None and not profil.en_ecarts)
+        self._mesurer_la_coupe()
 
     # -- nuage de points
     def _points_du_nuage(self, dossier, segment, classes) -> list:
@@ -3227,67 +3367,159 @@ class CoupePanel(QWidget):
         """Montre la coupe du trait ``points`` (deux points au moins), donné dans le système ``crs``."""
         self._trait = (list(points), crs)
         self._no_trait += 1
-        self._structure_du_trait = None             # un autre trait : les limites données sur le précédent n'y sont plus
-        self._marques_auto = set()
-        self._action_sans_structure.setEnabled(False)
+        self._pieds = {k: v for k, v in self._pieds.items() if k[0] != "trait"}      # un autre trait : rien de donné
         self._mode = "trait"
         self._lister_couches()
         self._actualiser()
 
-    # -- la structure d'un trait tracé
-    def _mesurer(self) -> None:
-        """Les mesures automatiques. Un trait tracé n'a pas de contour : ses limites sont les deux marques
-        extrêmes de l'utilisateur ; sans elles, le dessin demande d'en cliquer une, puis l'autre (retour de
-        l'utilisateur, 2026-12-23 : « ça n'a rien fait », la réponse n'était que dans la ligne d'état)."""
-        if self._mode != "trait":
-            self._dessin.mesurer()
+    # -- mesurer
+    def _cle_de_la_coupe(self) -> tuple:
+        objet = ("trait",) if self._mode == "trait" else ("objet", self._couche.id(), self._fid)
+        return (*objet, tuple((round(x, 2), round(y, 2)) for x, y in self._trait_montre))
+
+    def _avec_les_pieds(self, profil):
+        """La coupe, mesurée entre les pieds que l'utilisateur a donnés s'il l'a fait (sinon : le contour)."""
+        self._emprise_du_contour = profil.emprise()
+        pieds = self._pieds.get(self._cle_de_la_coupe())
+        return cr.avec_pieds(profil, *pieds, self._mnt.resolution) if pieds is not None and not profil.en_ecarts else profil
+
+    def _origine(self) -> str:
+        """D'où viennent les mesures de la coupe montrée : deux mesures prises autrement ne se comparent pas."""
+        if self._emprise_du_contour is None:
+            return cr.AUX_LIMITES
+        profil = self._dessin.profil()
+        tirees = profil is not None and profil.emprise() != self._emprise_du_contour
+        return cr.AUX_PIEDS if tirees else cr.AU_CONTOUR
+
+    def _volume_de_la_coupe(self, profil) -> tuple:
+        """``(volume, raison de son absence)``. Pieds déplacés : le contour est mis à leur mesure."""
+        if self._mode == "trait":
+            return None, cr.VOLUME_D_UN_TRAIT
+        if self._lineaire:
+            return None, cr.VOLUME_D_UN_LINEAIRE
+        pieds, contour = profil.emprise(), self._emprise_du_contour
+        if self._volume is None or pieds is None or contour is None or pieds == contour or len(self._trait_montre) != 2:
+            return self._volume, cr.VOLUME_ABSENT
+        return cm.volume(self._mnt, cr.contour_ajuste(self._geometrie, tuple(self._trait_montre), contour, pieds)), cr.VOLUME_ABSENT
+
+    def _mesurer_la_coupe(self) -> None:
+        """Le bandeau et le trait de la mesure demandée, d'après la coupe dessinée (pied en cours de geste compris)."""
+        profil = self._dessin.profil()
+        self._action_contour.setText(cr.REVENIR_AU_CONTOUR if self._emprise_du_contour is not None else cm.OUBLIER_LA_STRUCTURE)
+        self._action_contour.setEnabled(profil is not None and self._cle_de_la_coupe() in self._pieds)
+        if profil is None or not profil.mesure:
+            self._bandeau.dire("")
             return
-        profil, marques = self._dessin.profil(), self._dessin.marques()
+        if profil.emprise() is None:
+            self._dessin.montrer_le_releve(None)
+            self._bandeau.dire(cr.SANS_PIEDS)
+            return
+        volume, sans = self._volume_de_la_coupe(profil) if self._mesure == "vol" else (None, "")
+        releves = [cr.relever(c, profil, self._mnt.resolution, volume, sans) for c in cr.du_bandeau(self._mesure)]
+        droit = self._mode != "trait" and not self._speciale
+        contraires = droit and cr.signes_contraires(self._attributs.get("relief_m"), profil)
+        self._bandeau.poser(releves, self._origine(), cr.SIGNES_CONTRAIRES if contraires else "")
+        self._dessin.montrer_le_releve(next((r for r in releves if r.cle == self._mesure), None))
+
+    def _demander(self, cle: str) -> None:
+        """Une mesure de « Mesurer ▾ » : écrite dans le bandeau et dessinée ; choisie à nouveau, elle s'en va.
+        Sans contour (trait tracé, coupe en long), le dessin demande d'abord les deux pieds de la structure
+        (retour de l'utilisateur, 2026-12-23 : « ça n'a rien fait »)."""
+        profil = self._dessin.profil()
+        sans_pieds = profil is not None and profil.emprise() is None
+        self._mesure = "" if cle == self._mesure and not sans_pieds else cle
+        for c, action in self._actions_mesures.items():
+            action.setChecked(c == self._mesure)
         if profil is None:
             return
-        # Les marques posées par la mesure précédente (mi-hauteurs, sommet) ne sont pas des limites.
-        siennes = not self._marques_auto.intersection(marques)
-        if len(marques) >= 2 and siennes:
-            self._mesurer_entre(profil.distances[min(marques)], profil.distances[max(marques)])
-        elif self._structure_du_trait is not None:
-            self._dessin.mesurer()
+        if not sans_pieds:
+            self._mesurer_la_coupe()
+            return
+        marques = self._dessin.marques()
+        if len(marques) >= 2:                       # ses deux marques extrêmes disent déjà où est la structure
+            self._poser_les_limites(profil.distances[min(marques)], profil.distances[max(marques)])
         else:
-            if not siennes:
-                self._dessin._poser_les_marques([])
             self._mesure_guidee = True
             self._suivre_la_mesure()
 
     def _suivre_la_mesure(self) -> None:
-        """Après « Mesures automatiques » sans limites : demande un pied, puis l'autre, puis mesure."""
+        """Une mesure sans limites : le dessin demande un pied, puis l'autre, puis mesure."""
         if not self._mesure_guidee:
             return
-        marques = self._dessin.marques()
+        profil, marques = self._dessin.profil(), self._dessin.marques()
         if len(marques) >= 2:
-            self._mesurer()
+            self._poser_les_limites(profil.distances[min(marques)], profil.distances[max(marques)])
         else:
             self._dessin.demander(cm.MESURER_L_AUTRE_PIED if marques else cm.MESURER_UN_PIED)
 
-    def _mesurer_entre(self, de: float, a: float) -> None:
-        """La structure du trait va de ``de`` à ``a`` : la ligne de sol s'ajuste de part et d'autre, comme pour
-        une détection, et les mesures suivent. Rien de mesurable : le dessin dit pourquoi, et on recommence."""
-        self._structure_du_trait = (de, a)
+    def _poser_les_limites(self, de: float, a: float) -> None:
+        """La structure va de ``de`` à ``a``, et les mesures suivent. Rien de mesurable : le dessin dit pourquoi,
+        et on recommence."""
+        cle = self._cle_de_la_coupe()
+        self._pieds[cle] = (de, a)
+        self._dessin._poser_les_marques([], dire=False)     # elles ont servi : les poignées prennent leur place
         self._tracer()
-        if self._dessin.mesurer():
-            self._marques_auto = set(self._dessin.marques())
-            self._action_sans_structure.setEnabled(True)
-            return
         profil = self._dessin.profil()
-        raison = (cm.MESURER_TROP_PRES_DU_BOUT if profil is None or profil.sol is None else cm.MESURER_SANS_RELIEF)
-        self._oublier_la_structure()
-        self._dessin._poser_les_marques([])
+        if profil is not None and profil.sol is not None and cm.mesures_auto(profil) is not None:
+            return
+        raison = cm.MESURER_TROP_PRES_DU_BOUT if profil is None or profil.sol is None else cm.MESURER_SANS_RELIEF
+        self._pieds.pop(cle, None)
+        self._tracer()
         self._mesure_guidee = True
         self._dessin.demander(raison)
 
-    def _oublier_la_structure(self) -> None:
-        """Retour à la pente d'ensemble du trait."""
-        self._structure_du_trait = None
-        self._action_sans_structure.setEnabled(False)
+    def _pieds_poses(self, de: float, a: float) -> None:
+        """Un pied vient d'être lâché : gardé pour cette coupe ; la coupe comparée correspondante suit."""
+        if (de, a) == self._emprise_du_contour:
+            self._pieds.pop(self._cle_de_la_coupe(), None)
+        else:
+            self._pieds[self._cle_de_la_coupe()] = (de, a)
         self._tracer()
+        self._suivre_dans_la_comparaison()
+
+    def _revenir_au_contour(self) -> None:
+        self._pieds.pop(self._cle_de_la_coupe(), None)
+        self._tracer()
+        self._suivre_dans_la_comparaison()
+
+    def _suivre_dans_la_comparaison(self) -> None:
+        """La coupe montrée est aussi comparée : la comparaison prend ses nouveaux pieds."""
+        style, profil = self._comparee_affichee(), self._dessin.profil()
+        for c in self._comparees:
+            if c.style == style and profil is not None:
+                c.profil, c.volume = profil, self._volume_de_la_coupe(profil)[0]
+                c.origine = self._origine() if profil.emprise() else ""
+                self._poser_la_comparaison()
+
+    def _montrer_le_terrain_voisin(self) -> None:
+        """La même mesure sur les emplacements vides d'à côté : la structure sort-elle du lot ?"""
+        from qgis.core import QgsCoordinateTransform, QgsFeatureRequest, QgsRectangle
+
+        from .dialogs.terrain_voisin import TerrainVoisin
+
+        if self._mode == "trait" or self._lineaire or self._geometrie is None or self._mnt is None:
+            self._dire("alerte", "Le terrain voisin se compare pour une structure compacte : une détection ou un objet, pas un trait ni un tracé long.")
+            return
+        x0, y0, x1, y1 = self._geometrie.bounds
+        tour = 2.5 * math.hypot(x1 - x0, y1 - y0) + 2 * rd.marge_compacte(self._mnt.resolution)
+        rect = QgsRectangle(x0 - tour, y0 - tour, x1 + tour, y1 + tour)
+        autres = []
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            for couche in {c.id(): c for c in (self._couche, *couches_de_detections(self._projet))}.values():
+                vers = QgsCoordinateTransform(self._crs, couche.crs(), self._projet)
+                for f in couche.getFeatures(QgsFeatureRequest().setFilterRect(vers.transformBoundingBox(rect))):
+                    if f.hasGeometry() and (couche.id() != self._couche.id() or f.id() != self._fid):
+                        autres.append(self._dans_le_terrain(f.geometry(), couche.crs()))
+            voisinage = cr.terrain_voisin(self._mnt, self._geometrie, autres)
+        except Exception as e:  # noqa: BLE001 — un voisin illisible ne ferme pas le panneau
+            logger.warning(f"Terrain voisin non mesuré ({e})")
+            self._dire("erreur", "Le terrain voisin n'a pas pu être mesuré.")
+            return
+        finally:
+            QApplication.restoreOverrideCursor()
+        self._voisin = TerrainVoisin(f"{self._couche.name()} n° {self._fid}", voisinage, self)
+        self._voisin.show()
 
     # -- garder une coupe
     def _garder_la_coupe(self) -> None:
@@ -3304,12 +3536,13 @@ class CoupePanel(QWidget):
         if cible is None:
             self._dire("erreur", "La couche des coupes gardées n'a pas pu être créée.")
             return
-        marques, mesures = self._dessin.marques(), cm.mesures_auto(profil)
+        marques = self._dessin.marques()
+        mesures = cr.toutes(profil, self._mnt.resolution, self._volume_de_la_coupe(profil)[0])
         finis = [z for z in profil.altitudes if z == z]
         objet = cs.NOM_TRAIT if self._mode == "trait" else f"{self._couche.name()} n° {self._fid}"
         valeurs = {"objet": objet, "coupe": self._dessin._export[2], "longueur_m": round(profil.longueur, 1),
                    "denivele_m": round(finis[-1] - finis[0], 2) if finis and not profil.en_ecarts else None,
-                   "mesures": mesures.texte() if mesures is not None else "",
+                   "mesures": f"{mesures} · {self._origine()}" if mesures else "",
                    "marques": cp.texte_des_marques(profil, marques) if marques else "",
                    "note": "", "date": date.today().isoformat()}
         trait = QgsGeometry.fromPolylineXY([QgsPointXY(x, y) for x, y in self._trait_montre])
@@ -3322,7 +3555,14 @@ class CoupePanel(QWidget):
     # -- comparer
     def _comparer(self, fantome) -> None:
         self._dessin.comparer(fantome)
-        self._action_sans_comparaison.setEnabled(fantome is not None)
+        self._action_profil_type.setChecked(fantome is not None)
+
+    def _profil_type_choisi(self, oui: bool) -> None:
+        if oui:
+            self._montrer_le_profil_type()
+        else:
+            self._comparer(None)
+        self._action_profil_type.setChecked(self._dessin.comparaison() is not None)      # refusé : la case le dit
 
     def _nom_de_la_coupe(self) -> str:
         """Le nom d'une coupe comparée : « Tumulus n° 12 · Grand axe », « Trait 2 »."""
@@ -3344,10 +3584,12 @@ class CoupePanel(QWidget):
             self._dire("alerte", cmp_.RIEN_A_AJOUTER)
             return
         nouvelle = cmp_.Coupe(self._nom_de_la_coupe(), profil, list(self._trait_montre), self._crs, dossier=self._dossier,
-                              objet=None if self._mode == "trait" else (self._couche.id(), self._fid))
+                              objet=None if self._mode == "trait" else (self._couche.id(), self._fid),
+                              volume=self._volume_de_la_coupe(profil)[0], origine=self._origine() if profil.emprise() else "")
         connue = next((c for c in self._comparees if c.cle() == nouvelle.cle()), None)
         if connue is not None:
-            connue.visible, connue.profil = True, profil    # la structure d'un trait a pu être désignée depuis
+            connue.visible, connue.profil = True, profil    # ses pieds ont pu changer depuis
+            connue.volume, connue.origine = nouvelle.volume, nouvelle.origine
             self._dire("info", cmp_.DEJA)
             self._poser_la_comparaison()
             return
@@ -3760,7 +4002,7 @@ class CoupePanel(QWidget):
                 coupes.append((cp.nom_de_coupe(i, len(self._segments), self._lineaire), self._dessin.image()))
                 if i == 0:
                     auto = cm.mesures_auto(self._dessin.profil())
-                    mesures = auto.texte() if auto is not None else ""
+                    mesures = auto.texte() + (f" ({self._origine()})" if self._cle_de_la_coupe() in self._pieds else "") if auto is not None else ""
             self._i_coupe, self._libre, self._speciale = garde
             if garde[2]:
                 self._choisir_speciale(garde[2])

@@ -89,11 +89,11 @@ def test_exageration_jamais_une_montagne_d_un_terrain_plat():
 
 def test_titre_et_mention_d_interpolation():
     a = {"fiabilite": "possible", "relief_m": 0.71, "forme": "bosse", "diametre_m": 15.2, "sol_mesure_pct": 100}
-    assert coupe.titre("Tumulus", a) == "Tumulus · possible · relief +0,71 m · bosse · diamètre 15 m · sol mesuré 100 %"
+    assert coupe.titre("Tumulus", a) == "Tumulus · possible · relief de la surface +0,71 m · bosse · diamètre 15 m · sol mesuré 100 %"
     assert coupe.titre("Tumulus", {"fiabilite": None, "relief_m": None}) == "Tumulus"
     # Dans le panneau (2026-12-16) : sans le nom de la structure, écrit dans la liste voisine, et « sol mesuré »
     # avant le diamètre ou la largeur — un titre coupé perd d'abord la mesure la moins utile.
-    assert coupe.titre("", a, sol_d_abord=True) == "Possible · relief +0,71 m · bosse · sol mesuré 100 % · diamètre 15 m"
+    assert coupe.titre("", a, sol_d_abord=True) == "Possible · relief de la surface +0,71 m · bosse · sol mesuré 100 % · diamètre 15 m"
     assert coupe.titre("", {"fiabilite": None}, sol_d_abord=True) == ""
     assert coupe.sol_en_partie_interpole({"sol_mesure_pct": 40}) and not coupe.sol_en_partie_interpole({"sol_mesure_pct": 50})
     assert not coupe.sol_en_partie_interpole({}) and not coupe.sol_en_partie_interpole({"sol_mesure_pct": None})

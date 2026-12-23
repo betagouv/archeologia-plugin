@@ -198,6 +198,7 @@ def visite(racine: Path, log) -> Path:
 
 def controler(racine: Path, log) -> list:
     from archeo.src.app.services import coupe_mesures as cm
+    from archeo.src.app.services import coupe_releve as cr
     from archeo.src.app.services import coupe_sources as cs
     from archeo.src.ui import coupe_dock as cd
     from qgis.core import (
@@ -247,6 +248,10 @@ def controler(racine: Path, log) -> list:
     def etat() -> str:
         return panneau._etat.texte()
 
+    def trois_marques(p) -> None:
+        """Trois marques sur la coupe : les deux mi-hauteurs et le sommet."""
+        p._dessin._poser_les_marques(cm.mesures_auto(p._dessin.profil()).marques())
+
     fids = sorted(f.id() for f in tumulus.getFeatures())
     # ── rien de sélectionné : le bouton sous le message ─────────────────────────────────────────────
     panneau.montrer_entite(tumulus, fids[0])        # la couche des tumulus, puis plus rien de sélectionné
@@ -288,10 +293,78 @@ def controler(racine: Path, log) -> list:
     panneau.montrer_entite(tumulus, fids[0])
     p = panneau._dessin.profil()
     verdict("détection : coupe et ligne de sol", p is not None and p.mesure and p.sol is not None, panneau._titre.texte())
-    verdict("volume dans la ligne d'état", "Volume ≈" in etat(), etat())
+    # ── mesures : bandeau, menu, pieds à tirer, terrain voisin ──────────────────────────────────────
+    from qgis.PyQt.QtCore import QPoint, Qt
+    from qgis.PyQt.QtTest import QTest
+
+    bandeau, dessin = panneau._bandeau, panneau._dessin
+    verdict("bandeau : hauteur avec sa marge, mi-hauteur, flancs, et d'où elles viennent",
+            all(m in bandeau.texte() for m in ("Hauteur ou profondeur : +", " ± ", "Largeur à mi-hauteur", "Pente des flancs", cr.AU_CONTOUR)), bandeau.texte())
+    QApplication.processEvents()
+    place = (dessin.geometry(), bandeau.geometry())
+    textes = {}
+    for cle, nom, _court in cr.MESURES:
+        panneau._actions_mesures[cle].trigger()
+        textes[cle] = bandeau.texte()
+        capture(f"01_mesure_{cle}")
+    verdict("chaque mesure du menu : une valeur, ou la raison de son absence", all(nom in textes[c] for c, nom, _k in cr.MESURES),
+            " / ".join(textes[c].split(" · ")[-2] for c in ("replat", "sillons")))
+    verdict("le volume est dans « Mesurer », avec sa marge", "Volume : ≈" in textes["vol"] and "±" in textes["vol"], textes["vol"])
+    verdict("aucune mesure ne fait bouger le panneau", place == (dessin.geometry(), bandeau.geometry()),
+            f"{place[0].getRect()} {place[1].getRect()} → {dessin.geometry().getRect()} {bandeau.geometry().getRect()}")
+    panneau._actions_mesures["haut"].trigger()
+    verdict("la mesure demandée est dessinée, et cochée dans le menu", dessin._releve is not None and dessin._releve.cle == "haut"
+            and [c for c, a in panneau._actions_mesures.items() if a.isChecked()] == ["haut"])
+
+    def tirer(lequel: int, de_combien: float) -> None:
+        zone, X = dessin._zone(), dessin._echelle()[4]
+        x, y = X(dessin.profil().emprise()[lequel]), round(zone.bottom() - 8)
+        px = X(de_combien) - X(0.0)
+        QTest.mousePress(dessin, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(round(x), y))
+        for part in (0.5, 1.0):
+            evenement = QMouseEvent(QEvent.Type.MouseMove, QPointF(x + px * part, y), Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton,
+                                    Qt.KeyboardModifier.NoModifier)
+            QApplication.sendEvent(dessin, evenement)
+        QTest.mouseRelease(dessin, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(round(x + px), y))
+
+    from qgis.PyQt.QtCore import QEvent, QPointF
+    from qgis.PyQt.QtGui import QMouseEvent
+    avant_pieds, avant_texte = dessin.profil().emprise(), bandeau.texte()
+    capture("01_pieds_au_contour")
+    tirer(0, 3.0)
+    apres = dessin.profil().emprise()
+    verdict("un pied se tire à la souris : la structure et les mesures suivent, sans poser de marque",
+            abs(apres[0] - avant_pieds[0] - 3.0) < 1.0 and apres[1] == avant_pieds[1] and cr.AUX_PIEDS in bandeau.texte()
+            and bandeau.texte() != avant_texte and not dessin.marques(), f"{avant_pieds} → {apres} | {bandeau.texte()}")
+    capture("01_pied_tire")
+    panneau._choisir_coupe(1)
+    autre = bandeau.texte()
+    panneau._choisir_coupe(0)
+    verdict("les pieds tirés restent sur leur coupe, l'autre coupe garde le contour",
+            cr.AU_CONTOUR in autre and dessin.profil().emprise() == apres, f"{autre[-24:]} | {dessin.profil().emprise()}")
+    panneau._actions_mesures["vol"].trigger()
+    verdict("le volume suit les pieds", "Volume : ≈" in bandeau.texte() and bandeau.texte().split("Volume")[1] != textes["vol"].split("Volume")[1], bandeau.texte())
+    tirer(1, 500.0)
+    verdict("un pied ne sort pas du trait : la ligne de sol reste mesurable", dessin.profil().sol is not None, str(dessin.profil().emprise()))
+    panneau._action_contour.trigger()
+    verdict("« Revenir au contour »", dessin.profil().emprise() == avant_pieds and not panneau._action_contour.isEnabled())
+    panneau._actions_mesures["vol"].trigger()
+    verdict("la même mesure choisie à nouveau s'en va", dessin._releve is None and "Volume" not in bandeau.texte())
+    panneau._montrer_le_terrain_voisin()
+    QApplication.processEvents()
+    panneau._voisin.grab().save(str(racine / "01_terrain_voisin.png"))
+    verdict("terrain voisin : la même mesure autour, et une conclusion", panneau._voisin.isVisible())
+    panneau._voisin.close()
+    titres = [a.text() for a in dessin.menu_export().actions() if a.text()]
+    verdict("« Garder ▾ » : projet, image, tableau, planche", titres == ["Dans le projet (couche « Coupes gardées »)", "En image", "En tableau ou en dessin", "En planche PDF"], str(titres))
+    verdict("titre : « relief de la surface », distinct de la hauteur de la coupe", "elief de la surface" in panneau._titre.texte(), panneau._titre.texte())
+    panneau.resize(760, panneau.height())
+    capture("01_bandeau_etroit")
+    panneau.resize(1280, panneau.height())
+    QApplication.processEvents()
     capture("01_detection")
-    panneau._dessin.mesurer()
-    verdict("mesures automatiques : trois marques", len(panneau._dessin.marques()) == 3 and "Hauteur max" in etat(), etat())
+    trois_marques(panneau)
+    verdict("trois marques posées", len(panneau._dessin.marques()) == 3, etat())
     capture("02_mesures_automatiques")
     bouton = panneau._dessin._bouton_effacer
     haut_du_trace = panneau._dessin._zone().top()
@@ -302,7 +375,7 @@ def controler(racine: Path, log) -> list:
     bouton.click()
     verdict("un clic efface toutes les marques, le bouton disparaît, le tracé ne bouge pas",
             not panneau._dessin.marques() and not bouton.isVisible() and panneau._dessin._zone().top() == haut_du_trace)
-    panneau._dessin.mesurer()
+    trois_marques(panneau)
     panneau._bande_choisie(5)
     verdict("coupe en bande", panneau._dessin.profil().enveloppe is not None)
     capture("03_bande")
@@ -428,7 +501,7 @@ def controler(racine: Path, log) -> list:
     panneau._comparer(None)
     # ── garder, exporter, planches ──────────────────────────────────────────────────────────────────
     panneau.montrer_entite(tumulus, fids[0])
-    panneau._dessin.mesurer()
+    trois_marques(panneau)
     panneau._garder_la_coupe()
     gardees = [c for c in projet.mapLayers().values() if c.name() == cs.NOM_COUCHE_MESURES]
     verdict("coupe gardée dans livrable/mesures", cs.chemin_des_mesures(sortie).is_file() and len(gardees) == 1
@@ -545,7 +618,7 @@ def controler(racine: Path, log) -> list:
         X = dessin._echelle()[4]
         QTest.mouseClick(dessin, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(round(X(d)), 60))
 
-    panneau._mesurer()
+    panneau._demander("haut")
     premiere = getattr(dessin, "_consigne", "")
     capture("11a_mesurer_premier_pied")
     cliquer(28.0)
@@ -554,13 +627,15 @@ def controler(racine: Path, log) -> list:
     cliquer(52.0)
     verdict("trait tracé, mesures automatiques sans marque : deux clics guidés dans le dessin, puis les mesures",
             premiere == cm.MESURER_UN_PIED and seconde == cm.MESURER_L_AUTRE_PIED and not dessin._consigne
-            and "Hauteur max" in etat() and len(dessin.marques()) == 3, f"{premiere} | {seconde} | {etat()[:80]}")
-    panneau._oublier_la_structure()
+            and "Hauteur ou profondeur : +" in panneau._bandeau.texte() and cr.AUX_LIMITES in panneau._bandeau.texte() and not dessin.marques(),
+            f"{premiere} | {seconde} | {panneau._bandeau.texte()[:80]}")
+    capture("11a_mesurer_fait")
+    panneau._revenir_au_contour()
     dessin._poser_les_marques([0, 3])
-    panneau._mesurer()
+    panneau._demander("haut")
     verdict("limites trop près du bout du trait : dit dans le dessin, et on recommence",
             dessin._consigne == cm.MESURER_TROP_PRES_DU_BOUT and not dessin.marques()
-            and panneau._structure_du_trait is None, dessin._consigne)
+            and not panneau._pieds, dessin._consigne)
     capture("11a_mesurer_trop_pres")
     panneau.montrer_trait([(X0 + 60, Y1 - COTE + 100), (X0 + 140, Y1 - COTE + 100)], l93)
     verdict("un autre trait : la consigne de mesure s'en va", not dessin._consigne)
@@ -568,14 +643,14 @@ def controler(racine: Path, log) -> list:
     sommet_ensemble = max(z - s for z, s in zip(p.altitudes, p.sol))
     indice = lambda d: min(range(len(p.distances)), key=lambda k: abs(p.distances[k] - d))    # noqa: E731
     panneau._dessin._poser_les_marques([indice(28.0), indice(52.0)])
-    panneau._mesurer()
+    panneau._demander("haut")
     p = panneau._dessin.profil()
-    verdict("trait tracé, deux marques posées : « Mesures automatiques » les prend pour limites, ligne de sol, mesures, relief mieux mesuré",
-            p.sol is not None and not p.sol_d_ensemble and p.emprise() is not None and "Hauteur max" in etat()
+    verdict("trait tracé, deux marques posées : une mesure les prend pour limites, ligne de sol, mesures, relief mieux mesuré",
+            p.sol is not None and not p.sol_d_ensemble and p.emprise() is not None and "Hauteur ou profondeur : +" in panneau._bandeau.texte()
             and max(z - s for z, s in zip(p.altitudes, p.sol)) > sommet_ensemble + 0.1,
             f"sommet {sommet_ensemble:.2f} m sur la pente d'ensemble | {etat()[:110]}")
     capture("11b_trait_structure_designee")
-    panneau._oublier_la_structure()
+    panneau._revenir_au_contour()
     verdict("structure oubliée : retour à la pente d'ensemble", panneau._dessin.profil().sol_d_ensemble)
     panneau.montrer_trait([(X0 + 20, Y1 - COTE + 20), (X0 + 60, Y1 - COTE + 20), (X0 + 60, Y1 - COTE + 60)], l93)
     verdict("trait brisé", "tronçons" in panneau._titre.texte() and abs(panneau._dessin.profil().longueur - 80) < 1, panneau._titre.texte())
@@ -636,8 +711,7 @@ def controler(racine: Path, log) -> list:
 
     # Choisir les objets sur la carte : de vrais clics, sans « Suivante ».
     from qgis.core import QgsRectangle
-    from qgis.PyQt.QtCore import QEvent, QPointF, Qt
-    from qgis.PyQt.QtGui import QColor, QMouseEvent
+    from qgis.PyQt.QtGui import QColor
 
     carte.resize(600, 600)
     carte.setExtent(QgsRectangle(X0, Y1 - COTE, X0 + COTE, Y1))
@@ -735,7 +809,7 @@ def controler(racine: Path, log) -> list:
     avec_carte._passer.setChecked(True)
     avec_carte.montrer_entite(tumulus, fids[3])
     # Fenêtre de QGIS réduite puis rouverte : le panneau est rangé, puis réaffiché.
-    avec_carte._dessin.mesurer()
+    trois_marques(avec_carte)
     marques = avec_carte._dessin.marques()
     avec_carte.afficher()
     verdict("panneau ouvert : sélection en contour seul", carte.selectionColor().alpha() == 0)
@@ -746,7 +820,7 @@ def controler(racine: Path, log) -> list:
     verdict("panneau fermé : la couleur de sélection du projet est rendue", carte.selectionColor() == QColor(255, 255, 0), carte.selectionColor().name())
     avec_carte.afficher()
     avec_carte.montrer_entite(tumulus, fids[3])
-    avec_carte._dessin.mesurer()
+    trois_marques(avec_carte)
     marques = avec_carte._dessin.marques()
     verdict("ouvrir le panneau ne vide pas la sélection", tumulus.selectedFeatureIds() == [fids[3]])
     avec_carte.ranger()

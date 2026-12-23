@@ -13,6 +13,7 @@ from typing import List, Optional, Sequence, Tuple
 
 from . import coupe as cp
 from . import coupe_mesures as cm
+from . import coupe_releve as cr
 
 MAX_COUPES = 6                  # décision de l'utilisateur (2026-12-22)
 
@@ -47,7 +48,7 @@ AIDE_BOUTON = ("Ajoute la coupe affichée à la comparaison (six au plus). Montr
 PLEINE = f"La comparaison a déjà {MAX_COUPES} coupes : retirez-en une (✕) pour en ajouter une autre."
 DEJA = "Cette coupe est déjà dans la comparaison : elle est mise à jour."
 PENTE_D_ENSEMBLE = (" Ce trait n'a pas de limites de structure : sa pente retirée est celle de tout le trait, son relief est "
-                    "sous-estimé. « Mesurer ▾ › Mesures automatiques », puis « + Comparer » à nouveau.")
+                    "sous-estimé. Donnez ses limites avec « Mesurer ▾ », puis « + Comparer » à nouveau.")
 RIEN_A_AJOUTER = "Aucune coupe à comparer : montrez d'abord une coupe."
 AIDE_CALE = ("Ce qui est mis en face d'une coupe à l'autre : le milieu de la structure, le point A, ou le sommet "
              "(le fond, pour un creux)")
@@ -70,6 +71,8 @@ class Coupe:
     objet: Optional[tuple] = None                   # (couche, identifiant) ; ``None`` pour un trait tracé
     dossier: object = None                          # du traitement dont vient son terrain, donc son nuage
     nuage: List[Tuple[float, float]] = field(default_factory=list)      # (distance depuis A, altitude)
+    volume: Optional[cm.Volume] = None
+    origine: str = ""                               # « mesuré au contour », « mesuré à vos pieds »
 
     @property
     def numero(self) -> int:
@@ -166,11 +169,12 @@ def valeur_a(p: cp.Profil, distance: float, ecarts: bool) -> Optional[float]:
 
 # ── Tableaux ─────────────────────────────────────────────────────────────────────────────────────────
 
-COLONNES_MESURES = ("N°", "Coupe", "Sens", "Longueur (m)", "Hauteur max (m)", "Largeur à mi-hauteur (m)",
-                    "Flanc côté A (%)", "Flanc côté B (%)", "Altitude min (m)", "Altitude max (m)")
-
-
-DECIMALES = (0, 0, 0, 1, 2, 1, 0, 0, 2, 2)      # de chaque colonne, à l'écran et dans la copie
+COLONNES_MESURES = ("N°", "Coupe", "Sens", "Longueur (m)", "Hauteur max (m)", "Irrégularité du sol (± m)",
+                    "Largeur à mi-hauteur (m)", "Largeur au pied (m)", "Flanc côté A (%)", "Flanc côté B (%)",
+                    "Section au-dessus (m²)", "Section au-dessous (m²)", "Volume (m³)", "Marge du volume (± m³)",
+                    "Altitude min (m)", "Altitude max (m)", "Pris où")
+COLONNES_DE_TEXTE = (1, 2, 16)
+DECIMALES = (0, 0, 0, 1, 2, 2, 1, 1, 0, 0, 1, 1, 0, 0, 2, 2, 0)      # de chaque colonne, à l'écran et dans la copie
 
 
 def mesures_en_texte(coupes: Sequence[Coupe]) -> List[List[str]]:
@@ -194,9 +198,18 @@ def mesures(coupes: Sequence[Coupe]) -> List[list]:
     for c in coupes:
         m = cm.mesures_auto(c.profil)
         alt = [] if c.profil.en_ecarts else [z for z in c.profil.altitudes if z == z]
+        bruit, aire = cr.irregularite(c.profil), cr.section(c.profil)
+        pied = cr.largeur_au_pied(c.profil, m) if m else None
+        # Positif au-dessus du sol, négatif au-dessous, comme la hauteur ; vide quand il ne sort pas de sa marge.
+        v = c.volume
+        fort = 0.0 if v is None else v.remblai_m3 if v.remblai_m3 >= v.deblai_m3 else -v.deblai_m3
+        volume = (round(fort, 1), v.incertitude_m3) if v is not None and abs(fort) > v.incertitude_m3 else (None, None)
         lignes.append([c.numero, c.nom, c.profil.orientation, round(c.profil.longueur, 1),
-                       *((m.hauteur, m.largeur_mi_hauteur, m.pente_gauche_pct, m.pente_droite_pct) if m else (None,) * 4),
-                       round(min(alt), 2) if alt else None, round(max(alt), 2) if alt else None])
+                       m.hauteur if m else None, None if bruit is None else round(bruit, 2), m.largeur_mi_hauteur if m else None,
+                       round(pied[1] - pied[0], 1) if pied else None,
+                       *((m.pente_gauche_pct, m.pente_droite_pct) if m else (None, None)),
+                       *((round(aire[0], 1), round(aire[1], 1)) if aire else (None, None)), *volume,
+                       round(min(alt), 2) if alt else None, round(max(alt), 2) if alt else None, c.origine or None])
     return lignes
 
 
@@ -251,7 +264,7 @@ def ecrire_classeur(chemin: str, coupes: Sequence[Coupe], cale: str) -> bool:
     for feuille, (entetes, lignes) in (("Mesures", (list(COLONNES_MESURES), mesures(coupes))), ("Valeurs", valeurs(coupes, cale))):
         couche = source.CreateLayer(feuille, geom_type=ogr.wkbNone)
         for i, nom in enumerate(entetes):
-            sorte = (ogr.OFTString if feuille == "Mesures" and i in (1, 2) else ogr.OFTInteger if feuille == "Mesures" and i == 0
+            sorte = (ogr.OFTString if feuille == "Mesures" and i in COLONNES_DE_TEXTE else ogr.OFTInteger if feuille == "Mesures" and i == 0
                      else ogr.OFTReal)
             couche.CreateField(ogr.FieldDefn(nom, sorte))
         for ligne in lignes:

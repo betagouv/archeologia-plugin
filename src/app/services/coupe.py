@@ -322,7 +322,8 @@ def titre(structure: str, attributs: Mapping[str, object], sol_d_abord: bool = F
     morceaux = [structure] if structure else []
     if texte("fiabilite"):
         morceaux.append(texte("fiabilite"))
-    mesures = list(rd.formate(attributs))
+    # « Relief de la surface » : la coupe, elle, donne une hauteur le long d'un trait ; les deux peuvent se contredire.
+    mesures = [m.replace("relief ", "relief de la surface ", 1) if m.startswith("relief ") else m for m in rd.formate(attributs)]
     if sol_d_abord:
         mesures.sort(key=lambda m: m.startswith(("diamètre", "largeur")))      # tri stable : seuls eux reculent
     morceaux.extend(mesures)
@@ -510,8 +511,9 @@ FORMATS_EXPORT = (
     ("pdf", "Exporter la coupe en PDF…", "Document PDF (*.pdf)"),
 )
 COPIER_IMAGE = "Copier l'image de la coupe"
-BOUTON_EXPORT = "Exporter ▾"
-AIDE_EXPORT = "Exporter la coupe en image PNG, en SVG ou en PDF, ou la copier (aussi par un clic droit sur la coupe)."
+BOUTON_EXPORT = "Garder ▾"
+AIDE_EXPORT = ("Garder la coupe : dans le projet, en image, en tableau ou en planche PDF (aussi par un clic droit "
+               "sur la coupe).")
 CLE_DOSSIER_EXPORT = "archeologia/coupe/dossier_export"   # QgsSettings : le dossier du dernier export
 
 

@@ -40,6 +40,7 @@ def test_une_butte():
     haut, bas = cr.section(p)
     assert haut == pytest.approx(8.0, abs=0.05) and bas == pytest.approx(0.0, abs=0.01)
     assert cr.relever("corde", p, R).valeur == "+1,00 m"
+    assert cr.relever("reliefs", p, R).valeur == "+1,00 m, pas de creux"
     assert cr.relever("replat", p, R).raison and cr.relever("sillons", p, R).raison
 
 

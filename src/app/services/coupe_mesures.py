@@ -27,7 +27,6 @@ def _signe(v: float, decimales: int = 2) -> str:
 
 # ── Mesures automatiques (A1) ────────────────────────────────────────────────────────────────────────
 
-SANS_MESURE_AUTO = "Mesure automatique impossible : il faut une ligne de sol et un relief dans l'emprise."
 PIED_PART = 0.10            # le pied d'un flanc : là où l'écart au sol retombe sous 10 % de l'extrême
 
 
@@ -116,7 +115,7 @@ def cadre(bornes: Tuple[float, float, float, float], en_degres: bool = False) ->
 
 AIDE_PENTE_D_ENSEMBLE = ("Hauteurs par rapport à la pente d'ensemble du trait (tirets), ajustée sur tout le trait : une "
                          "structure qui en occupe une bonne part la tire vers elle, et son relief est sous-estimé. "
-                         "« Mesurer ▾ › Mesures automatiques » demande ses deux pieds et trace une vraie ligne de sol.")
+                         "« Mesurer ▾ » demande ses deux pieds et trace une vraie ligne de sol.")
 OUBLIER_LA_STRUCTURE = "Oublier les limites de la structure"
 # « Mesures automatiques » sur un trait tracé : la consigne écrite dans le dessin, un clic après l'autre.
 MESURER_UN_PIED = "Cliquez un pied de la structure"
@@ -467,10 +466,6 @@ class Volume:
         marge = (f"± {_fr(self.incertitude_m3, chiffres)}" if self.incertitude_m3 >= plancher / 2
                  else f"± moins de {_fr(plancher, chiffres)}")        # jamais « ± 0 » : une mesure a toujours une marge
         return f"≈ {_fr(principal, chiffres)} m³ {'au-dessus' if haut else 'au-dessous'} du sol ({marge})", ""
-
-
-AIDE_VOLUME = ("Volume entre le terrain et le plan de sol ajusté sur la couronne autour de la structure. La fourchette "
-               "vient de l'irrégularité du terrain voisin ; un bourrelet de labour au pied d'un tertre fausse le plan.")
 
 
 def volume(mnt: rd.Raster, emprise) -> Optional[Volume]:

@@ -1,0 +1,90 @@
+"""Le bandeau des mesures, sous la coupe (2026-12-23) : toujours là, donc rien ne bouge quand une mesure change.
+
+Hauteur, largeur à mi-hauteur et flancs, puis la mesure demandée dans « Mesurer ▾ », chacune avec son nom ; à
+droite, d'où elles sont prises (le contour, ou les pieds de l'utilisateur). À l'étroit, les noms raccourcissent
+avant qu'une valeur ne soit coupée ; l'infobulle porte le texte entier.
+"""
+from __future__ import annotations
+
+from qgis.PyQt.QtCore import QRectF, Qt
+from qgis.PyQt.QtGui import QColor, QFont, QFontMetrics, QPainter, QPalette
+from qgis.PyQt.QtWidgets import QSizePolicy, QWidget
+
+ECART = 18
+
+
+class BandeauMesures(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._releves: list = []
+        self._origine, self._alerte, self._vide = "", "", ""
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setFixedHeight(QFontMetrics(self.font()).height() + 8)
+        self.setMinimumWidth(120)
+
+    def poser(self, releves, origine: str, alerte: str = "") -> None:
+        self._releves, self._origine, self._alerte, self._vide = list(releves), origine, alerte, ""
+        self.setToolTip("\n".join([r.texte() for r in self._releves] + [m[:1].upper() + m[1:] + "." for m in (origine, alerte) if m]))
+        self.update()
+
+    def dire(self, message: str) -> None:
+        """Pas de mesure : la raison, à la même place."""
+        self._releves, self._origine, self._alerte, self._vide = [], "", "", message
+        self.setToolTip(message)
+        self.update()
+
+    def texte(self) -> str:
+        return " · ".join([r.texte() for r in self._releves] + [m for m in (self._origine, self._alerte) if m]) or self._vide
+
+    def morceaux(self, largeur: int) -> tuple:
+        """``([(nom, valeur)], fin)`` : la version la plus complète qui tient dans ``largeur`` pixels."""
+        gras = QFont(self.font())
+        gras.setBold(True)
+        fm, fm_gras = QFontMetrics(self.font()), QFontMetrics(gras)
+        fins = [" · ".join(m for m in (("⚠ " + self._alerte) if self._alerte else "", self._origine) if m),
+                ("⚠ " + self._alerte) if self._alerte else "", "⚠" if self._alerte else ""]
+        essais = [([(r.nom, r.valeur or f"— ({r.raison})") for r in self._releves], fins[0]),
+                  ([(r.court, r.valeur or f"— ({r.raison})") for r in self._releves], fins[0]),
+                  ([(r.court, r.valeur or f"— ({r.raison})") for r in self._releves], fins[1]),
+                  ([(r.court, r.valeur or "—") for r in self._releves], fins[1]),
+                  ([(r.court, r.valeur.partition(" ± ")[0] or "—") for r in self._releves], fins[2])]
+        for mots, fin in essais:
+            place = sum(fm.horizontalAdvance(n + " ") + fm_gras.horizontalAdvance(v) + ECART for n, v in mots) + fm.horizontalAdvance(fin)
+            if place <= largeur:
+                break
+        return mots, fin
+
+    def paintEvent(self, _evenement):  # noqa: N802 — Qt
+        p = QPainter(self)
+        texte = self.palette().color(QPalette.ColorRole.Text)
+        discret = QColor(texte)
+        discret.setAlpha(180)
+        p.fillRect(self.rect(), self.palette().color(QPalette.ColorRole.Base))
+        cadre = QRectF(self.rect()).adjusted(8, 0, -8, 0)
+        milieu = int(Qt.AlignmentFlag.AlignVCenter)
+        gras = QFont(self.font())
+        gras.setBold(True)
+        fm, fm_gras = QFontMetrics(self.font()), QFontMetrics(gras)
+        if self._vide or not self._releves:
+            p.setPen(discret)
+            p.drawText(cadre, milieu, fm.elidedText(self._vide, Qt.TextElideMode.ElideRight, int(cadre.width())))
+            p.end()
+            return
+        mots, fin = self.morceaux(int(cadre.width()))
+        x = cadre.left()
+        for nom, valeur in mots:
+            p.setFont(self.font())
+            p.setPen(discret)
+            large = fm.horizontalAdvance(nom + " ")
+            p.drawText(QRectF(x, 0, large, self.height()), milieu, nom)
+            x += large
+            p.setFont(gras)
+            p.setPen(texte)
+            place = max(cadre.right() - x, 0)
+            p.drawText(QRectF(x, 0, place, self.height()), milieu, fm_gras.elidedText(valeur, Qt.TextElideMode.ElideRight, int(place)))
+            x += fm_gras.horizontalAdvance(valeur) + ECART
+        if fin:
+            p.setFont(self.font())
+            p.setPen(texte if self._alerte else discret)
+            p.drawText(cadre, milieu | int(Qt.AlignmentFlag.AlignRight), fin)
+        p.end()

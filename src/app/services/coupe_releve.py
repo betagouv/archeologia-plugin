@@ -355,9 +355,15 @@ def relever(cle: str, p: Optional[cp.Profil], resolution: float, volume: Optiona
             r.raison = SANS_RELIEF
             return r
         haut, bas = max(dedans, key=p.ecart_au_sol), min(dedans, key=p.ecart_au_sol)
-        r.valeur = (f"{cm._signe(max(p.ecart_au_sol(haut), 0.0))} m et {cm._signe(min(p.ecart_au_sol(bas), 0.0))} m, "
-                    f"à {cm._fr(abs(d[haut] - d[bas]))} m l'un de l'autre")
-        r.traits = [[(d[i], p.sol[i]), (d[i], z[i])] for i in (haut, bas)]
+        h, b = p.ecart_au_sol(haut), p.ecart_au_sol(bas)
+        bosse, creux = f"{cm._signe(h)} m" if h >= 0.01 else "", f"{cm._signe(b)} m" if b <= -0.01 else ""
+        if bosse and creux:
+            r.valeur = f"{bosse} et {creux}, à {cm._fr(abs(d[haut] - d[bas]))} m l'un de l'autre"
+        elif bosse or creux:
+            r.valeur = f"{bosse}, pas de creux" if bosse else f"{creux}, pas de bosse"
+        else:
+            r.raison = SANS_RELIEF
+        r.traits = [[(d[i], p.sol[i]), (d[i], z[i])] for i, vu in ((haut, bosse), (bas, creux)) if vu]
         return r
     m = cm.mesures_auto(p)
     if m is None:

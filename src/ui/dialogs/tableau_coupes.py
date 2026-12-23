@@ -32,13 +32,13 @@ class TableauCoupes(QDialog):
         for i, ligne in enumerate(self._lignes):
             for j, texte in enumerate(ligne):
                 case = QTableWidgetItem(texte or "—")
-                if j not in (1, 2):
+                if j not in cmp_.COLONNES_DE_TEXTE:
                     case.setTextAlignment(int(Qt.AlignmentFlag.AlignRight) | int(Qt.AlignmentFlag.AlignVCenter))
                 table.setItem(i, j, case)
         table.resizeColumnsToContents()
         racine.addWidget(table)
         bas = QHBoxLayout()
-        self._dit = QLabel("Une case « — » ne se mesure pas : la coupe n'a pas de limites de structure (« Mesurer ▾ › Mesures automatiques »).")
+        self._dit = QLabel("Une case « — » ne se mesure pas : donnée absente, ou pieds de la structure non donnés (« Mesurer ▾ »).")
         bas.addWidget(self._dit, 1)
         copier, fermer = QPushButton("Copier le tableau"), QPushButton("Fermer")
         copier.clicked.connect(self._copier)
