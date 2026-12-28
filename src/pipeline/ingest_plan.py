@@ -29,7 +29,51 @@ from .tilespec import (
     same_crs_geometry,
 )
 
-RASTER_EXTS = {".tif", ".tiff", ".asc"}
+RASTER_EXTS = {".tif", ".tiff", ".asc", ".vrt"}
+
+#: Extensions lues dans un dossier de MNT et dans un dossier d'indices : SOURCE UNIQUE (étape 1, étape 4,
+#: runners, modes). Un ``.vrt`` (mosaïque virtuelle) se lit comme un grand raster (2026-12-17).
+EXTENSIONS_MNT = ("tif", "tiff", "asc", "vrt")
+EXTENSIONS_INDICES = ("tif", "tiff", "vrt")
+
+
+def _sources_du_vrt(vrt: Path) -> Optional[set]:
+    """Les fichiers qu'un ``.vrt`` assemble (chemins résolus), ou ``None`` s'ils ne se lisent pas."""
+    try:
+        from osgeo import gdal  # type: ignore
+
+        ds = gdal.Open(str(vrt))
+        if ds is None:
+            return None
+        fichiers = ds.GetFileList() or []
+        ds = None
+        moi = vrt.resolve()
+        return {q for q in (Path(f).resolve() for f in fichiers) if q != moi}
+    except Exception:  # noqa: BLE001 — sans GDAL (tests purs) : on ne sait pas, le .vrt est gardé
+        return None
+
+
+def fichiers_raster(dossier, exts: Sequence[str]) -> List[Path]:
+    """Les rasters d'un dossier d'entrée (à plat, triés), SOURCE UNIQUE du listage. Un ``.vrt`` qui assemble des
+    fichiers **du même dossier** déjà lus est ignoré : ses pixels seraient comptés deux fois (c'est aussi le cas
+    d'une mosaïque ``index_*.vrt`` écrite par le plugin et laissée à côté de ses dalles)."""
+    d = Path(str(dossier))
+    norm = {e.lower().lstrip(".") for e in exts}
+    try:
+        tous = sorted(p for p in d.iterdir() if p.is_file() and p.suffix.lower().lstrip(".") in norm)
+    except OSError:
+        return []
+    if not any(p.suffix.lower() == ".vrt" for p in tous):
+        return tous
+    reels = {p.resolve() for p in tous if p.suffix.lower() != ".vrt"}
+    gardes: List[Path] = []
+    for p in tous:
+        if p.suffix.lower() == ".vrt" and reels:
+            sources = _sources_du_vrt(p)
+            if sources and sources & reels:
+                continue
+        gardes.append(p)
+    return gardes
 
 # Raison de mise à l'écart des dalles « placeholder » (1×1 px / posées à l'origine
 # du CRS) — exploitée par le preflight pour les compter et avertir l'utilisateur.
@@ -368,11 +412,7 @@ def crs_des_entrees(dir_path, exts: Sequence[str], declared_crs: Optional[str] =
     try:
         from .tilespec import is_degenerate_tile
 
-        d = Path(str(dir_path))
-        norm = {e.lower().lstrip(".") for e in exts}
-        for p in sorted(d.iterdir()):
-            if not (p.is_file() and p.suffix.lower().lstrip(".") in norm):
-                continue
+        for p in fichiers_raster(dir_path, exts):
             spec = TileSpec.from_raster(p, declared_crs=declared_crs)
             if spec is None or is_degenerate_tile(spec):
                 continue
@@ -391,11 +431,7 @@ def resolution_des_entrees(dir_path, exts: Sequence[str], defaut: float = 0.5) -
     try:
         from .tilespec import is_degenerate_tile
 
-        d = Path(str(dir_path))
-        norm = {e.lower().lstrip(".") for e in exts}
-        for p in sorted(d.iterdir()):
-            if not (p.is_file() and p.suffix.lower().lstrip(".") in norm):
-                continue
+        for p in fichiers_raster(dir_path, exts):
             spec = TileSpec.from_raster(p)
             if spec is None or is_degenerate_tile(spec) or not spec.pixel_size_x:
                 continue

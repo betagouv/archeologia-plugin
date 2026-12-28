@@ -21,6 +21,7 @@ from qgis.PyQt.QtWidgets import (
 
 from ...app.services.config_store import ConfigStore, InvalidConfigName
 from ..theme import eclaircir
+from ..widgets.toast import show_toast
 
 
 def demander_nom(parent, store: ConfigStore, propose: str = "") -> str | None:
@@ -124,11 +125,13 @@ class ConfigsDialog(QDialog):
         if not ok:
             return
         try:
-            self._store.rename(ancien, nouveau)
+            nom = self._store.rename(ancien, nouveau).stem
         except (InvalidConfigName, FileExistsError, FileNotFoundError, OSError) as e:
             QMessageBox.warning(self, "Renommage impossible", str(e))
             return
         self._refresh()
+        if nom != ancien:      # sur la liste : au bas de la fenêtre, le message cachait les boutons
+            show_toast(self._list, f"« {ancien} » renommée en « {nom} »")
 
     def _delete(self) -> None:
         nom = self._selected()
@@ -147,6 +150,7 @@ class ConfigsDialog(QDialog):
             QMessageBox.warning(self, "Suppression impossible", str(e))
             return
         self._refresh()
+        show_toast(self._list, f"Configuration « {nom} » supprimée")
 
     def _open_folder(self) -> None:
         from qgis.PyQt.QtCore import QUrl

@@ -998,6 +998,75 @@ def _axes_centres(app, sortie: Path, log) -> bool:
     return ok
 
 
+def _nuages_a_mettre_en_dalles(app, w, sortie: Path, log, fichiers) -> bool:
+    """<sortie>/etape1-nuages-a-decouper.png et etape4-nuages-a-decouper.png : un dossier de nuages LiDAR avec un
+    nuage de 2 km × 1 km et deux moitiés d'un même carré (fabriqués par PDAL, quelques points). L'aperçu de
+    l'étape 1 l'annonce sans rouge, l'étape 4 porte la ligne « Mise en dalles de 1 km des nuages » en ✓, et la
+    fenêtre garde sa largeur (2026-12-17)."""
+    import json
+    import subprocess
+    import tempfile
+    import time
+
+    from archeo.src.pipeline.executables import trouver_executable
+
+    pdal = trouver_executable("pdal")
+    if not pdal:
+        log("nuages à mettre en dalles : pdal introuvable, contrôle sauté")
+        return False
+    dossier = Path(tempfile.mkdtemp(prefix="archeo_nuages_"))
+    for nom, (x0, y0, x1, y1) in (("grand_chantier.laz", (923000, 6684000, 924999.99, 6684999.99)),
+                                  ("moitie_ouest.laz", (926000, 6684000, 926499.99, 6684999.99)),
+                                  ("moitie_est.laz", (926500, 6684000, 926999.99, 6684999.99))):
+        pipeline = {"pipeline": [
+            {"type": "readers.faux", "mode": "uniform", "count": 2000, "bounds": f"([{x0},{x1}],[{y0},{y1}],[100,110])"},
+            {"type": "writers.las", "filename": str(dossier / nom), "compression": "laszip", "a_srs": "EPSG:2154",
+             "scale_x": 0.01, "scale_y": 0.01, "scale_z": 0.01, "offset_x": "auto", "offset_y": "auto",
+             "offset_z": "auto"}]}
+        f = dossier / "p.json"
+        f.write_text(json.dumps(pipeline), encoding="utf-8")
+        subprocess.run([pdal, "pipeline", str(f)], capture_output=True)
+        f.unlink()
+    sauve = dict(fichiers)
+    largeur_avant = w.width()
+    fichiers.update({"data_mode": "local_laz", "local_laz_dir": str(dossier)})
+    w._source_page.load_from(w._config)
+    w._refresh_validation()
+    w._refresh_rail_subs()
+    w._goto_step(1)
+    fin = time.time() + 60
+    while w._source_page.lecture_en_cours() and time.time() < fin:
+        app.processEvents()
+        time.sleep(0.01)
+    for _ in range(8):
+        app.processEvents()
+    sortie.mkdir(parents=True, exist_ok=True)
+    w.grab().save(str(sortie / "etape1-nuages-a-decouper.png"))
+    lignes = [(str(t.property("kind")), t.toolTip(), getattr(t, "_texte", "")) for _p, t in w._source_page._attendu._lignes]
+    log("étape 1 nuages à mettre en dalles : lignes =", lignes, "| largeur", w.width(), "(avant", largeur_avant, ")")
+    w._goto_step(4)
+    limite = time.monotonic() + 120
+    while w._launch_page._preflight_status == "pending" and time.monotonic() < limite:
+        app.processEvents()
+        time.sleep(0.05)
+    for _ in range(8):
+        app.processEvents()
+    w.grab().save(str(sortie / "etape4-nuages-a-decouper.png"))
+    from qgis.PyQt.QtWidgets import QLabel
+    textes = [x.text() for x in w._launch_page._preflight_host.findChildren(QLabel)]
+    statut = w._launch_page._preflight_status
+    k = textes.index("Mise en dalles de 1 km des nuages") if "Mise en dalles de 1 km des nuages" in textes else -1
+    log("étape 4 nuages à mettre en dalles : préflight =", statut, "| ligne :", textes[k - 1:k + 2] if k > 0 else "ABSENTE",
+        "| largeur", w.width())
+    fichiers.clear()
+    fichiers.update(sauve)
+    w._source_page.load_from(w._config)
+    w._refresh_validation()
+    w._refresh_rail_subs()
+    return (k > 0 and textes[k - 1] == "✓" and "sera découpé" in textes[k + 1] and "seront réunis" in textes[k + 1]
+            and all(kind != "ko" for kind, _, _ in lignes) and w.width() == largeur_avant)
+
+
 def captures(app, sortie: Path, log, img: Path = None) -> int:
     """Étapes 1 à 4 et 6 de l'assistant, la fiche d'une classe, la vue d'exécution et l'onglet
     « Catalogue des flux » → aide/img/, chemins neutres, SVF + LD cochés, détection activée."""
@@ -1077,14 +1146,16 @@ def captures(app, sortie: Path, log, img: Path = None) -> int:
     dossier_ok = _etape4_dossier_inaccessible(app, w, sortie, log)
     fond_ok = _fond_de_repere(app, w, sortie, log)
     axes_ok = _axes_centres(app, sortie, log)
+    nuages_ok = _nuages_a_mettre_en_dalles(app, w, sortie, log, fichiers) if fichiers is not None else False
     log("captures écrites dans", img, "— taille de l'assistant :", w.width(), "x", w.height())
     log("contrôles : structures", bool(n), "| fin", fin_ok, "| ligne", ligne_ok, "| fiches", fiche_ok,
         "| à corriger", corriger_ok, "| étape 4", etape4_ok, "| étape 6", etape6_ok, "| flux", flux_ok,
         "| données refusées", refus_ok, "| données grossières", grossier_ok, "| bibliothèques", biblio_ok,
         "| indice non coché", indice_ok, "| dossier inaccessible", dossier_ok,
-        "| fond de repère", fond_ok, "| axes et centres", axes_ok)
+        "| fond de repère", fond_ok, "| axes et centres", axes_ok, "| nuages à mettre en dalles", nuages_ok)
     return 0 if (n and fin_ok and ligne_ok and fiche_ok and corriger_ok and etape4_ok and etape6_ok and flux_ok
-                 and refus_ok and grossier_ok and biblio_ok and indice_ok and dossier_ok and fond_ok and axes_ok) else 1
+                 and refus_ok and grossier_ok and biblio_ok and indice_ok and dossier_ok and fond_ok and axes_ok
+                 and nuages_ok) else 1
 
 
 def manuel(app, sortie: Path, log, chapitre: str, ancre: str, recherche: str = "", tous: bool = False) -> int:

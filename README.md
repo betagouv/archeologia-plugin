@@ -3,7 +3,7 @@
 Archéolog'IA transforme des nuages de points LiDAR HD de l'IGN en produits de visualisation du relief lisibles par un archéologue (modèle numérique de terrain, ombrages, facteur de vue du ciel, dominance locale…), puis y cherche des structures archéologiques avec des modèles de détection, et livre un projet QGIS prêt à valider. Il s'adresse aux services d'archéologie et aux prospecteurs qui travaillent sous QGIS, sans compétence en traitement de données.
 
 - Nom du plugin : **Archéolog'IA**
-- Version : **0.25.0**
+- Version : **0.26.0**
 - QGIS : **3.34 ou plus récent, QGIS 4 compris** (Qt5 et Qt6, un seul code), Windows ; macOS et Linux à l'essai
 - Documentation utilisateur : le **manuel intégré** (menu Extensions → Archéolog'IA → Manuel, bouton « Aide » ou F1 dans l'assistant), dont la source est le dossier [`aide/`](aide/), livré avec le plugin
 - Journal des versions : le champ `changelog` de [`metadata.txt`](metadata.txt), rendu dans le chapitre « Nouveautés » du manuel
@@ -33,7 +33,7 @@ Quatre **modes** entrent dans cette chaîne à des endroits différents :
 |---|---|---|
 | `ign_laz` · Dalles IGN à télécharger | une zone d'étude, une liste de dalles ou une sélection sur la carte | tout |
 | `local_laz` · Nuages LiDAR | un dossier de `.laz` / `.las` | tout, sans téléchargement |
-| `existing_mnt` · MNT existant | un dossier de MNT (`.tif`, `.asc`), dans un CRS projeté en mètres | indices et détection |
+| `existing_mnt` · MNT existant | un dossier de MNT (`.tif`, `.asc`, `.vrt`), dans un CRS projeté en mètres | indices et détection |
 | `existing_rvt` · Indices existants | un dossier d'indices `.tif`, dans un CRS projeté en mètres | détection seule (ou publication des indices en mosaïque) |
 
 Le détail de chaque écran, des réglages et des sorties est dans le manuel, pas ici.
@@ -190,7 +190,7 @@ L'**inférence** est faite par le programme externe `cv_runner_onnx` (source dan
 
 Les images analysées débordent de la dalle : en modes LiDAR, le PNG vient du TIF **non rogné** de `technique/intermediaires/` (dalle + marge) ; en modes `existing_mnt` et `existing_rvt`, un halo de 50 m est fabriqué depuis les dalles voisines du dossier (`src/pipeline/modes/neighbor_halo.py`). Un objet à cheval sur une frontière est vu entier par l'une des deux dalles, et chaque dalle ne rapporte que les détections dont le **centre est dans sa cellule** : ni doublon, ni fragment au bord. Les détections sont de plus découpées à l'union des emprises du run.
 
-Un MNT ou un indice de plus de 1,05 km dans une dimension est traité **d'un bloc** (pas de pré-découpage : SAHI découpe en mémoire à l'inférence), un raster de moins d'un kilomètre garde son emprise native. Les entrées `existing_mnt`/`existing_rvt` peuvent être dans **tout CRS projeté en mètres** (Lambert-93, UTM, British National Grid…) : elles ne sont pas reprojetées et toutes les sorties sont écrites dans leur CRS ; un CRS géographique, non métrique ou un mélange de CRS est refusé à la vérification (`docs/contrats.md` § Système de coordonnées). Les modes LiDAR restent en Lambert-93 (EPSG:2154).
+Un grand MNT (plus de 2 801 × 2 801 px) ou des fichiers jointifs qui ne sont pas des dalles de 1 km de la grille sont **traités en dalles** : `src/app/services/decoupe.py` (pur) en fait des cellules, chacune extraite de la mosaïque des fichiers fournis avec sa marge, puis traitée par le chemin d'une dalle de 1 km (mêmes noms, mêmes pixels que des dalles fournies) ; un grand indice est de même analysé par dalle de 1 km. Un raster de moins d'un kilomètre garde son emprise native (`docs/contrats.md` § Découpage des grands rasters). Les entrées `existing_mnt`/`existing_rvt` peuvent être dans **tout CRS projeté en mètres** (Lambert-93, UTM, British National Grid…) : elles ne sont pas reprojetées et toutes les sorties sont écrites dans leur CRS ; un CRS géographique, non métrique ou un mélange de CRS est refusé à la vérification (`docs/contrats.md` § Système de coordonnées). Les modes LiDAR restent en Lambert-93 (EPSG:2154).
 
 ### Exporter un modèle vers ONNX
 

@@ -29,7 +29,12 @@ def crop_final_products(
     name_suffix: str = "",
     mnt_resolution: float = 0.5,
     crs: str = "EPSG:2154",
+    emprise: Optional[tuple] = None,
 ) -> Dict[str, Path]:
+    """Rogne les produits d'une dalle à sa cellule : le kilomètre lu dans son nom, ou ``emprise``
+    (xmin, ymin, xmax, ymax) quand la dalle vient du découpage d'un grand raster — cellule de bord partielle,
+    cellule calée sur la grille de pixels de la source, sous-cellule : la rogner au kilomètre la compléterait
+    de vide ou la rééchantillonnerait."""
     temp_dir.mkdir(parents=True, exist_ok=True)
 
     x, y = _extract_xy_from_tile_name(current_tile_name)
@@ -47,6 +52,8 @@ def crop_final_products(
     ymin_r = str(target_ymin)
     xmax_r = str(target_xmax)
     ymax_r = str(target_ymax)
+    if emprise is not None:
+        xmin_r, ymin_r, xmax_r, ymax_r = (repr(float(v)) for v in emprise)
 
     # Utiliser la fonction utilitaire pour générer les noms de fichiers avec paramètres
     cropped: Dict[str, Path] = {}

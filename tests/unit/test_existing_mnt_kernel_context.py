@@ -27,10 +27,17 @@ from pipeline.tilespec import TileSpec
 _BOUNDS = (700000.0, 6599500.0, 700300.0, 6600000.0)
 
 
+def _bornes(path):
+    """Chaque fichier du lot a sa fenêtre, à 5 km de la précédente : des fenêtres ISOLÉES (deux fichiers de même
+    emprise seraient jointifs, donc traités ensemble en dalles depuis le 2026-12-17)."""
+    i = int(Path(path).stem.rsplit("_", 1)[-1])
+    return (_BOUNDS[0] + 5000.0 * i, _BOUNDS[1], _BOUNDS[2] + 5000.0 * i, _BOUNDS[3])
+
+
 def _small_spec(path):
     return TileSpec.from_values(
         source_path=Path(path),
-        bounds=_BOUNDS,
+        bounds=_bornes(path),
         pixel_size_x=0.5, pixel_size_y=-0.5,
         width_px=600, height_px=1000, crs="EPSG:2154",
     )
@@ -54,7 +61,7 @@ def _run(tmp_path, monkeypatch, *, products, rvt_params, n_files=1, warning_log=
     monkeypatch.setattr(
         em.TileSpec, "from_raster", staticmethod(lambda p, **k: _small_spec(p))
     )
-    monkeypatch.setattr(em, "get_raster_bounds", lambda _p: _BOUNDS)
+    monkeypatch.setattr(em, "get_raster_bounds", _bornes)
     monkeypatch.setattr(em, "_process_single_mnt_tile", lambda **_kw: True)
 
     logs: list[str] = []

@@ -99,8 +99,8 @@ def test_le_bouton_lancer_dit_ce_qui_bloque():
     le lancement s'arrêtait ensuite sans dire pourquoi."""
     from src.app.services.validation_ui import blocage_lancement
     assert blocage_lancement([], []) is None
-    indice, infobulle = blocage_lancement([], ["Découpage des nuages en dalles de 1 km"])
+    indice, infobulle = blocage_lancement([], ["Système de coordonnées des nuages"])
     assert indice == "Lancement impossible : 1 vérification en échec (étape 4)"
-    assert "Découpage des nuages en dalles de 1 km" in infobulle
+    assert "Système de coordonnées des nuages" in infobulle
     indice, _ = blocage_lancement(["Cochez au moins un produit à calculer à l'étape 2"], ["Lecteur LAZ"])
     assert indice == "Lancement impossible : 1 point à corriger (étape 2), 1 vérification en échec (étape 4)"

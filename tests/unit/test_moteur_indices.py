@@ -366,3 +366,25 @@ if __name__ == "__main__":   # hors pytest : Pythons de QGIS (numpy 1.26 et 2.x)
                 raise
     Path(sys.argv[1]).write_text(f"OK {len(faits)} tests, numpy {np.__version__}, python {sys.version.split()[0]}\n"
                                  + "\n".join(faits) + "\n", encoding="utf-8")
+
+
+def test_slrm_a_tout_rayon_et_inchange_dans_l_intervalle_de_rvt():
+    """Un rayon de 10 m fait 100 px à 0,10 m et 5 px à 2 m : rvt le refusait et la dalle entière échouait."""
+    pytest = __import__("pytest")
+    pytest.importorskip("scipy")
+    from pipeline.ign.products.rvt_embarque import vis
+
+    rng = np.random.default_rng(3)
+    dem = rng.random((160, 160)).astype("float32") * 5 + 100
+    dem[3, 4] = -9999.0
+    ref = vis.slrm(dem=dem.copy(), radius_cell=20, ve_factor=1.0, no_data=-9999.0)
+    assert np.array_equal(m.slrm_tout_rayon(vis, dem.copy(), 20, 1.0, -9999.0), ref, equal_nan=True)
+    with pytest.raises(Exception):
+        vis.slrm(dem=dem.copy(), radius_cell=60, ve_factor=1.0, no_data=-9999.0)
+    for rayon in (5, 60):
+        a = m.slrm_tout_rayon(vis, dem.copy(), rayon, 1.0, -9999.0)
+        assert a.shape == dem.shape and np.isnan(a[3, 4]) and np.isfinite(a[80, 80])
+        # même calcul que rvt : le relief moins sa moyenne sur le carré de (2r + 1) px
+        fen = dem[80 - rayon:80 + rayon + 1, 80 - rayon:80 + rayon + 1]
+        if not (fen == -9999.0).any():
+            assert a[80, 80] == pytest.approx(dem[80, 80] - fen.mean(), abs=1e-3)

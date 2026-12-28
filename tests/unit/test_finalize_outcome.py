@@ -76,3 +76,20 @@ def test_outcome_cancelled_n_annonce_ni_succes_ni_echec(tmp_path):
     assert not any("Traitement terminé" in m for m in rec.successes)
     # Le « ⏹ Traitement annulé » est émis par le runner, pas par finalize.
     assert rec.warnings == []
+
+
+def test_la_mise_en_dalles_va_dans_la_trace(tmp_path):
+    """2026-12-17 : le bilan de la mise en dalles des nuages fournis est écrit dans traitement.json (des
+    nombres, aucun nom de fichier) ; rien quand le dossier était déjà en dalles."""
+    import json
+
+    from pipeline.output_paths import traitement_json_path
+
+    bilan = {"methode": "dalles-1", "nuages": 1, "decoupes": 1, "reunis": 0, "dalles": 4, "recouvrements": 0}
+    _finalize(tmp_path, RecordingReporter(), mise_en_dalles=bilan)
+    trace = json.loads(traitement_json_path(tmp_path).read_text(encoding="utf-8"))
+    assert trace["mise_en_dalles"] == bilan
+    autre = tmp_path / "autre"
+    autre.mkdir()
+    _finalize(autre, RecordingReporter())
+    assert "mise_en_dalles" not in json.loads(traitement_json_path(autre).read_text(encoding="utf-8"))
