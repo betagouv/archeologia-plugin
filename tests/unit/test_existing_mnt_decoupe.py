@@ -166,6 +166,30 @@ def test_relance_ne_recalcule_rien_puis_source_touchee_re_extrait(tmp_path, monk
     assert ext.stat().st_mtime_ns != avant
 
 
+@pytest.mark.parametrize("cote", [2000.0, 1000.0], ids=["grand fichier", "dalles fournies"])
+def test_relance_ne_refait_ni_rognage_ni_publication_quand_la_marge_depasse_le_halo(tmp_path, monkeypatch, cote):
+    """Recette 109.5 (2026-12-28) : ramener l'indice brut au halo de la détection le « rajeunissait » ; plus récent que
+    son rogné, il faisait refaire tous les rognages et toutes les publications à chaque relance."""
+    monkeypatch.setattr(em, "marge_requise_m", lambda products, rvt_params: 200.0)
+    entree = tmp_path / "mnt"
+    if cote == 2000.0:
+        _raster(entree / "fusion.tif", NW[0], NW[1], 2000, 2000)
+    else:
+        _dalles(entree)
+    out = tmp_path / "s"
+    _lancer(entree, out, monkeypatch)
+    suivis = [*intermediaires_dir(out).glob("*.tif"), *(out / "livrable" / "indices").rglob("*.tif")]
+    assert any("_LD" in p.name and p.parent.name == "tif" for p in suivis)
+    for p in suivis:        # tout recule d'une heure, écarts gardés : une réécriture se voit même dans la même seconde
+        t = p.stat().st_mtime_ns - 3600 * 10**9
+        os.utime(p, ns=(t, t))
+    for p in entree.glob("*.tif"):
+        os.utime(p, (1_000_000_000, 1_000_000_000))
+    avant = {p: p.stat().st_mtime_ns for p in suivis}
+    _lancer(entree, out, monkeypatch)
+    assert [p.name for p in suivis if p.stat().st_mtime_ns != avant[p]] == []
+
+
 def test_relance_apres_un_traitement_d_un_bloc_retire_l_ancien(tmp_path, monkeypatch):
     src = _raster(tmp_path / "grand" / "fusion.tif", NW[0], NW[1], 2000, 2000)
     out = tmp_path / "s"

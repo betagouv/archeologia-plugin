@@ -330,6 +330,7 @@ def _ramener_au_halo(temp_dir: Path, tile: str, products: Dict[str, bool], rvt_p
         tmp = tif.with_name(tif.stem + ".halo.tif")
         try:
             gdal.Translate(str(tmp), str(tif), projWin=[x0, y1, x1, y0])
+            shutil.copystat(str(tif), str(tmp))   # date du CALCUL gardée : rajeuni, il faisait refaire tous les rognages
             os.replace(tmp, tif)
         except Exception as exc:  # noqa: BLE001 — la détection lira alors l'image entière, juste mais plus grande
             tmp.unlink(missing_ok=True)
