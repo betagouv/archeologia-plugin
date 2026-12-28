@@ -636,9 +636,9 @@ fileignoreconfig:
 - filename: src/ui/widgets/entity_card.py
   checksum: e4cfcd4527dd4fa24c315215fb5391cfdd96a3f29893ab5edb4050c4b767bac3
 - filename: src/ui/wizard_dialog.py
-  checksum: f1388c76aded17b79b96c28ada6f69f4fceee5787e6b4e063e6d5ede0a8995ea
+  checksum: b2f621554053e790db926d98d21811f4b637272d8c17d6e86632edd85e70510b
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: 1e4da1d329196e9263eee5a630fb5fca66580719d77858ef75cf6a397248da72
+  checksum: 7f033fa025b16bcc48dfddb3fe37d99b1f5cae0ed9793ee1ba97cf282c3c2f82
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py
@@ -928,7 +928,7 @@ fileignoreconfig:
 - filename: src/app/services/vocabulaire.py
   checksum: b6d686bc89366b1b7795ca4ac151437100e2d1c54a6107af85f2a6723ba32dcc
 - filename: aide/03-etape-1-source.md
-  checksum: ad4a198186defd07320ecaf3c3cf7154718a8f30064d4ab30ee09711729556d2
+  checksum: e80f7cd19fc27506edced69dbdd3db5c3f9bdbf60dc4c33f66c8500bca623095
 - filename: tests/unit/test_vocabulaire.py
   checksum: a6136d53ec8835ea6ced213b21d124fac844376a55b7d668b0fa1908508eca29
 - filename: src/app/user_narrator.py
@@ -942,7 +942,7 @@ fileignoreconfig:
 - filename: aide/10-glossaire.md
   checksum: 776b920a7e73f7a3e20206a44f362dc315057e49bc4cfe61e754b48cd2816cd2
 - filename: dev/recette_auto.py
-  checksum: c06b36beeda88bf5af2ca0addd996f3b209258636d15e09d69aea5cd0c35c6cb
+  checksum: d70e64ad27847ca972499d5276127845f3db3faf7a190cbc3e936c0d52678684
 - filename: aide/img/etape6-resultats.png
   checksum: 5afe2a1b6f337b2c410e24f55a19f2a6c76b6d7d14b3568bee5aa6a3712f8032
 - filename: src/ui/widgets/entity_row.py
