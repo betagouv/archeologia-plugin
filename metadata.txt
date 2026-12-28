@@ -9,7 +9,7 @@ name=Archéolog'IA
 qgisMinimumVersion=3.34
 qgisMaximumVersion=4.99
 description=Détection de sites archéologiques par réseaux de neurones
-version=0.25.0
+version=0.26.0
 author=Valentin VIEUX
 email=valentin.vieux.pro@outlook.com
 about=Plugin pour automatiser la production d'indices de visualisation (avec la bibliothèque Relief Visualization Toolbox du ZRC SAZU et de l'Université de Ljubljana, intégrée sous licence Apache 2.0) à partir de données LiDAR ou de MNT et pour détecter des sites archéologiques à l'aide de réseaux de neurones (YOLO, RF-DETR détection ou segmentation)
@@ -21,7 +21,15 @@ repository=https://github.com/betagouv/archeologia-plugin
 #
 
 hasProcessingProvider=no
-changelog=0.25.0 (2026-12-23)
+changelog=0.26.0 (2026-12-28)
+    * Les grands fichiers n'ont plus besoin d'être redécoupés. Un MNT de plusieurs kilomètres, des fichiers jointifs (500 m, 2 km…) ou une mosaïque virtuelle « .vrt » sont traités en dalles de 1 km, sans couture aux joints : le résultat est le même que si vous aviez fourni les dalles. Une dalle sans donnée est sautée.
+    * Un grand indice de visualisation est analysé dalle par dalle pour la détection ; votre fichier est publié entier.
+    * Nuages LiDAR : un nuage plus grand qu'un kilomètre, à cheval sur plusieurs carrés ou livré en morceaux n'est plus refusé, le plugin le met lui-même en dalles de 1 km. Vos fichiers ne sont pas modifiés ; une copie est écrite dans le dossier des résultats, et reprise à la relance.
+    * L'étape 1 et l'étape 4 annoncent la mise en dalles, avec la place demandée sur le disque ; le journal et le rapport la disent aussi.
+    * Menu « Configuration » : chaque geste est confirmé par un court message (enregistrer, renommer, supprimer, charger, importer, tout remettre par défaut). Après un import, l'assistant revient à l'étape 1, résume ce qui vient d'être chargé et prévient si la source n'existe pas sur votre poste. Un fichier qui n'est pas une configuration est refusé, au lieu de remettre vos réglages à zéro.
+    * Corrigé : relancer un traitement de MNT existants dans le même dossier refaisait inutilement une partie des images quand le MSTP était coché ; un rayon du SLRM hors de 10 à 50 pixels faisait échouer la dalle ; deux nuages du même carré écrasaient le résultat l'un de l'autre.
+    * Manuel : grands fichiers et nuages à mettre en dalles, avec leur rubrique de dépannage.
+ 0.25.0 (2026-12-23)
     * Le panneau « Coupe » ne se limite plus aux détections : tracez un trait sur la carte, ou choisissez dans la liste une de vos couches de points, de lignes ou de polygones. Rien n'est écrit dans vos couches. Une couche d'altitude du projet peut servir de terrain ; si son unité n'est pas un vrai mètre (degrés, pieds, Web Mercator), elle est refusée, avec la raison.
     * Mesurer une structure : un bandeau donne la hauteur, la largeur à mi-hauteur et la pente des flancs, et « Mesurer ▾ » en ajoute huit autres (volume, aire de la section, bosse et creux, replat, dénivelé d'une marche, espacement des sillons…). Les pieds de la structure se déplacent à la souris sous la courbe, et les mesures suivent. « Comparer au terrain voisin » dit si la même mesure se retrouve là où rien n'est détecté.
     * Comparer jusqu'à six coupes, superposées ou côte à côte, choisies sur la carte ou une à une : un numéro et une couleur par coupe, un tableau des mesures, et la forme habituelle des détections validées « oui ».
