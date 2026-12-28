@@ -19,6 +19,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import time
 import traceback
 from pathlib import Path
@@ -284,6 +285,57 @@ def p62_4(app, w):
           and not etats["Importer un fichier…"][0] and not etats["Tout remettre aux valeurs par défaut…"][0]
           and all("Indisponible pendant un traitement" in etats[t][1] for t in ("Importer un fichier…", "Tout remettre aux valeurs par défaut…")))
     verdict("62.4", ok, f"entrées {noms} ; en traitement, grisées : {grises} ; infobulle « {etats['Importer un fichier…'][1]} »")
+
+
+@point("114.1")
+def p114_1(app, w, captures):
+    """Import, chargement et remise par défaut annoncés ; autre fichier refusé ; source absente dite."""
+    import archeo.src.ui.wizard_dialog as wd
+    from archeo.src.ui.widgets.toast import Toast
+
+    def importer(nom, contenu):
+        """Par « Importer un fichier… », la boîte de choix et l'avertissement remplacés : (message, refus, étape)."""
+        f = Path(dossier) / nom
+        f.write_text(json.dumps(contenu), encoding="utf-8")
+        for t in w.findChildren(Toast):
+            t.setParent(None)
+        refus = []
+        choix, avertir = wd.QFileDialog.getOpenFileName, wd.QMessageBox.warning
+        wd.QFileDialog.getOpenFileName = lambda *a, **k: (str(f), "")
+        wd.QMessageBox.warning = lambda _p, _t, texte: refus.append(texte)
+        try:
+            w._goto_step(3)
+            w._load_config_file()
+        finally:
+            wd.QFileDialog.getOpenFileName, wd.QMessageBox.warning = choix, avertir
+        pump(app)
+        bulles = [t for t in w.findChildren(Toast) if t.isVisible()]
+        # Chaque ligne du message tient sur une ligne de la bulle : ni coupée, ni renvoyée.
+        tient = all(t.x() >= 0 and t.geometry().right() < w.width()
+                    and max(t.fontMetrics().horizontalAdvance(li) for li in t.text().split("\n")) <= t.contentsRect().width()
+                    and t.height() >= t.heightForWidth(t.width()) for t in bulles)
+        return [t.text() for t in bulles], refus, w._current_step, tient
+
+    avant = json.loads(json.dumps(w._config))
+    with tempfile.TemporaryDirectory() as dossier:
+        cfg = json.loads(json.dumps(w._cm.default_config()))
+        cfg["app"]["files"].update({"data_mode": "existing_mnt", "existing_mnt_dir": dossier})
+        cfg["processing"]["products"].update({"MNT": True, "SVF": True})
+        bon = importer("essai_vallee.json", cfg)
+        w.grab().save(str(captures / "114-1_import.png"))
+        garde = json.dumps(w._config, sort_keys=True)
+        autre = importer("carte.json", {"type": "FeatureCollection", "features": []})
+        intact = json.dumps(w._config, sort_keys=True) == garde
+        cfg["app"]["files"]["existing_mnt_dir"] = str(Path(dossier) / "dossier_du_collegue" / "releves" / "mnt_2026")
+        absent = importer("collegue.json", cfg)
+        w.grab().save(str(captures / "114-1_source_absente.png"))
+    w._apply_config(avant)
+    pump(app)
+    ok = (len(bon[0]) == 1 and "« essai_vallee » importée" in bon[0][0] and "MNT existant · 2 produits · sans détection" in bon[0][0]
+          and "introuvable" not in bon[0][0] and bon[2] == 1 and bon[3] and not bon[1]
+          and not autre[0] and len(autre[1]) == 1 and autre[2] == 3 and intact
+          and "introuvable sur ce poste" in absent[0][0] and absent[3])
+    verdict("114.1", ok, f"import {bon} ; autre fichier : refusé {bool(autre[1])}, réglages intacts {intact} ; source absente {absent}")
 
 
 def p_manuel(num, cle, mots):
@@ -1309,6 +1361,7 @@ def main(argv=None) -> int:
     for n in ("68.1", "68.2", "68.3", "68.4", "68.5"):
         verdict(n, None, "traitement réel ou catalogue : à jouer en séance")
     p70_1(app, w)
+    p114_1(app, w, captures)
     p_manuel("70.2", "etape-2-produits", ["Visualisation du relief", "Les produits", "indices de visualisation"])
     p_manuel("70.2b", "glossaire", ["| Produit |", "| Indice de visualisation |", "livrable"])
     verdict("21.2", None, "canevas QGIS : à jouer en séance")

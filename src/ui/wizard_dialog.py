@@ -42,6 +42,7 @@ from qgis.PyQt.QtWidgets import (
 from ..app.progress_stages import Stage
 from ..app.services.indices_model import product, rvt_keys
 from ..app.services.source_modes import mode_info
+from ..app.services.config_annonce import PAS_UNE_CONFIGURATION, est_une_configuration, lignes_annonce
 from ..app.services.config_store import ConfigStore
 from ..config.config_manager import ConfigManager
 from ..app.services.aide import AIDE_DIRNAME, CHAPITRE_PAR_ETAPE
@@ -1035,8 +1036,8 @@ class WizardDialog(QDialog):
         except (OSError, ValueError) as e:  # noqa: BLE001
             QMessageBox.warning(self, "Erreur", f"Impossible de charger « {nom} » : {e}")
             return
-        self._apply_config(loaded)
-        self._last_config_name = nom
+        if self._remplacer_la_config(loaded, f"Configuration « {nom} » chargée"):
+            self._last_config_name = nom
 
     def _reset_to_defaults(self) -> None:
         box = QMessageBox(self)
@@ -1049,7 +1050,7 @@ class WizardDialog(QDialog):
         box.exec()
         if box.clickedButton() is not tout:
             return
-        self._apply_config(self._cm.default_config())
+        self._remplacer_la_config(self._cm.default_config(), "Réglages remis à leurs valeurs par défaut")
         self._last_config_name = ""
 
     def _manage_configs(self) -> None:
@@ -1068,9 +1069,19 @@ class WizardDialog(QDialog):
         except Exception as e:  # noqa: BLE001
             QMessageBox.warning(self, "Erreur", f"Impossible de charger : {e}")
             return
-        self._apply_config(loaded)
+        self._remplacer_la_config(loaded, f"Configuration « {Path(path).stem} » importée")
 
-    def _signaler_ecretages(self) -> None:
+    def _remplacer_la_config(self, loaded, titre: str) -> bool:
+        """Import, chargement, remise par défaut : refuse ce qui n'est pas une configuration, puis montre le
+        changement — retour à l'étape 1, message avec l'essentiel (demande du 2026-12-28 : rien ne le disait)."""
+        if not est_une_configuration(loaded):
+            QMessageBox.warning(self, "Configuration non reconnue", PAS_UNE_CONFIGURATION)
+            return False
+        self._apply_config(loaded, titre)
+        self._goto_step(1)
+        return True
+
+    def _signaler_ecretages(self, annonce=()) -> None:
         """Un réglage chargé hors des bornes de son champ y est ramené, un choix qu'il ne propose pas est
         remplacé par le défaut : le dire (le journal Python l'a déjà). Les rayons enregistrés en pixels et
         convertis en mètres à la lecture (ConfigManager.fusionner) vont au seul journal Python : la
@@ -1080,12 +1091,16 @@ class WizardDialog(QDialog):
             logger.warning(m)
         self._cm.migrations = []
         msgs = getattr(self._indices_page, "ecretages", None) or []
+        lignes = list(annonce)
         if msgs:
-            show_toast(self, "\n".join(["Réglage ramené à ce que l'étape 2 propose :", *msgs]), duration=8000)
+            lignes += ["Réglage ramené à ce que l'étape 2 propose :", *msgs]
+        if lignes:      # UN message : deux se recouvriraient, au même endroit
+            show_toast(self, "\n".join(lignes), duration=8000 if msgs or len(lignes) > 2 else 6000)
 
-    def _apply_config(self, loaded) -> None:
+    def _apply_config(self, loaded, titre: str = "") -> None:
         """Point de passage UNIQUE d'un changement de config (menu, import,
-        réinitialisation) : normalisation, rechargement des pages, persistance."""
+        réinitialisation) : normalisation, rechargement des pages, persistance.
+        ``titre`` : première ligne du message qui l'annonce (vide = pas d'annonce)."""
         if isinstance(loaded, dict) and isinstance(loaded.get("ui_config"), dict):
             loaded = loaded["ui_config"]  # compat ancien wrapper
         # Même normalisation que ConfigManager.load/load_last_ui_config (ids d'entités renommés, AUDIT v2 CFG-03 ;
@@ -1101,6 +1116,6 @@ class WizardDialog(QDialog):
             self._detection_page.set_active_rvts(self._indices_page.active_rvt_keys())
         finally:
             self._loading = False
-        self._signaler_ecretages()
+        self._signaler_ecretages(lignes_annonce(titre, cfg) if titre else ())
         self._refresh_rail_subs()
         self._autosave_now()  # changement explicite → persistance immédiate

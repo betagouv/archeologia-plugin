@@ -14,6 +14,12 @@ class Toast(QLabel):
         self.setObjectName("Toast")
         self.setWordWrap(True)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        # Largeur de la ligne la plus longue, 380 px au plus : laissé à lui-même, Qt coupe les lignes bien avant.
+        self.setWordWrap(False)
+        self.ensurePolished()
+        largeur = min(380, self.sizeHint().width())
+        self.setWordWrap(True)
+        self.setMinimumWidth(largeur)
         self.setMaximumWidth(380)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.adjustSize()
