@@ -518,7 +518,7 @@ fileignoreconfig:
 - filename: tests/unit/test_opns.py
   checksum: c90bbdb89d9295a4e2854febfa8ee182435cf9389ada7067a5da2078b8d0707a
 - filename: metadata.txt
-  checksum: 476eaafbcc5a44a92d7c43fce1e95272e1f40fdc9f130e022447e2d4c1c7ce9d
+  checksum: de225c05fb579aff8f79bbcfbc17e0ac067795820b8f4f6811ec0a4c547a8c07
 - filename: tests/unit/test_mnt_chien_de_garde.py
   checksum: 4bf501abc588dc6a09fb493a1ad28ea88e03e38fb7c6f51632cfcbbf2edf0fce
 - filename: src/pipeline/ign/products/mnt.py
@@ -538,7 +538,7 @@ fileignoreconfig:
 - filename: CLAUDE.md
   checksum: 9e24e76a5d559bcd45649352c961652444e5ecd4d9c8df5cebe7b64a6b0726d5
 - filename: README.md
-  checksum: c92e3cc7e66365fe43fa1ccf33a57a475ce8e2c84c702d89c2be7bd6df7a21e3
+  checksum: 961fb2e4dea7f3f6b7562da9f18c125f88aa46de459863713fdc92267ec690f1
 - filename: dev/docs/documentation_utilisateur_v1.docx
   checksum: 9984314b88553c8aa0de31f28403d664eba5a2426681c22a6b1c29e5c787cc5e
 - filename: dev/docs/specs/2026-06-11-produit-couverture-design.md
