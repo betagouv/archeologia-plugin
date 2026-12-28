@@ -59,6 +59,16 @@ def test_la_source_absente_du_poste_est_dite_la_source_vide_non(tmp_path):
     assert source_introuvable({}) == ""
 
 
+def test_enregistrer_renommer_supprimer_se_confirment():
+    src = WIZARD.read_text(encoding="utf-8")
+    corps = src[src.index("def _save_config_file("):src.index("def _rebuild_config_menu(")]
+    # « existait déjà » se lit AVANT d'écrire, sinon tout enregistrement serait un remplacement.
+    assert corps.index("self._store.exists(nom)") < corps.index("self._store.save(") < corps.index("show_toast(")
+    gestion = (WIZARD.parent / "dialogs" / "config_dialogs.py").read_text(encoding="utf-8")
+    for debut, fin in (("def _rename(", "def _delete("), ("def _delete(", "def _open_folder(")):
+        assert "show_toast(" in gestion[gestion.index(debut):gestion.index(fin)]
+
+
 def test_les_trois_entrees_du_menu_annoncent():
     src = WIZARD.read_text(encoding="utf-8")
     for debut, fin in (("def _load_saved_config(", "def _reset_to_defaults("), ("def _reset_to_defaults(", "def _manage_configs("),

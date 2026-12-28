@@ -38,4 +38,7 @@ class Toast(QLabel):
 
 
 def show_toast(parent, message: str, duration: int = 4000) -> Toast:
+    # Le message précédent s'efface : au même endroit, deux gestes rapprochés se recouvriraient.
+    for ancien in parent.findChildren(Toast, options=Qt.FindChildOption.FindDirectChildrenOnly):
+        ancien.close()
     return Toast(parent, message, duration)

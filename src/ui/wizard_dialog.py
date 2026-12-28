@@ -986,12 +986,14 @@ class WizardDialog(QDialog):
         if nom is None:
             return
         self._collect_config()
+        remplacee = self._store.exists(nom)
         try:
             self._store.save(nom, self._config)
         except OSError as e:  # noqa: BLE001
             QMessageBox.warning(self, "Erreur", f"Impossible d'enregistrer : {e}")
             return
         self._last_config_name = nom
+        show_toast(self, f"Configuration « {nom} » {'remplacée' if remplacee else 'enregistrée'}")
 
     # ------------------------------------------------------------------
     # Menu « Configuration ▾ »

@@ -338,6 +338,47 @@ def p114_1(app, w, captures):
     verdict("114.1", ok, f"import {bon} ; autre fichier : refusé {bool(autre[1])}, réglages intacts {intact} ; source absente {absent}")
 
 
+@point("114.2")
+def p114_2(app, w, captures):
+    """Enregistrer, remplacer, renommer, supprimer : un message chacun, un seul à la fois."""
+    import archeo.src.ui.dialogs.config_dialogs as cd
+    import archeo.src.ui.wizard_dialog as wd
+    from archeo.src.app.services.config_store import ConfigStore
+    from archeo.src.ui.widgets.toast import Toast
+
+    def bulles(fenetre):
+        pump(app)
+        return [t.text() for t in fenetre.findChildren(Toast) if t.isVisible()]
+
+    vrais = (w._store, w._last_config_name, wd.demander_nom, cd.QInputDialog.getText, cd.QMessageBox.question)
+    with tempfile.TemporaryDirectory() as dossier:       # jamais les configurations du profil
+        try:
+            w._store = ConfigStore(Path(dossier))
+            wd.demander_nom = lambda *a, **k: "Vallée nord"
+            cd.QInputDialog.getText = lambda *a, **k: ("Vallée sud", True)
+            cd.QMessageBox.question = lambda *a, **k: cd.QMessageBox.StandardButton.Yes
+            w._save_config_file()
+            vus = [bulles(w)]
+            w._save_config_file()
+            vus.append(bulles(w))
+            d = cd.ConfigsDialog(w._store, w)
+            d.show()
+            d._list.setCurrentRow(0)
+            d._rename()
+            vus.append(bulles(d))
+            d.grab().save(str(captures / "114-2_renommer.png"))
+            d._list.setCurrentRow(0)
+            d._delete()
+            vus.append(bulles(d))
+            reste = w._store.list_names()
+            d.close()
+        finally:
+            (w._store, w._last_config_name, wd.demander_nom, cd.QInputDialog.getText, cd.QMessageBox.question) = vrais
+    attendus = [["Configuration « Vallée nord » enregistrée"], ["Configuration « Vallée nord » remplacée"],
+                ["« Vallée nord » renommée en « Vallée sud »"], ["Configuration « Vallée sud » supprimée"]]
+    verdict("114.2", vus == attendus and not reste, f"messages {vus} ; configurations restantes {reste}")
+
+
 def p_manuel(num, cle, mots):
     from archeo.src.app.services.aide import charger_chapitres
     chapitres = charger_chapitres(RACINE / "aide", RACINE / "metadata.txt")
@@ -517,7 +558,7 @@ def p64_1(app, w):
     elidees = [eid for eid, r in page._rows.items() if r._desc.text() != r._desc._texte]
     infobulles = all(r._desc.toolTip() == r._desc._texte for r in page._rows.values())
     hauteur_ok = page._content_scroll.verticalScrollBar().maximum() if page._content_scroll else -1
-    ok = n == 11 and len(morphos) >= 2 and not filtres and infobulles
+    ok = n == 12 and len(morphos) >= 2 and not filtres and infobulles
     verdict("64.1", ok, f"{n} lignes ; morphologies {morphos} ; filtres {filtres or 'aucun'} ; descriptions élidées {elidees or 'aucune'} (infobulle = texte complet {infobulles}) ; défilement restant {hauteur_ok} px à {w.height()} px")
 
 
@@ -1362,6 +1403,7 @@ def main(argv=None) -> int:
         verdict(n, None, "traitement réel ou catalogue : à jouer en séance")
     p70_1(app, w)
     p114_1(app, w, captures)
+    p114_2(app, w, captures)
     p_manuel("70.2", "etape-2-produits", ["Visualisation du relief", "Les produits", "indices de visualisation"])
     p_manuel("70.2b", "glossaire", ["| Produit |", "| Indice de visualisation |", "livrable"])
     verdict("21.2", None, "canevas QGIS : à jouer en séance")
