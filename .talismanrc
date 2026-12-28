@@ -6,7 +6,7 @@ fileignoreconfig:
 - filename: tests/unit/test_existing_rvt_decoupe.py
   checksum: 149ed157fc178b1e3ad35c726f40bf7d6761d3e1ae7f99de9709ffb9d07d4ceb
 - filename: tests/unit/test_existing_mnt_decoupe.py
-  checksum: 3e7e728a20ca5d2cd3bbe7ed821bb1b659f58c87c9e0d8c67d27a47e3ac7ec4f
+  checksum: 5534d713b11570d7f50e559d78586f645a0b1cc937234424391391301e307090
 - filename: tests/unit/test_decoupe.py
   checksum: 95146dae57a495ee4cb439014eb4019e9c87feed4262b8b542e9acb62278e628
 - filename: tests/integration/test_local_laz_mise_en_dalles.py
@@ -500,7 +500,7 @@ fileignoreconfig:
 - filename: tests/fixtures/arbre_analyse.qgs
   checksum: d269db5941e7cc12f148046e6d6576e10b6107d558347b942234e0efdce49dd0
 - filename: src/pipeline/modes/existing_mnt.py
-  checksum: de120ec2368b2ccc647b1a4f0734bd334a79265c9e481349b85180307765d9e1
+  checksum: db313bfe6f80b49b35ac7f6b40dbc0166196f78ef08bdb7048ef2a35e68705d1
 - filename: tests/unit/test_existing_mnt_halo.py
   checksum: a42d193b88d9ad8ff410c9f39c9daf81415eb720d84ba52933604ecccb3c880d
 - filename: tests/unit/test_results_vrt_filter.py
@@ -536,7 +536,7 @@ fileignoreconfig:
 - filename: .githooks/pre-push
   checksum: c3ba1eb42246b032f6a556dd8813efdeab7151044c6e9942a252822ca56905da
 - filename: CLAUDE.md
-  checksum: d7c7f108f8a8d05f041640fbf59e0f70dc4b5cb060d6c10487e26021341bf1f1
+  checksum: 9e24e76a5d559bcd45649352c961652444e5ecd4d9c8df5cebe7b64a6b0726d5
 - filename: README.md
   checksum: c92e3cc7e66365fe43fa1ccf33a57a475ce8e2c84c702d89c2be7bd6df7a21e3
 - filename: dev/docs/documentation_utilisateur_v1.docx
@@ -638,7 +638,7 @@ fileignoreconfig:
 - filename: src/ui/wizard_dialog.py
   checksum: c7c4b0e830bc195af149aa9b96ff16ecdc3d8ead8b721c92cfc49a4febaaaa63
 - filename: tests/TESTS_MANUELS_QGIS.md
-  checksum: ec0f269100167bb4dd41141b7476f505ff758a7de1d442ddfbc3d1d4d04122eb
+  checksum: 9d4f0a8a8f3c84d7cb4a5b00833d1ea10b992b46058198cb76e77e5d95085383
 - filename: tests/integration/test_existing_mnt_runner_finalize.py
   checksum: 09edbe48be7d273624e9d95354e3273c07a648491880cdb33c590782900510db
 - filename: tests/integration/test_existing_rvt_runner_isolation.py
