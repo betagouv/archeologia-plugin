@@ -72,6 +72,9 @@ def test_bande_de_densite_par_metre_carre():
     plein = coupe.profil(_mnt(), TRAIT, EMPRISE, rd.Raster.depuis_tableau(np.full((60, 60), 8.0), 0.0, 120.0, 2.0))
     assert coupe.resume_densite(plein) == "sol touché tout au long du trait"
     assert coupe.resume_densite(coupe.profil(_mnt(), TRAIT, EMPRISE)) == ""       # sans Densité : rien
+    d[:, 30:35] = 12.0                                                           # le bout du trait sort de la Densité
+    p = coupe.profil(_mnt(), TRAIT, EMPRISE, rd.Raster.depuis_tableau(d, 0.0, 120.0, 2.0))
+    assert coupe.resume_densite(p) == "sol touché sur les 30 m où il y a une donnée"
 
 
 def test_graduations_rondes():
@@ -89,11 +92,11 @@ def test_exageration_jamais_une_montagne_d_un_terrain_plat():
 
 def test_titre_et_mention_d_interpolation():
     a = {"fiabilite": "possible", "relief_m": 0.71, "forme": "bosse", "diametre_m": 15.2, "sol_mesure_pct": 100}
-    assert coupe.titre("Tumulus", a) == "Tumulus · possible · relief +0,71 m · bosse · diamètre 15 m · sol mesuré 100 %"
+    assert coupe.titre("Tumulus", a) == "Tumulus · possible · relief de la surface +0,71 m · bosse · diamètre 15 m · sol mesuré 100 %"
     assert coupe.titre("Tumulus", {"fiabilite": None, "relief_m": None}) == "Tumulus"
     # Dans le panneau (2026-12-16) : sans le nom de la structure, écrit dans la liste voisine, et « sol mesuré »
     # avant le diamètre ou la largeur — un titre coupé perd d'abord la mesure la moins utile.
-    assert coupe.titre("", a, sol_d_abord=True) == "Possible · relief +0,71 m · bosse · sol mesuré 100 % · diamètre 15 m"
+    assert coupe.titre("", a, sol_d_abord=True) == "Possible · relief de la surface +0,71 m · bosse · sol mesuré 100 % · diamètre 15 m"
     assert coupe.titre("", {"fiabilite": None}, sol_d_abord=True) == ""
     assert coupe.sol_en_partie_interpole({"sol_mesure_pct": 40}) and not coupe.sol_en_partie_interpole({"sol_mesure_pct": 50})
     assert not coupe.sol_en_partie_interpole({}) and not coupe.sol_en_partie_interpole({"sol_mesure_pct": None})
@@ -124,6 +127,24 @@ def test_dalle_du_nuage_par_ses_kilometres(tmp_path):
     assert coupe.dalle_du_nuage(tmp_path, 606001.0, 6842999.0).name == "LHD_FXX_0606_6843_PTS_LAMB93_IGN69.copc.laz"
     assert coupe.dalle_du_nuage(tmp_path, 700000.0, 6842300.0) is None
     assert coupe.dalle_du_nuage(tmp_path / "ailleurs", 605400.0, 6842300.0) is None
+
+
+def test_dalles_du_trait_toutes_celles_qu_il_traverse(tmp_path):
+    """Un trait à cheval sur deux dalles n'avait de points que dans celle de son milieu (2026-12-23)."""
+    dalles = tmp_path / "technique" / "sources" / "dalles"
+    dalles.mkdir(parents=True)
+    for x, y in ((605, 6843), (606, 6843), (606, 6844)):
+        (dalles / f"LHD_FXX_0{x}_{y}_PTS_LAMB93_IGN69.copc.laz").write_bytes(b"")
+
+    def noms(a, b):
+        return [p.name[8:17] for p in coupe.dalles_du_trait(tmp_path, a, b)]
+
+    assert noms((605970.0, 6842300.0), (606020.0, 6842300.0)) == ["0605_6843", "0606_6843"]
+    assert noms((606020.0, 6842300.0), (605970.0, 6842300.0)) == ["0606_6843", "0605_6843"]
+    assert noms((605990.0, 6842980.0), (606030.0, 6843020.0)) == ["0605_6843", "0606_6843", "0606_6844"]
+    assert noms((605400.0, 6842300.0), (605400.0, 6842340.0)) == ["0605_6843"]
+    assert noms((606100.0, 6842990.0), (607100.0, 6842990.0)) == ["0606_6843"]      # la suivante n'est plus là
+    assert noms((605400.0, 6842300.0), (605400.0, 6842300.0)) == ["0605_6843"]
 
 
 def test_suivante_et_precedente():
@@ -298,3 +319,11 @@ def test_les_marques_suivent_la_meme_coupe_seulement():
     autre = coupe.Profil(distances=[0.0, 5.0, 10.0], altitudes=[1.0, 2.0, 3.0], dedans=[False] * 3)
     assert coupe.marques_gardees([1, 3], p, autre) == []
     assert coupe.marques_gardees([1], None, p) == []
+
+
+def test_couleur_de_couche_lisible_sur_un_fond_sombre():
+    """Un bleu foncé sur le fond d'un QGIS sombre s'éclaircit ; sur un fond clair, la couleur reste celle de la carte."""
+    bleu, sombre, blanc = (20, 30, 90), (30, 30, 30), (255, 255, 255)
+    assert coupe.contraste(coupe.teinte_lisible(bleu, sombre), sombre) >= coupe.CONTRASTE_MINIMAL
+    assert coupe.teinte_lisible((230, 140, 40), sombre) == (230, 140, 40)
+    assert coupe.teinte_lisible((255, 255, 0), blanc) == (255, 255, 0)

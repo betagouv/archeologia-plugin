@@ -31,6 +31,7 @@ QTextEdit, QPlainTextEdit, QTextBrowser, QAbstractItemView, QAbstractSpinBox, QC
     color: #000000;
 }
 QComboBox QAbstractItemView { background-color: #ffffff; color: #000000; }
+QHeaderView, QHeaderView::section { background-color: #f0f0f0; color: #000000; }
 
 /* Contrôles dessinés par le style : leur palette vient de ce fond. */
 QTabBar, QHeaderView, QToolButton, QProgressBar, QSlider { background-color: #f0f0f0; }

@@ -13,6 +13,7 @@ from typing import Optional, Tuple
 VERSION_MINIMALE = 34200          # Qgs3DMapSettings.setTerrainSettings
 EXAGERATION = 2.0                 # hauteurs doublées : un relief de quelques décimètres se voit, sans caricature
 COTE_MINIMAL_M = 400.0            # la scène : un carré autour de la détection, léger à charger
+COULEUR_DES_PIEDS = "#1e88d2"       # la ligne de cote, sur la carte et sur le relief
 MAILLAGE_TERRAIN = 256            # points par tuile du terrain : à 16 (défaut de QGIS), une structure de 30 m disparaît
 JUPE_M = 0.5                      # jupes des tuiles : assez pour fermer les joints, sans mur autour de la scène
 PRODUITS_QUALITE = ("DENSITE", "COUVERTURE")
@@ -20,6 +21,8 @@ PRODUITS_QUALITE = ("DENSITE", "COUVERTURE")
 SANS_MNT = ("Ajoutez d'abord les couches de ce traitement au projet, modèle de terrain compris : "
             "la vue 3D prend sa forme.")
 SANS_DETECTION = "Sélectionnez d'abord une détection : la vue 3D s'ouvre autour d'elle."
+SANS_TRAIT = "Tracez d'abord un trait : la vue 3D s'ouvre autour de lui."
+SANS_OBJET = "Sélectionnez d'abord un objet : la vue 3D s'ouvre autour de lui."
 SANS_QUALITE = "Ni Densité ni Couverture de ce traitement dans le projet : rien à draper sur le relief."
 ECHEC = ("La vue 3D n'a pas pu s'ouvrir. Essayez par le menu Vue ▸ Vues cartographiques 3D : si elle reste "
          "noire, la carte graphique de ce poste ne la permet pas.")
@@ -81,9 +84,9 @@ _SEIZE_DIRECTIONS = ("nord", "nord-nord-est", "nord-est", "est-nord-est", "est",
                      "ouest-nord-ouest", "nord-ouest", "nord-nord-ouest")
 OUVRIR = "Voir le relief en 3D"
 RECADRER = "Recadrer la vue 3D"            # le même bouton, vue ouverte
-AIDE_OUVRIR = ("Ouvre une vue 3D de QGIS autour de la détection, sur le modèle de terrain du traitement ; "
-               "elle suit ensuite « Suivante ». Le terrain de votre projet n'est pas modifié.")
-AIDE_RECADRER = "Remet la détection au centre, vue de trois quarts, nord en haut."
+AIDE_OUVRIR = ("Ouvre une vue 3D de QGIS autour de ce que montre la coupe, sur le même modèle de terrain ; "
+               "elle suit ensuite le panneau. Le terrain de votre projet n'est pas modifié.")
+AIDE_RECADRER = "Remet au centre ce que montre la coupe, vue de trois quarts, nord en haut."
 INCLINAISON, CAP = 40.0, 0.0               # le point de vue de départ, et celui de « Recadrer »
 
 

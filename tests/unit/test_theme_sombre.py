@@ -33,6 +33,7 @@ SELECTEUR = {
     "QTextBrowser": "QTextBrowser", "QTextEdit": "QTextEdit", "QPlainTextEdit": "QPlainTextEdit",
     "QListWidget": "QAbstractItemView", "QTreeWidget": "QAbstractItemView",
     "QListWidgetItem": "QAbstractItemView", "QTreeWidgetItem": "QAbstractItemView",
+    "QTableWidget": "QAbstractItemView", "QTableWidgetItem": "QAbstractItemView",
     "QComboBox": "QComboBox", "QSpinBox": "QAbstractSpinBox", "QDoubleSpinBox": "QAbstractSpinBox",
     "QAbstractSpinBox": "QAbstractSpinBox", "QMenu": "QMenu", "QToolTip": "QToolTip",
     "QTabWidget": "QTabBar", "QTabBar": "QTabBar", "QStackedWidget": "QStackedWidget",

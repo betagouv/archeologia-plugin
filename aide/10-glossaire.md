@@ -5,6 +5,8 @@
 | Analyse | Le passage d'un modèle sur un indice de visualisation, pour une ou plusieurs structures ; la carte « Ce qui sera analysé » de l'étape 3 les liste |
 | Carte graphique | Processeur graphique de l'ordinateur, que l'étape 4 peut faire servir à la détection (par DirectML sous Windows, par CUDA sous Linux avec une carte NVIDIA) après vérification contre le processeur |
 | Cible dérivée | Résultat d'un regroupement présenté comme une structure cochable à part entière, par exemple le Regroupement de cratères |
+| Coupe en bande | Coupe où le terrain est moyenné sur quelques mètres autour du trait, pour faire ressortir un relief faible. Voir [Régler l'affichage](coupe.md#regler-l-affichage). |
+| Coupes empilées | Toutes les coupes en travers d'un tracé, superposées autour de leur médiane. Voir [Choisir où passe la coupe](coupe.md#choisir-ou-passe-la-coupe). |
 | Couverture | Part des cellules du MNT réellement appuyées sur des points sol, par opposition aux cellules interpolées ; un indicateur de qualité de la donnée |
 | Critère de l'axe | Règle d'évaluation des classes linéaires : une détection est vraie si son axe longe un tracé annoté à quelques mètres près (5 m), quelle que soit sa largeur ; la fiabilité des linéaires est mesurée ainsi, par polygone fusionné |
 | Dalle | Un carré d'un kilomètre de côté de la grille LiDAR HD de l'IGN, unité de téléchargement et de calcul |
@@ -28,6 +30,7 @@
 | Morphologie | Famille de formes qui groupe les structures : circulaires, linéaires, zones |
 | Mosaïque | Fichier `index_<PRODUIT>.vrt` qui assemble toutes les dalles d'un produit en une seule couche QGIS, nommée comme le produit à l'étape 2 |
 | PDAL | Bibliothèque de traitement des nuages de points, fournie avec QGIS par OSGeo4W |
+| Planche | Page PDF d'une structure : extrait de carte, coupes, mesures, verdict. Écrite depuis le panneau Coupe. |
 | Point de départ | Ce que vous possédez déjà, choisi sur la frise de l'étape 1 : des dalles IGN à télécharger, des nuages LiDAR, un MNT existant ou des indices de visualisation existants ; le traitement part de là et les étapes précédentes sont ignorées |
 | Produit | Ce qui se coche à l'étape 2, Visualisation du relief : le relief nu (MNT), les cartes de qualité de la donnée (densité, couverture) et les indices de visualisation (SVF, LD…) ; chaque produit a sa fiche, ses réglages et sa mosaïque |
 | Regroupement | Agrégation de détections proches en zones, par densité |

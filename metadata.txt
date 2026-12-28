@@ -9,7 +9,7 @@ name=Archéolog'IA
 qgisMinimumVersion=3.34
 qgisMaximumVersion=4.99
 description=Détection de sites archéologiques par réseaux de neurones
-version=0.24.1
+version=0.25.0
 author=Valentin VIEUX
 email=valentin.vieux.pro@outlook.com
 about=Plugin pour automatiser la production d'indices de visualisation (avec la bibliothèque Relief Visualization Toolbox du ZRC SAZU et de l'Université de Ljubljana, intégrée sous licence Apache 2.0) à partir de données LiDAR ou de MNT et pour détecter des sites archéologiques à l'aide de réseaux de neurones (YOLO, RF-DETR détection ou segmentation)
@@ -21,7 +21,17 @@ repository=https://github.com/betagouv/archeologia-plugin
 #
 
 hasProcessingProvider=no
-changelog=0.24.1 (2026-12-18)
+changelog=0.25.0 (2026-12-23)
+    * Le panneau « Coupe » ne se limite plus aux détections : tracez un trait sur la carte, ou choisissez dans la liste une de vos couches de points, de lignes ou de polygones. Rien n'est écrit dans vos couches. Une couche d'altitude du projet peut servir de terrain ; si son unité n'est pas un vrai mètre (degrés, pieds, Web Mercator), elle est refusée, avec la raison.
+    * Mesurer une structure : un bandeau donne la hauteur, la largeur à mi-hauteur et la pente des flancs, et « Mesurer ▾ » en ajoute huit autres (volume, aire de la section, bosse et creux, replat, dénivelé d'une marche, espacement des sillons…). Les pieds de la structure se déplacent à la souris sous la courbe, et les mesures suivent. « Comparer au terrain voisin » dit si la même mesure se retrouve là où rien n'est détecté.
+    * Comparer jusqu'à six coupes, superposées ou côte à côte, choisies sur la carte ou une à une : un numéro et une couleur par coupe, un tableau des mesures, et la forme habituelle des détections validées « oui ».
+    * Talus, fossés et chemins : une glissière déplace la coupe le long du tracé, « Empilées » superpose les coupes prises tous les 5 m, « En long » suit l'axe. La coupe en bande moyenne le terrain sur 2 à 10 m et fait ressortir les reliefs faibles.
+    * « Parcours ▾ » choisit l'ordre des détections et n'en parcourt qu'un lot : les « peut-être » à revoir, les douteux, celles sans relief net, celles visibles sur la carte…
+    * « Garder ▾ » enregistre une coupe dans le projet, en image, en tableau, en dessin DXF ou en planche PDF, une page par structure ; une comparaison s'exporte aussi en classeur Excel et en planche.
+    * A et B, aux bouts du trait, orientent la coupe sur la carte. La vue 3D suit aussi vos traits et vos couches.
+    * Corrigé : la coupe ne montrait qu'une partie des points du nuage, et ceux d'une seule dalle quand le trait en traversait deux ; un niveau de fiabilité coché dans la légende n'entrait pas dans la revue ; réduire QGIS puis le rouvrir effaçait la sélection.
+    * Manuel : la coupe du terrain a son chapitre.
+ 0.24.1 (2026-12-18)
     * LiDAR local : des nuages dont aucun point ne passe le filtre des points de l'étape 2 (le plus souvent des nuages non classés, sans classe sol) échouaient sur « fichier non créé » avec un renvoi à « Erreur PDAL ou mémoire ». Le journal dit maintenant, pour chaque dalle, qu'aucun point ne passe le filtre (cité), et renvoie à la nouvelle rubrique « Aucun point ne passe le filtre des points » du Dépannage, qui explique comment lire les classes d'un nuage dans QGIS.
     * Quand un calcul de PDAL se termine sans écrire son fichier, le journal reprend la fin de ce que l'outil a dit.
     0.24.0 (2026-12-18)
