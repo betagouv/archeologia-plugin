@@ -273,6 +273,8 @@ _RUBRIQUES_DEPANNAGE: Tuple[Tuple[str, str], ...] = (
     (r"noyau atteint", "Le noyau atteint N pixels"),
     (r"v[ée]rifications pr[ée]alables ont [ée]chou", "Les vérifications préalables ont échoué"),
     (r"timed out|data\.geopf\.fr|proxy|t[ée]l[ée]chargement.*[ée]chou|aucun octet re[çc]u", "Le téléchargement échoue"),
+    # Avant « Erreur PDAL » : le message de la mise en dalles cite la raison rendue par PDAL.
+    (r"mise en dalles —", "Un nuage est ignoré à la mise en dalles"),
     (r"abandonn", "Une dalle est abandonnée"),
     (r"m[ée]thode de calcul mise [àa] jour|param[èe]tres de traitement modifi", "Méthode de calcul mise à jour"),
     # Avant « Erreur PDAL ou mémoire » : « Dalle … en échec, ignorée : aucun point ne passe le filtre… ».

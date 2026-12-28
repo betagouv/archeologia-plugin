@@ -16,6 +16,7 @@ se transmet, ``technique/`` se supprime.
     │       └── <entity_slug>/<entity_slug>.gpkg + fiabilite.json
     └── technique/
         ├── sources/dalles/ + dalles_urls.txt   # LAZ reçus, re-téléchargeables
+        ├── sources/dalles_decoupees/   # nuages fournis remis en dalles de 1 km (copie, refaite à la relance)
         ├── intermediaires/             # LAZ fusionnés, TIF non rognés (halo), fichiers de calcul
         ├── png/<PRODUIT>/              # images d'inférence
         ├── detection/<modèle>/         # raw_detections/, annotated_images/ (traçabilité)
@@ -359,6 +360,13 @@ def sources_dir(output_dir: Path) -> Path:
 def dalles_dir(output_dir: Path) -> Path:
     """Dossier des dalles LAZ : ``<output>/sources/dalles/``."""
     return sources_dir(output_dir) / "dalles"
+
+
+def dalles_decoupees_dir(output_dir: Path) -> Path:
+    """Dalles de 1 km tirées des nuages fournis (mode ``local_laz`` : nuages plus grands que 1 km, à cheval, ou
+    plusieurs par carré) : ``<output>/technique/sources/dalles_decoupees/``. Sous ``sources/`` et non
+    ``intermediaires/`` : elles tiennent lieu de sources et ne sont pas vidées par ``cache_guard``."""
+    return sources_dir(output_dir) / "dalles_decoupees"
 
 
 def fichier_tri_path(output_dir: Path) -> Path:

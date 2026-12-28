@@ -3,9 +3,10 @@
 Même règle que pour les MNT et indices existants (``docs/contrats.md`` § Système de coordonnées) : tout CRS
 **projeté en mètres** est accepté (Lambert-93, Lambert zone I à IV et II étendu, UTM…) et toutes les sorties
 restent dans ce CRS, sans reprojection. Refus avant le lancement : CRS géographique, CRS non métrique,
-plusieurs CRS dans le lot, dalle qui ne tient pas dans un carré de 1 km aligné sur le kilomètre (la fusion
-avec les voisines, le rognage et le halo raisonnent par carré de 1 km). Un LAZ sans CRS : le CRS déclaré, sinon
-« EPSG:2154 supposé » (⚠ non bloquant).
+plusieurs CRS dans le lot. Un LAZ sans CRS : le CRS déclaré, sinon « EPSG:2154 supposé » (⚠ non bloquant).
+Un nuage qui ne tient pas dans un carré de 1 km aligné sur le kilomètre (la fusion avec les voisines, le rognage
+et le halo raisonnent par carré de 1 km) n'est plus refusé depuis le 2026-12-17 : ``hors_km`` les nomme, et
+``mise_en_dalles`` les découpe avant la fusion.
 
 Tout se lit dans ``pdal info --metadata`` (un appel par fichier) : ``srs.json.id`` (code EPSG, composante
 horizontale d'un CRS composé NTF + NGF-IGN69), ``srs.isgeographic``, ``srs.units.horizontal``, les bornes.
@@ -16,7 +17,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Iterable, List, Mapping, Optional, Tuple
 
@@ -34,6 +35,9 @@ class InfoLaz:
     metrique: bool = True
     unite: str = ""
     bornes: Optional[Bornes] = None
+    taille: int = 0                    # octets du fichier (mise en dalles : espace à recopier, fraîcheur)
+    mtime_ns: int = 0
+    chemin: str = ""                   # chemin complet ; vide pour un InfoLaz construit hors disque
 
 
 @dataclass
@@ -41,8 +45,9 @@ class Analyse:
     crs: str = CRS_PAR_DEFAUT
     refus: List[str] = field(default_factory=list)            # bloquants
     avertissements: List[str] = field(default_factory=list)   # ⚠ non bloquants
-    hors_km: List[str] = field(default_factory=list)          # dalles hors d'un carré de 1 km
+    hors_km: List[str] = field(default_factory=list)          # nuages hors d'un carré de 1 km : à découper
     lus: int = 0                                              # nuages dont PDAL a rendu les métadonnées
+    infos: List[InfoLaz] = field(default_factory=list)        # ces nuages (pour ``mise_en_dalles.planifier``)
 
 
 _EPSG_FINAL = re.compile(r'AUTHORITY\["EPSG","(\d+)"\]\]\s*$')
@@ -99,7 +104,12 @@ def lire_laz(path: Path, cancel=None) -> Optional[InfoLaz]:
         r = run_subprocess_cancellable([pdal, "info", "--metadata", str(path)], cancel=cancel, timeout_s=120)
         if r.returncode != 0:
             return None
-        return depuis_metadata(Path(path).name, json.loads(r.stdout or "{}"))
+        info = depuis_metadata(Path(path).name, json.loads(r.stdout or "{}"))
+        try:
+            st = Path(path).stat()
+            return replace(info, taille=st.st_size, mtime_ns=st.st_mtime_ns, chemin=str(path))
+        except OSError:
+            return replace(info, chemin=str(path))
     except Exception:  # noqa: BLE001 — fichier illisible : rien à dire ici, la validation PDAL le signalera
         return None
 
@@ -133,7 +143,7 @@ def crs_court(crs: str) -> str:
 def analyser(infos: Iterable[InfoLaz], declared_crs: Optional[str] = None) -> Analyse:
     """Le CRS retenu pour le lot et ce qui bloque ou avertit (pur). ``infos`` : un ``InfoLaz`` par fichier lu."""
     infos = [i for i in infos if i is not None]
-    a = Analyse(lus=len(infos))
+    a = Analyse(lus=len(infos), infos=list(infos))
     lus = [i for i in infos if i.crs]
     geo = [i.nom for i in lus if i.geographique]
     non_metriques = [i for i in lus if not i.geographique and not i.metrique]
@@ -159,12 +169,8 @@ def analyser(infos: Iterable[InfoLaz], declared_crs: Optional[str] = None) -> An
     elif sans:
         a.avertissements.append(f"EPSG:2154 supposé · {len(sans)} nuage(s) sans système de coordonnées dans leurs "
                                 "métadonnées")
+    # Plus un refus depuis le 2026-12-17 : ces nuages sont découpés en dalles de 1 km (``mise_en_dalles``).
     a.hors_km = [i.nom for i in infos if i.bornes is not None and not dans_un_km(i.bornes)]
-    if a.hors_km:
-        a.refus.append(f"{len(a.hors_km)} nuage(s) ne tiennent pas dans un carré de 1 km aligné sur le kilomètre "
-                       f"({', '.join(a.hors_km[:3])}{' …' if len(a.hors_km) > 3 else ''}) — redécoupez-les en "
-                       "dalles de 1 km (PDAL filters.splitter) : la fusion avec les voisines et le rognage "
-                       "raisonnent par carré de 1 km")
     return a
 
 
@@ -178,16 +184,23 @@ def analyser_dossier(dossier: Path, declared_crs: Optional[str] = None, cancel=N
     return analyser([lire_laz(p, cancel=cancel) for p in lister_laz(dossier)], declared_crs)
 
 
-def crs_des_laz(dossier: Path, declared_crs: Optional[str] = None) -> str:
-    """CRS d'un run ``local_laz`` : SOURCE UNIQUE, calculée une fois par le runner (homologue de
-    ``ingest_plan.crs_des_entrees``). Le premier nuage qui en porte un (le préflight a refusé le mélange),
-    sinon le déclaré, sinon EPSG:2154. Ne lève jamais."""
+def crs_des_infos(infos: Iterable[Optional[InfoLaz]], declared_crs: Optional[str] = None) -> str:
+    """La règle de :func:`crs_des_laz` sur des en-têtes déjà lus, dans l'ordre de ``lister_laz``."""
     try:
-        for p in lister_laz(dossier):
-            info = lire_laz(p)
+        for info in infos:
             if info is not None and info.crs:
                 from .ingest_plan import normaliser_crs   # WKT sans code → EPSG si identifiable
                 return normaliser_crs(info.crs)
     except Exception:  # noqa: BLE001
         pass
     return declared_crs or CRS_PAR_DEFAUT
+
+
+def crs_des_laz(dossier: Path, declared_crs: Optional[str] = None) -> str:
+    """CRS d'un run ``local_laz`` : SOURCE UNIQUE, calculée une fois par le runner (homologue de
+    ``ingest_plan.crs_des_entrees``). Le premier nuage qui en porte un (le préflight a refusé le mélange),
+    sinon le déclaré, sinon EPSG:2154. Ne lève jamais."""
+    try:
+        return crs_des_infos((lire_laz(p) for p in lister_laz(dossier)), declared_crs)
+    except Exception:  # noqa: BLE001
+        return declared_crs or CRS_PAR_DEFAUT

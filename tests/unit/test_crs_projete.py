@@ -2,7 +2,7 @@
 les sorties sont étiquetées dans le CRS d'entrée, jamais reprojetées.
 
 Ce que le test tient, sur des rasters synthétiques écrits par rasterio :
-- préflight : EPSG:25832 et EPSG:27700 acceptés et affichés (« EPSG:25832 · 2 dalle(s) ») ;
+- préflight : EPSG:25832 et EPSG:27700 acceptés et affichés (« EPSG:25832 · 2 fichier(s) ») ;
   refusés (bloquant) : géographique (4326), projeté en pieds (2263), mélange de CRS ;
   sans CRS ni déclaration : « EPSG:2154 supposé » ⚠ non bloquant (inchangé) ;
 - ``crs_des_entrees`` (source unique du CRS d'un run) : celui des rasters, le déclaré, sinon 2154 ;
@@ -87,14 +87,43 @@ def test_preflight_accepte_un_crs_etranger_et_l_affiche(tmp_path, crs):
     results = []
     _check_raster_crs(str(d), ("tif",), results)
     assert [(r.name, r.ok, r.critical) for r in results] == [("CRS des rasters", True, True),
-                                                              ("Résolution des rasters", True, True)]
-    assert results[0].details == f"{crs} · 2 dalle(s)"
+                                                              ("Résolution des rasters", True, True),
+                                                              ("Découpage en dalles", True, False)]
+    assert results[0].details == f"{crs} · 2 fichier(s)"
+    # deux fichiers bord à bord : annoncés comme un seul relief, sans bloquer ni promettre de durée
+    assert results[2].details.startswith("2 fichiers jointifs analysés comme une seule image")
+
+
+def test_preflight_annonce_le_decoupage_d_un_grand_mnt_et_se_tait_pour_une_dalle(tmp_path, monkeypatch):
+    """Un MNT de 2 km × 2 km : une ligne verte non bloquante dit en combien de dalles il sera traité ; une
+    dalle de 1 km calée sur la grille n'ajoute aucune ligne."""
+    from app.services import decoupe
+    monkeypatch.setattr(decoupe, "seuil_bloc_px", lambda: 300 * 300)   # le seuil réel se compte en pixels
+    grand = tmp_path / "grand"
+    grand.mkdir()
+    _tif(grand / "fusion.tif", "EPSG:2154", origin=(700000.0, 6602000.0), px=5.0, n=400)
+    results = []
+    _check_raster_crs(str(grand), ("tif", "asc"), results)
+    ligne = [r for r in results if r.name == "Découpage en dalles"]
+    assert len(ligne) == 1 and ligne[0].ok and not ligne[0].critical
+    assert ligne[0].details == "1 fichier de 2 × 2 km traité en 4 dalles de 1 km, celles sans donnée sont sautées"
+    results = []
+    _check_raster_crs(str(grand), ("tif",), results)             # le même dossier fourni comme indices
+    ligne = [r for r in results if r.name == "Découpage en dalles"]
+    assert ligne[0].details == "1 fichier de 2 × 2 km analysé en 4 dalles de 1 km pour la détection"
+
+    dalle = tmp_path / "dalle"
+    dalle.mkdir()
+    _tif(dalle / "d.tif", "EPSG:2154", origin=(700000.0, 6601000.0), px=5.0, n=200)
+    results = []
+    _check_raster_crs(str(dalle), ("tif", "asc"), results)
+    assert not [r for r in results if r.name == "Découpage en dalles"]
 
 
 def test_preflight_lambert93_inchange(tmp_path):
     results = []
     _check_raster_crs(str(_dossier(tmp_path, "EPSG:2154")), ("tif",), results)
-    assert results[0].ok is True and results[0].details == "EPSG:2154 · 2 dalle(s)"
+    assert results[0].ok is True and results[0].details == "EPSG:2154 · 2 fichier(s)"
 
 
 @pytest.mark.parametrize("crs,motif", [("EPSG:4326", "géographique"), ("EPSG:2263", "pas en mètres")])
@@ -132,7 +161,7 @@ def test_preflight_sans_crs_avec_crs_declare_etranger(tmp_path):
     _tif(d / "a.tif", None, origin=_ORIGINES["EPSG:27700"])
     results = []
     _check_raster_crs(str(d), ("tif",), results, declared_crs="EPSG:27700")
-    assert results[0].ok is True and results[0].details == "EPSG:27700 · 1 dalle(s)"
+    assert results[0].ok is True and results[0].details == "EPSG:27700 · 1 fichier(s)"
 
 
 def test_plan_refuse_sans_crs_ni_defaut(tmp_path):

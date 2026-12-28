@@ -25,6 +25,7 @@ dossier_de_sortie/
     ├── sources/dalles/                dalles LiDAR, re-téléchargeables ; à côté :
     │                                  une note « .verifie.json » (lue en entier)
     │                                  et « .partial » après une coupure
+    ├── sources/dalles_decoupees/      nuages fournis remis en dalles de 1 km (copie)
     ├── intermediaires/                fichiers de calcul par dalle
     ├── png/                           images préparées pour la détection
     ├── detection/<modèle>/            sorties brutes et images annotées

@@ -134,6 +134,28 @@ def _find_external_cv_runner() -> Optional[Path]:
     return _find()
 
 
+def _annonce_decoupe(tuiles, *, mnt: bool) -> str:
+    """Ce que le découpage fera des rasters fournis (``app.services.decoupe``), ou vide. ``mnt`` : les dalles
+    sont calculées (MNT fournis) ; sinon elles ne servent qu'à la détection (indices fournis)."""
+    try:
+        try:
+            from ..app.services import decoupe
+        except ImportError:  # pragma: no cover
+            from app.services import decoupe
+        sources = [decoupe.Source(Path(t.source_path), tuple(t.bounds),
+                                  max(abs(float(t.pixel_size_x)), abs(float(t.pixel_size_y))),
+                                  int(t.width_px), int(t.height_px)) for t in tuiles]
+        plan = decoupe.plan(sources) if mnt else decoupe.plan(sources, cote=decoupe.KM)
+        phrase = decoupe.phrase_decoupe(plan, sources)
+        if phrase and not mnt:
+            phrase = (phrase.replace("traité en", "analysé en")
+                      .replace("traités comme un seul relief", "analysés comme une seule image")
+                      .replace(", celles sans donnée sont sautées", " pour la détection"))
+        return phrase
+    except Exception:  # noqa: BLE001 — une annonce ne bloque jamais les vérifications
+        return ""
+
+
 def _check_raster_crs(dir_path, exts, results: List["CheckResult"], declared_crs: Optional[str] = None,
                       output_dir: Optional[Path] = None) -> None:
     """Valide le CRS des rasters fournis (AUDIT v2 GEO-02).
@@ -163,7 +185,11 @@ def _check_raster_crs(dir_path, exts, results: List["CheckResult"], declared_crs
     if not d.is_dir():
         return
     norm = {e.lower().lstrip(".") for e in exts}
-    paths = [p for p in sorted(d.iterdir()) if p.is_file() and p.suffix.lower().lstrip(".") in norm]
+    try:
+        from .ingest_plan import fichiers_raster
+        paths = fichiers_raster(d, exts)      # un .vrt de ses propres dalles n'est pas lu deux fois
+    except Exception:  # noqa: BLE001
+        paths = [p for p in sorted(d.iterdir()) if p.is_file() and p.suffix.lower().lstrip(".") in norm]
     if not paths:
         return
     try:
@@ -194,7 +220,7 @@ def _check_raster_crs(dir_path, exts, results: List["CheckResult"], declared_crs
         elif plan.crs_verified:
             results.append(CheckResult(
                 name="CRS des rasters", ok=True,
-                details=f"{_short_crs(plan.crs)} · {len(plan.tiles)} dalle(s)", critical=True,
+                details=f"{_short_crs(plan.crs)} · {len(plan.tiles)} fichier(s)", critical=True,
             ))
         else:
             # CRS ni interprétable ni confirmé : on avertit sans bloquer (⚠ non critique).
@@ -210,7 +236,11 @@ def _check_raster_crs(dir_path, exts, results: List["CheckResult"], declared_crs
         elif plan.resolutions:
             pas, n = plan.resolutions[0]
             results.append(CheckResult(name="Résolution des rasters", ok=True, critical=True,
-                                       details=f"{_metres(pas)} m · {n} dalle(s)"))
+                                       details=f"{_metres(pas)} m · {n} fichier(s)"))
+        # Grand raster ou fichiers jointifs traités en dalles (2026-12-17) : le fait, sans durée ni mémoire.
+        annonce = _annonce_decoupe(plan.tiles, mnt="asc" in norm)
+        if annonce:
+            results.append(CheckResult(name="Découpage en dalles", ok=True, critical=False, details=annonce))
         if plan.crs_verified and output_dir is not None:
             import json as _json
             from .output_paths import traitement_json_path
@@ -243,8 +273,11 @@ def _check_laz_crs(dir_path, results: List["CheckResult"], declared_crs: Optiona
                    output_dir: Optional[Path] = None) -> None:
     """Nuages LAZ/LAS fournis (2026-12-01) : même règle que les rasters (``_check_raster_crs``). Tout CRS projeté
     en mètres est accepté et gardé en sortie (Lambert zone compris) ; refus bloquant d'un CRS géographique, non
-    métrique, d'un mélange, et d'un nuage hors d'un carré de 1 km aligné (``laz_crs.analyser``). Sans PDAL ou
-    sans nuage lisible : rien ici (les contrôles d'outil et de dossier le disent déjà)."""
+    métrique, d'un mélange (``laz_crs.analyser``). Un nuage hors d'un carré de 1 km aligné, ou plusieurs nuages
+    dans un carré, ne sont plus refusés (2026-12-17) : « Découpage des nuages » ✓ annonce la mise en dalles et
+    la copie qu'elle écrit (``mise_en_dalles.annonce``), avec deux ⚠ non bloquants — place libre inférieure à la
+    taille des nuages à recopier, emprises qui se recouvrent (points comptés deux fois). Sans PDAL ou sans nuage
+    lisible : rien ici (les contrôles d'outil et de dossier le disent déjà)."""
     if not dir_path or not Path(str(dir_path)).is_dir():
         return
     from . import laz_crs
@@ -257,7 +290,7 @@ def _check_laz_crs(dir_path, results: List["CheckResult"], declared_crs: Optiona
         return
     if not a.lus:   # PDAL absent, dossier vide ou nuages illisibles : aucun CRS lu, rien à affirmer
         return
-    refus_crs = [m for m in a.refus if "1 km" not in m]
+    refus_crs = list(a.refus)
     n = a.lus
     if refus_crs:
         results.append(CheckResult(name="CRS des nuages", ok=False, details="; ".join(refus_crs), critical=True))
@@ -267,9 +300,7 @@ def _check_laz_crs(dir_path, results: List["CheckResult"], declared_crs: Optiona
     else:
         results.append(CheckResult(name="CRS des nuages", ok=True, details=f"{laz_crs.crs_court(a.crs)} · {n} nuage(s)",
                                    critical=True))
-    if a.hors_km:
-        results.append(CheckResult(name="Découpage des nuages", ok=False,
-                                   details=next(m for m in a.refus if "1 km" in m), critical=True))
+    _check_mise_en_dalles(a.infos, results, output_dir)
     if output_dir is not None and not refus_crs:
         import json as _json
         from .ingest_plan import alerte_relance_autre_crs
@@ -281,6 +312,34 @@ def _check_laz_crs(dir_path, results: List["CheckResult"], declared_crs: Optiona
         alerte = alerte_relance_autre_crs(trace, a.crs)
         if alerte:
             results.append(CheckResult(name="CRS du dossier de sortie", ok=False, details=alerte, critical=False))
+
+
+def _check_mise_en_dalles(infos, results: List["CheckResult"], output_dir: Optional[Path]) -> None:
+    """Nuages à découper ou à réunir en dalles de 1 km : une annonce, jamais un refus."""
+    from . import mise_en_dalles
+
+    try:
+        plan = mise_en_dalles.planifier(infos)
+    except Exception as exc:  # noqa: BLE001 — une annonce ne bloque pas le préflight
+        import logging
+        logging.getLogger(__name__).warning("Plan de mise en dalles impossible : %s", exc)
+        return
+    if not plan.rien_a_faire:
+        results.append(CheckResult(name="Découpage des nuages", ok=True, details=mise_en_dalles.annonce(plan),
+                                   critical=True))
+        libre = None
+        if output_dir is not None:
+            try:
+                sonde = next(p for p in [Path(output_dir), *Path(output_dir).parents] if p.exists())
+                libre = shutil.disk_usage(str(sonde)).free
+            except Exception:  # noqa: BLE001 — volume illisible : « Dossier de sortie » le dit déjà
+                libre = None
+        espace = mise_en_dalles.phrase_espace(plan, libre)
+        if espace:
+            results.append(CheckResult(name="Espace pour la mise en dalles", ok=False, details=espace, critical=False))
+    recouvrements = mise_en_dalles.phrase_recouvrements(plan)
+    if recouvrements:
+        results.append(CheckResult(name="Recouvrement des nuages", ok=False, details=recouvrements, critical=False))
 
 
 def check_output_dir_creatable(output_dir: Path) -> tuple[bool, str]:
@@ -543,12 +602,12 @@ def collect_preflight_results(
         _check_input_path(files_cfg, "local_laz_dir", "Dossier LAZ locaux", extensions=["laz", "las", "LAZ", "LAS"], results=results)
         _check_laz_crs(files_cfg.get("local_laz_dir"), results, files_cfg.get("declared_crs"), output_dir=output_dir)
     elif mode == "existing_mnt":
-        _check_input_path(files_cfg, "existing_mnt_dir", "Dossier MNT existants", extensions=["tif", "tiff", "asc"], results=results)
-        _check_raster_crs(files_cfg.get("existing_mnt_dir"), ("tif", "tiff", "asc"), results, files_cfg.get("declared_crs"),
+        _check_input_path(files_cfg, "existing_mnt_dir", "Dossier MNT existants", extensions=["tif", "tiff", "asc", "vrt"], results=results)
+        _check_raster_crs(files_cfg.get("existing_mnt_dir"), ("tif", "tiff", "asc", "vrt"), results, files_cfg.get("declared_crs"),
                           output_dir=output_dir)
     elif mode == "existing_rvt":
-        _check_input_path(files_cfg, "existing_rvt_dir", "Dossier RVT existants", extensions=["tif", "tiff"], results=results)
-        _check_raster_crs(files_cfg.get("existing_rvt_dir"), ("tif", "tiff"), results, files_cfg.get("declared_crs"),
+        _check_input_path(files_cfg, "existing_rvt_dir", "Dossier RVT existants", extensions=["tif", "tiff", "vrt"], results=results)
+        _check_raster_crs(files_cfg.get("existing_rvt_dir"), ("tif", "tiff", "vrt"), results, files_cfg.get("declared_crs"),
                           output_dir=output_dir)
 
     return results

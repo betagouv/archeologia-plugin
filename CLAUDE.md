@@ -44,10 +44,12 @@ Un défaut **vu dans le flux** (qualité des tuiles, grille, 401/403) se diagnos
 | Rejouer la recette de l'interface sans QGIS de bureau (§ 61–70, verdicts JSON + captures) | `python-qgis.bat dev/recette_auto.py --sortie <dossier>` — **sous les deux QGIS** ; ce qui demande un traitement réel ou le canevas reste à jouer en séance |
 | Vérifier une fenêtre sans QGIS de bureau | `C:/OSGeo4W/bin/python-qgis.bat dev/rendu_hors_ecran.py captures\|manuel\|profil\|journal\|arbre` (§ Branches, worktrees) — **sous les deux QGIS** (OSGeo4W = 3.44/Qt5, `"C:/Program Files/QGIS 4.0.3/bin/python-qgis.bat"` = Qt6) : les largeurs de texte diffèrent, un débord vu seulement sous Qt6 a été livré trois fois |
 | Contrôler l'affichage d'un vrai dossier de sortie (légende ↔ données, cases cochées, contour seul, mosaïques, CRS) | `python-qgis.bat dev/controle_livrable.py <dossier de sortie>…` — **sous les deux QGIS** ; verdicts JSON, à passer sur un traitement récent avant chaque livraison |
+| Rejouer la mise en dalles des nuages par le vrai PDAL | `python-qgis.bat <lanceur pytest> <racine> tests/integration/test_mise_en_dalles_pdal.py -q` — **sous les deux QGIS** (sauté par `run_tests.py` hors QGIS : pdal introuvable) |
 | Contrôler que chaque source du Catalogue des flux (indices, fonds publics, essais, contexte moderne) se charge et rend une image | `python-qgis.bat dev/controle_flux.py --sortie <dossier> [--seulement <motif>]` — **sous les deux QGIS**, ~10 min, réseau ; sépare panne du serveur et défaut du plugin |
 | Contrôler le panneau « Coupe » ouvert (trait tracé, couches de l'utilisateur, mesures, planches, terrain choisi) sans donnée réelle | `python-qgis.bat dev/controle_coupe_ouverte.py --sortie <dossier>` — **sous les deux QGIS** ; fabrique son traitement synthétique, verdicts JSON + captures ; règles dans `docs/contrats.md` § Panneau « Coupe » |
 | Jouer la recette de la coupe sur de vrais traitements (vrai nuage, grille IGN, deux traitements qui se recouvrent), copiés avant d'être ouverts | `python-qgis.bat dev/controle_coupe_reel.py --sortie <dossier> <traitement> [<second>] [--partie <nom>]` — **sous les deux QGIS** |
 | Contrôler qu'un terrain rangé autrement (pixels rectangulaires, image tournée, centimètres, pieds, Web Mercator) se mesure juste ou se refuse dans la coupe | `python-qgis.bat dev/controle_terrains_choisis.py --sortie <dossier>` — **sous les deux QGIS** |
+| Rejouer la recette des grands fichiers et des nuages mis en dalles (§§ 109–110) : ce que disent les étapes 1 et 4 (`interface`), un vrai traitement lancé par l'assistant, annulation comprise (`traitement`) | `python-qgis.bat dev/controle_mise_en_dalles.py interface\|traitement --sortie <dossier> …` — **sous les deux QGIS** |
 | Agir dans le QGIS **ouvert** de l'utilisateur (geste de recette au canevas, diagnostic en direct, séance de validation) | serveur MCP `qgis` (§ QGIS vivant par MCP) — jamais une preuve de livraison |
 | Le schéma de la chaîne de traitement change (manuel + README) | éditer `dev/docs/schema_pipeline.svg`, puis `python-qgis.bat dev/schema_pipeline.py` → `aide/img/pipeline.png` (2×) |
 | Refaire la capture de la légende de fiabilité | `python-qgis.bat dev/capture_legende.py --run <dossier de sortie v3>` (projet de validation reconstruit avec le code courant, arbre des couches + carte hors écran) |
@@ -79,7 +81,7 @@ Interdits à connaître partout (détail dans ces fichiers) :
 - Mêmes `rvt_params` à la création et à la lecture d'un indice.
 - `model_orchestrator` n'importe jamais `pipeline.cv`.
 - Jamais `"EPSG:2154"` en dur sur une sortie des modes existants, jamais de reprojection.
-- Pas de prédécoupage en tuiles des grands rasters ; jamais `import rvt` global dans `src/` ; CVAT ne passe pas par `processing.run`.
+- Grands rasters et grands nuages : dalles de 1 km par `decoupe.py` et `mise_en_dalles.py` seulement, une cellule n'est jamais calculée sans sa marge ; jamais `import rvt` global dans `src/` ; CVAT ne passe pas par `processing.run`.
 - L'adresse du dépôt privé n'est jamais commitée ; le préfixe du ZIP reste `archeologia`.
 
 ## Two execution contexts

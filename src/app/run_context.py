@@ -742,7 +742,7 @@ def resolution_du_run(ctx: RunContext) -> float:
         from ..pipeline.ingest_plan import resolution_des_entrees
     except ImportError:  # pragma: no cover - tests (src/ sur le chemin)
         from pipeline.ingest_plan import resolution_des_entrees
-    return resolution_des_entrees(dossier, ("tif", "tiff", "asc"))
+    return resolution_des_entrees(dossier, ("tif", "tiff", "asc", "vrt"))
 
 
 def resolution_affichee(ctx: RunContext) -> Optional[float]:
@@ -759,7 +759,7 @@ def resolution_affichee(ctx: RunContext) -> Optional[float]:
         from ..pipeline.ingest_plan import resolution_des_entrees
     except ImportError:  # pragma: no cover - tests (src/ sur le chemin)
         from pipeline.ingest_plan import resolution_des_entrees
-    return resolution_des_entrees(dossier, ("tif", "tiff", "asc"), defaut=0.0) or None
+    return resolution_des_entrees(dossier, ("tif", "tiff", "asc", "vrt"), defaut=0.0) or None
 
 
 def rvt_params_du_run(ctx: RunContext, resolution_m: Optional[float] = None) -> Dict[str, Any]:

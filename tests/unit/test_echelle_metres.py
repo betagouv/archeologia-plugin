@@ -537,3 +537,15 @@ def test_donnees_deux_fois_plus_grossieres_avertissement_net():
     for gsd, res in ((1.0, 1.5), (0.5, 1.0), (1.0, 0.25)):
         (msg,) = avertissements_echelle([_modele("Enclos (LD)", gsd, (5.0, 10.0))], res, en_px({}, res))
         assert "relisez ses détections avec prudence" in msg and "presque plus rien" not in msg
+
+
+def test_avertissement_remplissage_sans_conseil_de_taille_quand_les_fichiers_sont_traites_en_dalles():
+    from app.services.cv_post_service import avertissements_remplissage
+
+    r = {"n": 3, "total": 40, "part_moyenne": 0.3, "fenetre_px": 648, "fenetre_m": 324.0}
+    (msg,) = avertissements_remplissage([{"modele": "Modèle A", "remplissage": r}], en_dalles=True)
+    assert "Fournissez" not in msg and msg.endswith("Ce sont les dalles incomplètes du bord de vos fichiers, traités en dalles.")
+    (msg,) = avertissements_remplissage([{"modele": "Modèle A", "remplissage": dict(r, en_dalles=True)}])
+    assert "Fournissez" not in msg
+    (msg,) = avertissements_remplissage([{"modele": "Modèle A", "remplissage": r}])
+    assert "Fournissez des MNT d'au moins" in msg

@@ -271,18 +271,24 @@ class UserNarrator:
         )
         self._metric(index, total, "dalles")
 
-    def mnt_progress(self, index: int, total: int, mnt_name: str) -> None:
+    def mnt_progress(self, index: int, total: int, mnt_name: str, unite: str = "MNT") -> None:
         """Sous-progression du traitement des MNT existants (mode existing_mnt).
 
         Ligne unique réécrite à chaque MNT (canal transient) + compteur
-        structuré « i/n MNT » pour la timeline.
+        structuré « i/n MNT » pour la timeline. ``unite="dalles"`` quand un grand raster ou des fichiers
+        jointifs sont traités en dalles : on compte alors des dalles, plus des fichiers.
         """
         short = mnt_name if len(mnt_name) <= 30 else mnt_name[:27] + "…"
         self._user_info_transient(
-            f"   • MNT {index}/{total} : {short}",
+            f"   • {'Dalle' if unite == 'dalles' else 'MNT'} {index}/{total} : {short}",
             group="mnt_progress",
         )
-        self._metric(index, total, "MNT")
+        self._metric(index, total, unite)
+
+    def decoupe_annonce(self, message: str) -> None:
+        """Un grand raster, ou des fichiers jointifs, traités en dalles : le fait, dit une fois avant le calcul
+        (et les lignes qui suivent : images d'un ancien traitement remplacées, dalles sans donnée sautées)."""
+        self._r.user_info(f"✂ {message}")
 
     def rvt_prep_progress(self, index: int, total: int, image_name: str,
                           quoi: str = "Préparation des images", unite: str = "images") -> None:
@@ -464,6 +470,34 @@ class UserNarrator:
         if self._pipeline_started_at is None:
             return "0s"
         return _format_duration(time.time() - self._pipeline_started_at)
+
+    # ------------------------------------------------------------------
+    # Mise en dalles de 1 km des nuages fournis (mode local_laz, 2026-12-17)
+    # ------------------------------------------------------------------
+    def mise_en_dalles_start(self, phrases) -> None:
+        """``phrases`` : ce que le plan annonce (``mise_en_dalles.phrases_du_plan``), sans durée."""
+        detail = " ; ".join(p for p in phrases if p)
+        self._r.user_info("✂️ Mise en dalles de 1 km" + (f" : {detail}…" if detail else "…"))
+
+    def mise_en_dalles_progress(self, etape: str, index: int, total: int, nom: str) -> None:
+        """Ligne unique réécrite : un nuage découpé (``etape == "decoupe"``) ou une dalle réunie."""
+        court = nom if len(nom) <= 30 else nom[:27] + "…"
+        if etape == "decoupe":
+            texte, unite = f"   • Nuage {index}/{total} découpé : {court}", "nuages"
+        else:
+            texte, unite = f"   • Dalle {index}/{total} réunie : {court}", "dalles"
+        self._user_info_transient(texte, group="mise_en_dalles_progress")
+        self._metric(index, total, unite)
+
+    def mise_en_dalles_done(self, n_dalles: int, n_reprises: int = 0) -> None:
+        reprises = ""
+        if n_reprises:
+            reprises = f" (dont {n_reprises} reprise{'s' if n_reprises > 1 else ''} du lancement précédent)"
+        self._r.user_info(f"✓ {_human_count(n_dalles, 'dalle de 1 km prête', 'dalles de 1 km prêtes')}{reprises}")
+
+    def mise_en_dalles_probleme(self, message: str) -> None:
+        """Un nuage ignoré, une dalle laissée de côté : visible dans le journal, le traitement continue."""
+        self._r.user_warning(f"⚠️ Mise en dalles — {message}")
 
 
 def create_user_narrator(reporter: "ProgressReporter") -> UserNarrator:

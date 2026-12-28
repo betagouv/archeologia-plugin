@@ -51,10 +51,10 @@ class ExistingMntRunner:
         active_products = products.active()
         # CRS du run (règle 2026-10-31) : celui des MNT fournis, sans reprojection ; toutes
         # les sorties (indices, mosaïques, détections, trace) sont étiquetées dans ce CRS.
-        crs = crs_des_entrees(existing_mnt_dir, ("tif", "tiff", "asc"), ctx.files.declared_crs)
+        crs = crs_des_entrees(existing_mnt_dir, ("tif", "tiff", "asc", "vrt"), ctx.files.declared_crs)
         reporter.info(f"Système de coordonnées du run : {crs if crs.startswith('EPSG:') else 'CRS projeté (WKT)'}")
         # Rayons des indices réglés en mètres → pixels à la résolution des MNT fournis (règle 2026-10-31).
-        resolution = resolution_des_entrees(existing_mnt_dir, ("tif", "tiff", "asc"))
+        resolution = resolution_des_entrees(existing_mnt_dir, ("tif", "tiff", "asc", "vrt"))
         rvt_params = rvt_params_du_run(ctx, resolution)
         reporter.info(f"Résolution du MNT : {resolution:g} m/pixel — rayons des indices convertis à cette résolution")
 
@@ -81,9 +81,17 @@ class ExistingMntRunner:
 
         feedback = create_cancellable_feedback(cancel.is_cancelled)
 
+        # Grand raster ou fichiers jointifs traités en dalles (app.services.decoupe) : annoncé une fois, puis la
+        # progression compte des dalles et non plus des fichiers.
+        en_dalles = {"oui": False}
+
+        def _annonce_decoupe(message: str) -> None:
+            en_dalles["oui"] = True
+            narrator.decoupe_annonce(message)
+
         def _on_mnt_progress(idx: int, total: int, name: str) -> None:
             reporter.progress(plan.at(plan.products, idx / max(1, total)))
-            narrator.mnt_progress(idx, total, name)
+            narrator.mnt_progress(idx, total, name, unite="dalles" if en_dalles["oui"] else "MNT")
 
         # Annulation = arrêt rapide du travail lourd, puis finalisation légère
         # (VRT + projet QGIS + chargement des couches déjà produites).
@@ -93,6 +101,7 @@ class ExistingMntRunner:
         tiles_processed = 0
         tiles_total = 0
         final_ok: Optional[bool] = None
+        trace_decoupe: Optional[dict] = None
         try:
             res = run_existing_mnt(
                 existing_mnt_dir=existing_mnt_dir,
@@ -108,10 +117,15 @@ class ExistingMntRunner:
                 feedback=feedback,
                 mnt_progress=_on_mnt_progress,
                 crs=crs,
+                decoupe_log=_annonce_decoupe,
             )
             tiles_processed = res.total
             tiles_total = res.candidates
-            reporter.info(f"✅ {res.total} MNT traités")
+            if getattr(res, "decoupes", 0):
+                from ..services.decoupe import DECOUPE
+                trace_decoupe = {"methode": DECOUPE, "fichiers": res.decoupes, "dalles": res.dalles,
+                                 "sans_donnee": res.vides}
+            reporter.info(f"✅ {res.total} {'dalles traitées' if en_dalles['oui'] else 'MNT traités'}")
 
             # Lancer la CV si activée
             if ctx.cv.enabled and not cancel.is_cancelled():
@@ -130,6 +144,7 @@ class ExistingMntRunner:
                         halo_source_dir=intermediaires_dir(ctx.output_dir),
                         stats_out=cv_stats,
                         crs=crs,
+                        en_dalles=en_dalles["oui"],
                     )
                 except PipelineCancelled:
                     raise
@@ -166,11 +181,12 @@ class ExistingMntRunner:
                 # None conserve l'ancien repli total=tiles_processed.
                 tiles_total=tiles_total or None,
                 active_products=active_products,
-                extra_label="MNT traités",
+                extra_label="Dalles traitées" if en_dalles["oui"] else "MNT traités",
                 ui_config=ctx.ui_config,
                 outcome=outcome,
                 cancel_check=cancel.is_cancelled,
                 crs=crs,
+                decoupe=trace_decoupe,
             )
 
         if cancelled or cancel.is_cancelled():

@@ -61,14 +61,15 @@ def test_sans_crs_suppose_ou_declare():
     assert m.crs == "EPSG:27572" and not m.refus and m.avertissements
 
 
-def test_dalles_hors_du_carre_de_1_km_refusees():
+def test_nuages_hors_du_carre_sont_a_decouper():
     ok = lc.depuis_metadata("a.laz", _meta(27572))
     demi = lc.depuis_metadata("b.laz", _meta(27572, minx=651000, maxx=651500, miny=1859000, maxy=1859500))
     a_cheval = lc.depuis_metadata("c.laz", _meta(27572, minx=652500, maxx=653500, miny=1859000, maxy=1860000))
     trop = lc.depuis_metadata("d.laz", _meta(27572, minx=654000, maxx=656000, miny=1859000, maxy=1860000))
     a = lc.analyser([ok, demi, a_cheval, trop])
     assert a.hors_km == ["c.laz", "d.laz"]                 # une demi-dalle dans son carré passe
-    assert a.refus and "1 km" in a.refus[-1]
+    assert not a.refus                                     # plus un refus (2026-12-17) : ils seront découpés
+    assert [i.nom for i in a.infos] == ["a.laz", "b.laz", "c.laz", "d.laz"]
     assert lc.dans_un_km((650000.0, 1859000.0, 651000.0, 1860000.0))   # exactement le carré
     assert lc.dans_un_km((649997.0, 1858996.0, 651004.0, 1860003.0))   # bords à 5 m près
 
@@ -92,8 +93,71 @@ def test_preflight_local_laz_controle_crs_et_decoupage(monkeypatch, tmp_path):
         files_config={"local_laz_dir": str(tmp_path)}, output_dir=None)}
     crs = res["CRS des nuages"]
     assert crs.ok and crs.critical and "EPSG:27572" in crs.details
-    dec = res["Découpage des nuages"]
-    assert not dec.ok and dec.critical and "1 km" in dec.details
+    dec = res["Découpage des nuages"]                      # une annonce, plus un refus (2026-12-17)
+    assert dec.ok and dec.details == "1 nuage sera découpé en dalles de 1 km (au plus 2 dalles)."
+    assert "Recouvrement des nuages" not in res and "Espace pour la mise en dalles" not in res
+
+
+def _infos_preflight(monkeypatch, tmp_path, infos):
+    import pipeline.preflight as pf
+
+    (tmp_path / "a.laz").write_bytes(b"x")
+    monkeypatch.setattr(lc, "analyser_dossier", lambda d, declared_crs=None, cancel=None: lc.analyser(infos, declared_crs))
+    return pf
+
+
+def test_preflight_dossier_deja_en_dalles_ne_dit_rien_de_plus(monkeypatch, tmp_path):
+    pf = _infos_preflight(monkeypatch, tmp_path, [lc.depuis_metadata("a.laz", _meta(2154)),
+                                                 lc.depuis_metadata("b.laz", _meta(2154, minx=651000.0, maxx=651999.9))])
+    res = []
+    pf._check_laz_crs(str(tmp_path), res, output_dir=tmp_path / "out")
+    assert [r.name for r in res] == ["CRS des nuages"]
+
+
+def test_preflight_annonce_la_copie_et_avertit_si_la_place_manque(monkeypatch, tmp_path):
+    """La mise en dalles écrit une seconde copie des nuages concernés : l'étape 4 le dit par un fait (la taille
+    de ces fichiers), et avertit — sans bloquer — quand le disque des résultats a moins de place libre."""
+    from dataclasses import replace
+
+    grand = replace(lc.depuis_metadata("grand.laz", _meta(2154, minx=605000, maxx=606999.99, miny=6842000,
+                                                          maxy=6843999.99)), taille=3 * 1024 ** 3)
+    pf = _infos_preflight(monkeypatch, tmp_path, [grand])
+    place = {"libre": 100 * 1024 ** 3}
+    monkeypatch.setattr(pf.shutil, "disk_usage", lambda p: __import__("types").SimpleNamespace(free=place["libre"]))
+    res = []
+    pf._check_laz_crs(str(tmp_path), res, output_dir=tmp_path / "pas_encore" / "cree")
+    dec = {r.name: r for r in res}["Découpage des nuages"]
+    assert dec.ok and "Une copie de ces nuages (3,0 Go) sera écrite dans le dossier des résultats" in dec.details
+    assert "Espace pour la mise en dalles" not in {r.name for r in res}
+    place["libre"] = 1024 ** 3
+    res = []
+    pf._check_laz_crs(str(tmp_path), res, output_dir=tmp_path / "pas_encore" / "cree")
+    espace = {r.name: r for r in res}["Espace pour la mise en dalles"]
+    assert not espace.ok and not espace.critical                       # ⚠, le lancement reste possible
+    assert espace.details == "3,0 Go de nuages à recopier en dalles de 1 km, 1,0 Go libres sur le disque des résultats."
+
+
+def test_preflight_avertit_des_recouvrements(monkeypatch, tmp_path):
+    a = lc.depuis_metadata("a.laz", _meta(2154, minx=605000, maxx=605999.99, miny=6842000, maxy=6842999.99))
+    b = lc.depuis_metadata("b.laz", _meta(2154, minx=605990, maxx=606989.99, miny=6842000, maxy=6842999.99))
+    pf = _infos_preflight(monkeypatch, tmp_path, [a, b])
+    res = []
+    pf._check_laz_crs(str(tmp_path), res)
+    par_nom = {r.name: r for r in res}
+    rec = par_nom["Recouvrement des nuages"]
+    assert not rec.ok and not rec.critical and "2 nuages se recouvrent" in rec.details and "deux fois" in rec.details
+    assert par_nom["Découpage des nuages"].ok                           # b dépasse de son carré : il sera découpé
+
+
+def test_les_controles_de_la_mise_en_dalles_ont_un_libelle():
+    from app.services.vocabulaire import libelle_environnement, resume_detail
+
+    assert libelle_environnement("Découpage des nuages") == "Mise en dalles de 1 km des nuages"
+    assert libelle_environnement("Espace pour la mise en dalles") == "Place sur le disque pour la mise en dalles"
+    assert libelle_environnement("Recouvrement des nuages") == "Recouvrement des nuages"
+    # le détail est montré tel quel à l'étape 4 (ni « trouvé » ni « manquant »)
+    detail = "1 nuage sera découpé en dalles de 1 km (au plus 2 dalles)."
+    assert resume_detail(detail, True) == detail
 
 
 def test_fusion_nomme_et_relie_les_dalles_par_leurs_coordonnees(tmp_path, monkeypatch):
